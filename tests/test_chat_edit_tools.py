@@ -1,6 +1,7 @@
 """The chat model's tools for changing this chat's own characters and instructions."""
 
 import json
+import threading
 from collections.abc import Iterator
 from typing import cast
 
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 import web.chat as chat_pkg
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
 from tests.jsonpath import dig, must, rows, text
+from web.chat import approvals
 from web.core.metadata import MetadataDB
 from web.jsonutil import as_object
 from web.providers import StreamOptions, openrouter
@@ -200,3 +202,171 @@ class TestCharacters:
         _run(client, conv, monkeypatch, tool_chunks("delete_character", {"name": "Silver"}))
         assert db.get_character(char.id) is None
         assert must(db.get_conversation(conv["id"])).character_ids == []
+
+
+def _user_answers(monkeypatch: pytest.MonkeyPatch, *, approve: bool) -> list[str]:
+    """Make the user answer every approval request at once; the statuses the screen was told."""
+    real = approvals.ask
+    told: list[str] = []
+
+    def ask(conv_id: str, cancel: threading.Event, announce: approvals.Announce, timeout: float) -> bool:
+        def answering(approval_id: str, status: approvals.Status) -> None:
+            told.append(status)
+            announce(approval_id, status)
+            if status == "pending":
+                approvals.answer(conv_id, approval_id, approve=approve)
+
+        return real(conv_id, cancel, answering, timeout)
+
+    monkeypatch.setattr(approvals, "ask", ask)
+    return told
+
+
+class TestLibraryApproval:
+    """Changing a saved original needs scope 'library' and the user's approval."""
+
+    def test_approved_instruction_update_changes_the_original(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that approved instruction update changes the original."""
+        item = db.save_instruction(name="Rules", content="old")
+        told = _user_answers(monkeypatch, approve=True)
+        _, ev = _run(
+            client,
+            conv,
+            monkeypatch,
+            tool_chunks("update_instruction", {"name": "rules", "content": "new", "scope": "library"}),
+        )
+        assert told == ["pending"]
+        asked = next(e for e in ev if e["type"] == "approval")
+        assert (asked["action"], asked["kind"], asked["name"]) == ("update", "instruction", "Rules")
+        assert "new text: new" in text(asked, "summary")
+        assert must(db.get_instruction(item.id)).content == "new"
+        assert len(db.list_instructions()) == 1  # no chat copy
+
+    def test_declined_instruction_update_changes_nothing(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that declined instruction update changes nothing."""
+        item = db.save_instruction(name="Rules", content="old")
+        _user_answers(monkeypatch, approve=False)
+        results, _ = _run(
+            client,
+            conv,
+            monkeypatch,
+            tool_chunks("update_instruction", {"name": "Rules", "content": "new", "scope": "library"}),
+        )
+        assert must(db.get_instruction(item.id)).content == "old"
+        assert "declined" in text(results[0], "error")
+
+    def test_library_scope_finds_items_not_attached_to_the_chat(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The saved original is found by name even when this chat doesn't use it."""
+        item = db.save_instruction(name="Elsewhere", content="old")
+        _user_answers(monkeypatch, approve=True)
+        _run(
+            client,
+            conv,
+            monkeypatch,
+            tool_chunks("update_instruction", {"name": "Elsewhere", "new_name": "Renamed", "scope": "library"}),
+        )
+        assert must(db.get_instruction(item.id)).name == "Renamed"
+
+    def test_approved_library_delete_removes_it_everywhere(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that approved library delete removes it everywhere."""
+        item = db.save_instruction(name="Rules", content="old")
+        db.update_conversation(conv["id"], instruction_ids=[item.id])
+        _user_answers(monkeypatch, approve=True)
+        _run(client, conv, monkeypatch, tool_chunks("delete_instruction", {"name": "Rules", "scope": "library"}))
+        assert db.get_instruction(item.id) is None
+        assert must(db.get_conversation(conv["id"])).instruction_ids == []
+
+    def test_approved_character_update_changes_the_original(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that approved character update changes the original."""
+        lib = db.create_character("Linh", "x")
+        _user_answers(monkeypatch, approve=True)
+        _run(
+            client,
+            conv,
+            monkeypatch,
+            tool_chunks("update_character", {"name": "Linh", "description": "y", "scope": "library"}),
+        )
+        assert must(db.get_character(lib.id)).description == "y"
+        assert len(db.list_characters()) == 1
+
+    def test_declined_character_delete_keeps_it(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that declined character delete keeps it."""
+        lib = db.create_character("Linh", "x")
+        _user_answers(monkeypatch, approve=False)
+        _run(client, conv, monkeypatch, tool_chunks("delete_character", {"name": "Linh", "scope": "library"}))
+        assert db.get_character(lib.id) is not None
+
+    def test_default_scope_never_asks(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without scope the model edits a chat copy and the user isn't asked."""
+        item = db.save_instruction(name="Rules", content="old")
+        db.update_conversation(conv["id"], instruction_ids=[item.id])
+        told = _user_answers(monkeypatch, approve=True)
+        _run(client, conv, monkeypatch, tool_chunks("update_instruction", {"name": "Rules", "content": "new"}))
+        assert told == []
+        assert must(db.get_instruction(item.id)).content == "old"
+
+    def test_a_missing_library_item_is_reported(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a missing library item is reported."""
+        db.save_instruction(name="Mine", content="x", conversation_id=conv["id"])
+        results, _ = _run(
+            client, conv, monkeypatch, tool_chunks("delete_instruction", {"name": "Mine", "scope": "library"})
+        )
+        assert "No saved library instruction called Mine" in text(results[0], "error")
+
+
+class TestApprovals:
+    """The waiting itself: answering, timing out and stopping."""
+
+    def test_answer_wakes_the_waiting_turn(self, client: TestClient, conv: ConversationOut) -> None:
+        """An answer posted to the endpoint reaches the turn that is waiting."""
+        ids: list[str] = []
+        asked = threading.Event()
+        verdict: list[bool] = []
+
+        def announce(approval_id: str, status: approvals.Status) -> None:
+            if status == "pending":
+                ids.append(approval_id)
+                asked.set()
+
+        waiter = threading.Thread(
+            target=lambda: verdict.append(approvals.ask(conv["id"], threading.Event(), announce, 10))
+        )
+        waiter.start()
+        assert asked.wait(5)
+        reply = client.post(f"/api/chat/conversations/{conv['id']}/approvals/{ids[0]}", json={"approve": True})
+        waiter.join(5)
+        assert reply.json() == {"answered": True}
+        assert verdict == [True]
+
+    def test_unknown_question_is_not_answered(self, client: TestClient, conv: ConversationOut) -> None:
+        """Test that unknown question is not answered."""
+        reply = client.post(f"/api/chat/conversations/{conv['id']}/approvals/nope", json={"approve": True})
+        assert reply.json() == {"answered": False}
+
+    def test_no_answer_in_time_is_a_no(self) -> None:
+        """Test that no answer in time is a no."""
+        told: list[str] = []
+        assert not approvals.ask("c", threading.Event(), lambda _i, status: told.append(status), 0.05)
+        assert told == ["pending", "expired"]
+
+    def test_stopping_the_turn_is_a_no(self) -> None:
+        """Test that stopping the turn is a no."""
+        stopped = threading.Event()
+        stopped.set()
+        assert not approvals.ask("c", stopped, lambda _i, _s: None, 10)

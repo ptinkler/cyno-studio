@@ -45,6 +45,12 @@ class ConversationUpdate(BaseModel):
     kind: str | None = None  # "chat" or "gallery"
 
 
+class ApprovalAnswer(BaseModel):
+    """The user's answer to a change the chat model asked to make."""
+
+    approve: bool
+
+
 class InstructionIn(BaseModel):
     """Name and text for an instruction snippet."""
 

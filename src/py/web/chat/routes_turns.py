@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from web.chat import approvals
 from web.chat.audio import audio_params
 from web.chat.catalogue import fit_video_params, model_info
 from web.chat.deps import router, start_lock
@@ -29,9 +30,18 @@ from web.chat.helpers import (
     saved_media,
     shown_message,
 )
-from web.chat.models import EditMessage, EnhancePrompt, EstimateRequest, RetryMessage, SendMessage, TurnSettings
+from web.chat.models import (
+    ApprovalAnswer,
+    EditMessage,
+    EnhancePrompt,
+    EstimateRequest,
+    RetryMessage,
+    SendMessage,
+    TurnSettings,
+)
 from web.chat.schemas import (
     TURN_STREAM,
+    Answered,
     Cancelled,
     DoneEvent,
     Enhanced,
@@ -119,6 +129,13 @@ def api_cancel_message(message_id: int) -> Cancelled:
     if ev:
         ev.set()
     return Cancelled(cancelled=bool(ev))
+
+
+@router.post("/conversations/{conv_id}/approvals/{approval_id}")
+def api_answer_approval(conv_id: str, approval_id: str, data: ApprovalAnswer) -> Answered:
+    """Answer a change the chat model asked to make to a saved character or instruction."""
+    require_conv(conv_id)
+    return Answered(answered=approvals.answer(conv_id, approval_id, approve=data.approve))
 
 
 def _prompt_optional(settings: TurnSettings) -> bool:
