@@ -15,14 +15,32 @@ const props = defineProps<{ days: number; lit: readonly Provider[] }>()
 const requests = ref<SpendRequest[] | null>(null)
 const open = ref<number | null>(null)
 
+// The newest PAGE requests, then PAGE more each time "Show more" is pressed
+const PAGE = 100
+const limit = ref(PAGE)
+const capped = computed(() => (requests.value?.length ?? 0) >= limit.value)
+let latest = 0 // a slow answer for an earlier period must not replace the one now wanted
 async function load(): Promise<void> {
+  const mine = ++latest
   try {
-    requests.value = (await fetchSpendRequests(props.days)).requests
+    const got = (await fetchSpendRequests(props.days, limit.value)).requests
+    if (mine === latest) requests.value = got
   } catch {
-    requests.value = null
+    if (mine === latest) requests.value = null
   }
 }
-watch(() => props.days, load, { immediate: true })
+watch(
+  () => props.days,
+  () => {
+    limit.value = PAGE
+    void load()
+  },
+  { immediate: true },
+)
+function showMore(): void {
+  limit.value += PAGE
+  void load()
+}
 
 const tint = (model: string | null): Record<string, string> => ({ '--tint': PROVIDER_COLOR[providerOf(model)] })
 // Only the lit providers' share of each request: its parts and its total. A part with no model of its own (the
@@ -47,6 +65,7 @@ const dearest = computed(() => Math.max(...shown.value.map(s => s.total), 0))
 const fill = (total: number): Record<string, string> => ({
   '--fill': `${String(dearest.value > 0 ? Math.max(MIN_FILL_PCT, (total / dearest.value) * 100) : 0)}%`,
 })
+const sum = computed(() => shown.value.reduce((total, s) => total + s.total, 0))
 const toggle = (id: number): void => {
   open.value = open.value === id ? null : id
 }
@@ -75,7 +94,10 @@ const detail = (p: SpendPart): string =>
   <p v-else-if="!shown.length" class="none">
     {{ lit.length ? 'Nothing spent in this period.' : 'No provider is switched on above.' }}
   </p>
-  <ul v-else class="rq">
+  <p v-else class="none sum">
+    {{ capped ? 'The newest ' : '' }}{{ shown.length }} request{{ shown.length === 1 ? '' : 's' }} · {{ cost(sum, 0) }}
+  </p>
+  <ul v-if="shown.length" class="rq">
     <li
       v-for="{ request: r, parts, total, incomplete } in shown"
       :key="r.message_id"
@@ -125,12 +147,19 @@ const detail = (p: SpendPart): string =>
       </div>
     </li>
   </ul>
+  <button v-if="capped" type="button" class="btn btn-sm more" @click="showMore">Show more</button>
 </template>
 
 <style scoped>
 .none {
   color: var(--smuted);
   font-size: 0.8667rem;
+}
+.sum {
+  margin: 0 0 0.4rem;
+}
+.more {
+  margin-top: 0.6667rem;
 }
 .rq {
   list-style: none;

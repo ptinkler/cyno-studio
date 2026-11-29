@@ -242,7 +242,7 @@ def api_spend_requests(days: int = 0, limit: int = 100) -> SpendRequests:
     """
     db = get_db()
     since = datetime.now().astimezone().replace(tzinfo=None) - timedelta(days=days) if days > 0 else None
-    rows = db.spend_requests([c.id for c in db.list_conversations(limit=None)], since, max(1, min(limit, 500)))
+    rows = db.spend_requests([c.id for c in db.list_conversations(limit=None)], since, max(1, min(limit, 1000)))
     return SpendRequests(
         days=days,
         requests=[
