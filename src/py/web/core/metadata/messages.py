@@ -37,6 +37,9 @@ class _ChatExchangePlan(TypedDict):
     other_messages: int
 
 
+_ROUNDING = 0.000001  # a leftover below this is rounding, not a charge
+
+
 def _number(value: JsonValue) -> float:
     return float(value) if isinstance(value, int | float) else 0.0
 
@@ -320,9 +323,9 @@ class MessageMixin(DBBase):
         """Return one usage-breakdown row per charge across the given chats.
 
         Rows have ``conversation_id``, ``at``, ``model``, ``kind``, ``usd``,
-        and ``credits`` keys. Each Pollo media item contributes one row; a
-        message's dollar cost contributes one row. Detached library media
-        remains included.
+        and ``credits`` keys. Each paid media item contributes one row (under
+        its own model and kind); a message's dollar cost, less its media's,
+        contributes one chat row. Detached library media remains included.
         """
         rows: list[SpendRow] = []
         if not conversation_ids:
@@ -330,22 +333,22 @@ class MessageMixin(DBBase):
         with self.read_session() as session:
             msgs = session.query(ChatMessage).filter(ChatMessage.conversation_id.in_(conversation_ids))
             for msg in msgs:
-                if msg.cost:
+                # A reply's dollar cost includes its generated files: they get their own rows (their own model and
+                # kind), and the chat model keeps only what is left
+                media = [item for item in msg.media if item_charge(item, "credits") or item_charge(item, "cost")]
+                rows.extend(_media_row(msg.conversation_id, msg.created_at, item) for item in media)
+                chat_usd = (msg.cost or 0) - sum(item_charge(item, "cost") for item in media)
+                if chat_usd > _ROUNDING:
                     rows.append(
                         {
                             "conversation_id": msg.conversation_id,
                             "at": msg.created_at,
                             "model": msg.model,
                             "kind": "chat",
-                            "usd": msg.cost,
+                            "usd": chat_usd,
                             "credits": 0,
                         }
                     )
-                rows.extend(
-                    _media_row(msg.conversation_id, msg.created_at, item)
-                    for item in msg.media
-                    if item_charge(item, "credits")
-                )
             libs = session.query(ChatLibraryItem).filter(ChatLibraryItem.conversation_id.in_(conversation_ids))
             rows.extend(
                 _media_row(lib.conversation_id, lib.created_at, lib.item)

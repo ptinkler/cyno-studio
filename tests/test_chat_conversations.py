@@ -861,6 +861,22 @@ class TestSpendBreakdown:
         assert number(body, "total_usd") >= 0.9
         assert client.get("/api/chat/spend/breakdown?days=7").status_code == 200
 
+    def test_a_replys_media_is_counted_under_its_own_model_not_the_chat_model(
+        self, client: TestClient, conv: ConversationOut, db: MetadataDB
+    ) -> None:
+        """Test that a reply's dollar cost is split: its image under the image model, the rest under the chat model."""
+        reply = db.add_chat_message(
+            conv["id"],
+            "assistant",
+            "here",
+            model="venice/chat-m",
+            media=[{"id": "a", "kind": "image", "status": "done", "model": "venice/img-m", "cost": 0.5}],
+        )
+        db.update_chat_message(reply.id, cost=0.6)
+        by_model = {(r["model"], r["kind"]): r for r in rows(client.get("/api/chat/spend/breakdown"), "rows")}
+        assert by_model["venice/img-m", "image"]["usd"] == 0.5
+        assert by_model["venice/chat-m", "chat"]["usd"] == 0.1
+
 
 class TestTitleModel:
     """Tests for title model."""
