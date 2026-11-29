@@ -25,7 +25,8 @@ export const fetchConversations = (q = '') =>
 export const fetchConversationSpend = (convId: string) => api.get(`/api/chat/conversations/${enc(convId)}/spend`)
 export const fetchSpendBreakdown = (days: number) => api.get(`/api/chat/spend/breakdown?days=${id(days)}`)
 // The newest replies that cost something, each with the calls and files its cost is made of
-export const fetchSpendRequests = (days: number) => api.get(`/api/chat/spend/requests?days=${id(days)}`)
+export const fetchSpendRequests = (days: number, limit: number) =>
+  api.get(`/api/chat/spend/requests?days=${id(days)}&limit=${id(limit)}`)
 // What a reply's chat model was sent and answered: { request, response, calls }
 export const fetchMessageRequest = (messageId: number) => api.get(`/api/chat/messages/${id(messageId)}/request`)
 export const fetchConversation = (convId: string) => api.get(`/api/chat/conversations/${enc(convId)}`)
