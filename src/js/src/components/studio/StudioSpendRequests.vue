@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import { fetchSpendRequests } from '../../composables/useChat'
 import type { SpendPart, SpendRequest } from '../../composables/chatConversationsApi'
 import { fmtCost, fmtDuration, shortModel } from '../../utils/format'
+import { PROVIDER_COLOR, providerOf } from '../../composables/modelTags'
 
 // Every reply that cost something, newest first. A row's total covers all the calls and
 // files that reply made; click it to see them one by one.
@@ -22,6 +23,7 @@ async function load(): Promise<void> {
 }
 watch(() => props.days, load, { immediate: true })
 
+const tint = (model: string | null): Record<string, string> => ({ '--tint': PROVIDER_COLOR[providerOf(model)] })
 const toggle = (id: number): void => {
   open.value = open.value === id ? null : id
 }
@@ -49,7 +51,13 @@ const detail = (p: SpendPart): string =>
   <p v-if="!requests" class="none">Couldn't load the requests.</p>
   <p v-else-if="!requests.length" class="none">Nothing spent in this period.</p>
   <ul v-else class="rq">
-    <li v-for="r in requests" :key="r.message_id" class="rq-item" :class="{ open: open === r.message_id }">
+    <li
+      v-for="r in requests"
+      :key="r.message_id"
+      class="rq-item"
+      :class="{ open: open === r.message_id }"
+      :style="tint(r.model)"
+    >
       <button type="button" class="rq-row" :aria-expanded="open === r.message_id" @click="toggle(r.message_id)">
         <svg class="ic chev"><use href="#s-chev" /></svg>
         <span class="rq-main">
@@ -69,7 +77,7 @@ const detail = (p: SpendPart): string =>
       <div v-if="open === r.message_id" class="rq-parts">
         <table>
           <tbody>
-            <tr v-for="(p, i) in r.parts" :key="i" :class="{ unknown: !p.complete }">
+            <tr v-for="(p, i) in r.parts" :key="i" :class="{ unknown: !p.complete }" :style="tint(p.model ?? r.model)">
               <td class="pl">
                 {{ p.label }}<span v-if="p.model" class="pm"> · {{ shortModel(p.model) }}</span>
               </td>
@@ -105,8 +113,10 @@ const detail = (p: SpendPart): string =>
   padding: 0;
   font-size: 0.8667rem;
 }
+/* Each request wears its provider's pastel, as the cards on this page do */
 .rq-item {
   border-bottom: 1px solid var(--sborder2);
+  background: color-mix(in srgb, var(--tint) 7%, transparent);
 }
 .rq-row {
   display: flex;
@@ -122,7 +132,7 @@ const detail = (p: SpendPart): string =>
   cursor: pointer;
 }
 .rq-row:hover {
-  background: var(--sbg2);
+  background: color-mix(in srgb, var(--tint) 10%, transparent);
 }
 .chev {
   flex: none;
@@ -169,6 +179,9 @@ const detail = (p: SpendPart): string =>
 .rq-parts td {
   padding: 0.2667rem 0.4rem;
   vertical-align: top;
+}
+.rq-parts tbody tr {
+  background: color-mix(in srgb, var(--tint) 9%, transparent);
 }
 .pm,
 .pd {
