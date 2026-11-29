@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { fetchSpendRequests } from '../../composables/useChat'
 import type { SpendPart, SpendRequest } from '../../composables/chatConversationsApi'
-import { fmtCost, fmtDuration, shortModel } from '../../utils/format'
+import { creditsToUsd, fmtCost, fmtDuration, shortModel } from '../../utils/format'
 import { PROVIDER_COLOR, providerOf } from '../../composables/modelTags'
+import type { Provider } from '../../composables/modelTags'
 
 // Every reply that cost something, newest first. A row's total covers all the calls and
 // files that reply made; click it to see them one by one.
-const props = defineProps<{ days: number }>()
+const props = defineProps<{ days: number; lit: readonly Provider[] }>()
 
 const requests = ref<SpendRequest[] | null>(null)
 const open = ref<number | null>(null)
@@ -24,6 +25,28 @@ async function load(): Promise<void> {
 watch(() => props.days, load, { immediate: true })
 
 const tint = (model: string | null): Record<string, string> => ({ '--tint': PROVIDER_COLOR[providerOf(model)] })
+// Only the lit providers' share of each request: its parts and its total. A part with no model of its own (the
+// leftover: title, prompt rewrite) belongs to the chat model's provider.
+interface Shown {
+  request: SpendRequest
+  parts: SpendPart[]
+  total: number
+  incomplete: boolean
+}
+const shown = computed<Shown[]>(() =>
+  (requests.value ?? []).flatMap(request => {
+    const parts = request.parts.filter(p => props.lit.includes(providerOf(p.model ?? request.model)))
+    if (!parts.length) return []
+    const total = parts.reduce((sum, p) => sum + p.usd + creditsToUsd(p.credits), 0)
+    return [{ request, parts, total, incomplete: parts.some(p => !p.complete) }]
+  }),
+)
+// A request's fill is its cost relative to the dearest one shown, so the list reads like a bar chart
+const MIN_FILL_PCT = 1.5
+const dearest = computed(() => Math.max(...shown.value.map(s => s.total), 0))
+const fill = (total: number): Record<string, string> => ({
+  '--fill': `${String(dearest.value > 0 ? Math.max(MIN_FILL_PCT, (total / dearest.value) * 100) : 0)}%`,
+})
 const toggle = (id: number): void => {
   open.value = open.value === id ? null : id
 }
@@ -49,14 +72,16 @@ const detail = (p: SpendPart): string =>
 
 <template>
   <p v-if="!requests" class="none">Couldn't load the requests.</p>
-  <p v-else-if="!requests.length" class="none">Nothing spent in this period.</p>
+  <p v-else-if="!shown.length" class="none">
+    {{ lit.length ? 'Nothing spent in this period.' : 'No provider is switched on above.' }}
+  </p>
   <ul v-else class="rq">
     <li
-      v-for="r in requests"
+      v-for="{ request: r, parts, total, incomplete } in shown"
       :key="r.message_id"
       class="rq-item"
       :class="{ open: open === r.message_id }"
-      :style="tint(r.model)"
+      :style="{ ...tint(parts[0]?.model ?? r.model), ...fill(total) }"
     >
       <button type="button" class="rq-row" :aria-expanded="open === r.message_id" @click="toggle(r.message_id)">
         <svg class="ic chev"><use href="#s-chev" /></svg>
@@ -66,18 +91,18 @@ const detail = (p: SpendPart): string =>
         </span>
         <span class="rq-cost">
           <span
-            v-if="r.incomplete"
+            v-if="incomplete"
             v-tip="'A call stopped before the provider reported its usage, so the real cost may be higher'"
             class="warn"
             >+?</span
           >
-          {{ cost(r.total_usd, 0) }}
+          {{ cost(total, 0) }}
         </span>
       </button>
       <div v-if="open === r.message_id" class="rq-parts">
         <table>
           <tbody>
-            <tr v-for="(p, i) in r.parts" :key="i" :class="{ unknown: !p.complete }" :style="tint(p.model ?? r.model)">
+            <tr v-for="(p, i) in parts" :key="i" :class="{ unknown: !p.complete }" :style="tint(p.model ?? r.model)">
               <td class="pl">
                 {{ p.label }}<span v-if="p.model" class="pm"> · {{ shortModel(p.model) }}</span>
               </td>
@@ -93,7 +118,7 @@ const detail = (p: SpendPart): string =>
               <td colspan="2">
                 <RouterLink :to="`/${r.conversation_id}`" class="rq-link">Open chat</RouterLink>
               </td>
-              <td class="pc">{{ cost(r.total_usd, 0) }}</td>
+              <td class="pc">{{ cost(total, 0) }}</td>
             </tr>
           </tfoot>
         </table>
@@ -113,10 +138,15 @@ const detail = (p: SpendPart): string =>
   padding: 0;
   font-size: 0.8667rem;
 }
-/* Each request wears its provider's pastel, as the cards on this page do */
+/* Each request wears its provider's pastel, as the cards on this page do, filled as far as its cost is of the
+   dearest request's */
 .rq-item {
   border-bottom: 1px solid var(--sborder2);
-  background: color-mix(in srgb, var(--tint) 7%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tint) 22%, transparent) var(--fill),
+    color-mix(in srgb, var(--tint) 5%, transparent) var(--fill)
+  );
 }
 .rq-row {
   display: flex;
@@ -132,7 +162,7 @@ const detail = (p: SpendPart): string =>
   cursor: pointer;
 }
 .rq-row:hover {
-  background: color-mix(in srgb, var(--tint) 10%, transparent);
+  background: color-mix(in srgb, var(--tint) 7%, transparent);
 }
 .chev {
   flex: none;

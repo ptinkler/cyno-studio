@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import StudioSpendRequests from '../components/studio/StudioSpendRequests.vue'
 import { fakeServer } from './fakeServer'
 
+const ALL = ['pollo', 'venice', 'openrouter'] as const
+
 const part = (over: object) => ({
   kind: 'chat',
   label: 'Chat model',
@@ -39,7 +41,7 @@ const request = (over: object) => ({
 describe('StudioSpendRequests', () => {
   it('lists each request with its total, and its parts when clicked', async () => {
     const calls = fakeServer(() => ({ days: 30, requests: [request({})] }))
-    const w = mount(StudioSpendRequests, { props: { days: 30 }, global: { stubs: { RouterLink: true } } })
+    const w = mount(StudioSpendRequests, { props: { days: 30, lit: ALL }, global: { stubs: { RouterLink: true } } })
     await flushPromises()
     expect(calls[0]?.url).toBe('/api/chat/spend/requests?days=30')
     expect(w.find('.rq-row').text()).toContain('rewrite her sheet')
@@ -57,7 +59,7 @@ describe('StudioSpendRequests', () => {
       days: 30,
       requests: [request({ incomplete: true, parts: [part({ complete: false, usd: 0 })] })],
     }))
-    const w = mount(StudioSpendRequests, { props: { days: 30 }, global: { stubs: { RouterLink: true } } })
+    const w = mount(StudioSpendRequests, { props: { days: 30, lit: ALL }, global: { stubs: { RouterLink: true } } })
     await flushPromises()
     expect(w.find('.warn').exists()).toBe(true)
     await w.find('.rq-row').trigger('click')
@@ -66,8 +68,49 @@ describe('StudioSpendRequests', () => {
 
   it('says so when nothing was spent', async () => {
     fakeServer(() => ({ days: 7, requests: [] }))
-    const w = mount(StudioSpendRequests, { props: { days: 7 }, global: { stubs: { RouterLink: true } } })
+    const w = mount(StudioSpendRequests, { props: { days: 7, lit: ALL }, global: { stubs: { RouterLink: true } } })
     await flushPromises()
     expect(w.text()).toContain('Nothing spent')
+  })
+
+  it('shows only the lit providers: their parts, and their share of the total', async () => {
+    const video = part({ kind: 'media', label: 'Generated video', model: 'pollo/seedance25', usd: 0, credits: 10 })
+    fakeServer(() => ({ days: 30, requests: [request({ parts: [part({ usd: 0.1 }), video] })] }))
+    const w = mount(StudioSpendRequests, {
+      props: { days: 30, lit: ['pollo'] },
+      global: { stubs: { RouterLink: true } },
+    })
+    await flushPromises()
+    expect(w.find('.rq-cost').text()).toBe('$0.60') // 10 credits, not the Venice chat call
+    await w.find('.rq-row').trigger('click')
+    expect(w.find('.rq-parts').text()).toContain('Generated video')
+    expect(w.find('.rq-parts').text()).not.toContain('Chat model')
+  })
+
+  it('drops a request with nothing from a lit provider, and says so when none is lit', async () => {
+    fakeServer(() => ({ days: 30, requests: [request({})] }))
+    const w = mount(StudioSpendRequests, {
+      props: { days: 30, lit: ['pollo'] },
+      global: { stubs: { RouterLink: true } },
+    })
+    await flushPromises()
+    expect(w.find('.rq-row').exists()).toBe(false)
+    await w.setProps({ lit: [] })
+    expect(w.text()).toContain('No provider is switched on')
+  })
+
+  it('fills each row by its cost relative to the dearest', async () => {
+    fakeServer(() => ({
+      days: 30,
+      requests: [
+        request({ message_id: 1, parts: [part({ usd: 0.4 })] }),
+        request({ message_id: 2, parts: [part({ usd: 0.1 })] }),
+      ],
+    }))
+    const w = mount(StudioSpendRequests, { props: { days: 30, lit: ALL }, global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    const fills = w.findAll('.rq-item').map(li => li.attributes('style'))
+    expect(fills[0]).toContain('--fill: 100%')
+    expect(fills[1]).toContain('--fill: 25%')
   })
 })
