@@ -46,6 +46,11 @@ log = logging.getLogger(__name__)
 _FIRST_LAST_FRAMES = 2  # first+last-frame models take the two most recent images
 
 
+def _no_refs(args: Mapping[str, JsonValue]) -> bool:
+    """Whether the model asked for no reference images at all (`source_image: "no_references"`)."""
+    return args.get("source_image") == "no_references"
+
+
 class _ToolFunction(TypedDict):
     name: str
     arguments: str
@@ -242,8 +247,9 @@ class ToolsTurn(EditTurn):
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             return {"ok": False, "error": "prompt is required"}
-        source = self._latest_image() if args.get("source_image") == "latest" else None
-        if args.get("source_image") == "latest" and not source:
+        wants_latest = args.get("source_image") == "latest"
+        source = self._latest_image() if wants_latest else None
+        if wants_latest and not source:
             return {"ok": False, "error": "There is no earlier image in the conversation to use"}
         raw_names = args.get("characters")
         names = [name for name in raw_names if isinstance(name, str)] if isinstance(raw_names, list) else []
@@ -282,7 +288,7 @@ class ToolsTurn(EditTurn):
         # picked there wins; left on "auto" it becomes the image model's own
         # "auto" value if it has one, else nothing — the model's natural shape.
         ratio = self.s.image_options.aspect_ratio or auto_ratio("image", self.s.image_model)
-        refs, dropped = self._image_refs(source, chars)
+        refs, dropped = ([], []) if _no_refs(args) else self._image_refs(source, chars)
         ref_args = {k: args[k] for k in ("source_image", "characters") if k in args}
         self._generate_image(ImageSpec(prompt, ratio, refs, ref_args, chars, dropped))
         result: dict[str, JsonValue] = {"ok": True, "result": IMAGE_TOOL_RESULT}
@@ -299,6 +305,13 @@ class ToolsTurn(EditTurn):
             result["note"] = "The selected image model can't take reference images, so none were sent."
         return result
 
+    def _frames(self, source: str | None) -> tuple[str | None, str | None]:
+        """The first and last frame: first+last-frame models take the two most recent images, older one first."""
+        if "last_frame" not in ((model_info("video", self.s.video_model) or {}).get("frame_images") or []):
+            return source, None
+        recent = self._latest_images(_FIRST_LAST_FRAMES)
+        return (recent[1], recent[0]) if len(recent) == _FIRST_LAST_FRAMES else (source, None)
+
     def _video_tool(
         self, prompt: str, args: Mapping[str, JsonValue], source: str | None, chars: list[Character]
     ) -> dict[str, JsonValue]:
@@ -310,11 +323,6 @@ class ToolsTurn(EditTurn):
         duration = opts.duration or (
             duration_arg if isinstance(duration_arg, int) and not isinstance(duration_arg, bool) else None
         )
-        last = None
-        if "last_frame" in ((model_info("video", self.s.video_model) or {}).get("frame_images") or []):
-            # First+last-frame models: the two most recent images, older one first
-            recent = self._latest_images(_FIRST_LAST_FRAMES)
-            if len(recent) == _FIRST_LAST_FRAMES:
-                source, last = recent[1], recent[0]
-        self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last))
+        source, last = (source, None) if _no_refs(args) else self._frames(source)
+        self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last, no_refs=_no_refs(args)))
         return {"ok": True, "result": VIDEO_TOOL_RESULT}
