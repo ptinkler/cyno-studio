@@ -281,6 +281,22 @@ class TestInChat:
         assert dig(item, "params", "characters") == [linh["id"]]
         assert len(must(got.input_images)) == 2
 
+    def test_the_model_can_ask_for_no_reference_images(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that no_reference_images sends no pictures, characters' included, but keeps their description."""
+        linh = _make(client, images=2)
+        self._attach(client, conv, linh)
+        args = {"prompt": "Linh at the beach", "characters": ["Linh"], "no_reference_images": True}
+        replies = iter([tool_chunks("generate_image", args), text_chunks("Done.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
+        got = _capture_images(monkeypatch)
+        item = _item(sse_events(_post(client, conv, "go")))
+        assert dig(item, "params", "refs") == []
+        assert not got.input_images
+        assert "Linh: Short black hair" in got.prompt
+        assert dig(item, "params", "characters") == [linh["id"]]
+
     def _overlapping_names(self, client: TestClient, conv: ConversationOut) -> tuple[CharacterOut, CharacterOut]:
         chloe = _make(client, name="Chloe", description="Slim")
         muscle = _make(client, name="Chloe Muscle", description="Bodybuilder")

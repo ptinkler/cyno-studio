@@ -44,6 +44,12 @@ TOOLS_IMAGE: dict[str, JsonValue] = {
                     "enum": ["none", "latest"],
                     "description": "'latest' to edit/transform the most recent image in the conversation.",
                 },
+                "no_reference_images": {
+                    "type": "boolean",
+                    "description": "true to send NO reference images at all: no chat images, none of "
+                    "the characters' images (their written descriptions still go). Use it when the user "
+                    "says to send none / no refs / generate from text alone.",
+                },
             },
             "required": ["prompt"],
         },
@@ -149,6 +155,12 @@ TOOLS_VIDEO: dict[str, JsonValue] = {
                     "type": "string",
                     "enum": ["none", "latest"],
                     "description": "'latest' to animate the most recent image in the conversation.",
+                },
+                "no_reference_images": {
+                    "type": "boolean",
+                    "description": "true to send NO reference images at all: no chat images, none of "
+                    "the characters' images (their written descriptions still go). Use it when the user "
+                    "says to send none / no refs / generate from text alone.",
                 },
             },
             "required": ["prompt"],
