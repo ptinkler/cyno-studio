@@ -79,6 +79,7 @@ export function useChatInstructions({ convId, conversation, showToast, inherited
       else instructions.value.splice(i, 1, item)
     }
     instructionIds.value = ids
+    void loadInstructions() // it may also have changed or deleted saved ones
   }
 
   // The management dialog created/edited/deleted snippets or groups

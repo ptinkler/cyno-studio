@@ -116,7 +116,7 @@ describe('the client', () => {
 describe('streamed turns', () => {
   it('carry the backend event union, told apart by `type`', () => {
     expectTypeOf<TurnEvent['type']>().toEqualTypeOf<
-      'start' | 'delta' | 'media' | 'characters' | 'instructions' | 'title' | 'error' | 'done'
+      'start' | 'delta' | 'media' | 'characters' | 'instructions' | 'approval' | 'title' | 'error' | 'done'
     >()
     expectTypeOf<TurnEventOf<'delta'>>().toEqualTypeOf<Schemas['DeltaEvent']>()
     expectTypeOf<TurnEventOf<'media'>['item']>().toEqualTypeOf<Schemas['MediaCard']>()
