@@ -25,6 +25,8 @@ export const fetchInstructions = () => api.get('/api/chat/instructions')
 export const createInstruction = (data: Schemas['InstructionIn']) => api.post('/api/chat/instructions', data)
 export const updateInstruction = (instructionId: number, data: Schemas['InstructionIn']) =>
   api.put(`/api/chat/instructions/${id(instructionId)}`, data)
+export const promoteInstruction = (instructionId: number) =>
+  api.post(`/api/chat/instructions/${id(instructionId)}/promote`)
 export const deleteInstruction = (instructionId: number) => api.delete(`/api/chat/instructions/${id(instructionId)}`)
 export const createInstructionGroup = (data: Schemas['InstructionGroupIn']) =>
   api.post('/api/chat/instruction-groups', data)

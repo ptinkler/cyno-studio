@@ -9,6 +9,7 @@ import {
   createInstruction,
   updateInstruction,
   deleteInstruction,
+  promoteInstruction,
   createInstructionGroup,
   updateInstructionGroup,
   deleteInstructionGroup,
@@ -159,6 +160,20 @@ async function remove(): Promise<void> {
   }
 }
 
+// A chat-only instruction becomes a library one, attachable to other chats
+async function saveToLibrary(): Promise<void> {
+  const id = editingId.value
+  if (id === null || saving.value) return
+  try {
+    const saved = await promoteInstruction(id)
+    emit('changed', { kind: 'snippet', item: saved })
+    emit('close')
+    showToast(`“${saved.name}” saved to your library`, 'success')
+  } catch (e) {
+    showToast(`Save failed: ${messageOf(e)}`, 'error')
+  }
+}
+
 async function close(): Promise<void> {
   if (
     dirty.value &&
@@ -224,6 +239,7 @@ async function close(): Promise<void> {
     </template>
 
     <DefaultToggles
+      v-if="!currentSnippet?.chat_only"
       ref="toggles"
       v-model:dirty="defaultsDirty"
       :kind="isGroup ? 'instruction_group' : 'instruction'"
@@ -232,6 +248,9 @@ async function close(): Promise<void> {
 
     <template #actions>
       <button v-if="current" type="button" class="btn btn-danger" @click="remove">Delete</button>
+      <button v-if="currentSnippet?.chat_only" type="button" class="btn btn-secondary" @click="saveToLibrary">
+        Save to library
+      </button>
       <span class="spacer"></span>
       <button type="button" class="btn btn-secondary" @click="close">Cancel</button>
       <button class="btn btn-primary" :disabled="saving || !dirty || !name.trim()">
