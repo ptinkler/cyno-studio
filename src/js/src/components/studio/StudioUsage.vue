@@ -6,7 +6,8 @@ import { fetchSpendBreakdown } from '../../composables/useChat'
 import type { Balances } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd, shortModel } from '../../utils/format'
 import { veniceBreakdown, veniceTotal } from '../../utils/veniceBalance'
-import { PROVIDER_COLOR, providerOf } from '../../composables/modelTags'
+import { PROVIDER_COLOR, PROVIDER_IDS, providerOf } from '../../composables/modelTags'
+import type { Provider } from '../../composables/modelTags'
 import StudioSpendRequests from './StudioSpendRequests.vue'
 
 type KeyStatus = Awaited<ReturnType<typeof fetchUserKeys>>['keys']
@@ -63,7 +64,7 @@ onMounted(() => {
 const fmtCredits = (value: number | null): string => (value === null ? '—' : Math.round(value).toLocaleString())
 const fmtBal = (value: number | null): string => (value === null ? '—' : `$${value.toFixed(2)}`)
 
-const providers = computed(() => [
+const providers = computed<{ id: Provider; label: string; unit: string; value: string; note: string }[]>(() => [
   {
     id: 'pollo',
     label: 'Pollo',
@@ -88,10 +89,19 @@ const providers = computed(() => [
 ])
 const keySet = (id: string): boolean => !!keys.value[id]?.set
 
+// The provider cards are switches: a dimmed one drops out of the breakdown and the request list below
+const lit = ref<Provider[]>([...PROVIDER_IDS])
+const isLit = (id: Provider): boolean => lit.value.includes(id)
+const toggleProvider = (id: Provider): void => {
+  lit.value = isLit(id) ? lit.value.filter(p => p !== id) : PROVIDER_IDS.filter(p => p === id || isLit(p))
+}
+const rows = computed(() => (breakdown.value?.rows ?? []).filter(r => isLit(providerOf(r.model))))
+const total = computed(() => rows.value.reduce((sum, r) => sum + r.usd, 0))
+
 // A row's share of the biggest spender, drawn as a faint bar behind the model
 // name so the shape of the spend reads without squinting at the numbers.
 const MIN_BAR_PCT = 1.5
-const topSpend = computed(() => Math.max(...(breakdown.value?.rows ?? []).map(r => r.usd), 0))
+const topSpend = computed(() => Math.max(...rows.value.map(r => r.usd), 0))
 const share = (usd: number): string =>
   `${String(topSpend.value > 0 ? Math.max(MIN_BAR_PCT, (usd / topSpend.value) * 100) : 0)}%`
 </script>
@@ -121,8 +131,15 @@ const share = (usd: number): string =>
           v-for="p in providers"
           :key="p.id"
           class="pcard"
-          :class="{ nokey: !keySet(p.id) }"
+          :class="{ nokey: !keySet(p.id), off: !isLit(p.id) }"
           :style="{ '--tint': `var(--p-${p.id})` }"
+          role="switch"
+          tabindex="0"
+          :aria-checked="isLit(p.id)"
+          :aria-label="`Show ${p.label} in the breakdown`"
+          @click="toggleProvider(p.id)"
+          @keydown.enter.self.prevent="toggleProvider(p.id)"
+          @keydown.space.self.prevent="toggleProvider(p.id)"
         >
           <div class="pcard-head">
             <span class="pname">{{ p.label }}</span>
@@ -133,7 +150,7 @@ const share = (usd: number): string =>
           <div class="pval">{{ p.value }}</div>
           <div class="punit">{{ p.unit }}</div>
           <div class="pnote">{{ p.note }}</div>
-          <button v-if="!loading && !keySet(p.id)" class="btn btn-sm plink" @click="emit('manage-keys')">
+          <button v-if="!loading && !keySet(p.id)" class="btn btn-sm plink" @click.stop="emit('manage-keys')">
             Add a key
           </button>
         </div>
@@ -152,9 +169,11 @@ const share = (usd: number): string =>
             </button>
           </div>
         </div>
-        <StudioSpendRequests v-if="view === 'requests'" :days="days" />
+        <StudioSpendRequests v-if="view === 'requests'" :days="days" :lit="lit" />
         <p v-else-if="!breakdown" class="bd-none">Couldn't load the breakdown.</p>
-        <p v-else-if="!breakdown.rows.length" class="bd-none">Nothing spent in this period.</p>
+        <p v-else-if="!rows.length" class="bd-none">
+          {{ lit.length ? 'Nothing spent in this period.' : 'No provider is switched on above.' }}
+        </p>
         <table v-else class="bd-table">
           <thead>
             <tr>
@@ -165,11 +184,7 @@ const share = (usd: number): string =>
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="r in breakdown.rows"
-              :key="r.model + r.kind"
-              :style="{ '--tint': PROVIDER_COLOR[providerOf(r.model)] }"
-            >
+            <tr v-for="r in rows" :key="r.model + r.kind" :style="{ '--tint': PROVIDER_COLOR[providerOf(r.model)] }">
               <td class="bd-model">
                 <span class="bar" :style="{ width: share(r.usd) }"></span>
                 <span class="bd-name">{{ shortModel(r.model) }}</span>
@@ -187,7 +202,7 @@ const share = (usd: number): string =>
           <tfoot>
             <tr>
               <td colspan="3">Total</td>
-              <td class="num">{{ fmtCost(breakdown.total_usd) }}</td>
+              <td class="num">{{ fmtCost(total) }}</td>
             </tr>
           </tfoot>
         </table>
@@ -225,6 +240,17 @@ const share = (usd: number): string =>
 }
 .pcard.nokey {
   opacity: 0.75;
+}
+.pcard {
+  cursor: pointer;
+  transition:
+    opacity 0.12s,
+    filter 0.12s;
+}
+/* Switched off: drained of its colour, and out of the breakdown */
+.pcard.off {
+  opacity: 0.45;
+  filter: grayscale(1);
 }
 .pcard-head {
   display: flex;
