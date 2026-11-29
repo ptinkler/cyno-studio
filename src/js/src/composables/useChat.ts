@@ -29,6 +29,8 @@ export {
   fetchConversations,
   fetchConversationSpend,
   fetchSpendBreakdown,
+  fetchSpendRequests,
+  fetchMessageRequest,
   fetchConversation,
   fetchConversationThumbs,
   createConversation,

@@ -5,6 +5,7 @@ import logging
 from collections.abc import Mapping
 from typing import TypedDict
 
+from web.chat.calls import ChatCall
 from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import (
     CHAT_ROUND_SECONDS,
@@ -36,6 +37,7 @@ from web.chat.tools import (
 )
 from web.chat.turn_edit_tools import EditTurn
 from web.chat.turn_generation import ImageSpec, VideoSpec
+from web.core import request_log
 from web.core.metadata.models import Character
 from web.jsonutil import loads
 from web.providers import StreamOptions, openrouter, stream_chat
@@ -156,12 +158,14 @@ class ToolsTurn(EditTurn):
         tools += [TOOLS_CREATE_INSTRUCTION, TOOLS_LIST_INSTRUCTIONS, TOOLS_UPDATE_INSTRUCTION, TOOLS_DELETE_INSTRUCTION]
         return tools
 
-    def _add_chunk_cost(self, chunk: ChatChunk) -> None:
-        """Add the cost a chunk reports (providers send it with the usage)."""
+    def _add_chunk_cost(self, chunk: ChatChunk) -> float:
+        """Add the cost a chunk reports (providers send it with the usage); return what it added."""
         usage = chunk.get("usage")
         chunk_cost = usage.get("cost") if usage else None
         if isinstance(chunk_cost, int | float | str) and not isinstance(chunk_cost, bool):
             self.cost += float(chunk_cost)
+            return float(chunk_cost)
+        return 0.0
 
     @staticmethod
     def _merge_tool_call_deltas(calls: dict[int, _ToolCall], deltas: list[ToolCallDelta]) -> None:
@@ -191,18 +195,25 @@ class ToolsTurn(EditTurn):
         options = StreamOptions(
             tools, session_id=self.conv_id, max_seconds=CHAT_ROUND_SECONDS, should_stop=self.cancel.is_set
         )
-        for chunk in stream_chat(model, messages, options):
-            if self.cancel.is_set():
-                break
-            self._add_chunk_cost(chunk)
-            for choice in chunk.get("choices") or []:
-                finish = choice.get("finish_reason") or finish
-                delta = choice.get("delta") or {}
-                content = delta.get("content")
-                if isinstance(content, str) and content:
-                    text += content
-                    self._append(content)
-                self._merge_tool_call_deltas(calls, delta.get("tool_calls") or [])
+        call = ChatCall(model)
+        request_log.forget_last()
+        try:
+            for chunk in stream_chat(model, messages, options):
+                if self.cancel.is_set():
+                    break
+                call.add(chunk, self._add_chunk_cost(chunk))
+                for choice in chunk.get("choices") or []:
+                    finish = choice.get("finish_reason") or finish
+                    delta = choice.get("delta") or {}
+                    content = delta.get("content")
+                    if isinstance(content, str) and content:
+                        text += content
+                        self._append(content)
+                    self._merge_tool_call_deltas(calls, delta.get("tool_calls") or [])
+        finally:  # a round that stops early still happened, and its provider may still have billed it
+            call.tools = [c["function"]["name"] for c in calls.values() if c["function"]["name"]]
+            call.exchange = request_log.take_last()
+            self.calls.append(call.as_json())
         tool_calls = [c for _, c in sorted(calls.items()) if c["function"]["name"]]
         for i, c in enumerate(tool_calls):
             c["id"] = c["id"] or f"call_{i}"

@@ -6,6 +6,7 @@ import { fetchSpendBreakdown } from '../../composables/useChat'
 import type { Balances } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd, shortModel } from '../../utils/format'
 import { veniceBreakdown, veniceTotal } from '../../utils/veniceBalance'
+import StudioSpendRequests from './StudioSpendRequests.vue'
 
 type KeyStatus = Awaited<ReturnType<typeof fetchUserKeys>>['keys']
 type Breakdown = Awaited<ReturnType<typeof fetchSpendBreakdown>>
@@ -40,6 +41,7 @@ const PERIODS: readonly { days: number; label: string }[] = [
   { days: 0, label: 'All time' },
 ]
 const days = ref(30)
+const view = ref<'models' | 'requests'>('models') // the breakdown by model, or every request one by one
 const breakdown = ref<Breakdown | null>(null)
 async function loadBreakdown(): Promise<void> {
   try {
@@ -139,13 +141,18 @@ const share = (usd: number): string =>
       <div class="bd">
         <div class="bd-head">
           <h2>Where it went</h2>
+          <div class="seg" role="group" aria-label="View">
+            <button :class="{ on: view === 'models' }" @click="view = 'models'">By model</button>
+            <button :class="{ on: view === 'requests' }" @click="view = 'requests'">Requests</button>
+          </div>
           <div class="seg" role="group" aria-label="Period">
             <button v-for="p in PERIODS" :key="p.days" :class="{ on: days === p.days }" @click="setDays(p.days)">
               {{ p.label }}
             </button>
           </div>
         </div>
-        <p v-if="!breakdown" class="bd-none">Couldn't load the breakdown.</p>
+        <StudioSpendRequests v-if="view === 'requests'" :days="days" />
+        <p v-else-if="!breakdown" class="bd-none">Couldn't load the breakdown.</p>
         <p v-else-if="!breakdown.rows.length" class="bd-none">Nothing spent in this period.</p>
         <table v-else class="bd-table">
           <thead>
@@ -263,9 +270,11 @@ const share = (usd: number): string =>
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5333rem;
   margin-bottom: 0.5333rem;
 }
 .bd-head h2 {
+  flex: 1;
   font-size: 0.9333rem;
   font-weight: 650;
 }

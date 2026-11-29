@@ -866,3 +866,28 @@ describe('ChatMessage a failed picture can be changed and retried', () => {
     })
   })
 })
+
+describe('ChatMessage "View request" on a text reply', () => {
+  const textReply = (hasRequest: boolean) => ({
+    props: {
+      convId: 'c1',
+      message: uiMessage({ id: 7, role: 'assistant', content: 'Hello', status: 'done', has_request: hasRequest }),
+    },
+    global: { stubs: { Teleport: true, RouterLink: true } },
+  })
+
+  it('is offered only when the reply kept its request', () => {
+    expect(mount(ChatMessage, textReply(false)).find('button[data-tip="View request"]').exists()).toBe(false)
+    expect(mount(ChatMessage, textReply(true)).find('button[data-tip="View request"]').exists()).toBe(true)
+  })
+
+  it('opens what the chat model was sent and answered', async () => {
+    const calls = fakeServer(() => ({ request: { model: 'm/x' }, response: { content: 'Hello' }, calls: 1 }))
+    const w = mount(ChatMessage, textReply(true))
+    await w.find('button[data-tip="View request"]').trigger('click')
+    await flushPromises()
+    expect(calls.map(c => c.url)).toEqual(['/api/chat/messages/7/request'])
+    expect(w.find('.req-dialog').exists()).toBe(true)
+    expect(w.find('.req-dialog').text()).toContain('m/x')
+  })
+})

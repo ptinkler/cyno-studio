@@ -12,6 +12,7 @@ from web.core.metadata.instructions import InstructionMixin
 from web.core.metadata.library import LibraryMixin
 from web.core.metadata.messages import MessageMixin
 from web.core.metadata.signins import SigninMixin
+from web.core.metadata.spend_requests import RequestSpendMixin
 from web.core.metadata.uploads import UploadMixin
 from web.core.metadata.users import UserMixin
 
@@ -24,6 +25,7 @@ class MetadataDB(
     InstructionMixin,
     CharacterMixin,
     MessageMixin,
+    RequestSpendMixin,
     ImportMixin,
     LibraryMixin,
 ):

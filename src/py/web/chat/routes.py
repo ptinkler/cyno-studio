@@ -54,11 +54,14 @@ from web.chat.schemas import (
     ConversationView,
     DeletedConversation,
     DeleteInfo,
+    MessageRequest,
     ShownBranch,
     ShownMessage,
     Spend,
     SpendBreakdown,
     SpendGroup,
+    SpendRequest,
+    SpendRequests,
 )
 from web.core import config
 from web.core.metadata import MetadataDB, get_db
@@ -228,6 +231,31 @@ def api_spend_breakdown(days: int = 0) -> SpendBreakdown:
         days=days,
         total_usd=round(sum(g["usd"] for g in rows), 4),
         rows=[SpendGroup(**g) for g in rows],
+    )
+
+
+@router.get("/spend/requests")
+def api_spend_requests(days: int = 0, limit: int = 100) -> SpendRequests:
+    """The newest replies that cost something (over the last `days` days, 0 = all time), newest first.
+
+    Each reply's total covers every chat-model call and generated file it made; `parts` is that split.
+    """
+    db = get_db()
+    since = datetime.now().astimezone().replace(tzinfo=None) - timedelta(days=days) if days > 0 else None
+    rows = db.spend_requests([c.id for c in db.list_conversations(limit=None)], since, max(1, min(limit, 500)))
+    return SpendRequests(
+        days=days,
+        requests=[
+            SpendRequest.model_validate(
+                {
+                    **r,
+                    "at": r["at"].isoformat(),
+                    "total_usd": round(r["usd"] + r["credits"] * config.POLLO_USD_PER_CREDIT, 6),
+                    "incomplete": any(not p["complete"] for p in r["parts"]),
+                }
+            )
+            for r in rows
+        ],
     )
 
 
@@ -519,6 +547,19 @@ def api_get_message(message_id: int) -> ShownMessage:
     if not msg:
         raise HTTPException(404, "Message not found")
     return shown_message(msg)
+
+
+@router.get("/messages/{message_id}/request")
+def api_message_request(message_id: int) -> MessageRequest:
+    """What the reply's chat model was sent and answered (its last call, which carries the whole conversation)."""
+    msg = get_db().get_chat_message(message_id)
+    sent = [c for c in (msg.calls if msg else []) if c.get("request")]
+    if not sent:
+        raise HTTPException(404, "No request was kept for this reply")
+    last = sent[-1]
+    return MessageRequest(
+        request=as_object(last["request"]), response=as_object(last.get("response")) or None, calls=len(sent)
+    )
 
 
 @router.get("/messages/{message_id}/delete-info")

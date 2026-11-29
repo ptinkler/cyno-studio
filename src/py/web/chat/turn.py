@@ -7,6 +7,7 @@ the entry point, the explicit image/video/audio modes and the title.
 """
 
 import contextlib
+import json
 import logging
 import os
 import re
@@ -68,6 +69,7 @@ class Turn(ToolsTurn):
             status=status,
             error=error,
             cost=round(self.cost, 6) if self.cost else None,
+            calls_json=json.dumps(self.calls) if self.calls else None,
         )
         if error:
             self.emit(ErrorEvent(type="error", message=error))

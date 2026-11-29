@@ -52,7 +52,7 @@ def _charge(item: Mapping[str, JsonValue]) -> tuple[float, float]:
     return (0.0, credit_cost) if credit_cost else (_number(item.get("cost")), 0.0)
 
 
-def _item_charge(item: dict[str, JsonValue], key: str) -> float:
+def item_charge(item: dict[str, JsonValue], key: str) -> float:
     """An item's dollars (`key="cost"`) or credits, plus those of the pictures it replaced.
 
     A replaced picture (Edit / Redo on a card) moves into `versions` and was
@@ -94,8 +94,8 @@ def _media_row(conv_id: str, at: datetime, item: dict[str, JsonValue]) -> SpendR
         "at": at,
         "model": model if isinstance(model, str) else None,
         "kind": kind if isinstance(kind, str) else "image",
-        "usd": _item_charge(item, "cost"),
-        "credits": int(_item_charge(item, "credits")),
+        "usd": item_charge(item, "cost"),
+        "credits": int(item_charge(item, "credits")),
     }
 
 
@@ -310,10 +310,10 @@ class MessageMixin(DBBase):
             for msg in session.query(ChatMessage).filter(ChatMessage.conversation_id == conversation_id):
                 usd += msg.cost or 0
                 for item in msg.media:
-                    credit_cost += int(_item_charge(item, "credits"))
+                    credit_cost += int(item_charge(item, "credits"))
             for lib in session.query(ChatLibraryItem).filter(ChatLibraryItem.conversation_id == conversation_id):
-                usd += _item_charge(lib.item, "cost")
-                credit_cost += int(_item_charge(lib.item, "credits"))
+                usd += item_charge(lib.item, "cost")
+                credit_cost += int(item_charge(lib.item, "credits"))
             return round(usd, 6), int(credit_cost)
 
     def spend_rows(self, conversation_ids: list[str]) -> list[SpendRow]:
@@ -344,13 +344,13 @@ class MessageMixin(DBBase):
                 rows.extend(
                     _media_row(msg.conversation_id, msg.created_at, item)
                     for item in msg.media
-                    if _item_charge(item, "credits")
+                    if item_charge(item, "credits")
                 )
             libs = session.query(ChatLibraryItem).filter(ChatLibraryItem.conversation_id.in_(conversation_ids))
             rows.extend(
                 _media_row(lib.conversation_id, lib.created_at, lib.item)
                 for lib in libs
-                if _item_charge(lib.item, "credits") or _item_charge(lib.item, "cost")
+                if item_charge(lib.item, "credits") or item_charge(lib.item, "cost")
             )
         return rows
 
