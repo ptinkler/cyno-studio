@@ -25,7 +25,12 @@ export default defineConfig({
     {
       name: 'chromium',
       testIgnore: 'visual/**',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        // CI runs the browser in Docker too (scripts/visual-browser.sh) so it needs no apt install
+        ...(process.env['E2E_REMOTE_BROWSER'] ? { connectOptions: { wsEndpoint: 'ws://127.0.0.1:3100/' } } : {}),
+      },
     },
     {
       // Screenshot comparisons: the browser runs in Docker (scripts/visual-browser.sh) so every machine renders alike
