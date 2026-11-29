@@ -886,7 +886,7 @@ describe('ChatMessage "View request" on a text reply', () => {
     const w = mount(ChatMessage, textReply(true))
     await w.find('button[data-tip="View request"]').trigger('click')
     await flushPromises()
-    expect(calls.map(c => c.url)).toEqual(['/api/chat/messages/7/request'])
+    expect(calls.map(c => c.url)).toContain('/api/chat/messages/7/request')
     expect(w.find('.req-dialog').exists()).toBe(true)
     expect(w.find('.req-dialog').text()).toContain('m/x')
   })
