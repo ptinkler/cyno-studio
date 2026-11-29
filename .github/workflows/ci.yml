@@ -110,20 +110,26 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install deps and the browser
+      - name: Install deps
         run: |
           pip install uv
           uv sync --frozen
           cd src/js
           npm ci
-          npx playwright install --with-deps --only-shell chromium
 
       - name: Build the frontend
         working-directory: src/js
         run: npm run build
 
+      # The browser comes from Playwright's Docker image (the same one the visual job uses) instead of
+      # `playwright install --with-deps`, whose apt step took minutes on a slow Ubuntu mirror.
+      - name: Start the browser
+        run: scripts/visual-browser.sh start
+
       - name: Run end-to-end tests
         working-directory: src/js
+        env:
+          E2E_REMOTE_BROWSER: "1"
         run: npm run e2e
 
       - name: Keep the report of a failed run
