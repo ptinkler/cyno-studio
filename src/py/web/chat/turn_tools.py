@@ -5,11 +5,17 @@ import logging
 from collections.abc import Mapping
 from typing import TypedDict
 
-from web import characters
 from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import (
     CHAT_ROUND_SECONDS,
     MAX_TOOL_ROUNDS,
+)
+from web.chat.edit_tools import (
+    TOOLS_DELETE_CHARACTER,
+    TOOLS_DELETE_INSTRUCTION,
+    TOOLS_LIST_INSTRUCTIONS,
+    TOOLS_UPDATE_CHARACTER,
+    TOOLS_UPDATE_INSTRUCTION,
 )
 from web.chat.errors import (
     ModelNotSelectedError,
@@ -17,9 +23,6 @@ from web.chat.errors import (
 from web.chat.generation import (
     is_moderation_error,
 )
-from web.chat.helpers import conversation_dir
-from web.chat.schemas import Instruction as SchemaInstruction
-from web.chat.schemas import InstructionsEvent
 from web.chat.tools import (
     AUDIO_TOOL_RESULT,
     IMAGE_TOOL_RESULT,
@@ -31,7 +34,8 @@ from web.chat.tools import (
     VIDEO_TOOL_RESULT,
     with_character_arg,
 )
-from web.chat.turn_generation import GenerationTurn, ImageSpec, VideoSpec
+from web.chat.turn_edit_tools import EditTurn
+from web.chat.turn_generation import ImageSpec, VideoSpec
 from web.core.metadata.models import Character
 from web.jsonutil import loads
 from web.providers import StreamOptions, openrouter, stream_chat
@@ -65,8 +69,11 @@ def _as_json(tool_calls: list[_ToolCall]) -> list[JsonValue]:
     ]
 
 
-class ToolsTurn(GenerationTurn):
-    """The chat model's tool loop: streaming a round, running its generate_* / create_* calls."""
+MEDIA_TOOLS = ("generate_image", "generate_video", "generate_audio")
+
+
+class ToolsTurn(EditTurn):
+    """The chat model's tool loop: streaming a round, running its generate_* and character / instruction calls."""
 
     def _chat(self, *, tools_enabled: bool) -> None:
         if not self.s.text_model:
@@ -117,9 +124,8 @@ class ToolsTurn(GenerationTurn):
         # another model on the failed card (no automatic re-attempt)
         if any(r.get("moderated") for r in results):
             return None
-        # Saving a character or an instruction makes nothing to show — carry on
-        no_media = ("create_character", "create_instruction")
-        made_media = any(c["function"]["name"] not in no_media for c in tool_calls)
+        # Saving or changing a character or an instruction makes nothing to show — carry on
+        made_media = any(c["function"]["name"] in MEDIA_TOOLS for c in tool_calls)
         if made_media and all(r.get("ok") for r in results):
             # The media was made. If the model also wrote its reply, the
             # reply is complete — asking it to continue just makes it
@@ -132,15 +138,17 @@ class ToolsTurn(GenerationTurn):
 
     def _tools(self) -> list[dict[str, JsonValue]]:
         names = list(dict.fromkeys(c.name for c in self.characters))  # a name shared by two is listed once
-        tools: list[dict[str, JsonValue]] = [TOOLS_CREATE_CHARACTER] if self.s.image_model else []
+        tools: list[dict[str, JsonValue]] = []
         if self.s.image_model:
-            tools.insert(0, with_character_arg(TOOLS_IMAGE, names))
+            tools += [with_character_arg(TOOLS_IMAGE, names), TOOLS_CREATE_CHARACTER]
+        if self.characters:
+            tools += [TOOLS_UPDATE_CHARACTER, TOOLS_DELETE_CHARACTER]
         if self.s.video_model:
             tools.append(with_character_arg(TOOLS_VIDEO, names))
         if self.s.audio_model:
             tools.append(TOOLS_AUDIO)
         # Needs no media model: applies to the chat model itself.
-        tools.append(TOOLS_CREATE_INSTRUCTION)
+        tools += [TOOLS_CREATE_INSTRUCTION, TOOLS_LIST_INSTRUCTIONS, TOOLS_UPDATE_INSTRUCTION, TOOLS_DELETE_INSTRUCTION]
         return tools
 
     def _add_chunk_cost(self, chunk: ChatChunk) -> None:
@@ -212,11 +220,10 @@ class ToolsTurn(GenerationTurn):
         args, error = self._parse_tool_arguments(call["function"]["arguments"])
         if args is None:
             return {"ok": False, "error": error or "Arguments were not valid JSON"}
-        if name == "create_character":
-            return self._create_character(args)
-        if name == "create_instruction":
-            return self._create_instruction(args)
-        if name not in ("generate_image", "generate_video", "generate_audio"):
+        edited = self._run_edit_tool(name, args)
+        if edited is not None:
+            return edited
+        if name not in MEDIA_TOOLS:
             return {"ok": False, "error": f"Unknown tool {name}"}
         # Models sometimes repeat a call word for word (twice in one response,
         # or again next round). Each would be billed, so a call identical to
@@ -311,65 +318,3 @@ class ToolsTurn(GenerationTurn):
                 source, last = recent[1], recent[0]
         self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last))
         return {"ok": True, "result": VIDEO_TOOL_RESULT}
-
-    def _create_character(self, args: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-        name = str(args.get("name") or "").strip()[:100]
-        if not name:
-            return {"ok": False, "error": "name is required"}
-        # Names needn't be unique: only one already in this chat stops it (the
-        # model should use that one). A library character of the same name
-        # that isn't attached is someone else — this chat gets its own.
-        existing = next((c for c in self.characters if c.name.strip().lower() == name.lower()), None)
-        if existing:
-            return {
-                "ok": False,
-                "error": f"{name} is already one of this chat's characters; name them in `characters` to use them",
-            }
-        images = args.get("images")
-        try:
-            n = max(1, min(4, int(images or 1))) if isinstance(images, str | int | float) else 1
-        except (TypeError, ValueError):
-            n = 1
-        files = [p for p in (conversation_dir(self.conv_id) / f for f in self._latest_images(n)) if p.is_file()]
-        if not files:
-            return {"ok": False, "error": "There is no image in the conversation to make the character from"}
-        char = characters.create_from_files(
-            name, str(args.get("description") or "").strip()[:4000], files, self.conv_id, self.db
-        )
-        self._attach([char])
-        return {
-            "ok": True,
-            "result": f"Character {name} saved with {len(files)} reference image(s) and attached "
-            f"to this chat. Name them in generate_image's `characters` to use them.",
-        }
-
-    def _create_instruction(self, args: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-        """Save an instruction snippet and attach it to this chat.
-
-        Keep existing snippets and groups; the new instruction takes effect
-        on the next reply because this turn's system prompt is already built.
-        """
-        name = str(args.get("name") or "").strip()[:255]
-        content = str(args.get("content") or "").strip()[:20000]
-        if not name:
-            return {"ok": False, "error": "name is required"}
-        if not content:
-            return {"ok": False, "error": "content is required"}
-        # Only an instruction already applied to this chat stops it; the same
-        # name elsewhere in the library is a separate instruction.
-        if any(i.name.strip().lower() == name.lower() for i in self._chat_instructions()):
-            return {"ok": False, "error": f"This chat already has an instruction called {name}; pick another name."}
-        item = self.db.save_instruction(name=name, content=content)
-        conv = self.db.get_conversation(self.conv_id)
-        ids = [*(conv.instruction_ids if conv else []), item.id]
-        self.db.update_conversation(self.conv_id, instruction_ids=ids)
-        self.emit(
-            InstructionsEvent(
-                type="instructions", instruction_ids=ids, instruction=SchemaInstruction.model_validate(item.to_dict())
-            )
-        )
-        return {
-            "ok": True,
-            "result": f"Instruction “{name}” saved and attached to this chat; it applies from your next reply. "
-            f"The user can edit it, group it, or attach it to other chats from the Instructions panel.",
-        }

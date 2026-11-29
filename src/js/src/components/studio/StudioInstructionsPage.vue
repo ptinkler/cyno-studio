@@ -22,7 +22,7 @@ const editing = ref<{ kind: 'snippet' | 'group'; id: number | null } | null>(nul
 
 const matches = (item: { name: string }): boolean => item.name.toLowerCase().includes(query.value.trim().toLowerCase())
 const shownGroups = computed(() => groups.value.filter(matches))
-const shownSnippets = computed(() => snippets.value.filter(matches))
+const shownSnippets = computed(() => snippets.value.filter(s => !s.chat_only && matches(s)))
 const snippetById = computed(() => new Map(snippets.value.map(s => [s.id, s])))
 
 const membersOf = (group: InstructionGroup): Instruction[] =>

@@ -66,6 +66,15 @@ class InstructionMixin(DBBase):
             session.commit()
             return True
 
+    def chat_instructions(self, conversation_id: str) -> list[ChatInstruction]:
+        """The chat-only snippets that belong to this chat."""
+        return [i for i in self.list_instructions() if i.conversation_id == conversation_id]
+
+    def delete_chat_instructions(self, conversation_id: str) -> None:
+        """Delete a chat's chat-only snippets (the chat is being deleted)."""
+        for item in self.chat_instructions(conversation_id):
+            self.delete_instruction(item.id)
+
     def list_instruction_groups(self) -> list[ChatInstructionGroup]:
         """Return instruction groups ordered by name."""
         return self._list(ChatInstructionGroup, ChatInstructionGroup.name)

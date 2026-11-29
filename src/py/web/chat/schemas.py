@@ -58,11 +58,13 @@ class SpaceList(BaseModel):
 
 
 class Instruction(BaseModel):
-    """A reusable instruction snippet."""
+    """A reusable instruction snippet; a chat-only one belongs to `conversation_id` until promoted."""
 
     id: int
     name: str
     content: str
+    conversation_id: str | None = None
+    chat_only: bool = False
     created_at: str | None
     updated_at: str | None
 
@@ -478,11 +480,11 @@ class CharactersEvent(BaseModel):
 
 
 class InstructionsEvent(BaseModel):
-    """The chat model saved an instruction and attached it to the chat."""
+    """The chat model changed the chat's instructions: its own ids now, and the one saved or edited, if any."""
 
     type: Literal["instructions"]
     instruction_ids: list[int]
-    instruction: Instruction
+    instruction: Instruction | None = None
 
 
 class TitleEvent(BaseModel):

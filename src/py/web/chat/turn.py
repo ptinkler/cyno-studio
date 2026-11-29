@@ -2,8 +2,8 @@
 
 Streams the chat model, runs its generate_image/generate_video/create_* tools via the generation module,
 persists everything, and starts video pollers for async jobs. The work is layered over several modules
-(`turn_base` -> `turn_history` -> `turn_generation` -> `turn_tools`); this one adds the entry point, the
-explicit image/video/audio modes and the title.
+(`turn_base` -> `turn_history` -> `turn_generation` -> `turn_edit_tools` -> `turn_tools`); this one adds
+the entry point, the explicit image/video/audio modes and the title.
 """
 
 import contextlib

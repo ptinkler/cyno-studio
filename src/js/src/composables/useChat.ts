@@ -11,6 +11,7 @@ export {
   createInstruction,
   updateInstruction,
   deleteInstruction,
+  promoteInstruction,
   createInstructionGroup,
   updateInstructionGroup,
   deleteInstructionGroup,

@@ -1000,6 +1000,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/instructions/{instruction_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Promote Instruction
+         * @description Turn a chat-only instruction into a library one, attachable anywhere.
+         */
+        post: operations["api_promote_instruction_api_chat_instructions__instruction_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/library": {
         parameters: {
             query?: never;
@@ -3055,11 +3075,18 @@ export interface components {
         };
         /**
          * Instruction
-         * @description A reusable instruction snippet.
+         * @description A reusable instruction snippet; a chat-only one belongs to `conversation_id` until promoted.
          */
         Instruction: {
+            /**
+             * Chat Only
+             * @default false
+             */
+            chat_only?: boolean;
             /** Content */
             content: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
             /** Created At */
             created_at: string | null;
             /** Id */
@@ -3123,10 +3150,10 @@ export interface components {
         };
         /**
          * InstructionsEvent
-         * @description The chat model saved an instruction and attached it to the chat.
+         * @description The chat model changed the chat's instructions: its own ids now, and the one saved or edited, if any.
          */
         InstructionsEvent: {
-            instruction: components["schemas"]["Instruction"];
+            instruction?: components["schemas"]["Instruction"] | null;
             /** Instruction Ids */
             instruction_ids: number[];
             /**
@@ -6326,6 +6353,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_promote_instruction_api_chat_instructions__instruction_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instruction_id: number;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instruction"];
                 };
             };
             /** @description Validation Error */
