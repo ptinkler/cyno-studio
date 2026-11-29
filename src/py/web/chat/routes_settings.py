@@ -208,6 +208,15 @@ def api_update_instruction(instruction_id: int, data: InstructionIn) -> Instruct
     return Instruction.model_validate(item.to_dict())
 
 
+@router.post("/instructions/{instruction_id}/promote")
+def api_promote_instruction(instruction_id: int) -> Instruction:
+    """Turn a chat-only instruction into a library one, attachable anywhere."""
+    item = get_db().save_instruction(instruction_id, conversation_id=None)
+    if not item:
+        raise HTTPException(404, "Instruction not found")
+    return Instruction.model_validate(item.to_dict())
+
+
 @router.delete("/instructions/{instruction_id}")
 def api_delete_instruction(instruction_id: int) -> Deleted:
     """Delete an instruction snippet by ID."""

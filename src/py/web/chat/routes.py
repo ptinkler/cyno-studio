@@ -282,10 +282,8 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
         image_model=conv.image_model,
         video_model=conv.video_model,
         space_id=conv.space_id,
-        instruction_ids=conv.instruction_ids,
         instruction_group_ids=conv.instruction_group_ids,
         hidden_defaults=conv.hidden_defaults,
-        paused_instructions=conv.paused_instructions,
         settings=conv.settings,
         forked_from_id=conv_id,
         forked_from_message_id=at.id,
@@ -312,6 +310,20 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
         if c.conversation_id == conv_id
     }
     db.update_conversation(new.id, character_ids=[char_map.get(i, i) for i in conv.character_ids])
+    # Likewise its chat-only instructions: the branch gets its own copies, library ones are shared
+    own_copies = {
+        i.id: db.save_instruction(name=i.name, content=i.content, conversation_id=new.id).id
+        for i in db.chat_instructions(conv_id)
+    }
+    paused = {
+        kind: [own_copies.get(i, i) for i in ids] if kind == "instruction" else ids
+        for kind, ids in (conv.paused_instructions or {}).items()
+    }
+    db.update_conversation(
+        new.id,
+        instruction_ids=[own_copies.get(i, i) for i in conv.instruction_ids],
+        paused_instructions=paused or None,
+    )
 
     fork = _Fork(chat_dir(conv_id), conversation_dir(new.id), char_map)
     db.add_chat_branch(
@@ -484,6 +496,7 @@ def api_delete_conversation(conv_id: str, *, delete_media: bool = True) -> Delet
     """
     require_conv(conv_id)
     characters.delete_for_conversation(conv_id, get_db())
+    get_db().delete_chat_instructions(conv_id)
     get_db().delete_conversation(conv_id)
     # Its files go in the background: hundreds of images take a while on slow storage
     folder = chat_dir(conv_id)

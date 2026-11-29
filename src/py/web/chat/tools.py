@@ -58,7 +58,8 @@ TOOLS_CREATE_CHARACTER: dict[str, JsonValue] = {
         "conversation, so later images keep their look: from then on their description and "
         "reference images are sent to the image model whenever they appear. Use it when the user "
         "asks to make, save or keep using a character from an image. It's kept in this chat; "
-        "the user can save it for use in other chats.",
+        "the user can save it for use in other chats. To revise a character already in this chat use "
+        "update_character.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -84,13 +85,13 @@ TOOLS_CREATE_INSTRUCTION: dict[str, JsonValue] = {
     "type": "function",
     "function": {
         "name": "create_instruction",
-        "description": "Save a reusable instruction snippet and attach it to this chat, so it is sent to you "
-        "verbatim as a system instruction on every future reply here (and the user can group it or attach it "
-        "to other chats). Use it when the user asks you to remember how they want you to behave — a tone, a "
+        "description": "Save an instruction for this chat only, so it is sent to you verbatim as a system "
+        "instruction on every future reply here (the user can save it to their library to use in other "
+        "chats). Use it when the user asks you to remember how they want you to behave — a tone, a "
         "format, a persona, standing do's and don'ts — or to save the way you're working now as a preset. "
         "Write the content compact and self-contained, as direct instructions to yourself ('You are…', "
         "'Always…', 'Never…'), not as a summary of the conversation. It is added alongside whatever is already "
-        "attached and takes effect from your next reply.",
+        "applied and takes effect from your next reply. To change one that exists, use update_instruction.",
         "parameters": {
             "type": "object",
             "properties": {

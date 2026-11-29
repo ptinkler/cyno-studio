@@ -117,7 +117,9 @@ const unattachedGroups = computed(() =>
   props.groups.filter(g => !props.groupIds.includes(g.id) && !inheritedGroupIds.value.includes(g.id)),
 )
 const unattachedSnippets = computed(() =>
-  props.instructions.filter(s => !props.snippetIds.includes(s.id) && !inheritedSnippetIds.value.includes(s.id)),
+  props.instructions.filter(
+    s => !s.chat_only && !props.snippetIds.includes(s.id) && !inheritedSnippetIds.value.includes(s.id),
+  ),
 )
 
 function unhide(kind: Kind, item: { id: number }): void {
@@ -316,7 +318,7 @@ function onToggle(item: InstructionCard): void {
       <span
         v-for="s in attachedSnippets"
         :key="`s${s.id}`"
-        v-tip="s.name"
+        v-tip="s.chat_only ? `${s.name} · this chat only` : s.name"
         class="chip"
         :class="{ paused: isPaused('snippet', s.id) }"
       >
@@ -331,6 +333,7 @@ function onToggle(item: InstructionCard): void {
           <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
           <span class="chip-name">{{ s.name }}</span>
         </button>
+        <span v-if="s.chat_only" class="chip-src">💬</span>
         <button v-tip="`Detach ${s.name}`" class="chip-x" :aria-label="`Detach ${s.name}`" @click="detachSnippet(s)">
           ✕
         </button>

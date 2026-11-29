@@ -83,6 +83,9 @@ class TestTurns:
             "create_character",
             "generate_video",
             "create_instruction",
+            "list_instructions",
+            "update_instruction",
+            "delete_instruction",
         ]
         assert len(stream.calls) == 1  # reply written + image made → complete
         assert images.calls[0].model == "i/model"
@@ -146,6 +149,7 @@ class TestTurns:
         saved = db.list_instructions()
         assert [i.name for i in saved] == ["Pirate"]
         assert saved[0].content == "You are a pirate. Always talk like one."
+        assert saved[0].conversation_id == conv["id"]  # this chat only
         # Attached to the chat, and the UI was told so the sidebar updates live
         assert jp.must(db.get_conversation(conv["id"])).instruction_ids == [saved[0].id]
         attach = next(e for e in ev if e["type"] == "instructions")

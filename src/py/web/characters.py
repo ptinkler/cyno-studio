@@ -167,13 +167,26 @@ def create_from_files(
     """A new character with copies of these image files (ad hoc in `conversation_id` if set)."""
     db = db or get_db()
     char = db.create_character(name, description, conversation_id)
-    d = char_dir(char.id)
+    return _updated(db, char.id, images=_copy_files(char.id, files))
+
+
+def _copy_files(character_id: int, files: list[Path]) -> list[str]:
+    """Copy image files into the character's folder under fresh names; the names, in order."""
+    d = char_dir(character_id)
     d.mkdir(parents=True, exist_ok=True)
     names: list[str] = []
     for f in files[:MAX_IMAGES]:
         name_on_disk = f"img_{uuid.uuid4().hex[:12]}{f.suffix.lower()}"
         shutil.copyfile(f, d / name_on_disk)
         names.append(name_on_disk)
+    return names
+
+
+def replace_images(char: Character, files: list[Path], db: MetadataDB) -> Character:
+    """Give the character copies of these files as its reference images, dropping the old ones."""
+    names = _copy_files(char.id, files)
+    for old in char.images:
+        char_file(char.id, old).unlink(missing_ok=True)
     return _updated(db, char.id, images=names)
 
 
@@ -238,10 +251,11 @@ def delete_for_conversation(conv_id: str, db: MetadataDB | None = None) -> None:
     db = db or get_db()
     for c in db.list_characters():
         if c.conversation_id == conv_id:
-            _delete(c.id, db)
+            delete(c.id, db)
 
 
-def _delete(character_id: int, db: MetadataDB) -> None:
+def delete(character_id: int, db: MetadataDB) -> None:
+    """Delete a character, its files, and its place in any chat."""
     db.delete_character(character_id)
     shutil.rmtree(char_dir(character_id), ignore_errors=True)
     for conv in db.list_conversations(limit=None):
@@ -381,7 +395,7 @@ def api_delete_character(character_id: int) -> DeletedCharacter:
     Existing chats and generations continue working without sending the character.
     """
     _require_char(character_id)
-    _delete(character_id, get_db())
+    delete(character_id, get_db())
     return DeletedCharacter(deleted=character_id)
 
 
