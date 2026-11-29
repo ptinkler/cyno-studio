@@ -6,6 +6,7 @@ import { fetchSpendBreakdown } from '../../composables/useChat'
 import type { Balances } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd, shortModel } from '../../utils/format'
 import { veniceBreakdown, veniceTotal } from '../../utils/veniceBalance'
+import { PROVIDER_COLOR, providerOf } from '../../composables/modelTags'
 import StudioSpendRequests from './StudioSpendRequests.vue'
 
 type KeyStatus = Awaited<ReturnType<typeof fetchUserKeys>>['keys']
@@ -164,7 +165,11 @@ const share = (usd: number): string =>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in breakdown.rows" :key="r.model + r.kind">
+            <tr
+              v-for="r in breakdown.rows"
+              :key="r.model + r.kind"
+              :style="{ '--tint': PROVIDER_COLOR[providerOf(r.model)] }"
+            >
               <td class="bd-model">
                 <span class="bar" :style="{ width: share(r.usd) }"></span>
                 <span class="bd-name">{{ shortModel(r.model) }}</span>
@@ -302,6 +307,10 @@ const share = (usd: number): string =>
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* Each row wears its provider's pastel, as the cards above do */
+.bd-table tbody tr {
+  background: color-mix(in srgb, var(--tint) 7%, transparent);
+}
 .bd-table tfoot td {
   font-weight: 650;
   border-bottom: 0;
@@ -318,7 +327,7 @@ const share = (usd: number): string =>
   top: 0.2667rem;
   bottom: 0.2667rem;
   border-radius: 0.2rem;
-  background: color-mix(in srgb, var(--p-pollo) 15%, transparent);
+  background: color-mix(in srgb, var(--tint) 20%, transparent);
 }
 .bd-name {
   position: relative;
