@@ -1270,6 +1270,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/messages/{message_id}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Message Request
+         * @description What the reply's chat model was sent and answered (its last call, which carries the whole conversation).
+         */
+        get: operations["api_message_request_api_chat_messages__message_id__request_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/messages/{message_id}/text-version": {
         parameters: {
             query?: never;
@@ -1502,6 +1522,28 @@ export interface paths {
          *     so everything adds up in one currency; the credits stay alongside.
          */
         get: operations["api_spend_breakdown_api_chat_spend_breakdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/spend/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Spend Requests
+         * @description The newest replies that cost something (over the last `days` days, 0 = all time), newest first.
+         *
+         *     Each reply's total covers every chat-model call and generated file it made; `parts` is that split.
+         */
+        get: operations["api_spend_requests_api_chat_spend_requests_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2510,6 +2552,8 @@ export interface components {
             error: string | null;
             /** Forks */
             forks: components["schemas"]["ForkRef"][];
+            /** Has Request */
+            has_request: boolean;
             /** Id */
             id: number;
             /** Lane */
@@ -3525,6 +3569,16 @@ export interface components {
             response?: components["schemas"]["JsonObject"] | null;
         };
         /**
+         * MessageRequest
+         * @description What a reply's chat model was sent and what it answered (the last call of the reply).
+         */
+        MessageRequest: {
+            /** Calls */
+            calls: number;
+            request: components["schemas"]["JsonObject"] | null;
+            response: components["schemas"]["JsonObject"] | null;
+        };
+        /**
          * ModelCatalogue
          * @description Every provider's models by kind, and the providers that failed to list.
          */
@@ -4026,6 +4080,8 @@ export interface components {
             created_at: string | null;
             /** Error */
             error: string | null;
+            /** Has Request */
+            has_request: boolean;
             /** Id */
             id: number;
             /** Lane */
@@ -4170,6 +4226,77 @@ export interface components {
             model: string;
             /** Usd */
             usd: number;
+        };
+        /**
+         * SpendPart
+         * @description One charge inside a request: a chat-model call, a generated file, or what is left over.
+         */
+        SpendPart: {
+            /** Complete */
+            complete: boolean;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Credits */
+            credits: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "chat" | "media" | "other";
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Reasoning Tokens */
+            reasoning_tokens: number;
+            /** Seconds */
+            seconds: number;
+            /** Tools */
+            tools: string[];
+            /** Usd */
+            usd: number;
+        };
+        /**
+         * SpendRequest
+         * @description One reply: its prompt, its total cost (every call and file included) and the parts that add up to it.
+         */
+        SpendRequest: {
+            /** At */
+            at: string;
+            /** Conversation Id */
+            conversation_id: string;
+            /** Credits */
+            credits: number;
+            /** Incomplete */
+            incomplete: boolean;
+            /** Message Id */
+            message_id: number;
+            /** Model */
+            model: string | null;
+            /** Parts */
+            parts: components["schemas"]["SpendPart"][];
+            /** Prompt */
+            prompt: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Total Usd */
+            total_usd: number;
+            /** Usd */
+            usd: number;
+        };
+        /**
+         * SpendRequests
+         * @description The newest replies that cost something, newest first.
+         */
+        SpendRequests: {
+            /** Days */
+            days: number;
+            /** Requests */
+            requests: components["schemas"]["SpendRequest"][];
         };
         /**
          * StartEvent
@@ -6888,6 +7015,39 @@ export interface operations {
             };
         };
     };
+    api_message_request_api_chat_messages__message_id__request_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_show_text_version_api_chat_messages__message_id__text_version_post: {
         parameters: {
             query?: never;
@@ -7349,6 +7509,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpendBreakdown"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_spend_requests_api_chat_spend_requests_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendRequests"];
                 };
             };
             /** @description Validation Error */

@@ -154,6 +154,7 @@ class Message(BaseModel):
     status: str  # "streaming" | "done" | "error"
     error: str | None
     cost: float | None
+    has_request: bool  # the reply's request to the chat model was kept (see /messages/{id}/request)
     text_versions: int  # how many earlier wordings the reply has
     text_shown: int  # which of them is shown
     created_at: str | None
@@ -314,6 +315,54 @@ class SpendBreakdown(BaseModel):
     days: int
     total_usd: float
     rows: list[SpendGroup]
+
+
+class SpendPart(BaseModel):
+    """One charge inside a request: a chat-model call, a generated file, or what is left over."""
+
+    kind: Literal["chat", "media", "other"]
+    label: str
+    model: str | None
+    usd: float
+    credits: int
+    prompt_tokens: int
+    completion_tokens: int
+    reasoning_tokens: int
+    seconds: float
+    tools: list[str]
+    complete: bool  # false: the call ended before the provider reported its usage, so its cost is not known
+
+
+class SpendRequest(BaseModel):
+    """One reply: its prompt, its total cost (every call and file included) and the parts that add up to it."""
+
+    message_id: int
+    conversation_id: str
+    title: str
+    at: str
+    prompt: str
+    model: str | None
+    status: str
+    total_usd: float  # dollars, with Pollo credits converted
+    usd: float
+    credits: int
+    incomplete: bool  # some call's cost is unknown, so the real charge may be higher
+    parts: list[SpendPart]
+
+
+class SpendRequests(BaseModel):
+    """The newest replies that cost something, newest first."""
+
+    days: int
+    requests: list[SpendRequest]
+
+
+class MessageRequest(BaseModel):
+    """What a reply's chat model was sent and what it answered (the last call of the reply)."""
+
+    request: JsonObject | None
+    response: JsonObject | None
+    calls: int
 
 
 class ShownBranch(BaseModel):

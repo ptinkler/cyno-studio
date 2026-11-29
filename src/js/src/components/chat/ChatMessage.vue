@@ -5,6 +5,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import { useCopy } from '../../composables/useClipboard'
+import { fetchMessageRequest } from '../../composables/useChat'
 import { shortModel } from '../../utils/format'
 import ChatAttachments from './ChatAttachments.vue'
 import ChatMediaCard from './ChatMediaCard.vue'
@@ -12,6 +13,7 @@ import CostChip from './CostChip.vue'
 import InfoTip from '../InfoTip.vue'
 import ForkList from './ForkList.vue'
 import PromptBox from './PromptBox.vue'
+import RequestDialog from './RequestDialog.vue'
 import ReplyControls from './ReplyControls.vue'
 import VersionStepper from './VersionStepper.vue'
 
@@ -107,9 +109,30 @@ const showRedoFoot = computed(() => canRedoText.value && !displayText.value)
 const REDO_TEXT_TITLE = 'Redo text'
 const showWordings = computed(() => textVersions.value > 1 && !streaming.value)
 const showModel = computed(() => !!modelShort.value && showTextModel.value)
-const showTextBar = computed(
-  () => !hasMedia.value || showCopy.value || showRedoText.value || showWordings.value || showModel.value,
+// What the chat model was sent and answered, kept with the reply (older replies have none)
+const showRequest = computed(
+  () => !streaming.value && !isUser.value && props.message.has_request && typeof props.message.id === 'number',
 )
+const showTextBar = computed(
+  () =>
+    !hasMedia.value ||
+    showCopy.value ||
+    showRequest.value ||
+    showRedoText.value ||
+    showWordings.value ||
+    showModel.value,
+)
+const modelRequest = ref<{ request: unknown; response: unknown; error: string } | null>(null)
+async function viewRequest(): Promise<void> {
+  const id = props.message.id
+  if (typeof id !== 'number') return
+  try {
+    const { request, response } = await fetchMessageRequest(id)
+    modelRequest.value = { request, response, error: '' }
+  } catch (e) {
+    modelRequest.value = { request: null, response: null, error: e instanceof Error ? e.message : String(e) }
+  }
+}
 
 function submitTextEdit(): void {
   const text = textBox.value?.text.trim()
@@ -291,6 +314,15 @@ const { copiedKey, copy } = useCopy()
             <svg class="ic"><use :href="copiedKey === 'reply' ? '#s-check' : '#s-copy'" /></svg>
           </button>
           <button
+            v-if="showRequest"
+            v-tip="'View request'"
+            class="iconbtn boxed"
+            aria-label="View request"
+            @click="viewRequest"
+          >
+            <svg class="ic"><use href="#s-code" /></svg>
+          </button>
+          <button
             v-if="showEditText"
             v-tip="'Edit text'"
             class="iconbtn boxed"
@@ -393,6 +425,13 @@ const { copiedKey, copy } = useCopy()
         </div>
       </template>
     </div>
+    <RequestDialog
+      v-if="modelRequest"
+      :request="modelRequest.request"
+      :response="modelRequest.response"
+      :error="modelRequest.error"
+      @close="modelRequest = null"
+    />
   </div>
 </template>
 

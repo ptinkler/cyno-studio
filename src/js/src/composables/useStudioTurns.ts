@@ -219,6 +219,7 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
       status: 'done',
       error: null,
       cost: null,
+      has_request: false,
       text_versions: 0,
       text_shown: 0,
       created_at: null,

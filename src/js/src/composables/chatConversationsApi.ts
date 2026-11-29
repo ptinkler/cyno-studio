@@ -12,6 +12,8 @@ export type ShownMessage = Schemas['ShownMessage']
 export type ConversationMessage = Schemas['ConversationMessage']
 export type MediaCard = Schemas['MediaCard']
 export type MediaVersion = Schemas['MediaVersion']
+export type SpendRequest = Schemas['SpendRequest']
+export type SpendPart = Schemas['SpendPart']
 
 const enc = encodeURIComponent
 const id = (value: number): string => String(value)
@@ -22,6 +24,10 @@ export const fetchConversations = (q = '') =>
 // What a chat has cost: { usd, credits, inherited_usd, inherited_credits }
 export const fetchConversationSpend = (convId: string) => api.get(`/api/chat/conversations/${enc(convId)}/spend`)
 export const fetchSpendBreakdown = (days: number) => api.get(`/api/chat/spend/breakdown?days=${id(days)}`)
+// The newest replies that cost something, each with the calls and files its cost is made of
+export const fetchSpendRequests = (days: number) => api.get(`/api/chat/spend/requests?days=${id(days)}`)
+// What a reply's chat model was sent and answered: { request, response, calls }
+export const fetchMessageRequest = (messageId: number) => api.get(`/api/chat/messages/${id(messageId)}/request`)
 export const fetchConversation = (convId: string) => api.get(`/api/chat/conversations/${enc(convId)}`)
 // Newest image file per conversation id, for gallery cover thumbnails: { thumbs: {id: file} }
 export const fetchConversationThumbs = (ids: readonly string[]) =>

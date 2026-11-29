@@ -509,6 +509,8 @@ class ChatMessage(Base):
     status: Mapped[str] = mapped_column(String(20), default="done")  # 'streaming' | 'done' | 'error'
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The reply's chat-model calls, one per round of the tool loop: model, tokens, seconds, cost
+    calls_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The message it was imported from (see ChatConversation.import_id)
     import_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
@@ -521,6 +523,16 @@ class ChatMessage(Base):
             return []
         try:
             return _JSON_MEDIA.validate_json(self.media_json)
+        except ValidationError:
+            return []
+
+    @property
+    def calls(self) -> list[dict[str, JsonValue]]:
+        """Decode the chat-model calls the reply made, returning an empty list for invalid JSON."""
+        if not self.calls_json:
+            return []
+        try:
+            return _JSON_OBJECTS.validate_json(self.calls_json)
         except ValidationError:
             return []
 
@@ -561,6 +573,7 @@ class ChatMessage(Base):
             "status": self.status,
             "error": self.error,
             "cost": self.cost,
+            "has_request": bool(self.calls_json),  # the request itself is fetched when asked for: it can be large
             # Only the count and position: the words themselves come with each switch
             "text_versions": len(self.text_versions[0]),
             "text_shown": self.text_versions[1],
