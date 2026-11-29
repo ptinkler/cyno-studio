@@ -425,6 +425,26 @@ export interface paths {
         patch: operations["api_update_conversation_api_chat_conversations__conv_id__patch"];
         trace?: never;
     };
+    "/api/chat/conversations/{conv_id}/approvals/{approval_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Answer Approval
+         * @description Answer a change the chat model asked to make to a saved character or instruction.
+         */
+        post: operations["api_answer_approval_api_chat_conversations__conv_id__approvals__approval_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/conversations/{conv_id}/attachments": {
         parameters: {
             query?: never;
@@ -1999,6 +2019,57 @@ export interface components {
              * @default []
              */
             known?: number[];
+        };
+        /**
+         * Answered
+         * @description Whether the waiting turn got the answer (False: the question had already gone).
+         */
+        Answered: {
+            /** Answered */
+            answered: boolean;
+        };
+        /**
+         * ApprovalAnswer
+         * @description The user's answer to a change the chat model asked to make.
+         */
+        ApprovalAnswer: {
+            /** Approve */
+            approve: boolean;
+        };
+        /**
+         * ApprovalEvent
+         * @description The chat model asks to change a saved library item, and the turn waits for the user's answer.
+         *
+         *     `pending` shows the question; `expired` takes it down again when nobody answered in time or the turn was
+         *     stopped.
+         */
+        ApprovalEvent: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "update" | "delete";
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "instruction";
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "expired";
+            /** Summary */
+            summary: string;
+            /**
+             * @description discriminator enum property added by openapi-typesafe
+             * @enum {string}
+             */
+            type: "approval";
         };
         /**
          * AttachedFile
@@ -5283,6 +5354,44 @@ export interface operations {
             };
         };
     };
+    api_answer_approval_api_chat_conversations__conv_id__approvals__approval_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conv_id: string;
+                approval_id: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answered"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_upload_attachment_api_chat_conversations__conv_id__attachments_post: {
         parameters: {
             query?: never;
@@ -5521,7 +5630,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["ApprovalEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
                 };
             };
             /** @description Validation Error */
@@ -5595,7 +5704,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["ApprovalEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
                 };
             };
             /** @description Validation Error */
@@ -5669,7 +5778,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["ApprovalEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
                 };
             };
             /** @description Validation Error */
@@ -5706,7 +5815,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["CharactersEvent"] | components["schemas"]["InstructionsEvent"] | components["schemas"]["ApprovalEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
                 };
             };
             /** @description Validation Error */

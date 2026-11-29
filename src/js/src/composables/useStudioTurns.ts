@@ -6,6 +6,7 @@ import type { Instruction } from './chatSettingsApi'
 import type { StudioState, UiMessage } from './studioTypes'
 import type { TurnSettingsBody } from './useComposerSettings'
 import { sendChatMessage, retryChatMessage, editChatMessage, cancelChatMessage } from './useChat'
+import { onApprovalEvent } from './useApprovals'
 import { upsert } from './useChatCharacters'
 import type { Attachment } from './useChatAttachments'
 import type { ShowToast } from './useToast'
@@ -186,6 +187,10 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
     (id: string, gallery: boolean, tempUser: UiMessage | null, progress: { started: boolean }) =>
     (event: TurnEvent): void => {
       progress.started ||= event.type === 'start'
+      if (event.type === 'approval') {
+        void onApprovalEvent(id, event, showToast) // asked wherever the user is: the reply is waiting
+        return
+      }
       if (active.value === id && !(gallery && event.type === 'delta')) handle(event, tempUser)
     }
 

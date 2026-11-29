@@ -487,6 +487,28 @@ class InstructionsEvent(BaseModel):
     instruction: Instruction | None = None
 
 
+class ApprovalEvent(BaseModel):
+    """The chat model asks to change a saved library item, and the turn waits for the user's answer.
+
+    `pending` shows the question; `expired` takes it down again when nobody answered in time or the turn was
+    stopped.
+    """
+
+    type: Literal["approval"]
+    id: str
+    status: Literal["pending", "expired"]
+    action: Literal["update", "delete"]
+    kind: Literal["character", "instruction"]
+    name: str
+    summary: str
+
+
+class Answered(BaseModel):
+    """Whether the waiting turn got the answer (False: the question had already gone)."""
+
+    answered: bool
+
+
 class TitleEvent(BaseModel):
     """The chat got its title."""
 
@@ -509,7 +531,15 @@ class DoneEvent(BaseModel):
 
 
 _Event = (
-    StartEvent | DeltaEvent | MediaEvent | CharactersEvent | InstructionsEvent | TitleEvent | ErrorEvent | DoneEvent
+    StartEvent
+    | DeltaEvent
+    | MediaEvent
+    | CharactersEvent
+    | InstructionsEvent
+    | ApprovalEvent
+    | TitleEvent
+    | ErrorEvent
+    | DoneEvent
 )
 TurnEvent = Annotated[_Event, Field(discriminator="type")]
 

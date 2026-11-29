@@ -141,6 +141,7 @@ export function useChatCharacters({ convId, settings, ensureConversation, showTo
   function onCharactersUsed(used: readonly Character[], ids: number[]): void {
     for (const c of used) upsert(characters.value, c)
     characterIds.value = ids
+    void loadCharacters() // it may also have changed or deleted saved ones
   }
 
   function onCharacterSaved(saved: Character): void {
