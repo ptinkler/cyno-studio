@@ -284,10 +284,10 @@ class TestInChat:
     def test_the_model_can_ask_for_no_reference_images(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that no_reference_images sends no pictures, characters' included, but keeps their description."""
+        """Test that source_image no_references sends no pictures, characters' included, but keeps their description."""
         linh = _make(client, images=2)
         self._attach(client, conv, linh)
-        args = {"prompt": "Linh at the beach", "characters": ["Linh"], "no_reference_images": True}
+        args = {"prompt": "Linh at the beach", "characters": ["Linh"], "source_image": "no_references"}
         replies = iter([tool_chunks("generate_image", args), text_chunks("Done.")])
         monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
         got = _capture_images(monkeypatch)

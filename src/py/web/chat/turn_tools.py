@@ -44,12 +44,11 @@ from web.types import ChatChunk, JsonValue, ToolCallDelta
 log = logging.getLogger(__name__)
 
 _FIRST_LAST_FRAMES = 2  # first+last-frame models take the two most recent images
-_NO_REFS = "no_reference_images"
 
 
 def _no_refs(args: Mapping[str, JsonValue]) -> bool:
-    """Whether the model asked for no reference images at all (a real `true`, not a stray string)."""
-    return args.get(_NO_REFS) is True
+    """Whether the model asked for no reference images at all (`source_image: "no_references"`)."""
+    return args.get("source_image") == "no_references"
 
 
 class _ToolFunction(TypedDict):
@@ -248,7 +247,7 @@ class ToolsTurn(EditTurn):
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             return {"ok": False, "error": "prompt is required"}
-        wants_latest = args.get("source_image") == "latest" and not _no_refs(args)
+        wants_latest = args.get("source_image") == "latest"
         source = self._latest_image() if wants_latest else None
         if wants_latest and not source:
             return {"ok": False, "error": "There is no earlier image in the conversation to use"}
@@ -290,7 +289,7 @@ class ToolsTurn(EditTurn):
         # "auto" value if it has one, else nothing — the model's natural shape.
         ratio = self.s.image_options.aspect_ratio or auto_ratio("image", self.s.image_model)
         refs, dropped = ([], []) if _no_refs(args) else self._image_refs(source, chars)
-        ref_args = {k: args[k] for k in ("source_image", "characters", _NO_REFS) if k in args}
+        ref_args = {k: args[k] for k in ("source_image", "characters") if k in args}
         self._generate_image(ImageSpec(prompt, ratio, refs, ref_args, chars, dropped))
         result: dict[str, JsonValue] = {"ok": True, "result": IMAGE_TOOL_RESULT}
         if chars:
