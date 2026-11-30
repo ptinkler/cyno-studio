@@ -13,7 +13,9 @@ no one else is admitted (fail-closed) until ALLOWED_EMAILS / OPEN_SIGNUP is set.
 
 from __future__ import annotations
 
-from fastapi import Cookie, HTTPException
+from typing import cast
+
+from fastapi import Cookie, HTTPException, Request
 
 from web.auth.session import resolve_user_session
 from web.core.env import bool_env, email_set, id_set
@@ -89,20 +91,31 @@ def resolve_current_user(user_cookie: str | None) -> User | None:
     return current_user(user_cookie)
 
 
-def require_user(user_session: str | None = Cookie(None)) -> User:
+REQUEST_USER = "user"  # the key under which the API middleware leaves the user it already resolved
+
+
+def request_user(request: Request, user_session: str | None) -> User | None:
+    """The request's signed-in user: the one the API middleware resolved, else resolved from the cookie now."""
+    state = request.scope.get("state")
+    if isinstance(state, dict) and REQUEST_USER in state:
+        return cast("User | None", state[REQUEST_USER])
+    return resolve_current_user(user_session)
+
+
+def require_user(request: Request, user_session: str | None = Cookie(None)) -> User:
     """Dependency: a signed-in user, else 401."""
-    user = resolve_current_user(user_session)
+    user = request_user(request, user_session)
     if not user:
         raise HTTPException(status_code=401, detail="Sign in required")
     return user
 
 
-def require_admin(user_session: str | None = Cookie(None)) -> User:
+def require_admin(request: Request, user_session: str | None = Cookie(None)) -> User:
     """Require the instance administrator for an owner-only action.
 
     Raise 401 when unsigned and 403 when the signed-in user is not an admin.
     """
-    user = resolve_current_user(user_session)
+    user = request_user(request, user_session)
     if not user:
         raise HTTPException(status_code=401, detail="Sign in required")
     if not user.is_admin:
