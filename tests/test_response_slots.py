@@ -1,0 +1,113 @@
+"""A response is one block per prompt: one card per kind, each with every version it has had, and retry in place."""
+
+import json
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests import jsonpath as jp
+from tests.chat_fixtures import SETTINGS, ConversationOut, sse_events, text_chunks, tool_chunks
+from tests.chat_support import FakeImages, FakeStream
+from web.core.metadata import MetadataDB
+from web.providers import openrouter
+from web.types import ChatChunk, ToolCallDelta
+
+pytest_plugins = ["tests.chat_fixtures"]
+
+
+def _two_pictures() -> list[Iterator[ChatChunk]]:
+    """One round asking for two pictures at once, then the words."""
+    calls: list[ToolCallDelta] = [
+        {"index": i, "id": f"c{i}", "function": {"name": "generate_image", "arguments": json.dumps({"prompt": p})}}
+        for i, p in enumerate(("first", "second"))
+    ]
+    both: list[ChatChunk] = [
+        {"choices": [{"delta": {"content": "Story."}}]},
+        {"choices": [{"delta": {"tool_calls": calls}}]},
+        {"choices": [{"delta": {}, "finish_reason": "tool_calls"}], "usage": {"cost": 0.001}},
+    ]
+    return [iter(both), text_chunks("Done.")]
+
+
+def _send(client: TestClient, conv: ConversationOut, content: str = "story and a picture") -> int:
+    ev = sse_events(
+        client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": content, **SETTINGS})
+    )
+    return jp.integer(ev[-1], "message", "id")
+
+
+class TestOneCardPerKind:
+    """Tests for the image slot."""
+
+    def test_two_pictures_in_one_turn_are_versions_of_one_card(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a second picture in the same turn is the card's newest version, each with its own call."""
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(*_two_pictures()))
+        monkeypatch.setattr(openrouter, "generate_image", FakeImages())
+        reply = jp.must(db.get_chat_message(_send(client, conv)))
+        (card,) = reply.media
+        assert card["prompt"] == "second"
+        assert json.loads(jp.text(card, "call", "arguments")) == {"prompt": "second"}
+        (older,) = jp.rows(card, "versions")
+        assert older["prompt"] == "first"
+        assert json.loads(jp.text(older, "call", "arguments")) == {"prompt": "first"}
+
+    def test_the_history_replays_the_call_behind_the_version_showing(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that stepping the card back makes the model hear about that version's call, not the newer one."""
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(*_two_pictures()))
+        monkeypatch.setattr(openrouter, "generate_image", FakeImages())
+        reply_id = _send(client, conv)
+        client.post(
+            f"/api/chat/messages/{reply_id}/media/{jp.must(db.get_chat_message(reply_id)).media[0]['id']}/version",
+            json={"index": 0},
+        )
+        nxt = FakeStream(text_chunks("ok"))
+        monkeypatch.setattr(openrouter, "stream_chat", nxt)
+        _send(client, conv, "next")
+        calls = [c for m in nxt.calls[0].messages if "tool_calls" in m for c in jp.seq(m, "tool_calls")]
+        assert [json.loads(jp.text(c, "function", "arguments")) for c in calls] == [{"prompt": "first"}]
+
+    def test_a_version_can_be_hidden_and_shown_again(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that hiding marks one version (nothing is deleted) and showing it again clears the mark."""
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(*_two_pictures()))
+        monkeypatch.setattr(openrouter, "generate_image", FakeImages())
+        reply_id = _send(client, conv)
+        card_id = jp.must(db.get_chat_message(reply_id)).media[0]["id"]
+        url = f"/api/chat/messages/{reply_id}/media/{card_id}/hide"
+        hidden = client.post(url, json={"index": 0})
+        assert jp.dig(hidden, "media", 0, "versions", 0, "hidden") is True
+        shown = client.post(url, json={"index": 0, "hidden": False})
+        assert jp.dig(shown, "media", 0, "versions", 0, "hidden") is None
+        assert client.post(url, json={"index": 5}).status_code == 400
+
+
+class TestRetryInPlace:
+    """Tests for retrying the whole response."""
+
+    def test_retry_adds_a_version_of_the_words_and_of_the_picture(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a retry keeps the response (same id, no branch) with the old words and picture as versions."""
+        first = [tool_chunks("generate_image", {"prompt": "a cat"}, text="Old words."), text_chunks("")]
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(*first))
+        monkeypatch.setattr(openrouter, "generate_image", FakeImages())
+        reply_id = _send(client, conv)
+        again = [tool_chunks("generate_image", {"prompt": "a cat, again"}, text="New words."), text_chunks("")]
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(*again))
+        ev = sse_events(
+            client.post(f"/api/chat/conversations/{conv['id']}/retry", json={"message_id": reply_id, **SETTINGS})
+        )
+        done = jp.obj(ev[-1], "message")
+        assert done["id"] == reply_id
+        assert done["siblings"] == [reply_id]
+        assert done["content"] == "New words."
+        assert done["text_versions"] == 2
+        (card,) = jp.rows(done, "media")
+        assert (card["prompt"], jp.text(card, "versions", 0, "prompt")) == ("a cat, again", "a cat")
+        assert len(db.get_chat_messages(conv["id"])) == 2  # the prompt and its one response

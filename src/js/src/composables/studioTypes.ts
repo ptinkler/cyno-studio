@@ -88,7 +88,6 @@ export interface RegenerateRequest {
   model?: string | null
   prompt?: string
   edit?: boolean
-  replace?: boolean
   /** The chat's pictures to give the model as references (the whole set; omit to leave them as they were). */
   refs?: string[]
   /** Remake it at this shape, size or length (omit to keep the card's). */

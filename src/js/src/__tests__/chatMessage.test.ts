@@ -475,7 +475,6 @@ describe('ChatMessage edit and redo a picture in place', () => {
       model: null,
       prompt: 'give it a hat',
       edit: true,
-      replace: true,
     })
   })
 
@@ -484,7 +483,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
     await w.find('button[data-tip^="Redo picture"]').trigger('click')
     expect(w.find<HTMLTextAreaElement>('.prompt-box textarea').element.value).toBe('a fox')
     await w.find('.prompt-box .edit-send').trigger('click')
-    expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({ prompt: 'a fox', edit: false, replace: true })
+    expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({ prompt: 'a fox', edit: false })
   })
 
   it("Redo offers the card model's ratio, size and length, and sends only what was changed", async () => {
@@ -889,7 +888,6 @@ describe('ChatMessage a failed picture can be changed and retried', () => {
       mediaId: 'm1',
       prompt: 'a fox, softer lighting',
       edit: false,
-      replace: true,
     })
   })
 })

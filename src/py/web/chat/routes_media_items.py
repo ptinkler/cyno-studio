@@ -2,7 +2,6 @@
 
 import logging
 import threading
-import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import cast
@@ -10,7 +9,7 @@ from typing import cast
 from fastapi import HTTPException
 from pydantic import BaseModel
 
-from web.chat import polling
+from web.chat import polling, slots
 from web.chat.audio import AudioJob, submit_audio_generation
 from web.chat.catalogue import fit_video_params
 from web.chat.deps import router, start_lock
@@ -84,9 +83,6 @@ class RegenerateMedia(BaseModel):
     # Edit: send the image itself back as the reference, so the model changes
     # this picture instead of making a new one from the prompt alone.
     edit: bool = False
-    # Replace the item rather than adding a new one beside it: the picture it
-    # had moves into `versions`, so nothing is lost and the card can flip back.
-    replace: bool = False
     # The chat's pictures the new run is given as references (None = as the item had them; an edit
     # always leads with the picture itself). Taken as the whole set, so leaving one out drops it.
     refs: list[str] | None = None
@@ -94,41 +90,6 @@ class RegenerateMedia(BaseModel):
     aspect_ratio: str | None = None
     resolution: str | None = None
     duration: int | None = None
-
-
-# A card's pictures: the live one is the item's own fields; the others are in
-# `versions`, and `version_shown` is where the live one sits among them all
-# (missing = last). Whichever is showing is the real one — what the chat sends
-# as context and references, pins, downloads — so the arrows swap it in.
-VERSION_FIELDS = ("file", "prompt", "model", "cost", "credits", "params", "request", "response")
-
-
-def _all_versions(item: Mapping[str, JsonValue]) -> tuple[list[dict[str, JsonValue]], int]:
-    """Every picture the card has had, in order, and which is live (None-file live ones left out)."""
-    raw = item.get("versions")
-    versions = [v for v in (raw if isinstance(raw, list) else []) if isinstance(v, dict)]
-    shown = item.get("version_shown")
-    at = (
-        shown
-        if isinstance(shown, int) and not isinstance(shown, bool) and 0 <= shown <= len(versions)
-        else len(versions)
-    )
-    live = [_as_version(item)] if item.get("file") else []
-    return [*versions[:at], *live, *versions[at:]], at
-
-
-def _spent(item: Mapping[str, JsonValue]) -> list[JsonValue]:
-    """Failed-attempt charges kept from older records.
-
-    Failures aren't billed, so nothing new is added and spend ignores these.
-    """
-    raw = item.get("spent")
-    return list(raw) if isinstance(raw, list) else []
-
-
-def _as_version(item: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    """What a card keeps about a picture it has replaced."""
-    return {k: item[k] for k in VERSION_FIELDS if item.get(k) is not None}
 
 
 @router.post("/messages/{message_id}/media/{media_id}/regenerate")
@@ -142,21 +103,6 @@ def api_regenerate_media(message_id: int, media_id: str, data: RegenerateMedia) 
 
 
 _RESULT_FIELDS = ("file", "cost", "credits", "error", "job_id", "request", "response")
-
-
-# What a re-rolled copy of a finished item must not inherit from it
-_NOT_REROLLED = (
-    "file",
-    "cost",
-    "credits",
-    "error",
-    "job_id",
-    "favourite",
-    "log",
-    "versions",
-    "version_shown",
-    "spent",
-)
 
 
 def _regenerable_item(message_id: int, media_id: str) -> dict[str, JsonValue]:
@@ -219,27 +165,10 @@ def _regeneration_inputs(message_id: int, media_id: str, data: RegenerateMedia) 
 
 
 def _regenerate_media(message_id: int, media_id: str, data: RegenerateMedia) -> ShownMessage:
-    db = get_db()
     item, rerun = _regeneration_inputs(message_id, media_id, data)
-    model, prompt, params = rerun.model, rerun.prompt, rerun.params
-    if data.replace:
-        item, msg = _replace_item(message_id, media_id, item, rerun)
-    elif item["status"] == "done":
-        item, msg = _reroll_item(message_id, item, rerun)
-        media_id = str(item["id"])
-    else:
-        item = {**item, "prompt": prompt, "params": params, "model": model}
-        msg = db.update_chat_media_item(
-            message_id,
-            media_id,
-            status="pending",
-            error=None,
-            moderated=False,
-            model=model,
-            job_id=None,
-            prompt=prompt,
-            params=params,
-        )
+    model = rerun.model
+    # Always a new version of this card: what it had (a failed attempt too) is kept to step back to
+    item, msg = _replace_item(message_id, media_id, item, rerun)
     if msg is None:
         raise HTTPException(404, "Message not found")
     threading.Thread(
@@ -254,14 +183,12 @@ def _regenerate_media(message_id: int, media_id: str, data: RegenerateMedia) -> 
 def _replace_item(
     message_id: int, media_id: str, item: Mapping[str, JsonValue], rerun: _Rerun
 ) -> tuple[dict[str, JsonValue], ChatMessage | None]:
-    """Keep what the card looked like before, then clear its result fields.
+    """Keep what the card looked like before as a version, then clear its result fields.
 
-    The worker fills them in on the same item. A failed attempt has no
-    picture to keep, so retrying one adds no version to flip back to.
-    The new picture goes last, whichever one was showing.
+    The worker fills them in on the same item. The new one goes last, whichever was showing.
     """
-    versions, _ = _all_versions(item)
-    spent = _spent(item)
+    versions, _ = slots.all_versions(item)
+    spent = slots.spent(item)
     blank: dict[str, JsonValue] = dict.fromkeys(_RESULT_FIELDS)
     fresh: dict[str, JsonValue] = {
         **item,
@@ -282,24 +209,11 @@ def _replace_item(
             for k in (*_RESULT_FIELDS, "status", "model", "prompt", "params", "versions", "version_shown", "spent")
         },
         moderated=False,
+        hidden=None,
+        call=None,
+        call_result=None,
     )
     return fresh, msg
-
-
-def _reroll_item(
-    message_id: int, item: Mapping[str, JsonValue], rerun: _Rerun
-) -> tuple[dict[str, JsonValue], ChatMessage | None]:
-    """Re-roll just this image/video: the original stays, a new one joins the reply."""
-    kept = {k: v for k, v in item.items() if k not in _NOT_REROLLED}
-    fresh: dict[str, JsonValue] = {
-        **kept,
-        "id": uuid.uuid4().hex[:8],
-        "status": "pending",
-        "model": rerun.model,
-        "prompt": rerun.prompt,
-        "params": rerun.params,
-    }
-    return fresh, get_db().append_chat_media_item(message_id, fresh)
 
 
 class ShowMediaVersion(BaseModel):
@@ -328,25 +242,44 @@ def api_show_media_version(message_id: int, media_id: str, data: ShowMediaVersio
             raise HTTPException(404, "Media not found")
         if item.get("status") == "pending":
             raise HTTPException(409, "Wait for the generation to finish first")
-        versions, _ = _all_versions(item)
+        versions, _ = slots.all_versions(item)
         if not 0 <= data.index < len(versions):
             raise HTTPException(400, "No such version")
         chosen = versions.pop(data.index)
-        fields: dict[str, JsonValue] = {k: chosen.get(k) for k in VERSION_FIELDS}
+        fields: dict[str, JsonValue] = {k: chosen.get(k) for k in slots.VERSION_FIELDS}
+        fields.update(status=chosen.get("status") or "done", moderated=bool(chosen.get("moderated")))
         updated = db.update_chat_media_item(
             message_id,
             media_id,
             **fields,
-            status="done",
-            error=None,
-            moderated=False,
             versions=cast("JsonValue", versions),
             version_shown=data.index,
-            spent=_spent(item),
+            spent=slots.spent(item),
         )
         if not updated:
             raise HTTPException(404, "Message not found")
         return shown_message(updated)
+
+
+class HideMediaVersion(BaseModel):
+    """Which of a card's versions to hide or show again (counted as the arrows count them, 0 = the first)."""
+
+    index: int
+    hidden: bool = True
+
+
+@router.post("/messages/{message_id}/media/{media_id}/hide")
+def api_hide_media_version(message_id: int, media_id: str, data: HideMediaVersion) -> ShownMessage:
+    """Dismiss one of a card's versions (a failed attempt, say), or bring it back; nothing is deleted."""
+    with start_lock:
+        db = get_db()
+        item = find_media(_require_message(db.get_chat_message(message_id)), media_id)
+        if not item:
+            raise HTTPException(404, "Media not found")
+        fields = slots.with_hidden(item, data.index, hidden=data.hidden)
+        if fields is None:
+            raise HTTPException(400, "No such version")
+        return shown_message(_require_message(db.update_chat_media_item(message_id, media_id, **fields)))
 
 
 class ActiveQuery(BaseModel):

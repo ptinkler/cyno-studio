@@ -241,10 +241,10 @@ class TestEditAndLibrary:
         old = jp.rows(self._switch(client, conv, user_id), "messages")
         assert jp.dig(old[1], "media", 0, "id") == img["id"]
 
-    def test_retry_adds_a_sibling_reply(
+    def test_retry_redoes_the_response_in_place(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that retry adds a sibling reply."""
+        """Test that a retry adds a new version of the response's picture, in the same response (no branch)."""
         monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: pytest.fail("no LLM in image mode")))
         monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], None)))
         first = jp.obj(self._send(client, conv, "a dog", mode="image")[-1], "message")
@@ -257,14 +257,11 @@ class TestEditAndLibrary:
             )[-1],
             "message",
         )
-        assert second["siblings"] == [first["id"], second["id"]]
-        lib = jp.rows(client.get("/api/chat/library"), "items")
-        assert {(i["id"], i["attached"]) for i in lib} == {
-            (jp.dig(first, "media", 0, "id"), True),
-            (jp.dig(second, "media", 0, "id"), True),
-        }
-        shown = jp.rows(self._switch(client, conv, jp.integer(first, "id")), "messages")
-        assert [m["id"] for m in shown][-1] == first["id"]
+        assert second["id"] == first["id"]
+        assert second["siblings"] == [first["id"]]
+        (card,) = jp.rows(second, "media")
+        assert card["id"] == jp.dig(first, "media", 0, "id")
+        assert jp.text(card, "versions", 0, "file") == jp.text(first, "media", 0, "file")
 
     def test_uploads_are_not_kept_in_library(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -579,21 +576,20 @@ class TestModerationAndRegenerate:
         assert item["job_id"] == "gen-vid-9"
         assert started.jobs == [(conv["id"], msg.id, "v1", "gen-vid-9")]
 
-    def test_finished_item_is_rerolled_as_a_new_item_beside_it(
+    def test_a_finished_item_is_redone_as_its_newest_version(
         self, client: TestClient, conv: ConversationOut, db: MetadataDB, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that finished item is rerolled as a new item beside it."""
+        """Test that redoing a finished picture keeps it as a version of the same card, never a second card."""
         msg = self._failed_image(db, conv, status="done", file="x.png")
         self._run_worker_inline(chat, monkeypatch)
         monkeypatch.setattr(chat_pkg.routes_media_items, "_regenerate_worker", stub(lambda: None))
         r = client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={})
         assert r.status_code == 200
-        old, new = jp.must(db.get_chat_message(msg.id)).media
-        assert old["file"] == "x.png"
-        assert old["status"] == "done"
-        assert new["id"] != "m1"
-        assert new["status"] == "pending"
-        assert not new.get("file")
+        (card,) = jp.must(db.get_chat_message(msg.id)).media
+        assert card["id"] == "m1"
+        assert card["status"] == "pending"
+        assert not card.get("file")
+        assert jp.text(card, "versions", 0, "file") == "x.png"
         assert client.post(f"/api/chat/messages/{msg.id}/media/nope/regenerate", json={}).status_code == 404
 
 
@@ -1218,17 +1214,16 @@ class TestEditAndRewordInPlace:
         )
         assert r.status_code == 400
 
-    def test_gallery_re_roll_still_adds_a_second_picture(
+    def test_a_gallery_re_roll_is_a_version_too(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Without `replace` the old behaviour stands, for the gallery."""
+        """Test that the gallery's re-roll also becomes a version of the one card."""
         msg = self._reply(db, conv)
         self._inline(chat, monkeypatch)
         self._capture(monkeypatch, {})
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={})
-        media = self._media(db, msg.id)
-        assert len(media) == 2
-        assert media[0]["file"] == "img_old.png"
+        (card,) = self._media(db, msg.id)
+        assert dig(card, "versions", 0, "file") == "img_old.png"
 
     def test_reword_replaces_the_words_and_keeps_the_picture(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -1431,15 +1426,18 @@ class TestRetryAFailedPicture:
         assert item["status"] == "done"
         assert item["prompt"] == "a fox, softer lighting"
 
-    def test_it_leaves_no_empty_version(
+    def test_the_failed_attempt_is_kept_as_a_version(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """There was no picture, so there is nothing to flip back to."""
+        """Test that the failed attempt stays, as an older version (it can be hidden), and the new one shows."""
         msg = self._failed(db, conv)
         self._inline(monkeypatch)
         monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], 0.01)))
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={"prompt": "try again", "replace": True})
-        assert must(db.get_chat_message(msg.id)).media[0].get("versions") in (None, [])
+        card = must(db.get_chat_message(msg.id)).media[0]
+        assert card["status"] == "done"
+        assert dig(card, "versions", 0, "status") == "error"
+        assert dig(card, "versions", 1) is None
 
     def test_editing_a_failed_picture_is_still_refused(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB

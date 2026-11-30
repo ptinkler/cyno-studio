@@ -632,9 +632,10 @@ export interface paths {
         put?: never;
         /**
          * Api Retry
-         * @description Generate another version of an assistant reply, as a new branch beside it.
+         * @description Generate the whole response again, in place: a new version of its words and of each picture / video / audio.
          *
-         *     The old reply and everything after it stay on their branch.
+         *     Nothing branches: every earlier version stays on its slot to step back to, so new words can go with an
+         *     older picture.
          */
         post: operations["api_retry_api_chat_conversations__conv_id__retry_post"];
         delete?: never;
@@ -1200,6 +1201,26 @@ export interface paths {
          *     and videos.
          */
         post: operations["api_favourite_media_api_chat_messages__message_id__media__media_id__favourite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/messages/{message_id}/media/{media_id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Hide Media Version
+         * @description Dismiss one of a card's versions (a failed attempt, say), or bring it back; nothing is deleted.
+         */
+        post: operations["api_hide_media_version_api_chat_messages__message_id__media__media_id__hide_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2971,6 +2992,19 @@ export interface components {
             instruction_group: number[];
         };
         /**
+         * HideMediaVersion
+         * @description Which of a card's versions to hide or show again (counted as the arrows count them, 0 = the first).
+         */
+        HideMediaVersion: {
+            /**
+             * Hidden
+             * @default true
+             */
+            hidden?: boolean;
+            /** Index */
+            index: number;
+        };
+        /**
          * ImageModel
          * @description An image model: a dedicated image API, or a chat model that can also make pictures.
          */
@@ -3241,6 +3275,8 @@ export interface components {
             favourite?: boolean | null;
             /** File */
             file?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
             /** Id */
             id: string;
             /** Job Id */
@@ -3387,6 +3423,8 @@ export interface components {
             favourite?: boolean | null;
             /** File */
             file?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
             /** Id */
             id: string;
             /** Job Id */
@@ -3453,22 +3491,32 @@ export interface components {
         };
         /**
          * MediaVersion
-         * @description What a card keeps about a picture it has replaced (Edit / Redo).
+         * @description One of a card's other versions: what it was, how it was made, whether it failed, and whether it's hidden.
+         *
+         *     (The chat model's `call` behind it stays on the server: it's for the history the model is sent.)
          */
         MediaVersion: {
             /** Cost */
             cost?: number | null;
             /** Credits */
             credits?: number | null;
+            /** Error */
+            error?: string | null;
             /** File */
             file?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
             /** Model */
             model?: string | null;
+            /** Moderated */
+            moderated?: boolean | null;
             params?: components["schemas"]["JsonObject"] | null;
             /** Prompt */
             prompt?: string | null;
             request?: components["schemas"]["JsonObject"] | null;
             response?: components["schemas"]["JsonObject"] | null;
+            /** Status */
+            status?: ("done" | "error") | null;
         };
         /**
          * MessageRequest
@@ -3724,11 +3772,6 @@ export interface components {
             prompt?: string | null;
             /** Refs */
             refs?: string[] | null;
-            /**
-             * Replace
-             * @default false
-             */
-            replace?: boolean;
             /** Resolution */
             resolution?: string | null;
         };
@@ -6781,6 +6824,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FavouriteMedia"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShownMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_hide_media_version_api_chat_messages__message_id__media__media_id__hide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+                media_id: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideMediaVersion"];
             };
         };
         responses: {

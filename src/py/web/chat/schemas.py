@@ -97,7 +97,10 @@ type JsonObject = dict[str, JsonValue]
 
 
 class MediaVersion(BaseModel):
-    """What a card keeps about a picture it has replaced (Edit / Redo)."""
+    """One of a card's other versions: what it was, how it was made, whether it failed, and whether it's hidden.
+
+    (The chat model's `call` behind it stays on the server: it's for the history the model is sent.)
+    """
 
     file: str | None = None
     prompt: str | None = None
@@ -107,6 +110,10 @@ class MediaVersion(BaseModel):
     params: JsonObject | None = None
     request: JsonObject | None = None
     response: JsonObject | None = None
+    status: Literal["done", "error"] | None = None  # None: an older record (only finished ones were kept)
+    error: str | None = None
+    moderated: bool | None = None
+    hidden: bool | None = None  # the user dismissed it (a failed attempt, say); it stays, out of the way
 
 
 class MediaCard(BaseModel):
@@ -134,7 +141,8 @@ class MediaCard(BaseModel):
     request: JsonObject | None = None
     response: JsonObject | None = None
     favourite: bool | None = None
-    versions: list[MediaVersion] | None = None  # pictures this card replaced
+    hidden: bool | None = None  # the user dismissed the version showing (a failed attempt, say)
+    versions: list[MediaVersion] | None = None  # the card's other versions
     version_shown: int | None = None  # where the live one sits among them (missing = last)
 
 
