@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from web.auth.users import require_user
 from web.core import config
+from web.core.clock import local_now
 from web.core.metadata import current_tenant
 from web.safepath import inside
 from web.transfer import export as chat_export
@@ -109,7 +110,7 @@ def api_start_import(data: StartImport) -> ImportJob:
         job: dict[str, JsonValue] = {
             "state": "running",
             "file": path.name,
-            "started_at": datetime.now().astimezone().replace(tzinfo=None).isoformat(),
+            "started_at": local_now().isoformat(),
         }
         _jobs[key] = job
     # Copy the request context so imported rows belong to the signed-in user

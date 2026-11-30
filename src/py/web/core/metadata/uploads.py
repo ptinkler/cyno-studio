@@ -5,16 +5,13 @@ from typing import cast
 
 import sqlalchemy as sa
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase
 from web.core.metadata.models import ChatLibraryItem, ChatMessage, HostedUpload
 from web.core.metadata.tenant import reset_tenant, set_tenant
 
 _STORED_JSON = ((ChatMessage, ChatMessage.media_json), (ChatLibraryItem, ChatLibraryItem.item_json))
 _BATCH = 100  # URLs per query: each adds a LIKE term, and SQLite limits how long an expression can get
-
-
-def _now() -> datetime:
-    return datetime.now().astimezone().replace(tzinfo=None)
 
 
 class UploadMixin(DBBase):
@@ -33,7 +30,7 @@ class UploadMixin(DBBase):
     def expired_hosted_uploads(self) -> list[str]:
         """The remembered URLs whose host has dropped the file by now."""
         with self.read_session() as session:
-            rows = session.query(HostedUpload.url).filter(HostedUpload.expires_at <= _now()).all()
+            rows = session.query(HostedUpload.url).filter(HostedUpload.expires_at <= local_now()).all()
             return [r[0] for r in rows]
 
     def scrub_hosted_uploads(self, urls: list[str], placeholder: str) -> None:

@@ -5,7 +5,6 @@ Includes terminal statuses, input-parsing helpers, and aspect-ratio maths.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, TypedDict
 
 from web.providers.pollo.engine.errors import NotANumberError, NotAWholeNumberError
@@ -57,34 +56,15 @@ def _ratio_value(ratio: str) -> float:
     return w / h
 
 
-def as_str(value: JsonValue) -> str | None:
-    """A request value as text when it is a string, else None."""
-    return value if isinstance(value, str) else None
-
-
-def as_float(value: JsonValue) -> float:
+def to_float(value: JsonValue) -> float:
     """A request value as a number; raises ValueError when it is not numeric."""
     if isinstance(value, (int, float, str)):
         return float(value)
     raise NotANumberError
 
 
-def as_int(value: JsonValue) -> int:
+def to_int(value: JsonValue) -> int:
     """A request value as a whole number; raises ValueError when it is not numeric."""
     if isinstance(value, (int, float, str)):
         return int(value)
     raise NotAWholeNumberError
-
-
-def as_str_list(value: JsonValue) -> list[str]:
-    """The strings in a request list value (anything else is empty)."""
-    if isinstance(value, Sequence) and not isinstance(value, str):
-        return [item for item in value if isinstance(item, str)]
-    return []
-
-
-def as_objects(value: JsonValue) -> list[Mapping[str, JsonValue]]:
-    """The objects in a request list value (anything else is empty)."""
-    if isinstance(value, Sequence) and not isinstance(value, str):
-        return [item for item in value if isinstance(item, Mapping)]
-    return []

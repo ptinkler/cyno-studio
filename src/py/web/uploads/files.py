@@ -16,13 +16,15 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 
+from web.media.kinds import AUDIO_EXTS, IMAGE_EXTS
+
 _BLANK_MAX_BRIGHTNESS = 4  # an image whose brightest pixel is at most this (of 255) counts as blank
 
 # What Pillow raises for corrupt or non-image bytes
 _NOT_AN_IMAGE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 
 # Image uploads both pages accept (content type → saved extension)
-IMAGE_UPLOAD_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
+IMAGE_UPLOAD_TYPES = {t: ext for t, ext in IMAGE_EXTS.items() if ext != ".svg"}  # an SVG can carry script
 MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024
 
 # Video uploads (chat's Recast source video); clips are short (4-30s)
@@ -31,15 +33,8 @@ MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024
 
 # Audio uploads (chat's lip-sync track); content type → saved extension
 AUDIO_UPLOAD_TYPES = {
-    "audio/mpeg": ".mp3",
-    "audio/mp3": ".mp3",
-    "audio/wav": ".wav",
-    "audio/x-wav": ".wav",
-    "audio/wave": ".wav",
-    "audio/mp4": ".m4a",
-    "audio/x-m4a": ".m4a",
-    "audio/aac": ".aac",
-}
+    t: ext for t, ext in AUDIO_EXTS.items() if ext != ".ogg"
+}  # known for display, not taken as an upload
 MAX_AUDIO_UPLOAD_BYTES = 50 * 1024 * 1024
 
 # Images above this go to a provider downscaled, so request bodies stay

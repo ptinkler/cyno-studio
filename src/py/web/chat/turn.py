@@ -9,7 +9,6 @@ the entry point, the explicit image/video/audio modes and the title.
 import contextlib
 import json
 import logging
-import os
 import re
 import threading
 from typing import TypedDict
@@ -31,6 +30,7 @@ from web.chat.schemas import DoneEvent, ErrorEvent, TitleEvent
 from web.chat.turn_generation import ImageSpec, VideoSpec
 from web.chat.turn_tools import ToolsTurn
 from web.chat.workers import ctx_thread
+from web.core.env import text_env
 from web.core.metadata.models import ChatMessage
 from web.providers import openrouter, provider_for
 
@@ -182,7 +182,7 @@ class Turn(ToolsTurn):
             return None
         job: _TitleJob = {"prompt": first.content, "title": None, "cost": 0.0, "thread": None}
         # The user's title model (Settings), else CHAT_TITLE_MODEL, else the chat model
-        chosen = self.db.get_settings().title_model or os.environ.get("CHAT_TITLE_MODEL")
+        chosen = self.db.get_settings().title_model or (text_env("CHAT_TITLE_MODEL") or None)
         model = chosen or self.s.text_model
         # Direct image/video/audio sends involve no text model, so without a chosen
         # title model the prompt itself (tidied) titles the chat

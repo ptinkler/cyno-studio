@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 
 from web.core.config import POLLO_GENERATION_BASE
-from web.providers.pollo.engine._shared import Payload, as_str, as_str_list, parse_aspect_ratio
+from web.jsonutil import as_str, as_strings
+from web.providers.pollo.engine._shared import Payload, parse_aspect_ratio
 from web.providers.pollo.engine.errors import SourceImageRequiredError
 
 if TYPE_CHECKING:
@@ -255,7 +256,7 @@ def image_model_url(model_id: str) -> str:
 
 def _tool_payload(c: ImageCfg, image_url: str | None, **kw: JsonValue) -> Payload:
     """An image tool: {image} (+ upscale's integer scale from "2x"-style values)."""
-    image = image_url or next(iter(as_str_list(kw.get("images"))), None)
+    image = image_url or next(iter(as_strings(kw.get("images"))), None)
     if not image:
         raise SourceImageRequiredError
     attrs: dict[str, JsonValue] = {"image": image}
@@ -269,7 +270,7 @@ def _source_images(c: ImageCfg, image_url: str | None, kw: dict[str, JsonValue])
     """The reference images to send: none for text-only models, capped at the model's maximum."""
     if not c["ACCEPTS_IMAGES"]:
         return []
-    images = ([image_url] if image_url else []) + as_str_list(kw.get("images"))
+    images = ([image_url] if image_url else []) + as_strings(kw.get("images"))
     return images[: c["MAX_IMAGES"]] if c["MAX_IMAGES"] else images
 
 

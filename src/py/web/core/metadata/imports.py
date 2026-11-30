@@ -12,6 +12,7 @@ from typing import NotRequired, TypedDict
 
 from sqlalchemy.orm import Session
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
 from web.core.metadata.models import ChatConversation, ChatImportSkip, ChatLibraryItem, ChatMessage
 from web.types import JsonValue
@@ -212,7 +213,7 @@ class ImportMixin(DBBase):
             conv.import_updated_at = stamp.import_updated_at
             if show and last is not None:
                 conv.current_leaf_id = last
-            conv.updated_at = stamp.updated_at or datetime.now().astimezone().replace(tzinfo=None)
+            conv.updated_at = stamp.updated_at or local_now()
             session.commit()
 
     def get_chat_import_ids(self, conversation_id: str) -> dict[str, ChatMessage]:
@@ -282,6 +283,6 @@ class ImportMixin(DBBase):
             if not carried_on and leaf_import_id in ids:
                 conv.current_leaf_id = ids[leaf_import_id]
             conv.import_updated_at = stamp.import_updated_at
-            conv.updated_at = stamp.updated_at or datetime.now().astimezone().replace(tzinfo=None)
+            conv.updated_at = stamp.updated_at or local_now()
             session.commit()
             return added, updated

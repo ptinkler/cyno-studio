@@ -12,8 +12,10 @@ so nothing new has to be stored per model.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
+
+from web.jsonutil import as_strings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,13 +56,6 @@ TAGS: dict[str, str] = {
 def _text(value: JsonValue) -> str:
     """A catalogue value as text ("" when it isn't a string)."""
     return value if isinstance(value, str) else ""
-
-
-def _strings(value: JsonValue) -> list[str]:
-    """The strings in a catalogue list value (anything else is empty)."""
-    if isinstance(value, Sequence) and not isinstance(value, str):
-        return [item for item in value if isinstance(item, str)]
-    return []
 
 
 def tags_for(kind: str, m: ModelEntry) -> list[str]:
@@ -112,7 +107,7 @@ def _video_tags(m: ModelEntry) -> list[str]:
     """Tags for a video model (may repeat; `tags_for` dedupes, keeping first-seen order)."""
     typ = _text(m.get("type"))  # Pollo
     fam = _text(m.get("family"))  # Venice
-    frames = _strings(m.get("frame_images"))
+    frames = as_strings(m.get("frame_images"))
     ref_mode = m.get("ref_mode")
     refs: Mapping[str, JsonValue] = (
         ref_mode if isinstance(ref_mode, Mapping) else {}
@@ -124,7 +119,7 @@ def _video_tags(m: ModelEntry) -> list[str]:
         (bool(m.get("reference_images")), "ref2vid"),
         (bool(refs), "ref2vid"),
         # takes a source video as a reference: replace/restyle part of a clip
-        ("video" in _strings(refs.get("types")), "video_refs"),
+        ("video" in as_strings(refs.get("types")), "video_refs"),
         ("last_frame" in frames, "first_last"),
         (bool(m.get("generate_audio")), "audio"),
     )
@@ -143,7 +138,7 @@ def _video_img_tags(m: ModelEntry, typ: str, fam: str, frames: list[str]) -> lis
     if "first_frame" in frames and not special:
         tags.append("img2vid")
     if not typ and not fam:  # OpenRouter video carries neither field
-        if "image" in _strings(m.get("input_modalities")) or "first_frame" in frames:
+        if "image" in as_strings(m.get("input_modalities")) or "first_frame" in frames:
             tags.append("img2vid")
         tags.append("text2vid")
     return tags
@@ -156,7 +151,7 @@ def _image_tags(m: ModelEntry) -> list[str]:
     if m.get("tool"):
         return ["tools"]
     tags = ["text2img"]
-    mods = _strings(m.get("input_modalities"))
+    mods = as_strings(m.get("input_modalities"))
     if "image" in mods or m.get("conversational") or m.get("max_refs"):
         tags.append("image_edit")
     return tags
@@ -170,7 +165,7 @@ def _audio_tags(m: ModelEntry) -> list[str]:
 def _text_tags(m: ModelEntry) -> list[str]:
     """Tags for a text model."""
     tags: list[str] = []
-    if "image" in _strings(m.get("input_modalities")):
+    if "image" in as_strings(m.get("input_modalities")):
         tags.append("vision")
     if m.get("supports_tools"):
         tags.append("functions")

@@ -22,11 +22,12 @@ its users are let in by id (ALLOWED_OAUTH_IDS, e.g. `x:12345`) or by OPEN_SIGNUP
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol, cast
 
 from authlib.integrations.starlette_client import OAuth
+
+from web.core.env import text_env
 
 if TYPE_CHECKING:
     from fastapi import Request
@@ -46,7 +47,7 @@ _MS_MULTI_TENANT = frozenset({"common", "organizations", "consumers"})  # endpoi
 
 
 def _env(provider: str, field: str) -> str:
-    return os.getenv(f"{provider.upper()}_OAUTH_{field}", "").strip()
+    return text_env(f"{provider.upper()}_OAUTH_{field}")
 
 
 def microsoft_tenant() -> str:

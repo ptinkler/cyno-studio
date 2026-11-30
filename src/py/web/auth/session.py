@@ -10,13 +10,12 @@ import base64
 import hashlib
 import hmac
 import logging
-import os
 import time
 from typing import NamedTuple
 
 from fastapi import Request, Response
 
-from web.core.env import bool_env, bool_env_or_none
+from web.core.env import bool_env, bool_env_or_none, text_env
 
 log = logging.getLogger(__name__)
 
@@ -29,8 +28,14 @@ SESSION_TTL = 60 * 60 * 24 * 30  # 30 days
 USER_COOKIE = "user_session"
 
 
-def _b64(raw: bytes) -> str:
+def b64url(raw: bytes) -> str:
+    """URL-safe base64 without padding, for the parts of a signed token."""
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def unb64url(text: str) -> bytes:
+    """The bytes `b64url` made `text` from (ValueError if it is not valid base64)."""
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
 #
@@ -39,9 +44,14 @@ def _b64(raw: bytes) -> str:
 # Signed with SESSION_SECRET when set, else a dev fallback.
 
 
+def session_secret() -> str:
+    """SESSION_SECRET as configured ("" when unset): login cookies are signed with it, other secrets fall back on it."""
+    return text_env("SESSION_SECRET")
+
+
 def user_secret() -> bytes:
     """Return the signing key derived from the configured session secret."""
-    explicit = os.getenv("SESSION_SECRET", "").strip()
+    explicit = session_secret()
     if explicit:
         return hashlib.sha256(
             b"pollo-user-v1\x00" + explicit.encode()
@@ -74,11 +84,11 @@ def check_secrets() -> None:
     """
     if bool_env("DEV_LOGIN"):
         return
-    secret = os.getenv("SESSION_SECRET", "").strip()
+    secret = session_secret()
     if len(secret) < MIN_SECRET_CHARS or secret.lower().startswith(PLACEHOLDER_PREFIX):
         raise WeakSessionSecretError
     for name in ("KEYS_SECRET", "PASSWORD_PEPPER"):
-        if os.getenv(name, "").strip().lower().startswith(PLACEHOLDER_PREFIX):
+        if text_env(name).lower().startswith(PLACEHOLDER_PREFIX):
             log.warning("%s is still the example value from .env.example: anyone can read what it protects", name)
 
 
@@ -91,7 +101,7 @@ def signing_key(purpose: str) -> bytes:
 
 
 def _sign(payload: str) -> str:
-    return _b64(hmac.new(user_secret(), payload.encode(), hashlib.sha256).digest())
+    return b64url(hmac.new(user_secret(), payload.encode(), hashlib.sha256).digest())
 
 
 def make_user_session(user_id: str, version: int = 0) -> str:

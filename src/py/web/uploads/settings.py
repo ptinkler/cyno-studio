@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 import secrets
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, TypedDict, cast
@@ -22,6 +21,7 @@ from pydantic import BaseModel
 
 from web.auth.users import require_user
 from web.core import config
+from web.core.env import public_base_url, text_env
 from web.core.metadata import User, current_tenant, get_db
 from web.core.net_guard import UnsafeURLError, get_public
 from web.jsonutil import loads
@@ -50,7 +50,7 @@ class UploadPrefs(TypedDict):
 
 
 def _public_base_default() -> str:
-    return (os.getenv("UPLOAD_SELFHOST_BASE") or os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    return (text_env("UPLOAD_SELFHOST_BASE") or public_base_url()).rstrip("/")
 
 
 def default_prefs() -> UploadPrefs:
@@ -58,10 +58,10 @@ def default_prefs() -> UploadPrefs:
 
     Litterbox remains the primary host for large videos, with tmpfiles as backup.
     """
-    primary = os.getenv("UPLOAD_PRIMARY", "litterbox").strip()
-    backup = os.getenv("UPLOAD_BACKUP", "tmpfiles").strip()
+    primary = text_env("UPLOAD_PRIMARY", "litterbox")
+    backup = text_env("UPLOAD_BACKUP", "tmpfiles")
     try:
-        expiry = int(os.getenv("UPLOAD_EXPIRY_MINUTES", "60"))
+        expiry = int(text_env("UPLOAD_EXPIRY_MINUTES", "60"))
     except ValueError:
         expiry = 60
     return {

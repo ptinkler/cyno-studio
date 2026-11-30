@@ -1,9 +1,8 @@
 """Reusable characters (name, description, reference images)."""
 
-from datetime import datetime
-
 from sqlalchemy import func
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
 from web.core.metadata.models import Character, ChatConversation, ChatSettings, ChatSpace
 from web.types import JsonValue
@@ -45,7 +44,7 @@ class CharacterMixin(DBBase):
             if not char:
                 return None
             set_fields(char, fields)
-            char.updated_at = datetime.now().astimezone().replace(tzinfo=None)
+            char.updated_at = local_now()
             session.commit()
             session.refresh(char)
             session.expunge(char)

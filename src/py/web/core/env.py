@@ -10,6 +10,16 @@ _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
 
 
+def text_env(name: str, default: str = "") -> str:
+    """A text setting with the spaces around it trimmed; `default` when it is unset."""
+    return os.getenv(name, default).strip()
+
+
+def public_base_url() -> str:
+    """PUBLIC_BASE_URL without a trailing slash ("" when unset): the https address this instance is reached at."""
+    return text_env("PUBLIC_BASE_URL").rstrip("/")
+
+
 def bool_env(name: str, *, default: bool = False) -> bool:
     """A boolean setting: 1/true/yes/on or 0/false/no/off (any case), else `default`."""
     value = os.getenv(name, "").strip().lower()

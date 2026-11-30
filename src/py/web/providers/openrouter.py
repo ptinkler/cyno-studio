@@ -11,7 +11,6 @@ not by probing the live API (probes cost real money).
 
 import base64
 import json
-import os
 import socket
 import time
 from collections.abc import Generator, Iterator
@@ -24,13 +23,14 @@ import httpx2
 
 from web.auth import keyctx
 from web.core import net_guard, request_log, sse
-from web.jsonutil import as_object, as_objects, body_of, loads
+from web.core.env import text_env
+from web.jsonutil import as_object, as_objects, as_strings, body_of, loads
 from web.providers.specs import ImageRequest, StreamOptions, VideoRequest
 from web.types import ChatChunk, JsonValue, OpenRouterCredits, VideoJob
 from web.uploads.files import file_to_data_url
 
 # Overridable so a local fake can stand in during manual testing
-OPENROUTER_BASE = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
+OPENROUTER_BASE = text_env("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
 CHAT_TIMEOUT = httpx2.Timeout(connect=15, read=300, write=60, pool=15)
 IMAGE_TIMEOUT = httpx2.Timeout(connect=15, read=600, write=120, pool=15)
 DEFAULT_TIMEOUT = httpx2.Timeout(30)
@@ -154,12 +154,6 @@ def is_configured() -> bool:
 NAME: str = "openrouter"
 
 
-def _strings(value: JsonValue) -> list[str]:
-    if not isinstance(value, list):
-        return []
-    return [item for item in value if isinstance(item, str)]
-
-
 def _cost(value: JsonValue) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
@@ -254,7 +248,7 @@ def list_text_models() -> list[dict[str, JsonValue]]:
             continue
         arch = as_object(m.get("architecture"))
         pricing = as_object(m.get("pricing"))
-        params = _strings(m.get("supported_parameters") or [])
+        params = as_strings(m.get("supported_parameters") or [])
         models.append(
             {
                 "id": model_id,
@@ -299,7 +293,7 @@ def _chat_image_model_id(m: dict[str, JsonValue]) -> str | None:
     if not isinstance(model_id, str):
         return None
     arch = as_object(m.get("architecture"))
-    if not {"text", "image"} <= set(_strings(arch.get("output_modalities") or [])):
+    if not {"text", "image"} <= set(as_strings(arch.get("output_modalities") or [])):
         return None
     if model_id.startswith("openrouter/"):
         return None  # general-purpose routers (openrouter/auto), not image models

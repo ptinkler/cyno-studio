@@ -1,13 +1,8 @@
 """Refused sign-ins waiting for the admin, and the ones the admin let in."""
 
-from datetime import datetime
-
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase
 from web.core.metadata.models import SigninRequest
-
-
-def _now() -> datetime:
-    return datetime.now().astimezone().replace(tzinfo=None)
 
 
 class SigninMixin(DBBase):
@@ -18,7 +13,7 @@ class SigninMixin(DBBase):
         with self.write_session() as session:
             row = session.get(SigninRequest, identity)
             if row:
-                row.email, row.name, row.last_seen = email or row.email, name or row.name, _now()
+                row.email, row.name, row.last_seen = email or row.email, name or row.name, local_now()
             else:
                 session.add(SigninRequest(identity=identity, provider=provider, email=email, name=name))
             session.commit()

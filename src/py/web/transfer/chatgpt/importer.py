@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from web.chat import CHAT_PREVIEW_SIZE, ConversationCreate, api_create_conversation
+from web.core.clock import local_now
 from web.core.metadata import get_db
 from web.core.metadata.imports import ImportStamp
 from web.core.metadata.models import ChatConversation, ChatMessage
@@ -64,7 +65,7 @@ class _Merge:
             role="user",
             content=turn.prompt,
             media=[self.media.item(f, "upload") for f in turn.uploads],
-            created_at=_when(turn.time) or datetime.now().astimezone().replace(tzinfo=None),
+            created_at=_when(turn.time) or local_now(),
         )
 
     def reply(self, turn: Turn) -> None:
@@ -96,7 +97,7 @@ class _Merge:
                 content=content,
                 media=items,
                 model=f"{SOURCE}/{turn.model}" if turn.model else None,
-                created_at=_when(turn.reply_time or turn.time) or datetime.now().astimezone().replace(tzinfo=None),
+                created_at=_when(turn.reply_time or turn.time) or local_now(),
             )
 
 
@@ -130,7 +131,7 @@ def _new_imported_conversation(data: Mapping[str, JsonValue], stats: ImportStats
         made.id,
         import_source=SOURCE,
         import_id=import_id,
-        created_at=_when(timestamp) or datetime.now().astimezone().replace(tzinfo=None),
+        created_at=_when(timestamp) or local_now(),
     )
     if conv is None:
         raise LookupError(made.id)

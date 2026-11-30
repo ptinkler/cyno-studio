@@ -49,6 +49,11 @@ def as_objects(value: object) -> list[dict[str, JsonValue]]:
     return [as_object(item) for item in as_list(value) if isinstance(item, Mapping)]
 
 
+def as_strings(value: object) -> list[str]:
+    """The strings in a JSON list (anything else, in the list or instead of it, is skipped)."""
+    return [item for item in as_list(value) if isinstance(item, str)]
+
+
 def as_str(value: object) -> str | None:
     """The value when it is a string, else None."""
     return value if isinstance(value, str) else None
