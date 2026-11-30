@@ -163,14 +163,27 @@ def without_photos(chars: list[Character], refs: list[str]) -> list[Character]:
     return [c for c in chars if f"{REF_PREFIX}{c.id}" not in sent]
 
 
+def photo_labels(chars: list[Character], refs: list[str]) -> str:
+    """Which of the reference images (numbered from 1, in the order sent) show which character ('' for none).
+
+    So with two or more people the model knows who is who, from facts rather than a description.
+    """
+    spots = [
+        f"{c.name} = {', '.join(str(i) for i, r in enumerate(refs, 1) if r.startswith(f'{REF_PREFIX}{c.id}/'))}"
+        for c in chars
+        if any(r.startswith(f"{REF_PREFIX}{c.id}/") for r in refs)
+    ]
+    return f"Reference images: {'; '.join(spots)}" if spots else ""
+
+
 def with_characters(prompt: str, chars: list[Character], refs: list[str]) -> str:
-    """The prompt with the descriptions of the characters whose photos don't go with it.
+    """The prompt with which reference images show whom, and the descriptions of the characters without photos.
 
     Those whose photos go are shown by them, and by the writer's own words: pasting their description too
     repeats it, and clashes with the scene when the story has changed how they look.
     """
-    block = describe(without_photos(chars, refs))
-    return f"{prompt}\n\n{block}" if block else prompt
+    extra = [b for b in (photo_labels(chars, refs), describe(without_photos(chars, refs))) if b]
+    return "\n\n".join([prompt, *extra])
 
 
 def reference_refs(
