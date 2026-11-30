@@ -4,6 +4,7 @@ import re
 import uuid
 from datetime import datetime
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
 from web.core.metadata.models import ChatConversation, ChatImportSkip, ChatLibraryItem, ChatMessage
 from web.core.metadata.tenant import reset_tenant, set_tenant
@@ -146,7 +147,7 @@ class ConversationMixin(DBBase):
             if not conv:
                 return None
             set_fields(conv, fields)
-            conv.updated_at = datetime.now().astimezone().replace(tzinfo=None)
+            conv.updated_at = local_now()
             session.commit()
             session.refresh(conv)
             session.expunge(conv)

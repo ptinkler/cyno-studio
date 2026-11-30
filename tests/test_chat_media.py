@@ -1454,12 +1454,15 @@ class TestRetryAFailedPicture:
 
 
 def test_a_webm_attachment_is_recorded_as_a_video(
-    client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
+    client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Attachment kind comes from web.media.kinds now.
 
     Only ".mp4" counted before, so a .webm or .mov clip was recorded as an image.
     """
+    monkeypatch.setattr(
+        openrouter, "stream_chat", stub(lambda: text_chunks("ok"))
+    )  # the reply must not hit the network
     d = config.ROOT_DIR / "chat" / conv["id"]
     d.mkdir(parents=True, exist_ok=True)
     for name in ("upv_clip.webm", "upa_voice.ogg", "up_pic.png"):

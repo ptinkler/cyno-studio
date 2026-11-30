@@ -40,6 +40,7 @@ from starlette.background import BackgroundTask
 
 from web.auth.users import require_user
 from web.chat import ConversationCreate, api_create_conversation, conversation_dir
+from web.core.clock import local_now
 from web.core.metadata import get_db, iso
 from web.core.metadata.imports import ImportStamp
 from web.core.metadata.models import ChatConversation
@@ -148,7 +149,7 @@ def write_export(conv_ids: list[str], out: Path) -> int:
         manifest = {
             "format": FORMAT,
             "version": VERSION,
-            "exported_at": iso(datetime.now().astimezone().replace(tzinfo=None)),
+            "exported_at": iso(local_now()),
             "conversations": chats,
         }
         zf.writestr(MANIFEST, json.dumps(manifest), compress_type=zipfile.ZIP_DEFLATED)
@@ -268,7 +269,7 @@ def _new_conversation(data: Mapping[str, JsonValue], spaces: dict[str, int]) -> 
         settings_json=json.dumps(settings) if isinstance(settings, dict) and settings else None,
         inherited_cost=_num(data.get("inherited_cost")),
         inherited_credits=int(n) if (n := _num(data.get("inherited_credits"))) is not None else None,
-        created_at=_when(data.get("created_at")) or datetime.now().astimezone().replace(tzinfo=None),
+        created_at=_when(data.get("created_at")) or local_now(),
     )
     if conv is None:
         raise LookupError(made.id)
@@ -300,7 +301,7 @@ def _messages(data: Mapping[str, JsonValue]) -> list["NativeMessage"]:
                 "error": "Still being written when exported" if status == "streaming" else _str(m.get("error")),
                 "cost": _num(m.get("cost")),
                 "text_versions_json": _str(m.get("text_versions_json")),
-                "created_at": _when(m.get("created_at")) or datetime.now().astimezone().replace(tzinfo=None),
+                "created_at": _when(m.get("created_at")) or local_now(),
             }
         )
     return rows
@@ -321,7 +322,7 @@ def _library(data: Mapping[str, JsonValue]) -> list["NativeLibraryItem"]:
         media_id, item = _str(lib.get("media_id")), _obj(lib.get("item"))
         if not media_id or not item:
             continue
-        now = datetime.now().astimezone().replace(tzinfo=None)
+        now = local_now()
         out.append(
             {
                 "media_id": media_id,

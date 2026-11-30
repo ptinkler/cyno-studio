@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import os
 import unicodedata
 from functools import cache
 
@@ -20,16 +19,18 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from cryptography.fernet import Fernet, InvalidToken
 
+from web.auth.session import session_secret
+from web.core.env import text_env
+
 _hasher = PasswordHasher()
 
 
 def _pepper() -> bytes:
     """PASSWORD_PEPPER, else derived from SESSION_SECRET, else a dev fallback."""
-    explicit = os.getenv("PASSWORD_PEPPER", "").strip()
+    explicit = text_env("PASSWORD_PEPPER")
     if explicit:
         return explicit.encode()
-    session_secret = os.getenv("SESSION_SECRET", "").strip()
-    return session_secret.encode() if session_secret else b"dev"
+    return session_secret().encode() or b"dev"
 
 
 def _cipher() -> Fernet:

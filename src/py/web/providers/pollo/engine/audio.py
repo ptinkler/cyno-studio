@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, TypedDict, cast
 
 from web.core.config import POLLO_GENERATION_BASE
-from web.providers.pollo.engine._shared import Payload, as_float, as_int, as_str
+from web.jsonutil import as_str
+from web.providers.pollo.engine._shared import Payload, to_float, to_int
 from web.providers.pollo.engine.errors import (
     AudioPromptRequiredError,
     AudioPromptTooLongError,
@@ -125,7 +126,7 @@ def audio_model_url(model_id: str) -> str:
 
 
 def _clamp(value: JsonValue, lo: float, hi: float) -> float:
-    return max(lo, min(hi, as_float(value)))
+    return max(lo, min(hi, to_float(value)))
 
 
 def _voice_attrs(c: AudioCfg, kw: dict[str, JsonValue]) -> dict[str, JsonValue]:
@@ -176,7 +177,7 @@ def _music_payload(c: AudioCfg, prompt: str, **kw: JsonValue) -> Payload:
     if kw.get("vocal_gender") in ("m", "f") and not kw.get("instrumental"):
         attrs["vocalGender"] = kw["vocal_gender"]
     if c["HAS_DURATION"] and (duration := kw.get("duration")):
-        attrs["duration"] = as_int(duration)
+        attrs["duration"] = to_int(duration)
     return {"input": attrs}
 
 

@@ -7,7 +7,6 @@ Docs: https://github.com/qdm12/gluetun-wiki/blob/main/setup/advanced/control-ser
 
 import json
 import logging
-import os
 import time
 from typing import Annotated
 
@@ -16,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from web.auth.users import require_admin
+from web.core.env import text_env
 from web.core.metadata import User
 from web.jsonutil import as_list, as_object, as_str, body_of
 from web.types import JsonValue
@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/vpn")
 
 GLUETUN_API = "http://127.0.0.1:8000"
-GLUETUN_API_KEY = os.getenv("GLUETUN_API_KEY", "")
+GLUETUN_API_KEY = text_env("GLUETUN_API_KEY")
 _GLUETUN_HEADERS = {"X-API-Key": GLUETUN_API_KEY} if GLUETUN_API_KEY else {}
 
 ALLOWED_VPN_COUNTRIES = [

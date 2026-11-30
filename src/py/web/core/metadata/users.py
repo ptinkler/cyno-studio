@@ -2,8 +2,8 @@
 
 import uuid
 from collections.abc import Mapping
-from datetime import datetime
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase
 from web.core.metadata.models import User
 from web.core.metadata.tenant import TENANT_MODELS
@@ -51,7 +51,7 @@ class UserMixin(DBBase):
                 user.provider = provider
                 user.provider_sub = sub
                 user.email = user.email or email
-                user.last_login_at = datetime.now().astimezone().replace(tzinfo=None)
+                user.last_login_at = local_now()
                 if is_admin:
                     user.is_admin = True
             else:
@@ -63,7 +63,7 @@ class UserMixin(DBBase):
                     provider=provider,
                     provider_sub=sub,
                     is_admin=is_admin,
-                    last_login_at=datetime.now().astimezone().replace(tzinfo=None),
+                    last_login_at=local_now(),
                 )
                 session.add(user)
             session.commit()

@@ -8,7 +8,7 @@ import logging
 import threading
 import time
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import timedelta
 from html.parser import HTMLParser
 from http import HTTPStatus
 from pathlib import Path
@@ -17,6 +17,7 @@ import httpx2
 from pydantic import TypeAdapter
 
 from web.core import net_guard
+from web.core.clock import local_now
 from web.core.metadata import get_db
 from web.media.public import selfhost_url
 from web.types import JsonValue
@@ -288,7 +289,7 @@ def upload_file(filepath: Path, prefs: UploadPrefs | None = None) -> str:
 def _remember_hosted(url: str, host: str, expiry_minutes: int) -> None:
     """Record when this URL dies, so the app can scrub it from stored requests afterwards."""
     minutes = min(expiry_minutes, _FIXED_RETENTION_MIN.get(host, expiry_minutes))
-    gone = datetime.now().astimezone().replace(tzinfo=None) + timedelta(minutes=minutes)
+    gone = local_now() + timedelta(minutes=minutes)
     try:
         get_db().record_hosted_upload(url, gone)
     except Exception:  # bookkeeping must never fail an upload

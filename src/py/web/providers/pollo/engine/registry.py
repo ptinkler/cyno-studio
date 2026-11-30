@@ -16,7 +16,7 @@ import httpx2
 
 from web.core.cloudflare import is_cloudflare_block
 from web.core.config import POLLO_API_TIMEOUT
-from web.providers.pollo.engine._shared import Payload, as_str
+from web.jsonutil import as_str
 from web.providers.pollo.engine.audio import AUDIO_MODELS, audio_model_url, audio_payload
 from web.providers.pollo.engine.audio import cfg as audio_cfg
 from web.providers.pollo.engine.errors import (
@@ -32,6 +32,7 @@ from web.providers.pollo.engine.image import IMAGE_MODELS, image_model_url, imag
 from web.providers.pollo.engine.video import VIDEO_MODELS, cfg, video_model_url, video_payload
 
 if TYPE_CHECKING:
+    from web.providers.pollo.engine._shared import Payload
     from web.types import JsonValue
 
 # A video row's builder name -> the family a ModelSpec carries. They differ only

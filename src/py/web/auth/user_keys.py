@@ -11,7 +11,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import os
 from typing import Annotated, cast
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -22,6 +21,7 @@ from web.auth.dev_login import store_keys_plaintext
 from web.auth.session import user_secret
 from web.auth.users import require_user
 from web.core import key_caches as caches
+from web.core.env import text_env
 from web.core.metadata import User, get_db
 from web.jsonutil import loads
 
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api/keys")
 
 def fernet() -> Fernet:
     """The cipher that protects stored provider keys, keyed off KEYS_SECRET or the session secret."""
-    secret = os.getenv("KEYS_SECRET", "").strip().encode() or user_secret()
+    secret = text_env("KEYS_SECRET").encode() or user_secret()
     material = hashlib.sha256(b"pollo-keys-v1\x00" + secret).digest()
     return Fernet(base64.urlsafe_b64encode(material))
 

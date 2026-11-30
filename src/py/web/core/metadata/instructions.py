@@ -1,8 +1,8 @@
 """Instruction snippets and groups, the per-user defaults bucket, and spaces."""
 
-from datetime import datetime
 from typing import overload
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
 from web.core.metadata.models import ChatConversation, ChatInstruction, ChatInstructionGroup, ChatSettings, ChatSpace
 from web.types import JsonValue
@@ -149,7 +149,7 @@ class InstructionMixin(DBBase):
             item = session.query(ChatSettings).first() or ChatSettings()
             session.add(item)
             set_fields(item, fields)
-            item.updated_at = datetime.now().astimezone().replace(tzinfo=None)
+            item.updated_at = local_now()
             session.commit()
             session.refresh(item)
             session.expunge(item)
