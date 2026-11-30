@@ -275,7 +275,7 @@ class TestInChat:
     def test_every_attached_character_goes_with_the_image(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that every attached character's description and images go, without the model naming anyone."""
+        """Test that every attached character's images go without the model naming anyone, and no pasted description."""
         linh, bao = _make(client, images=2), _make(client, name="Bao", description="Tall", images=1)
         self._attach(client, conv, linh, bao)
         replies = iter([tool_chunks("generate_image", {"prompt": "A beach"}, text="Here."), text_chunks("Done.")])
@@ -283,8 +283,7 @@ class TestInChat:
         got = _capture_images(monkeypatch)
         item = _item(sse_events(_post(client, conv, "go")))
         assert item["prompt"] == "A beach"  # stored as the model wrote it
-        assert "Linh: Short black hair" in got.prompt
-        assert "Bao: Tall" in got.prompt
+        assert got.prompt == "A beach"  # their photos show them: no description pasted on
         assert dig(item, "params", "characters") == [linh["id"], bao["id"]]
         assert len(must(got.input_images)) == 3
 
@@ -300,7 +299,7 @@ class TestInChat:
         choices = {"on": [], "off": [], "characters_off": [linh["id"]]}
         item = _item(sse_events(_post(client, conv, "go", ref_choices=choices)))
         assert "Linh" not in got.prompt
-        assert "Bao: Tall" in got.prompt
+        assert got.prompt == "A beach"  # Bao's photo goes, so no description
         assert dig(item, "params", "characters") == [bao["id"]]
         assert dig(item, "params", "refs") == [f"char:{bao['id']}/{f}" for f in bao["images"]]
 
@@ -330,8 +329,7 @@ class TestInChat:
             f"char:{linh['id']}/{linh['images'][0]}",
             f"char:{bao['id']}/{bao['images'][0]}",
         ]
-        assert "Linh:" in got.prompt
-        assert "- Bao" in got.prompt
+        assert got.prompt == "both at the park"  # their photos go
 
     def test_chosen_images_come_before_the_character_mains(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -511,7 +509,7 @@ class TestUseByName:
         mai = next(c for c in db.list_characters() if c.name == "Mai")
         assert mai.conversation_id == conv["id"]
         assert len(mai.images) == 1
-        assert "Freckles" in got.prompt
+        assert got.prompt == "Mai in the rain"  # her photo goes
         # Her image is the chat's latest picture (she was made from it), so it goes once
         assert _params(ev)["refs"] == [f"char:{mai.id}/{mai.images[0]}"]
 
@@ -735,3 +733,27 @@ class TestNoDuplicateImages:
         db.create_character("Saved")
         info = client.get(f"/api/chat/conversations/{conv['id']}/delete-info")
         assert dig(info, "characters") == ["Throwaway"]
+
+
+class TestDescriptionOnlyWithoutPhotos:
+    """A character's description is pasted onto the prompt only when no photo of theirs goes with it."""
+
+    def test_images_switched_off_send_the_description(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that with her images switched off her description goes instead, and only hers."""
+        linh, bao = _make(client, images=1), _make(client, name="Bao", description="Tall", images=1)
+        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [linh["id"], bao["id"]]})
+        replies = iter([tool_chunks("generate_image", {"prompt": "A beach"}), text_chunks("Done.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
+        got = _capture_images(monkeypatch)
+        off = [f"char:{linh['id']}/{f}" for f in linh["images"]]
+        sse_events(_post(client, conv, "go", ref_choices={"on": [], "off": off}))
+        assert "Linh: Short black hair" in got.prompt
+        assert "Bao" not in got.prompt
+
+    def test_the_chat_model_is_told_the_cast_as_plain_information(self, chat: None, db: MetadataDB) -> None:
+        """Test that the chat model's note lists the cast without the image model's instructions."""
+        linh = db.create_character("Linh", "Short black hair, red scarf")
+        note = chat_generation.characters_note([linh])
+        assert note == "Characters in this chat:\n- Linh: Short black hair, red scarf"

@@ -118,7 +118,7 @@ def characters_note(attached: list[Character]) -> str:
     """What the chat model is told about the attached characters ('' when there are none)."""
     if not attached:
         return ""
-    return "The user has attached these characters to the chat:\n\n" + characters.describe(attached)
+    return "Characters in this chat:\n" + characters.cast_list(attached)
 
 
 @dataclass(frozen=True)
@@ -365,12 +365,18 @@ def image_context(
     info = model_info("image", image_model) or {}
     window = info.get("context_length") or IMAGE_MODEL_CONTEXT
     messages = conversation(conv_id, history, vision=True, context_length=window)
-    system = [s for s in (instructions, characters.describe(chars)) if s]
-    messages[:0] = [{"role": "system", "content": s} for s in system]
+    if instructions:
+        messages.insert(0, {"role": "system", "content": instructions})
     if prompt is not None:
         messages.extend(_tool_call_turn(conv_id, reply_text, prompt, refs))
     elif chars:
         _attach_character_images(messages, conv_id, refs)
+    # Only the characters whose photos don't go, and with the newest message: the start stays cacheable
+    block = characters.describe(characters.without_photos(chars, refs))
+    last = messages[-1] if messages else None
+    content = last.get("content") if last and last.get("role") == "user" else None
+    if block and isinstance(content, list):
+        messages[-1] = {**messages[-1], "content": [*content, {"type": "text", "text": block}]}
     return messages
 
 
@@ -543,7 +549,7 @@ def run_image_generation(
     ref_names = [ref for ref in ref_values if isinstance(ref, str)] if isinstance(ref_values, list) else []
     refs = [p for p in (_ref_file(conv_id, ref) for ref in ref_names) if p.is_file()]
     if context is None:
-        prompt = characters.with_characters(prompt, param_characters(params))
+        prompt = characters.with_characters(prompt, param_characters(params), ref_names)
     request_log.forget_last()
     # An unset ratio ("Ratio: auto") becomes the model's own auto value when it
     # has one, so it stays automatic instead of falling back to 16:9.
@@ -590,7 +596,9 @@ def _text_param(params: Mapping[str, JsonValue], key: str) -> str | None:
 def _submit_video(conv_id: str, model: str, prompt: str, params: dict[str, JsonValue]) -> VideoJob:
     first_frame = _text_param(params, "first_frame")
     frame = _ref_file(conv_id, first_frame) if first_frame else None
-    prompt = characters.with_characters(prompt, param_characters(params))
+    refs = params.get("refs")
+    sent = [r for r in refs if isinstance(r, str)] if isinstance(refs, list) else []
+    prompt = characters.with_characters(prompt, param_characters(params), sent)
     # An unset ratio uses the model's own auto value when it has one (matching
     # the image path); animating an image still derives the ratio from the frame.
     aspect_ratio = _text_param(params, "aspect_ratio") or (None if frame else auto_ratio("video", model))

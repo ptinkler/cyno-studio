@@ -152,9 +152,24 @@ def describe(chars: list[Character]) -> str:
     )
 
 
-def with_characters(prompt: str, chars: list[Character]) -> str:
-    """The prompt with the characters' descriptions appended."""
-    block = describe(chars)
+def cast_list(chars: list[Character]) -> str:
+    """The characters as plain lines, name and description ('' for none)."""
+    return "\n".join(f"- {c.name}: {c.description.strip()}" if c.description.strip() else f"- {c.name}" for c in chars)
+
+
+def without_photos(chars: list[Character], refs: list[str]) -> list[Character]:
+    """The characters none of whose reference images are among `refs`: only their description can show them."""
+    sent = {r.split("/", 1)[0] for r in refs if r.startswith(REF_PREFIX)}
+    return [c for c in chars if f"{REF_PREFIX}{c.id}" not in sent]
+
+
+def with_characters(prompt: str, chars: list[Character], refs: list[str]) -> str:
+    """The prompt with the descriptions of the characters whose photos don't go with it.
+
+    Those whose photos go are shown by them, and by the writer's own words: pasting their description too
+    repeats it, and clashes with the scene when the story has changed how they look.
+    """
+    block = describe(without_photos(chars, refs))
     return f"{prompt}\n\n{block}" if block else prompt
 
 

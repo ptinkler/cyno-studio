@@ -378,6 +378,23 @@ class TestConversationalImageModels:
         assert jp.dig(last, "content", -1) == {"type": "text", "text": "Linh and Marcus high-five"}
         assert len(got.messages) == 3
 
+    def test_a_character_without_photos_is_described_with_the_newest_message(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that her description goes only when her photos don't, and at the end, not as a system message."""
+        self._setup(chat, db, conv, with_prior_image=False)
+        linh = db.create_character("Linh", "Short black hair")
+        db.update_conversation(conv["id"], character_ids=[linh.id])
+        got = self._fake_chat_image(chat, monkeypatch)
+        sse_events(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/messages",
+                json={"content": "draw Linh", "mode": "image", **SETTINGS},
+            )
+        )
+        assert not any(m["role"] == "system" for m in got.messages)
+        assert "Short black hair" in json.dumps(got.messages[-1])
+
     def test_image_context_fits_the_image_models_window(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
