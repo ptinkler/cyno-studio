@@ -216,6 +216,16 @@ class ForkConversation(BaseModel):
     message_id: int  # a prompt (the new chat ends with it and its reply) or a reply
 
 
+class DescribeCharacter(BaseModel):
+    """What the Describe button sends: the model that writes it, the name, whose story, and the pictures."""
+
+    model: str  # the chat model that writes it
+    name: str = Field(default="", max_length=100)
+    conversation_id: str | None = None  # the chat whose story it draws on
+    # The character's pictures as data URLs, shrunk in the browser (a new character's aren't saved yet)
+    pictures: list[str] = Field(default_factory=list, max_length=6)
+
+
 class EnhancePrompt(BaseModel):
     """Prompt, model, and media kind for prompt enhancement."""
 
