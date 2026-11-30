@@ -78,8 +78,11 @@ class TurnBase:
         self.cost: float = reword.spent if reword else 0.0
         # The chat-model calls this reply makes (a reworded reply keeps the ones it already made)
         self.calls: list[dict[str, JsonValue]] = []
+        # The tool rounds this reply made: what was called and what came back, as sent
+        self.transcript: list[dict[str, JsonValue]] = []
         if reword and (old := self.db.get_chat_message(message_id)):
             self.calls = old.calls
+            self.transcript = old.transcript  # new words, the same pictures and calls
         self.media: list[dict[str, JsonValue]] = []
         self.rewrite = reword.rewrite if reword else None
         # Generation calls already run this turn: a model that repeats the

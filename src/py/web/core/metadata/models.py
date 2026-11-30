@@ -511,6 +511,9 @@ class ChatMessage(Base):
     cost: Mapped[float | None] = mapped_column(Float, nullable=True)
     # The reply's chat-model calls, one per round of the tool loop: model, tokens, seconds, cost
     calls_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The tool calls the reply made and the results they got, round by round, as sent (no text: that is
+    # `content`, the wording shown); replayed in later turns' history
+    transcript_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The message it was imported from (see ChatConversation.import_id)
     import_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
@@ -533,6 +536,16 @@ class ChatMessage(Base):
             return []
         try:
             return _JSON_OBJECTS.validate_json(self.calls_json)
+        except ValidationError:
+            return []
+
+    @property
+    def transcript(self) -> list[dict[str, JsonValue]]:
+        """Decode the reply's tool rounds, returning an empty list for none or invalid JSON."""
+        if not self.transcript_json:
+            return []
+        try:
+            return _JSON_OBJECTS.validate_json(self.transcript_json)
         except ValidationError:
             return []
 

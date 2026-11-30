@@ -15,8 +15,7 @@ SYSTEM_PROMPT = """You are an assistant in a chat app. You have generate_image, 
 generate_audio tools, which create media with the models the user has selected; the result is shown \
 to the user in the chat.
 
-When tools aren't available, bracketed notes in the conversation history record media that was \
-produced earlier.
+Bracketed notes in the conversation history record media made other than by your tool calls.
 
 Today's date is {today}."""
 

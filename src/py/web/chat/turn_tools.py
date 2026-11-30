@@ -82,23 +82,29 @@ class ToolsTurn(EditTurn):
             raise ModelNotSelectedError("text")
         model = self.s.text_model
         info = model_info("text", model)
-        use_tools = tools_enabled and (info is None or info.get("supports_tools"))
         vision = info is None or "image" in (info.get("input_modalities") or [])
-        messages = self._build_llm_messages(vision=vision, as_tool_calls=bool(use_tools and self._tools()))
+        # The tools go with every request the model can take them in, Chat mode included, so the request starts
+        # the same whichever mode it's in (and stays cached). Where they may not be used (Chat mode, the last
+        # round) they are sent with tool_choice "none".
+        shown = (info is None or bool(info.get("supports_tools"))) and bool(self._tools())
+        messages = self._build_llm_messages(vision=vision, as_tool_calls=shown)
 
-        offer_tools = True
+        offer_tools = tools_enabled
         for round_no in range(MAX_TOOL_ROUNDS):
-            # Last round: withhold tools so the loop can't run forever. Rebuilt
-            # each round: a character created mid-turn joins the name lists.
-            tools = self._tools() if use_tools else []
-            round_tools = (tools or None) if offer_tools and round_no < MAX_TOOL_ROUNDS - 1 else None
-            text, tool_calls = self._stream_round(model, messages, round_tools)
+            # Rebuilt each round: a character created mid-turn brings the character tools
+            tools = self._tools() if shown else None
+            may_call = offer_tools and round_no < MAX_TOOL_ROUNDS - 1  # the last round can't, so the loop ends
+            text, tool_calls = self._stream_round(model, messages, tools, may_call=may_call)
+            if not may_call:
+                tool_calls = []  # a model that calls one anyway isn't obeyed
             if self.cancel.is_set() or not tool_calls:
                 return
             messages.append({"role": "assistant", "content": text or None, "tool_calls": _as_json(tool_calls)})
             results = self._run_tool_calls(tool_calls, messages)
             if results is None:
                 return
+            # Kept as sent, so later turns replay what really happened (a cancelled round is left out whole)
+            self.transcript.append({"tool_calls": _as_json(tool_calls), "results": [json.dumps(r) for r in results]})
             offer = self._offer_tools_next(offer_tools=offer_tools, text=text, tool_calls=tool_calls, results=results)
             if offer is None:
                 return
@@ -178,7 +184,12 @@ class ToolsTurn(EditTurn):
             slot["function"]["arguments"] += arguments if isinstance(arguments, str) else ""
 
     def _stream_round(
-        self, model: str, messages: list[dict[str, JsonValue]], tools: list[dict[str, JsonValue]] | None
+        self,
+        model: str,
+        messages: list[dict[str, JsonValue]],
+        tools: list[dict[str, JsonValue]] | None,
+        *,
+        may_call: bool,
     ) -> tuple[str, list[_ToolCall]]:
         """One chat completion, streamed to the UI."""
         text = ""
@@ -187,7 +198,11 @@ class ToolsTurn(EditTurn):
         if self.content and not self.content.endswith("\n\n"):
             self._append("\n\n")
         options = StreamOptions(
-            tools, session_id=self.conv_id, max_seconds=CHAT_ROUND_SECONDS, should_stop=self.cancel.is_set
+            tools,
+            tool_choice=None if may_call or not tools else "none",
+            session_id=self.conv_id,
+            max_seconds=CHAT_ROUND_SECONDS,
+            should_stop=self.cancel.is_set,
         )
         call = ChatCall(model)
         request_log.forget_last()

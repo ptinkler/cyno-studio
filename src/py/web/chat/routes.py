@@ -367,6 +367,7 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
                 "mode": msg.mode,
                 "error": msg.error,
                 "cost": msg.cost,
+                "transcript_json": msg.transcript_json,
             }
             for msg in path
         ],

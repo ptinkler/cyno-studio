@@ -27,6 +27,7 @@ class StreamCall:
     model: str
     messages: list[dict[str, JsonValue]]
     tools: list[dict[str, JsonValue]] | None
+    tool_choice: str | None = None
 
 
 class FakeStream:
@@ -41,7 +42,9 @@ class FakeStream:
         self, model: str, messages: list[dict[str, JsonValue]], options: StreamOptions | None = None
     ) -> Iterator[ChatChunk]:
         """Record the call and hand back the next reply."""
-        self.calls.append(StreamCall(model, messages, options.tools if options else None))
+        self.calls.append(
+            StreamCall(model, messages, options.tools if options else None, options.tool_choice if options else None)
+        )
         return iter(next(self._replies))
 
 
@@ -127,6 +130,7 @@ class StreamSpy:
         self._next_reply = next_reply
         self.messages: list[list[dict[str, JsonValue]]] = []
         self.tools: list[list[dict[str, JsonValue]] | None] = []
+        self.tool_choices: list[str | None] = []
 
     def __call__(
         self, model: str, messages: list[dict[str, JsonValue]], options: StreamOptions | None = None
@@ -134,6 +138,7 @@ class StreamSpy:
         """Record what was sent and stream the next reply."""
         self.messages.append(messages)
         self.tools.append(options.tools if options else None)
+        self.tool_choices.append(options.tool_choice if options else None)
         return self._next_reply()
 
 

@@ -25,7 +25,7 @@ from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, V
 from web.core import request_log
 from web.core.metadata import get_db
 from web.core.metadata.models import Character, ChatMessage
-from web.jsonutil import as_list, as_object
+from web.jsonutil import as_list, as_object, as_objects
 from web.media import thumbs
 from web.media.digest import file_digest
 from web.media.paths import chat_file
@@ -33,6 +33,7 @@ from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter,
 from web.types import JsonValue, VideoJob
 from web.uploads.files import file_to_data_url, is_blank_image
 
+DIRECT_MODES = ("image", "video", "audio")  # the composer modes that make media without the chat model
 _MAX_TITLE_LINE = 80  # a model reply longer than this is not a title
 IMAGE_MODEL_CONTEXT = 32_000  # tokens of chat a conversational image model gets when its window isn't listed
 
@@ -40,7 +41,7 @@ IMAGE_MODEL_CONTEXT = 32_000  # tokens of chat a conversational image model gets
 # model generated ride along with the next user message, after this label
 CARRIED_LABEL: dict[str, JsonValue] = {
     "type": "text",
-    "text": "[The images you generated in your previous reply, attached so you can see them]",
+    "text": "[The images from the previous reply, attached so you can see them]",
 }
 
 
@@ -260,9 +261,15 @@ def _user_parts(
 
 
 def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[str, JsonValue]]:
-    """A reply as messages: with its media as the tool calls that made it, or as notes in the text."""
+    """A reply as messages: the tool calls it really made, or (older replies) ones rebuilt from its media, or notes.
+
+    Media made straight from the user's message (Image / Video / Audio mode) is a note, never a call the model
+    didn't make.
+    """
+    if as_tool_calls and msg.transcript:
+        return _replayed(msg)
     generated = [i for i in msg.media if i.get("source") == "generated" and i.get("prompt")]
-    if as_tool_calls and generated:
+    if as_tool_calls and generated and msg.mode not in DIRECT_MODES:
         # Record what actually happened: the model's tool calls and the
         # results it got back — not text it could imitate
         return [
@@ -276,8 +283,34 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
                 for i in generated
             ),
         ]
-    text = "\n\n".join(filter(None, [msg.content or "", "\n".join(_media_note(item) for item in msg.media)]))
+    notes = (_direct_note(item) if msg.mode in DIRECT_MODES else _media_note(item) for item in msg.media)
+    text = "\n\n".join(filter(None, [msg.content or "", "\n".join(notes)]))
     return [{"role": "assistant", "content": text}] if text else []
+
+
+def _replayed(msg: ChatMessage) -> list[dict[str, JsonValue]]:
+    """The reply's tool rounds as they were sent, its words (the wording shown now) with the first.
+
+    Call ids get the message's id in front, so two replies' calls never share one.
+    """
+    out: list[dict[str, JsonValue]] = []
+    for n, round_ in enumerate(msg.transcript):
+        calls = [{**c, "id": f"m{msg.id}_{c.get('id')}"} for c in as_objects(round_.get("tool_calls"))]
+        results = as_list(round_.get("results"))
+        out.append({"role": "assistant", "content": (msg.content or None) if n == 0 else None, "tool_calls": calls})
+        out += [
+            {"role": "tool", "tool_call_id": c["id"], "content": r if isinstance(r, str) else json.dumps(r)}
+            for c, r in zip(calls, results, strict=False)
+        ]
+    if not out and msg.content:
+        out.append({"role": "assistant", "content": msg.content})
+    return out
+
+
+def _direct_note(item: dict[str, JsonValue]) -> str:
+    kind = item.get("kind")
+    kind = kind if isinstance(kind, str) else "file"
+    return f"[{kind} made by the {kind} model straight from the user's message: {item.get('prompt') or ''}]"
 
 
 def _tool_call_turn(conv_id: str, reply_text: str, prompt: str, refs: list[str]) -> list[dict[str, JsonValue]]:
