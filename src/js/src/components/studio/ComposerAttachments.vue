@@ -153,13 +153,14 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
     <button
       v-for="r in props.refsHidden ? [] : props.planned"
       :key="r.ref"
-      v-tip="`${SOURCES[r.source]}. ${NOTES[r.state]}`"
+      v-tip="`${r.frame ? `A video's ${r.frame} picture. ` : ''}${SOURCES[r.source]}. ${NOTES[r.state]}`"
       class="att plan"
       :class="r.state"
       :aria-pressed="r.state === 'sent'"
       @click="$emit('toggle-plan', r.ref)"
     >
       <div class="att-media"><img :src="r.url" alt="" /></div>
+      <span v-if="r.frame" class="framelbl">{{ r.frame }}</span>
     </button>
     <template v-if="!props.refsHidden && (props.planned.length || props.cast.length)">
       <button
@@ -337,6 +338,17 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
   border-color: var(--saccent);
   background: var(--saccent-soft);
   color: var(--sfg);
+}
+.framelbl {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  padding: 0 0.2rem;
+  border-radius: 0.2rem;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 0.6rem;
+  line-height: 1.3;
 }
 .castchip {
   display: inline-flex;

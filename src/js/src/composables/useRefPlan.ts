@@ -18,6 +18,8 @@ export interface PlannedRef {
   state: RefState
   /** Where it comes from: an image in the chat, or a character. */
   source: 'chat' | 'character'
+  /** In Auto, a video the chat model makes starts (and, if the model takes one, ends) on these. */
+  frame?: 'start' | 'end'
 }
 
 /** An attached character as the bar shows it: switched on for this prompt or left out. */
@@ -43,7 +45,7 @@ interface Hooks {
   characters: Ref<readonly Character[]>
   /** Files attached to the next message (they lead the list). */
   attached: Ref<readonly string[]>
-  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'refChoices' | 'resetRefChoices'>
+  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'videoInfo' | 'refChoices' | 'resetRefChoices'>
   /** Content keys for refs (the same picture has the same key); the server's by default. */
   keysFor?: (convId: string, refs: string[]) => Promise<Record<string, string>>
 }
@@ -79,7 +81,7 @@ export function useRefPlan({
   settings,
   keysFor = (id, refs) => fetchRefKeys(id, refs).then(r => r.keys),
 }: Hooks) {
-  const { mode, imageInfo, refChoices, resetRefChoices } = settings
+  const { mode, imageInfo, videoInfo, refChoices, resetRefChoices } = settings
   const active = computed(() => {
     const info = imageInfo.value
     return (mode.value === 'image' || mode.value === 'auto') && (!info || info.input_modalities.includes('image'))
@@ -136,6 +138,16 @@ export function useRefPlan({
     return { input, plan: planRefs({ ...input, choices: refChoices, key: keyOf }) }
   })
 
+  // Mirrors ToolsTurn._frames: the chat images switched on, in that order, are a video's start and end
+  const frameOf = computed(() => {
+    const takes = mode.value === 'auto' ? (videoInfo.value?.frame_images ?? []) : []
+    const on = refChoices.on.filter(r => images.value.includes(r))
+    const start = takes.includes('first_frame') ? on[0] : undefined
+    const end = takes.includes('last_frame') ? on[1] : undefined
+    return (r: string): Pick<PlannedRef, 'frame'> =>
+      r === start ? { frame: 'start' } : r === end ? { frame: 'end' } : {}
+  })
+
   const planned = computed<PlannedRef[]>(() => {
     const id = convId.value
     if (!active.value) return []
@@ -175,8 +187,9 @@ export function useRefPlan({
         return true
       })
       .slice(0, IDLE_SHOWN)
+    const frames = frameOf.value
     return [
-      ...shown.map(r => ({ ref: r, url: urlOf(r), state: stateOf(r), source: sourceOf(r) })),
+      ...shown.map(r => ({ ref: r, url: urlOf(r), state: stateOf(r), source: sourceOf(r), ...frames(r) })),
       ...idle.map(r => ({ ref: r, url: urlOf(r), state: 'idle' as const, source: 'chat' as const })),
     ]
   })
