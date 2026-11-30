@@ -283,7 +283,8 @@ class TestInChat:
         got = _capture_images(monkeypatch)
         item = _item(sse_events(_post(client, conv, "go")))
         assert item["prompt"] == "A beach"  # stored as the model wrote it
-        assert got.prompt == "A beach"  # their photos show them: no description pasted on
+        # Their photos show them: no description pasted on, just who is in which picture (mains first)
+        assert got.prompt == "A beach\n\nReference images: Linh = 1, 3; Bao = 2"
         assert dig(item, "params", "characters") == [linh["id"], bao["id"]]
         assert len(must(got.input_images)) == 3
 
@@ -299,7 +300,7 @@ class TestInChat:
         choices = {"on": [], "off": [], "characters_off": [linh["id"]]}
         item = _item(sse_events(_post(client, conv, "go", ref_choices=choices)))
         assert "Linh" not in got.prompt
-        assert got.prompt == "A beach"  # Bao's photo goes, so no description
+        assert got.prompt == "A beach\n\nReference images: Bao = 1"  # his photo goes, so no description
         assert dig(item, "params", "characters") == [bao["id"]]
         assert dig(item, "params", "refs") == [f"char:{bao['id']}/{f}" for f in bao["images"]]
 
@@ -329,7 +330,7 @@ class TestInChat:
             f"char:{linh['id']}/{linh['images'][0]}",
             f"char:{bao['id']}/{bao['images'][0]}",
         ]
-        assert got.prompt == "both at the park"  # their photos go
+        assert got.prompt == "both at the park\n\nReference images: Linh = 1; Bao = 2"  # their photos go
 
     def test_chosen_images_come_before_the_character_mains(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -509,7 +510,7 @@ class TestUseByName:
         mai = next(c for c in db.list_characters() if c.name == "Mai")
         assert mai.conversation_id == conv["id"]
         assert len(mai.images) == 1
-        assert got.prompt == "Mai in the rain"  # her photo goes
+        assert got.prompt == "Mai in the rain\n\nReference images: Mai = 1"  # her photo goes
         # Her image is the chat's latest picture (she was made from it), so it goes once
         assert _params(ev)["refs"] == [f"char:{mai.id}/{mai.images[0]}"]
 
@@ -750,10 +751,19 @@ class TestDescriptionOnlyWithoutPhotos:
         off = [f"char:{linh['id']}/{f}" for f in linh["images"]]
         sse_events(_post(client, conv, "go", ref_choices={"on": [], "off": off}))
         assert "Linh: Short black hair" in got.prompt
-        assert "Bao" not in got.prompt
+        assert "Reference images: Bao = 1" in got.prompt  # his photo goes: labelled, not described
+        assert "Bao: Tall" not in got.prompt
 
     def test_the_chat_model_is_told_the_cast_as_plain_information(self, chat: None, db: MetadataDB) -> None:
         """Test that the chat model's note lists the cast without the image model's instructions."""
         linh = db.create_character("Linh", "Short black hair, red scarf")
         note = chat_generation.characters_note([linh])
         assert note == "Characters in this chat:\n- Linh: Short black hair, red scarf"
+
+
+def test_photo_labels_number_the_pictures_as_sent(chat: None, db: MetadataDB) -> None:
+    """Test that each character is matched to the numbers of their pictures, counting every reference sent."""
+    linh, bao = db.create_character("Linh"), db.create_character("Bao")
+    refs = ["scene.png", f"char:{linh.id}/a.png", f"char:{bao.id}/b.png", f"char:{linh.id}/c.png"]
+    assert characters_mod.photo_labels([linh, bao], refs) == "Reference images: Linh = 2, 4; Bao = 3"
+    assert characters_mod.photo_labels([linh, bao], ["scene.png"]) == ""

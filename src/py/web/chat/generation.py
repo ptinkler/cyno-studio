@@ -371,8 +371,11 @@ def image_context(
         messages.extend(_tool_call_turn(conv_id, reply_text, prompt, refs))
     elif chars:
         _attach_character_images(messages, conv_id, refs)
-    # Only the characters whose photos don't go, and with the newest message: the start stays cacheable
-    block = characters.describe(characters.without_photos(chars, refs))
+    # Who the photos show, and only the characters whose photos don't go, with the newest message: the start
+    # stays cacheable
+    shown = [r for r in refs if _ref_file(conv_id, r).is_file()]  # numbered as they're attached
+    labels = characters.photo_labels(chars, shown) if prompt is not None else ""
+    block = "\n\n".join(b for b in (labels, characters.describe(characters.without_photos(chars, refs))) if b)
     last = messages[-1] if messages else None
     content = last.get("content") if last and last.get("role") == "user" else None
     if block and isinstance(content, list):
@@ -547,7 +550,8 @@ def run_image_generation(
     conv_dir = conversation_dir(conv_id)
     ref_values = params.get("refs")
     ref_names = [ref for ref in ref_values if isinstance(ref, str)] if isinstance(ref_values, list) else []
-    refs = [p for p in (_ref_file(conv_id, ref) for ref in ref_names) if p.is_file()]
+    ref_names = [ref for ref in ref_names if _ref_file(conv_id, ref).is_file()]  # numbered as they're sent
+    refs = [_ref_file(conv_id, ref) for ref in ref_names]
     if context is None:
         prompt = characters.with_characters(prompt, param_characters(params), ref_names)
     request_log.forget_last()
