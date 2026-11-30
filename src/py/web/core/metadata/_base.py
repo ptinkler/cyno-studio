@@ -28,6 +28,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import InstrumentedAttribute, Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from web.core.clock import local_now
 from web.core.config import DB_PATH
 from web.core.fsinfo import filesystem_type, is_network_filesystem
 from web.core.metadata.models import Base
@@ -220,7 +221,7 @@ class DBBase:
                 if not item:
                     return None
                 set_fields(item, fields)
-                cast("_Stamped", item).updated_at = datetime.now().astimezone().replace(tzinfo=None)
+                cast("_Stamped", item).updated_at = local_now()
             session.commit()
             session.refresh(item)
             session.expunge(item)

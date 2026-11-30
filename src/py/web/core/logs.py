@@ -15,15 +15,16 @@ server did.
 """
 
 import logging
-import os
 import sys
+
+from web.core.env import text_env
 
 _FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 
 
 def setup() -> None:
     """Configure logging once, at startup."""
-    level = os.getenv("LOG_LEVEL", "INFO").upper()
+    level = text_env("LOG_LEVEL", "INFO").upper()
     logging.basicConfig(
         level=getattr(logging, level, logging.INFO),
         format=_FORMAT,

@@ -7,7 +7,7 @@ import shutil
 import threading
 import uuid
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import TypedDict
 
@@ -64,6 +64,7 @@ from web.chat.schemas import (
     SpendRequests,
 )
 from web.core import config
+from web.core.clock import local_now
 from web.core.metadata import MetadataDB, get_db
 from web.jsonutil import as_list, as_object, as_str
 from web.media.index import remove_unused_file
@@ -206,7 +207,7 @@ def api_spend_breakdown(days: int = 0) -> SpendBreakdown:
     so everything adds up in one currency; the credits stay alongside.
     """
     db = get_db()
-    cutoff = datetime.now().astimezone().replace(tzinfo=None) - timedelta(days=days) if days > 0 else None
+    cutoff = local_now() - timedelta(days=days) if days > 0 else None
     groups: dict[tuple[str, str], _SpendGroup] = {}
     for r in db.spend_rows([c.id for c in db.list_conversations(limit=None)]):
         if cutoff and r["at"] and r["at"] < cutoff:
@@ -241,7 +242,7 @@ def api_spend_requests(days: int = 0, limit: int = 100) -> SpendRequests:
     Each reply's total covers every chat-model call and generated file it made; `parts` is that split.
     """
     db = get_db()
-    since = datetime.now().astimezone().replace(tzinfo=None) - timedelta(days=days) if days > 0 else None
+    since = local_now() - timedelta(days=days) if days > 0 else None
     rows = db.spend_requests([c.id for c in db.list_conversations(limit=None)], since, max(1, min(limit, 1000)))
     return SpendRequests(
         days=days,

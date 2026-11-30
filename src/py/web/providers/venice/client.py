@@ -2,7 +2,6 @@
 
 import contextlib
 import json
-import os
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -12,6 +11,7 @@ import httpx2
 
 from web.auth import keyctx
 from web.core import request_log
+from web.core.env import text_env
 from web.core.metadata import current_tenant
 from web.jsonutil import as_object, as_str, body_of
 from web.providers.openrouter import keepalive_socket_options
@@ -25,7 +25,7 @@ from web.providers.venice.errors import (
 )
 from web.types import JsonValue, VeniceBalances
 
-VENICE_BASE = os.getenv("VENICE_BASE_URL", "https://api.venice.ai/api/v1").rstrip("/")
+VENICE_BASE = text_env("VENICE_BASE_URL", "https://api.venice.ai/api/v1").rstrip("/")
 
 
 DEFAULT_TIMEOUT = httpx2.Timeout(30)

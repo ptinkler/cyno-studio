@@ -12,6 +12,7 @@ from typing import TypedDict, Unpack, cast
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
 from web.core.metadata.models import ChatConversation, ChatLibraryItem, ChatMessage
 from web.types import JsonValue
@@ -110,6 +111,24 @@ def _prompt_of(msg: ChatMessage, msgs: dict[int, ChatMessage]) -> ChatMessage | 
     return parent if parent and parent.role == "user" else None
 
 
+def _move_media_to_library(session: Session, msg: ChatMessage) -> list[dict[str, JsonValue]]:
+    """Keep a doomed message's generated media as library items; returns what was kept.
+
+    Uploads are the user's own inputs and are not kept, nor are cards that never got a file or a job.
+    """
+    kept = [i for i in msg.media if i.get("source") != "upload" and (i.get("file") or i.get("job_id"))]
+    for item in kept:
+        session.add(
+            ChatLibraryItem(
+                media_id=item["id"],
+                conversation_id=msg.conversation_id,
+                item_json=json.dumps(item),
+                created_at=msg.created_at,
+            )
+        )
+    return kept
+
+
 class MessageMixin(DBBase):
     """Provide message, branch, and chat-media operations."""
 
@@ -144,7 +163,7 @@ class MessageMixin(DBBase):
             session.add(msg)
             session.flush()
             if conv:
-                conv.updated_at = datetime.now().astimezone().replace(tzinfo=None)
+                conv.updated_at = local_now()
                 if not lane:
                     conv.current_leaf_id = msg.id
             session.commit()
@@ -170,7 +189,7 @@ class MessageMixin(DBBase):
                 parent_id = msg.id
             if conv and parent_id is not None:
                 conv.current_leaf_id = parent_id
-                conv.updated_at = datetime.now().astimezone().replace(tzinfo=None)
+                conv.updated_at = local_now()
             session.commit()
 
     @staticmethod
@@ -390,18 +409,7 @@ class MessageMixin(DBBase):
             )
             detached: list[dict[str, JsonValue]] = []
             for msg in msgs:
-                for item in msg.media:
-                    if item.get("source") == "upload" or not (item.get("file") or item.get("job_id")):
-                        continue
-                    session.add(
-                        ChatLibraryItem(
-                            media_id=item["id"],
-                            conversation_id=conversation_id,
-                            item_json=json.dumps(item),
-                            created_at=msg.created_at,
-                        )
-                    )
-                    detached.append(item)
+                detached += _move_media_to_library(session, msg)
                 session.delete(msg)
             session.commit()
             return detached
@@ -528,18 +536,7 @@ class MessageMixin(DBBase):
             detached: list[dict[str, JsonValue]] = []
             for mid in plan["doomed"]:
                 msg = msgs[mid]
-                for item in msg.media:
-                    if item.get("source") == "upload" or not (item.get("file") or item.get("job_id")):
-                        continue
-                    session.add(
-                        ChatLibraryItem(
-                            media_id=item["id"],
-                            conversation_id=conversation_id,
-                            item_json=json.dumps(item),
-                            created_at=msg.created_at,
-                        )
-                    )
-                    detached.append(item)
+                detached += _move_media_to_library(session, msg)
                 session.delete(msg)
             conv = session.get(ChatConversation, conversation_id)
             if conv and conv.current_leaf_id in set(plan["doomed"]):

@@ -11,13 +11,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from web.auth.schemas import LoginResult, login_result
 from web.auth.session import set_user_cookie
-from web.core.env import bool_env
+from web.core.env import bool_env, text_env
 from web.core.metadata import User, get_db
 
 log = logging.getLogger(__name__)
@@ -36,7 +35,7 @@ def dev_login_enabled() -> bool:
 
 def dev_email() -> str:
     """Return the normalized email address for the development account."""
-    return os.getenv("DEV_EMAIL", "dev@local").strip().lower() or "dev@local"
+    return text_env("DEV_EMAIL", "dev@local").lower() or "dev@local"
 
 
 def dev_user() -> User:

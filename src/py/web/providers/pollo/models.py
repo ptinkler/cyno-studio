@@ -47,6 +47,19 @@ class ModelInfo(TypedDict, total=False):
     tool: str
 
 
+# Reference modes shared by a model and its sibling
+_SEEDANCE_25_REFS: RefMode = {
+    "types": ["image", "video", "audio"],
+    "max": 50,
+    "limits": {"image": 30, "video": 10, "audio": 10},
+}
+_WAN_30_REFS: RefMode = {
+    "types": ["image", "video", "audio", "file", "link"],
+    "max": 22,
+    "limits": {"image": 10, "video": 5, "audio": 5, "file": 1, "link": 1},
+    "exclusive": ["file", "link"],
+}
+
 # "hidden": the reason a model is left out of the model pickers unless
 # "Show hidden" is on — not enabled for our key, or retired by choice. It
 # still works if picked (and stays selected where it already is).
@@ -116,21 +129,13 @@ MODEL_INFO: dict[str, ModelInfo] = {
         "label": "Seedance 2.5",
         "type": "img2vid",
         "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
-        "ref_mode": {
-            "types": ["image", "video", "audio"],
-            "max": 50,
-            "limits": {"image": 30, "video": 10, "audio": 10},
-        },
+        "ref_mode": _SEEDANCE_25_REFS,
     },
     "seedance25draft": {
         "label": "Seedance 2.5 Draft",
         "type": "img2vid",
         "options": ["generate_audio", "seed", "image_tail", "refs"],
-        "ref_mode": {
-            "types": ["image", "video", "audio"],
-            "max": 50,
-            "limits": {"image": 30, "video": 10, "audio": 10},
-        },
+        "ref_mode": _SEEDANCE_25_REFS,
     },
     # "type": "extend" continues a source video (video_url) instead of
     # animating an image. Selectable like the motion models: the source video rides in on
@@ -357,23 +362,13 @@ MODEL_INFO: dict[str, ModelInfo] = {
         "label": "Wan 3.0",
         "type": "img2vid",
         "options": ["generate_audio", "seed", "image_tail", "refs"],
-        "ref_mode": {
-            "types": ["image", "video", "audio", "file", "link"],
-            "max": 22,
-            "limits": {"image": 10, "video": 5, "audio": 5, "file": 1, "link": 1},
-            "exclusive": ["file", "link"],
-        },
+        "ref_mode": _WAN_30_REFS,
     },
     "wan30prime": {
         "label": "Wan 3.0 Prime",
         "type": "img2vid",
         "options": ["generate_audio", "seed", "image_tail", "refs"],
-        "ref_mode": {
-            "types": ["image", "video", "audio", "file", "link"],
-            "max": 22,
-            "limits": {"image": 10, "video": 5, "audio": 5, "file": 1, "link": 1},
-            "exclusive": ["file", "link"],
-        },
+        "ref_mode": _WAN_30_REFS,
     },
     # --- Newer frontier models (added 2026-11). lengths/ratios/resolutions
     # fall back to the engine config (video/models.py), so they live in one place. ---

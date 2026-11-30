@@ -13,7 +13,6 @@ model as the public temp hosts, but on the instance's own domain.
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import time
@@ -22,21 +21,13 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from web.auth.session import signing_key
+from web.auth.session import b64url, signing_key, unb64url
 from web.core import config
 from web.safepath import inside
 
 _TOKEN_PARTS = 3  # a signed token is <payload>.<expiry>.<signature>
 
 router = APIRouter(prefix="/api/public-media")
-
-
-def _b64(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
-def _unb64(s: str) -> bytes:
-    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
 MEDIA_FOLDERS = ("chat", "characters", "library")  # what a self-hosted media link may serve
@@ -55,11 +46,11 @@ def _media_file(relative: str) -> Path | None:
 def sign_media_token(filepath: Path, ttl_seconds: int) -> str:
     """A signed, expiring token for a local media file (ValueError if it isn't under the data folder)."""
     relative = Path(filepath).resolve().relative_to(config.ROOT_DIR.resolve())
-    b64path = _b64(relative.as_posix().encode())
+    b64path = b64url(relative.as_posix().encode())
     exp = int(time.time()) + int(ttl_seconds)
     payload = f"{b64path}.{exp}"
     sig = hmac.new(signing_key("public-media"), payload.encode(), hashlib.sha256).digest()
-    return f"{payload}.{_b64(sig)}"
+    return f"{payload}.{b64url(sig)}"
 
 
 def _resolve_token(token: str) -> Path | None:
@@ -71,11 +62,11 @@ def _resolve_token(token: str) -> Path | None:
     payload = f"{b64path}.{exp_s}"
     expected = hmac.new(signing_key("public-media"), payload.encode(), hashlib.sha256).digest()
     try:
-        if not hmac.compare_digest(expected, _unb64(sig_b64)):
+        if not hmac.compare_digest(expected, unb64url(sig_b64)):
             return None
         if time.time() > int(exp_s):
             return None
-        path = _media_file(_unb64(b64path).decode())
+        path = _media_file(unb64url(b64path).decode())
     except (ValueError, TypeError):
         return None
     return path if path and path.is_file() else None

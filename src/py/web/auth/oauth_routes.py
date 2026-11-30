@@ -6,7 +6,6 @@ Logout is handled by /api/auth/logout in api.py, which clears the session cookie
 from __future__ import annotations
 
 import logging
-import os
 from typing import Annotated
 from urllib.parse import urlencode
 
@@ -18,6 +17,7 @@ from web.auth.dev_login import dev_login_enabled
 from web.auth.oauth import EMAIL_PROVIDERS, configured_providers, normalize_profile, oauth
 from web.auth.schemas import AuthMe, AuthProviders, account_user
 from web.auth.session import set_user_cookie
+from web.core.env import public_base_url
 from web.core.metadata import get_db
 
 log = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ def _redirect_uri(request: Request, provider: str) -> str:
 
     PUBLIC_BASE_URL pins the public HTTPS host; otherwise use the request URL.
     """
-    base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    base = public_base_url()
     if base:
         return f"{base}/api/auth/callback/{provider}"
     return str(request.url_for("oauth_callback", provider=provider))
