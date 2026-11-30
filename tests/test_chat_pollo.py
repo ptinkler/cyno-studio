@@ -192,7 +192,7 @@ class TestPolloImageModels:
             conv,
             chat,
             monkeypatch,
-            {"prompt": "same cat, in a hat", "source_image": "latest"},
+            {"prompt": "same cat, in a hat"},
             [[("succeed", None, "https://cdn/x.png", 3)]],
             pollo,
         )
@@ -616,7 +616,7 @@ class TestPolloImageModels:
             [
                 tool_chunks(
                     "generate_video",
-                    {"prompt": "it walks", "aspect_ratio": "9:16", "source_image": "latest"},
+                    {"prompt": "it walks", "aspect_ratio": "9:16"},
                     text="Rolling.",
                 ),
                 text_chunks("x"),
@@ -626,7 +626,12 @@ class TestPolloImageModels:
         sse_events(
             client.post(
                 f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "animate it", "mode": "auto", **self.VIDEO},
+                json={
+                    "content": "animate it",
+                    "mode": "auto",
+                    "ref_choices": {"on": ["img_prev.png"], "off": []},
+                    **self.VIDEO,
+                },
             )
         )
         assert pollo.generators[0][1]["aspect_ratio"] == "3:4"

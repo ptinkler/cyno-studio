@@ -31,22 +31,11 @@ TOOLS_IMAGE: dict[str, JsonValue] = {
     "type": "function",
     "function": {
         "name": "generate_image",
-        "description": (
-            "Generate an image from a text prompt. The most recent images in the conversation are sent to the "
-            "image model as references automatically, so follow-ups stay consistent; you don't need to ask."
-        ),
+        "description": ("Generate an image from a text prompt."),
         "parameters": {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "Detailed description of the image to create."},
-                "source_image": {
-                    "type": "string",
-                    "enum": ["none", "latest", "no_references"],
-                    "description": "'latest' to edit/transform the most recent image in the conversation. "
-                    "'no_references' to send NO reference images at all (no chat images, none of the "
-                    "characters' images; their written descriptions still go): ONLY when the user's own "
-                    "message says to send none / no refs / generate from text alone, otherwise it is ignored.",
-                },
             },
             "required": ["prompt"],
         },
@@ -135,10 +124,7 @@ TOOLS_VIDEO: dict[str, JsonValue] = {
     "type": "function",
     "function": {
         "name": "generate_video",
-        "description": (
-            "Generate a short video from a text prompt, optionally animating the latest image in the "
-            "conversation (used as the first frame). Runs in the background for a few minutes."
-        ),
+        "description": ("Generate a short video from a text prompt. Runs in the background for a few minutes."),
         "parameters": {
             "type": "object",
             "properties": {
@@ -148,13 +134,6 @@ TOOLS_VIDEO: dict[str, JsonValue] = {
                 },
                 "duration": {"type": "integer", "description": "Length in seconds. Omit to use the model default."},
                 "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]},
-                "source_image": {
-                    "type": "string",
-                    "enum": ["none", "latest", "no_references"],
-                    "description": "'latest' to animate the most recent image in the conversation. "
-                    "'no_references' to send NO reference images at all (no chat images, none of the "
-                    "characters' images; their written descriptions still go).",
-                },
             },
             "required": ["prompt"],
         },
