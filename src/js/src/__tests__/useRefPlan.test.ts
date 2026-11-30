@@ -6,10 +6,17 @@ import type { Character } from '../composables/charactersApi'
 const media = (file: string) => ({ kind: 'image', status: 'done', file })
 const chars = (...list: { id: number; images: string[] }[]) => ref(list as unknown as Character[])
 
-function plan(mode: string, characters = chars(), keys: Record<string, string> = {}, maxRefs: number | null = null) {
+function plan(
+  mode: string,
+  characters = chars(),
+  keys: Record<string, string> = {},
+  maxRefs: number | null = null,
+  frames: string[] = [],
+) {
   const settings = {
     mode: ref(mode),
     imageInfo: ref({ input_modalities: ['image'], max_refs: maxRefs }),
+    videoInfo: ref({ frame_images: frames }),
     refChoices: reactive<{ on: string[]; off: string[]; characters_off: number[] }>({
       on: [],
       off: [],
@@ -131,5 +138,11 @@ describe('useRefPlan', () => {
     expect(states(p)).toEqual({ 'new.png': 'off', 'mid.png': 'off', 'old.png': 'off' })
     expect(p.settings.refChoices.characters_off).toEqual([1])
     expect(p.picked.value).toBe(true)
+  })
+  it("in Auto, the pictures switched on are a video's start and end, in that order", () => {
+    const p = plan('auto', chars(), {}, null, ['first_frame', 'last_frame'])
+    p.settings.refChoices.on = ['mid.png', 'old.png'] // switched on in this order
+    const frame = Object.fromEntries(p.planned.value.map(r => [r.ref, r.frame]))
+    expect(frame).toMatchObject({ 'mid.png': 'start', 'old.png': 'end', 'new.png': undefined })
   })
 })

@@ -1066,3 +1066,57 @@ class TestNoDoubleCharges:
         )
         assert made == ["a cat"]
         assert len(seq(ev[-1], "message", "media")) == 1
+
+
+class TestVideoFrames:
+    """A video's start and end pictures are the ones the user switched on, in that order; none means words alone."""
+
+    def _send(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        db: MetadataDB,
+        monkeypatch: pytest.MonkeyPatch,
+        on: list[str],
+    ) -> dict[str, JsonValue]:
+        chat_catalogue.seed_models(
+            {
+                "text": [],
+                "image": [],
+                "video": [{"id": "v/model", "frame_images": ["first_frame", "last_frame"]}],
+            }
+        )
+        db.add_chat_message(conv["id"], "user", "two pictures")
+        for name in ("a.png", "b.png"):
+            (chat_pkg.conversation_dir(conv["id"]) / name).write_bytes(png_bytes())
+        media: list[dict[str, JsonValue]] = [
+            {"id": n, "kind": "image", "source": "generated", "status": "done", "file": n, "prompt": n}
+            for n in ("a.png", "b.png")
+        ]
+        db.add_chat_message(conv["id"], "assistant", "ok", media=media)
+        rounds = iter([tool_chunks("generate_video", {"prompt": "she leaves"}), text_chunks("Rolling.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
+        monkeypatch.setattr(openrouter, "submit_video", FakeVideoSubmit("job"))
+        ev = sse_events(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/messages",
+                json={"content": "go", **SETTINGS, "ref_choices": {"on": on, "off": []}},
+            )
+        )
+        return jp.obj(ev[-1], "message", "media", 0, "params")
+
+    def test_the_pictures_switched_on_are_start_then_end(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that the first picture switched on starts the video and the second ends it."""
+        params = self._send(client, conv, chat, db, monkeypatch, ["b.png", "a.png"])
+        assert (params["first_frame"], params["last_frame"]) == ("b.png", "a.png")
+
+    def test_nothing_switched_on_is_words_alone(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that the chat's newest pictures aren't used as frames by themselves."""
+        params = self._send(client, conv, chat, db, monkeypatch, [])
+        assert params.get("first_frame") is None
+        assert params.get("last_frame") is None

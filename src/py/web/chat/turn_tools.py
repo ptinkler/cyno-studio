@@ -45,8 +45,6 @@ from web.types import ChatChunk, JsonValue, ToolCallDelta
 
 log = logging.getLogger(__name__)
 
-_FIRST_LAST_FRAMES = 2  # first+last-frame models take the two most recent images
-
 
 class _ToolFunction(TypedDict):
     name: str
@@ -317,16 +315,20 @@ class ToolsTurn(EditTurn):
             result["note"] = "The selected image model can't take reference images, so none were sent."
         return result
 
-    def _frames(self, source: str | None) -> tuple[str | None, str | None]:
-        """The first and last frame: first+last-frame models take the two most recent images, older one first."""
-        if "last_frame" not in ((model_info("video", self.s.video_model) or {}).get("frame_images") or []):
-            return source, None
-        recent = self._latest_images(_FIRST_LAST_FRAMES)
-        return (recent[1], recent[0]) if len(recent) == _FIRST_LAST_FRAMES else (source, None)
+    def _frames(self) -> tuple[str | None, str | None]:
+        """The first and last frame: the images the user switched on, in that order (none: from words alone).
+
+        The second is the last frame only for a model that takes one.
+        """
+        chosen = self._chosen_images()
+        takes_last = "last_frame" in ((model_info("video", self.s.video_model) or {}).get("frame_images") or [])
+        first = chosen[0] if chosen else None
+        last = chosen[1] if takes_last and len(chosen) > 1 else None
+        return first, last
 
     def _video_tool(self, prompt: str, args: Mapping[str, JsonValue], chars: list[Character]) -> dict[str, JsonValue]:
         # The composer's settings beat the model's guesses; an animated image's own shape does too
-        source = next(iter(self._chosen_images()), None)  # the first frame is the image the user switched on
+        source, last = self._frames()
         opts = self.s.video_options
         ratio_arg = args.get("aspect_ratio")
         ratio = opts.aspect_ratio or (ratio_arg if isinstance(ratio_arg, str) and not source else None)
@@ -334,6 +336,5 @@ class ToolsTurn(EditTurn):
         duration = opts.duration or (
             duration_arg if isinstance(duration_arg, int) and not isinstance(duration_arg, bool) else None
         )
-        source, last = self._frames(source)
         self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last))
         return {"ok": True, "result": VIDEO_TOOL_RESULT}
