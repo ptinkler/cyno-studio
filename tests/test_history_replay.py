@@ -99,10 +99,10 @@ class TestReplay:
         assert "straight from the user's message: a fox in the snow" in jp.text(msgs[2], "content")
 
 
-def test_a_turn_records_its_tool_calls_and_results(
+def test_each_version_keeps_the_call_that_made_it(
     client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Test that a reply keeps the tool calls it made and the results they got, without its text."""
+    """Test that a picture keeps the chat model's call that asked for it and the result that call got."""
     stream = FakeStream(tool_chunks("generate_image", {"prompt": "a cat"}, text="A cat."))
     monkeypatch.setattr(openrouter, "stream_chat", stream)
     monkeypatch.setattr(openrouter, "generate_image", FakeImages())
@@ -111,7 +111,7 @@ def test_a_turn_records_its_tool_calls_and_results(
     )
     reply = db.get_chat_message(jp.integer(ev[-1], "message", "id"))
     assert reply is not None
-    (round_,) = reply.transcript
-    assert jp.text(round_, "tool_calls", 0, "function", "name") == "generate_image"
-    assert json.loads(jp.text(round_, "results", 0))["ok"] is True
-    assert "A cat." not in json.dumps(round_)
+    (card,) = reply.media
+    assert jp.text(card, "call", "name") == "generate_image"
+    assert json.loads(jp.text(card, "call", "arguments")) == {"prompt": "a cat"}
+    assert json.loads(jp.text(card, "call_result"))["ok"] is True

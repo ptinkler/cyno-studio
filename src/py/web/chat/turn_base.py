@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from web import characters
+from web.chat import slots
 from web.chat.catalogue import model_info
 from web.chat.generation import (
     conversation_instructions,
@@ -78,7 +79,7 @@ class TurnBase:
         self.cost: float = reword.spent if reword else 0.0
         # The chat-model calls this reply makes (a reworded reply keeps the ones it already made)
         self.calls: list[dict[str, JsonValue]] = []
-        # The tool rounds this reply made: what was called and what came back, as sent
+        # The tool rounds of a reply made before each version kept its own call (read only; kept when reworded)
         self.transcript: list[dict[str, JsonValue]] = []
         if reword and (old := self.db.get_chat_message(message_id)):
             self.calls = old.calls
@@ -88,14 +89,36 @@ class TurnBase:
         # Generation calls already run this turn: a model that repeats the
         # exact same call (same tool, same arguments) isn't charged twice
         self._calls_made: set[str] = set()
+        # The media this turn made, in order (each tool call notes what it made, to keep the call with it)
+        self.made: list[dict[str, JsonValue]] = []
 
     def _append(self, text: str) -> None:
         self.content += text
         self.emit(DeltaEvent(type="delta", text=text))
 
     def _add_media(self, item: dict[str, JsonValue]) -> None:
+        """Put a new generation in the response: the newest version of its kind's card, or that kind's first card.
+
+        `item` is updated in place to the card it became (its id is the card's), so later updates find it.
+        """
+        placed: dict[str, JsonValue] = item
+
+        def change(media: list[dict[str, JsonValue]]) -> list[dict[str, JsonValue]]:
+            nonlocal placed
+            at = slots.slot_of(media, item.get("kind"))
+            # A card still rendering keeps its place: its poller writes to it by id
+            if at is None or media[at].get("status") == "pending":
+                return [*media, item]
+            placed = slots.into_slot(media[at], item)
+            return [*media[:at], placed, *media[at + 1 :]]
+
+        self.db.edit_chat_media(self.message_id, change)
+        if placed is not item:
+            item.clear()
+            item.update(placed)
+        self.media = [m for m in self.media if m.get("id") != item["id"]]
         self.media.append(item)
-        self.db.append_chat_media_item(self.message_id, item)
+        self.made.append(item)
         self._emit_media(item)
 
     def _update_media(self, item: dict[str, JsonValue], **fields: JsonValue) -> None:

@@ -88,7 +88,7 @@ class TestTurns:
         # In Auto the chat model picks the shape
         assert images.calls[0].aspect_ratio == "16:9"
         media_events = [jp.obj(e, "item") for e in ev if e["type"] == "media"]
-        assert [m["status"] for m in media_events] == ["pending", "done"]
+        assert (media_events[0]["status"], media_events[-1]["status"]) == ("pending", "done")
         done = ev[-1]
         assert jp.text(done, "message", "content") == "Once upon a time, a cat."
         assert jp.text(done, "message", "media", 0, "file").startswith("img_")
@@ -235,7 +235,9 @@ class TestTurns:
         assert images.calls[0].prompt == "a dog"
         assert images.calls[0].aspect_ratio == "1:1"
         assert images.calls[0].resolution == "2K"
-        assert len(jp.seq(ev[-1], "message", "media")) == 2
+        # Two pictures from one go are two versions of the one image, not two cards
+        (card,) = jp.rows(ev[-1], "message", "media")
+        assert len(jp.seq(card, "versions")) == 1
         assert jp.text(ev[-1], "message", "model") == "i/model"
 
     def test_video_mode_submits_and_polls(
@@ -821,7 +823,10 @@ class TestFollowUpRounds:
         assert len(spy.tools) == 2
         assert spy.tools[1]
         assert attempts == ["first", "second"]
-        assert [jp.dig(m, "status") for m in jp.rows(ev[-1], "message", "media")] == ["error", "done"]
+        # The model's second try is the image's newest version; the failed one is kept as an older version
+        (card,) = jp.rows(ev[-1], "message", "media")
+        assert card["status"] == "done"
+        assert jp.text(card, "versions", 0, "status") == "error"
 
 
 def test_attribution_is_generic_and_hidden(chat: None, monkeypatch: pytest.MonkeyPatch) -> None:

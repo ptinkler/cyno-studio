@@ -189,22 +189,36 @@ def api_send_message(conv_id: str, data: SendMessage) -> StreamingResponse:
 
 @router.post("/conversations/{conv_id}/retry", responses=TURN_STREAM)
 def api_retry(conv_id: str, data: RetryMessage) -> StreamingResponse:
-    """Generate another version of an assistant reply, as a new branch beside it.
+    """Generate the whole response again, in place: a new version of its words and of each picture / video / audio.
 
-    The old reply and everything after it stay on their branch.
+    Nothing branches: every earlier version stays on its slot to step back to, so new words can go with an
+    older picture.
     """
     require_text_provider(data.mode)
     conv = require_conv(conv_id)
-    msg = get_db().get_chat_message(data.message_id)
-    if not msg or msg.conversation_id != conv_id or msg.role != "assistant":
-        raise HTTPException(400, "Can only retry an assistant message in this conversation")
+    db = get_db()
+    msg = _require_rewordable(db.get_chat_message(data.message_id), conv_id, "")
+    previous = msg.content or ""
+    items: list[dict[str, JsonValue]] = msg.text_versions[0] or (
+        [{"content": previous, "model": msg.model}] if previous.strip() else []
+    )
+    after = _reword_finisher(msg.id, previous, items, data.text_model)
     with start_lock:
         require_idle(conv_id, msg.lane)
+        if (db.get_chat_message(msg.id) or msg).status == "streaming":
+            raise HTTPException(409, "Wait for the reply to finish first")
         # The retry runs in the mode selected now; the prompt's mode tag follows it
         if msg.parent_id:
-            get_db().update_chat_message(msg.parent_id, mode=data.mode)
+            db.update_chat_message(msg.parent_id, mode=data.mode)
         remember_settings(conv, data)
-        return _start_turn(conv_id, data, None, parent_id=msg.parent_id, lane=msg.lane)
+        db.update_chat_message(msg.id, content="", status="streaming", error=None, mode=data.mode)
+        start = StartEvent(
+            type="start",
+            user_message=None,
+            assistant_message=shown_message(msg).model_copy(update={"content": "", "status": "streaming"}),
+            replaces=msg.id,
+        )
+        return _stream_turn(conv_id, data, msg.id, start, Reword(msg.cost or 0.0, None, after))
 
 
 @router.post("/conversations/{conv_id}/edit", responses=TURN_STREAM)

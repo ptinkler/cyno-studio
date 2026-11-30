@@ -5,7 +5,7 @@ deletion.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import TypedDict, Unpack, cast
 
@@ -61,13 +61,13 @@ def item_charge(item: dict[str, JsonValue], key: str) -> float:
 
     A replaced picture (Edit / Redo on a card) moves into `versions` and was
     paid for, so it still counts. Failed generations aren't billed, so a failed
-    item counts nothing — nor do the failed attempts kept in `spent` (older
-    records stored a reported-but-unbilled Pollo price on both).
+    item or version counts nothing — nor do the failed attempts kept in `spent`
+    (older records stored a reported-but-unbilled Pollo price on them).
     """
     replaced = item.get("versions")
-    earlier = replaced if isinstance(replaced, list) else []
-    live = [] if item.get("status") == "error" else [_charge(item)]
-    charges = live + [_charge(v) for v in earlier if isinstance(v, dict)]
+    earlier = [v for v in (replaced if isinstance(replaced, list) else []) if isinstance(v, dict)]
+    paid = [v for v in [item, *earlier] if v.get("status") != "error"]
+    charges = [_charge(v) for v in paid]
     return sum(usd if key == "cost" else credit_cost for usd, credit_cost in charges)
 
 
@@ -292,6 +292,20 @@ class MessageMixin(DBBase):
                     return item
             lib = session.query(ChatLibraryItem).filter(ChatLibraryItem.media_id == media_id).first()
             return lib.item if lib else None
+
+    def edit_chat_media(
+        self, message_id: int, change: Callable[[list[dict[str, JsonValue]]], list[dict[str, JsonValue]]]
+    ) -> ChatMessage | None:
+        """Atomically replace a message's media with `change(media)` (read and write under one lock)."""
+        with self.write_session() as session:
+            msg = session.get(ChatMessage, message_id)
+            if not msg:
+                return None
+            msg.media_json = json.dumps(change(msg.media))
+            session.commit()
+            session.refresh(msg)
+            session.expunge(msg)
+            return msg
 
     def append_chat_media_item(self, message_id: int, item: dict[str, JsonValue]) -> ChatMessage | None:
         """Atomically append one media item to a message."""

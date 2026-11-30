@@ -91,8 +91,6 @@ class ToolsTurn(GenerationTurn):
             results = self._run_tool_calls(tool_calls, messages)
             if results is None:
                 return
-            # Kept as sent, so later turns replay what really happened (a cancelled round is left out whole)
-            self.transcript.append({"tool_calls": _as_json(tool_calls), "results": [json.dumps(r) for r in results]})
             offer = self._offer_tools_next(offer_tools=offer_tools, text=text, tool_calls=tool_calls, results=results)
             if offer is None:
                 return
@@ -241,9 +239,14 @@ class ToolsTurn(GenerationTurn):
         if fingerprint in self._calls_made:
             log.warning("msg %s: skipped a repeated %s call", self.message_id, name)
             return {"ok": True, "note": "Already made exactly this earlier in this reply — not made again."}
+        first = len(self.made)
         result = self._audio_tool(args) if name == "generate_audio" else self._media_tool(name, args)
         if result.get("ok"):
             self._calls_made.add(fingerprint)
+        # Each version keeps the call that asked for it and what that call got back, so later turns replay them
+        asked: dict[str, JsonValue] = {"name": name, "arguments": call["function"]["arguments"]}
+        for item in self.made[first:]:
+            self._update_media(item, call=asked, call_result=json.dumps(result))
         return result
 
     def _media_tool(self, name: str, args: Mapping[str, JsonValue]) -> dict[str, JsonValue]:

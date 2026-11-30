@@ -175,7 +175,6 @@ function submitPrompt(item: MediaCard): void {
     model: item.model ?? null,
     prompt: box.text.trim(),
     edit: box.edit,
-    replace: true,
     ...(changed ? { refs: box.refs } : {}),
     ...changedOpts(box),
   })

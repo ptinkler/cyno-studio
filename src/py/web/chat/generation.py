@@ -305,6 +305,9 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     Media made straight from the user's message (Image / Video / Audio mode) is a note, never a call the model
     didn't make.
     """
+    called = [i for i in msg.media if isinstance(i.get("call"), dict)]
+    if as_tool_calls and called:
+        return _replayed_versions(msg, called)
     if as_tool_calls and msg.transcript:
         return _replayed(msg)
     generated = [i for i in msg.media if i.get("source") == "generated" and i.get("prompt")]
@@ -325,6 +328,30 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     notes = (_direct_note(item) if msg.mode in DIRECT_MODES else _media_note(item) for item in msg.media)
     text = "\n\n".join(filter(None, [msg.content or "", "\n".join(notes)]))
     return [{"role": "assistant", "content": text}] if text else []
+
+
+def _replayed_versions(msg: ChatMessage, called: list[dict[str, JsonValue]]) -> list[dict[str, JsonValue]]:
+    """The reply as the calls behind the versions showing now, each with what it got back, and its words.
+
+    Whichever version of each card is showing is the one the model hears about, as it was asked for.
+    """
+    calls: list[JsonValue] = []
+    results: list[dict[str, JsonValue]] = []
+    for item in called:
+        call = as_object(item.get("call"))
+        call_id = f"m{msg.id}_{item.get('id')}"
+        calls.append(
+            {
+                "id": call_id,
+                "type": "function",
+                "function": {"name": call.get("name"), "arguments": call.get("arguments")},
+            }
+        )
+        result = item.get("call_result")
+        results.append(
+            {"role": "tool", "tool_call_id": call_id, "content": result if isinstance(result, str) else "{}"}
+        )
+    return [{"role": "assistant", "content": msg.content or None, "tool_calls": calls}, *results]
 
 
 def _replayed(msg: ChatMessage) -> list[dict[str, JsonValue]]:

@@ -253,7 +253,7 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
   async function retry(msg: UiMessage): Promise<void> {
     const i = messageIndex(msg.id)
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
-    messages.value = messages.value.slice(0, i)
+    // Redone in place: the response keeps its place (its words and media get new versions), so nothing is cut
     const body = { ...turnSettings(), message_id: msg.id }
     resetRefChoices()
     await runTurn(retryChatMessage, active.value, body, null)
