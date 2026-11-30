@@ -709,6 +709,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/describe-character": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Describe Character
+         * @description Write a character's description from the chat's story and their pictures, with the chat model.
+         *
+         *     Only ever called by the user's Describe button; nothing is saved: the editor shows it to be changed or kept.
+         */
+        post: operations["api_describe_character_api_chat_describe_character_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/enhance-prompt": {
         parameters: {
             query?: never;
@@ -2666,6 +2688,33 @@ export interface components {
              * @enum {string}
              */
             type: "delta";
+        };
+        /**
+         * DescribeCharacter
+         * @description What the Describe button sends: the model that writes it, the name, whose story, and the pictures.
+         */
+        DescribeCharacter: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Model */
+            model: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /** Pictures */
+            pictures?: string[];
+        };
+        /**
+         * Described
+         * @description A character description written by the chat model, and what that cost.
+         */
+        Described: {
+            /** Cost */
+            cost: number;
+            /** Description */
+            description: string;
         };
         /**
          * Discarded
@@ -5788,6 +5837,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenRouterCredits"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_describe_character_api_chat_describe_character_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescribeCharacter"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Described"];
                 };
             };
             /** @description Validation Error */

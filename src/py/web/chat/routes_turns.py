@@ -19,7 +19,9 @@ from web.chat.audio import audio_params
 from web.chat.catalogue import fit_video_params, model_info
 from web.chat.deps import router, start_lock
 from web.chat.generation import (
+    describe_character,
     enhance_prompt,
+    story_text,
 )
 from web.chat.helpers import (
     remember_settings,
@@ -30,6 +32,7 @@ from web.chat.helpers import (
     shown_message,
 )
 from web.chat.models import (
+    DescribeCharacter,
     EditMessage,
     EnhancePrompt,
     EstimateRequest,
@@ -40,6 +43,7 @@ from web.chat.models import (
 from web.chat.schemas import (
     TURN_STREAM,
     Cancelled,
+    Described,
     DoneEvent,
     Enhanced,
     Estimate,
@@ -64,6 +68,24 @@ log = logging.getLogger(__name__)
 # Live turns' cancel flags, keyed by the assistant message id (set by the
 # cancel route, checked by the running Turn).
 _cancel_events: dict[int, threading.Event] = {}
+
+
+@router.post("/describe-character")
+def api_describe_character(data: DescribeCharacter) -> Described:
+    """Write a character's description from the chat's story and their pictures, with the chat model.
+
+    Only ever called by the user's Describe button; nothing is saved: the editor shows it to be changed or kept.
+    """
+    pictures = [p for p in data.pictures if p.startswith("data:image/")]
+    info = model_info("text", data.model) or {}
+    if info and "image" not in (info.get("input_modalities") or []):
+        pictures = []  # a model that can't see pictures writes from the story alone
+    story = story_text(require_conv(data.conversation_id).id) if data.conversation_id else ""
+    try:
+        description, cost = describe_character(data.model, data.name.strip(), story, pictures)
+    except (openrouter.OpenRouterError, ValueError) as e:
+        raise HTTPException(502, str(e)) from e
+    return Described(description=description, cost=cost)
 
 
 @router.post("/enhance-prompt")

@@ -8,6 +8,9 @@ import { all, one } from './dom'
 import { fakeServer } from './fakeServer'
 import type { Call } from './fakeServer'
 import { character, imageModel } from './models'
+import { composerSettingsKey } from '../injection'
+
+vi.mock('../utils/shrinkPicture', () => ({ shrinkPicture: () => Promise.resolve('data:image/jpeg;base64,x') }))
 
 const linh = character({ id: 1, name: 'Linh', description: 'red scarf', images: ['a.png'] })
 const bao = character({ id: 2, name: 'Bao', adhoc: true })
@@ -115,6 +118,41 @@ describe('CharacterEditor', () => {
       body: { conversation_id: 'c1', file: 'g.png' },
     })
     expect(w.emitted('saved')?.[0]).toEqual([expect.objectContaining({ images: ['img_x.png'] })])
+    w.unmount()
+  })
+})
+
+describe('CharacterEditor Describe', () => {
+  it("fills the description from the chat's story and the pictures, and saves nothing", async () => {
+    const requests = fakeServer(({ url }) =>
+      url === '/api/chat/describe-character' ? { description: 'Long red hair, green eyes', cost: 0.002 } : {},
+    )
+    const w = mount(CharacterEditor, {
+      props: {
+        open: false,
+        story: 'c9',
+        seed: [{ kind: 'chat', conversationId: 'c9', file: 'g.png', preview: '/p' }],
+      },
+      global: { provide: { [composerSettingsKey as symbol]: { selected: { text: 't/model' } } } },
+      attachTo: document.body,
+    })
+    await w.setProps({ open: true })
+    const dialog = one('.dialog')
+    const name = one(HTMLInputElement, '#char-name', dialog)
+    name.value = 'Charlotte'
+    name.dispatchEvent(new Event('input'))
+    await flushPromises()
+    one('.desc-head button', dialog).click()
+    await flushPromises()
+    expect(one(HTMLTextAreaElement, '#char-desc', dialog).value).toBe('Long red hair, green eyes')
+    const asked = requests.find(r => r.url === '/api/chat/describe-character')
+    expect(asked?.body).toEqual({
+      model: 't/model',
+      name: 'Charlotte',
+      conversation_id: 'c9',
+      pictures: ['data:image/jpeg;base64,x'],
+    })
+    expect(requests.some(r => r.method === 'POST' && r.url === '/api/characters')).toBe(false)
     w.unmount()
   })
 })

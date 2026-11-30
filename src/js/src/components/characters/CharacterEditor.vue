@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
 import { ref, computed, watch, nextTick, inject } from 'vue'
-import { showToastKey, noToast } from '../../injection'
+import { composerSettingsKey, showToastKey, noToast } from '../../injection'
 import MediaPicker from '../media/MediaPicker.vue'
 import BaseDialog from '../BaseDialog.vue'
 import DefaultToggles from '../chat/DefaultToggles.vue'
@@ -20,6 +20,8 @@ import {
   characterImageUrl,
 } from '../../composables/useCharacters'
 import { takeFiles } from '../../utils/files'
+import { describeCharacter } from '../../composables/chatToolsApi'
+import { shrinkPicture } from '../../utils/shrinkPicture'
 import { messageOf } from '../../utils/errors'
 
 const props = withDefaults(
@@ -33,8 +35,10 @@ const props = withDefaults(
     seed?: readonly CharacterSeed[] | undefined
     /** Show the "add to chat defaults" toggles (chat view only). */
     showDefaults?: boolean | undefined
+    /** The chat whose story Describe reads (none: it writes from the pictures alone). */
+    story?: string | null | undefined
   }>(),
-  { open: false, character: null, conversationId: null, seed: () => [], showDefaults: false },
+  { open: false, character: null, conversationId: null, seed: () => [], showDefaults: false, story: null },
 )
 const emit = defineEmits<{ close: []; saved: [character: Character]; deleted: [id: number] }>()
 
@@ -58,6 +62,34 @@ const pickerOpen = ref(false)
 const nameInput = ref<HTMLInputElement | null>(null)
 const toggles = ref<{ commit: (id: number) => Promise<void> } | null>(null) // the "Default for" pills, saved along with the rest
 let keySeq = 0
+
+// Describe: the chat model writes the description from the story and the pictures; the user changes or keeps it
+const composer = inject(composerSettingsKey, null)
+const describeModel = computed(() => composer?.selected.text ?? '')
+const describing = ref(false)
+function pictureOf(img: EditorImage): Promise<string> {
+  if (img.kind === 'file') return shrinkPicture(img.file)
+  if (img.kind === 'saved') return shrinkPicture(characterImageUrl(props.character?.id ?? 0, img.saved))
+  return shrinkPicture(img.preview)
+}
+async function describe(): Promise<void> {
+  if (!describeModel.value || describing.value) return
+  describing.value = true
+  try {
+    const pictures = await Promise.all(images.value.map(pictureOf))
+    const reply = await describeCharacter({
+      model: describeModel.value,
+      name: name.value.trim(),
+      conversation_id: props.story ?? props.conversationId ?? null,
+      pictures,
+    })
+    description.value = reply.description
+  } catch (e) {
+    showToast(`Describe failed: ${messageOf(e)}`, 'error')
+  } finally {
+    describing.value = false
+  }
+}
 
 const isNew = computed(() => !props.character)
 const total = computed(() => images.value.length)
@@ -234,7 +266,19 @@ async function remove(): Promise<void> {
 
     <label for="char-name">Name</label>
     <input id="char-name" ref="nameInput" v-model="name" maxlength="100" placeholder="e.g. Linh" />
-    <label for="char-desc">Description</label>
+    <div class="desc-head">
+      <label for="char-desc">Description</label>
+      <button
+        v-if="describeModel"
+        v-tip="'Write it from the story and the pictures: lasting looks only, not what they wear in one scene'"
+        class="btn btn-secondary btn-sm"
+        type="button"
+        :disabled="describing"
+        @click="describe"
+      >
+        {{ describing ? 'Describing…' : '✦ Describe' }}
+      </button>
+    </div>
     <textarea
       id="char-desc"
       v-model="description"
@@ -316,6 +360,11 @@ async function remove(): Promise<void> {
 </template>
 
 <style scoped>
+.desc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .tag {
   font-size: 0.8rem;
   padding: 1px 0.4667rem;

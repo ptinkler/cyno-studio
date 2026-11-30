@@ -511,6 +511,7 @@ onMounted(() => {
       :character="charEditor.character"
       :conversation-id="charEditor.conversationId"
       :seed="charEditor.seed"
+      :story="active"
       show-defaults
       @close="charEditor.open = false"
       @saved="onCharacterSaved"

@@ -9,6 +9,8 @@ export type Voice = Schemas['Voice']
 // Pollo's credit estimate for a generation ({ estimate: { credits, full_credits } | null })
 export const estimateChatCost = (data: Schemas['EstimateRequest']) => api.post('/api/chat/estimate', data)
 export const enhanceChatPrompt = (data: Schemas['EnhancePrompt']) => api.post('/api/chat/enhance-prompt', data)
+// A character's description written from the chat's story and their pictures (nothing is saved)
+export const describeCharacter = (data: Schemas['DescribeCharacter']) => api.post('/api/chat/describe-character', data)
 // Pollo's official TTS voices: { voices: [{ voiceId, voiceName, language, gender, ... }], total }
 export const fetchAudioVoices = (pageSize = 50) => api.get(`/api/chat/audio/voices?page_size=${String(pageSize)}`)
 // Stop a running reply; `cancelled` says whether it was still running

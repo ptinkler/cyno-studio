@@ -448,6 +448,13 @@ class ActiveGenerations(BaseModel):
 # --- Prompt tools, estimates and voices ---------------------------------------------------------
 
 
+class Described(BaseModel):
+    """A character description written by the chat model, and what that cost."""
+
+    description: str
+    cost: float
+
+
 class Enhanced(BaseModel):
     """A prompt rewritten by the chat model, and what that cost."""
 

@@ -19,7 +19,7 @@ from web.chat import context_fit
 from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import CHAT_PREVIEW_SIZE, IMAGE_EXTS, TITLE_SECONDS
 from web.chat.errors import EmptyPromptError
-from web.chat.helpers import conversation_dir, effective_ids
+from web.chat.helpers import branch_to, conversation_dir, effective_ids
 from web.chat.models import RefChoices
 from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
 from web.core import request_log
@@ -49,11 +49,12 @@ CARRIED_LABEL: dict[str, JsonValue] = {
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 
-def _ask(model: str, prompt: str, max_seconds: float) -> tuple[str, float]:
+def _ask(model: str, prompt: str | list[JsonValue], max_seconds: float) -> tuple[str, float]:
     """One short, non-streamed-to-the-UI completion: (the whole reply, its cost in USD).
 
     For the asides a turn makes on its own — naming a chat, rewriting
-    a prompt — not for the chat itself, which streams (see Turn._stream_round).
+    a prompt — not for the chat itself, which streams (see Turn._stream_round). `prompt` is text, or text and
+    pictures as message parts.
     """
     text, cost = "", 0.0
     messages: list[dict[str, JsonValue]] = [{"role": "user", "content": prompt}]
@@ -97,6 +98,44 @@ def enhance_prompt(model: str, prompt: str, kind: str) -> tuple[str, float]:
     if not text:
         raise EmptyPromptError
     return text, cost
+
+
+DESCRIBE_SECONDS = 60
+_STORY_CHARS = 24_000  # the end of the story the describer reads (about 6k tokens)
+DESCRIBE_PROMPT = (
+    "Write the appearance description of a character called {name} for an AI picture and video app. It is used "
+    "in every scene they appear in, so it must hold in all of them.\n\n"
+    "Describe only what stays the same: face, hair, eyes, skin, build, apparent age, art style, and anything the "
+    "story says they always have (a scar, a locket, a uniform they always wear). Leave out what they wear or carry "
+    "in one scene, their pose, expression, the background and what they are doing: those belong to each scene.\n\n"
+    "Use the story for what the pictures can't show and the pictures for how they look. Reply with ONLY the "
+    "description: one to three sentences of comma-separated detail, without their name or any preamble.\n\n"
+    "The story so far:\n{story}"
+)
+
+
+def story_text(conv_id: str) -> str:
+    """The end of a chat's story as plain text (the shown branch, words only)."""
+    db = get_db()
+    shown = branch_to(db.get_chat_messages(conv_id), db.get_chat_leaf_id(conv_id))
+    lines = [f"{'User' if m.role == 'user' else 'Story'}: {m.content.strip()}" for m in shown if m.content.strip()]
+    return "\n\n".join(lines)[-_STORY_CHARS:]
+
+
+def describe_character(model: str, name: str, story: str, pictures: list[str]) -> tuple[str, float]:
+    """A lasting-looks description of a character from the story and their pictures (data URLs), and its cost.
+
+    Raises:
+        EmptyPromptError: If the model returns no description.
+    """
+    text = DESCRIBE_PROMPT.format(name=name or "this character", story=story or "(none yet)")
+    parts: list[JsonValue] = [{"type": "text", "text": text}]
+    parts += [{"type": "image_url", "image_url": {"url": url}} for url in pictures]
+    reply, cost = _ask(model, parts if pictures else text, DESCRIBE_SECONDS)
+    reply = _THINK.sub("", reply).strip().strip("\"'`").strip()
+    if not reply:
+        raise EmptyPromptError
+    return reply, cost
 
 
 def clean_title(text: str) -> str | None:
