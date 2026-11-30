@@ -120,7 +120,6 @@ export function useStudio({
     loadInstructions,
     setInstructions,
     setGroups,
-    onInstructionUsed,
     onInstructionsChanged,
   } = instr
   const {
@@ -134,7 +133,6 @@ export function useStudio({
     setCharacters,
     editCharacter,
     newCharacter,
-    onCharactersUsed,
     onCharacterSaved,
     onCharacterDeleted,
   } = chars
@@ -206,7 +204,6 @@ export function useStudio({
     state: { ...state, streamingId, draft, lane, sendingIds, canSend },
     composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, resetRefChoices },
     thread: { openThread, ensureThread, messageIndex },
-    used: { onCharactersUsed, onInstructionUsed },
     polling,
     refreshAfterBilling,
     showToast,

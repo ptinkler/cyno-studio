@@ -10,7 +10,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
-from web.characters import CharacterInfo
 from web.chat.models import ComposerSettings
 from web.core.request_log import RequestLogEntry
 from web.types import CreditEstimate, JsonValue
@@ -522,44 +521,6 @@ class MediaEvent(BaseModel):
     item: MediaCard
 
 
-class CharactersEvent(BaseModel):
-    """The chat model made characters: the chat's own character ids now, and those characters."""
-
-    type: Literal["characters"]
-    character_ids: list[int]
-    characters: list[CharacterInfo]
-
-
-class InstructionsEvent(BaseModel):
-    """The chat model changed the chat's instructions: its own ids now, and the one saved or edited, if any."""
-
-    type: Literal["instructions"]
-    instruction_ids: list[int]
-    instruction: Instruction | None = None
-
-
-class ApprovalEvent(BaseModel):
-    """The chat model asks to change a saved library item, and the turn waits for the user's answer.
-
-    `pending` shows the question; `expired` takes it down again when nobody answered in time or the turn was
-    stopped.
-    """
-
-    type: Literal["approval"]
-    id: str
-    status: Literal["pending", "expired"]
-    action: Literal["update", "delete"]
-    kind: Literal["character", "instruction"]
-    name: str
-    summary: str
-
-
-class Answered(BaseModel):
-    """Whether the waiting turn got the answer (False: the question had already gone)."""
-
-    answered: bool
-
-
 class TitleEvent(BaseModel):
     """The chat got its title."""
 
@@ -581,17 +542,7 @@ class DoneEvent(BaseModel):
     message: ShownMessage | None
 
 
-_Event = (
-    StartEvent
-    | DeltaEvent
-    | MediaEvent
-    | CharactersEvent
-    | InstructionsEvent
-    | ApprovalEvent
-    | TitleEvent
-    | ErrorEvent
-    | DoneEvent
-)
+_Event = StartEvent | DeltaEvent | MediaEvent | TitleEvent | ErrorEvent | DoneEvent
 TurnEvent = Annotated[_Event, Field(discriminator="type")]
 
 _EVENT_ADAPTER: TypeAdapter[_Event] = TypeAdapter(TurnEvent)

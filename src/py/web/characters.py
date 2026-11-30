@@ -93,19 +93,6 @@ def _updated(db: MetadataDB, character_id: int, **fields: JsonValue) -> Characte
     return char
 
 
-def create_from_files(
-    name: str,
-    description: str,
-    files: list[Path],
-    conversation_id: str | None,
-    db: MetadataDB | None = None,
-) -> Character:
-    """A new character with copies of these image files (ad hoc in `conversation_id` if set)."""
-    db = db or get_db()
-    char = db.create_character(name, description, conversation_id)
-    return _updated(db, char.id, images=_copy_files(char.id, files))
-
-
 def _copy_files(character_id: int, files: list[Path]) -> list[str]:
     """Copy image files into the character's folder under fresh names; the names, in order."""
     d = char_dir(character_id)

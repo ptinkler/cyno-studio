@@ -80,12 +80,7 @@ class TestTurns:
         )
         assert [jp.text(t, "function", "name") for t in jp.rows(jp.must(stream.calls[0].tools))] == [
             "generate_image",
-            "create_character",
             "generate_video",
-            "create_instruction",
-            "list_instructions",
-            "update_instruction",
-            "delete_instruction",
         ]
         assert len(stream.calls) == 1  # reply written + image made → complete
         assert images.calls[0].model == "i/model"
@@ -128,74 +123,6 @@ class TestTurns:
         assert jp.dig(tool, "function", "parameters", "properties", "aspect_ratio", "enum") == ["auto", "16:9", "1:1"]
         assert images.calls[0].aspect_ratio == "16:9"  # the chat model's pick
         assert images.calls[1].aspect_ratio == "auto"  # not one the model takes: the model's own auto
-
-    def test_model_can_create_and_attach_an_instruction(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch, db: MetadataDB
-    ) -> None:
-        """Test that model can create and attach an instruction."""
-        rounds = iter(
-            [
-                tool_chunks(
-                    "create_instruction",
-                    {"name": "Pirate", "content": "You are a pirate. Always talk like one."},
-                    text="Aye, saving that.",
-                ),
-                text_chunks("Arr, done!"),
-            ]
-        )
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
-
-        ev = sse_events(
-            client.post(
-                f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "always talk like a pirate from now on", "mode": "auto", **SETTINGS},
-            )
-        )
-
-        saved = db.list_instructions()
-        assert [i.name for i in saved] == ["Pirate"]
-        assert saved[0].content == "You are a pirate. Always talk like one."
-        assert saved[0].conversation_id == conv["id"]  # this chat only
-        # Attached to the chat, and the UI was told so the sidebar updates live
-        assert jp.must(db.get_conversation(conv["id"])).instruction_ids == [saved[0].id]
-        attach = next(e for e in ev if e["type"] == "instructions")
-        assert attach["instruction_ids"] == [saved[0].id]
-        assert jp.text(attach, "instruction", "name") == "Pirate"
-        # The model still wrote its reply after saving
-        assert jp.text(ev[-1], "message", "content") == "Aye, saving that.\n\nArr, done!"
-
-    def test_create_instruction_rejects_a_name_already_in_this_chat(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch, db: MetadataDB
-    ) -> None:
-        """A name already applied to this chat is refused; elsewhere in the library it's fine."""
-        existing = db.save_instruction(name="Pirate", content="existing")
-        db.update_conversation(conv["id"], instruction_ids=[existing.id])
-        stream = FakeStream(
-            tool_chunks("create_instruction", {"name": "pirate", "content": "You are a pirate."}),
-            text_chunks("I couldn't save that."),
-        )
-        monkeypatch.setattr(openrouter, "stream_chat", stream)
-
-        client.post(
-            f"/api/chat/conversations/{conv['id']}/messages",
-            json={"content": "save a pirate instruction", "mode": "auto", **SETTINGS},
-        )
-
-        # Only the original instruction exists; the model got an error result back
-        assert len(db.list_instructions()) == 1
-        result = loads_object(jp.text(stream.calls[1].messages[-1], "content"))
-        assert not result["ok"]
-        assert "already has an instruction" in jp.text(result, "error")
-
-    def test_create_instruction_reuses_a_library_name(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch, db: MetadataDB
-    ) -> None:
-        """A library instruction not on this chat doesn't block the name."""
-        db.save_instruction(name="Pirate", content="existing")
-        rounds = iter([tool_chunks("create_instruction", {"name": "Pirate", "content": "Arr."}), text_chunks("ok")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
-        client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "x", "mode": "auto", **SETTINGS})
-        assert [i.name for i in db.list_instructions()] == ["Pirate", "Pirate"]
 
     def test_failed_tool_gets_follow_up_round(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch

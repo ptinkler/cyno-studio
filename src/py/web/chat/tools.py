@@ -41,65 +41,6 @@ TOOLS_IMAGE: dict[str, JsonValue] = {
     },
 }
 
-TOOLS_CREATE_CHARACTER: dict[str, JsonValue] = {
-    "type": "function",
-    "function": {
-        "name": "create_character",
-        "description": "Save a character (person, creature, mascot…) from the most recent image(s) in the "
-        "conversation, so later images keep their look: from then on their description and "
-        "reference images are sent to the image model whenever they appear. Use it when the user "
-        "asks to make, save or keep using a character from an image. It's kept in this chat; "
-        "the user can save it for use in other chats. To revise a character already in this chat use "
-        "update_character.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "name": {"type": "string", "description": "The character's name, as the user calls them."},
-                "description": {
-                    "type": "string",
-                    "description": "Their appearance in detail, from the image: face, hair, build, "
-                    "age, clothing, distinctive features, art style.",
-                },
-                "images": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 4,
-                    "description": "How many of the most recent images show them (default 1: the latest).",
-                },
-            },
-            "required": ["name", "description"],
-        },
-    },
-}
-
-TOOLS_CREATE_INSTRUCTION: dict[str, JsonValue] = {
-    "type": "function",
-    "function": {
-        "name": "create_instruction",
-        "description": "Save an instruction for this chat only, so it is sent to you verbatim as a system "
-        "instruction on every future reply here (the user can save it to their library to use in other "
-        "chats). Use it when the user asks you to remember how they want you to behave — a tone, a "
-        "format, a persona, standing do's and don'ts — or to save the way you're working now as a preset. "
-        "Write the content compact and self-contained, as direct instructions to yourself ('You are…', "
-        "'Always…', 'Never…'), not as a summary of the conversation. It is added alongside whatever is already "
-        "applied and takes effect from your next reply. To change one that exists, use update_instruction.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "name": {
-                    "type": "string",
-                    "description": "A short name for the preset, e.g. 'Picture-book storyteller'.",
-                },
-                "content": {
-                    "type": "string",
-                    "description": "The instruction text, written to be sent to you word for word.",
-                },
-            },
-            "required": ["name", "content"],
-        },
-    },
-}
-
 TOOLS_AUDIO: dict[str, JsonValue] = {
     "type": "function",
     "function": {

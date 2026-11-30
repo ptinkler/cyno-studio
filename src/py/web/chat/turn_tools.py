@@ -11,14 +11,6 @@ from web.chat.constants import (
     CHAT_ROUND_SECONDS,
     MAX_TOOL_ROUNDS,
 )
-from web.chat.edit_tools import (
-    TOOLS_DELETE_CHARACTER,
-    TOOLS_DELETE_INSTRUCTION,
-    TOOLS_LIST_CHARACTERS,
-    TOOLS_LIST_INSTRUCTIONS,
-    TOOLS_UPDATE_CHARACTER,
-    TOOLS_UPDATE_INSTRUCTION,
-)
 from web.chat.errors import (
     ModelNotSelectedError,
 )
@@ -29,15 +21,12 @@ from web.chat.tools import (
     AUDIO_TOOL_RESULT,
     IMAGE_TOOL_RESULT,
     TOOLS_AUDIO,
-    TOOLS_CREATE_CHARACTER,
-    TOOLS_CREATE_INSTRUCTION,
     TOOLS_IMAGE,
     TOOLS_VIDEO,
     VIDEO_TOOL_RESULT,
     with_choices,
 )
-from web.chat.turn_edit_tools import EditTurn
-from web.chat.turn_generation import ImageSpec, VideoSpec
+from web.chat.turn_generation import GenerationTurn, ImageSpec, VideoSpec
 from web.core import request_log
 from web.core.metadata.models import Character
 from web.jsonutil import loads
@@ -73,7 +62,7 @@ def _as_json(tool_calls: list[_ToolCall]) -> list[JsonValue]:
 MEDIA_TOOLS = ("generate_image", "generate_video", "generate_audio")
 
 
-class ToolsTurn(EditTurn):
+class ToolsTurn(GenerationTurn):
     """The chat model's tool loop: streaming a round, running its generate_* and character / instruction calls."""
 
     def _chat(self, *, tools_enabled: bool) -> None:
@@ -147,16 +136,12 @@ class ToolsTurn(EditTurn):
         tools: list[dict[str, JsonValue]] = []
         if self.s.image_model:
             image = model_info("image", self.s.image_model) or {}
-            tools += [with_choices(TOOLS_IMAGE, image.get("aspect_ratios") or []), TOOLS_CREATE_CHARACTER]
-        if self.characters:
-            tools += [TOOLS_LIST_CHARACTERS, TOOLS_UPDATE_CHARACTER, TOOLS_DELETE_CHARACTER]
+            tools.append(with_choices(TOOLS_IMAGE, image.get("aspect_ratios") or []))
         if self.s.video_model:
             video = model_info("video", self.s.video_model) or {}
             tools.append(with_choices(TOOLS_VIDEO, video.get("aspect_ratios") or [], video.get("durations") or []))
         if self.s.audio_model:
             tools.append(TOOLS_AUDIO)
-        # Needs no media model: applies to the chat model itself.
-        tools += [TOOLS_CREATE_INSTRUCTION, TOOLS_LIST_INSTRUCTIONS, TOOLS_UPDATE_INSTRUCTION, TOOLS_DELETE_INSTRUCTION]
         return tools
 
     def _add_chunk_cost(self, chunk: ChatChunk) -> float:
@@ -246,9 +231,6 @@ class ToolsTurn(EditTurn):
         args, error = self._parse_tool_arguments(call["function"]["arguments"])
         if args is None:
             return {"ok": False, "error": error or "Arguments were not valid JSON"}
-        edited = self._run_edit_tool(name, args)
-        if edited is not None:
-            return edited
         if name not in MEDIA_TOOLS:
             return {"ok": False, "error": f"Unknown tool {name}"}
         # Models sometimes repeat a call word for word (twice in one response,

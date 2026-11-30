@@ -6,7 +6,6 @@ from datetime import datetime
 from fastapi import HTTPException
 
 from web import characters
-from web.characters import CharacterInfo
 from web.chat.catalogue import RefMode, model_info
 from web.chat.constants import AUTO_REFS
 from web.chat.generation import (
@@ -19,7 +18,6 @@ from web.chat.generation import (
     ref_key,
 )
 from web.chat.helpers import effective_ids
-from web.chat.schemas import CharactersEvent
 from web.chat.tools import (
     SYSTEM_PROMPT,
 )
@@ -158,24 +156,6 @@ class HistoryTurn(TurnBase):
             key=ref_key(self.conv_id),
         )
         return plan_refs(chat_refs, chars, limits)
-
-    def _attach(self, chars: list[Character]) -> None:
-        """Attach characters to the chat (they stay for later turns) and tell the UI."""
-        new = [c for c in chars if c.id not in {a.id for a in self.characters}]
-        if not new:
-            return
-        self.characters += new
-        conv = self.db.get_conversation(self.conv_id)
-        own = conv.character_ids if conv else []
-        own = [*own, *(c.id for c in new if c.id not in own)]  # the chat's own; its defaults' stay inherited
-        self.db.update_conversation(self.conv_id, character_ids=own)
-        self.emit(
-            CharactersEvent(
-                type="characters",
-                character_ids=own,
-                characters=[CharacterInfo.of(c) for c in self.characters],
-            )
-        )
 
     def build_ref_items(self, ref_mode: RefMode) -> list[dict[str, str]]:
         """Build the named reference list for a reference-to-video model.

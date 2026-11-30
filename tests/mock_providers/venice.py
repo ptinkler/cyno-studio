@@ -2,8 +2,7 @@
 
 The model picks the behaviour:
 
-text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-editor (asks to rewrite the
-       saved instruction "Tone" through update_instruction), mock-chat-drop (cuts the stream)
+text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-chat-drop (cuts the stream)
 image  mock-image (+ its edit twin), mock-image-slow, mock-image-drop (connection cut, like the VPN's 60 s idle cut),
        mock-image-filtered (content filter), mock-image-rejected (HTTP 400 with Venice's message)
 video  mock-text-to-video / mock-image-to-video (one entry), mock-reference-to-video, mock-broken-text-to-video
@@ -55,14 +54,6 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
             "id": "mock-artist",
             "model_spec": {
                 "name": "Mock Artist",
-                "pricing": {"input": {"usd": 0.1}, "output": {"usd": 0.2}},
-                "capabilities": {"supportsVision": True, "supportsFunctionCalling": True},
-            },
-        },
-        {
-            "id": "mock-editor",
-            "model_spec": {
-                "name": "Mock Editor",
                 "pricing": {"input": {"usd": 0.1}, "output": {"usd": 0.2}},
                 "capabilities": {"supportsVision": True, "supportsFunctionCalling": True},
             },
@@ -176,7 +167,7 @@ def _sse(chunk: Mapping[str, JsonValue]) -> bytes:
 
 
 def _reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) -> list[dict[str, JsonValue]]:
-    """The streamed chunks of a reply: text, or (mock-artist / mock-editor, before the tool has run) a tool call."""
+    """The streamed chunks of a reply: text, or (mock-artist, before the tool has run) a tool call."""
     usage: dict[str, JsonValue] = {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.0001}
     asked_tool = any(as_object(m).get("role") == "tool" for m in messages)
     if model == "mock-artist" and tools and not asked_tool:
@@ -185,18 +176,6 @@ def _reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue])
             "id": f"call_{uuid.uuid4().hex[:8]}",
             "type": "function",
             "function": {"name": "generate_image", "arguments": json.dumps({"prompt": _last_text(messages)})},
-        }
-        return [
-            {"choices": [{"delta": {"tool_calls": [call]}}]},
-            {"choices": [{"delta": {}, "finish_reason": "tool_calls"}], "usage": usage},
-        ]
-    if model == "mock-editor" and tools and not asked_tool:
-        args = {"name": "Tone", "content": "Be terse.", "scope": "library"}
-        call = {
-            "index": 0,
-            "id": f"call_{uuid.uuid4().hex[:8]}",
-            "type": "function",
-            "function": {"name": "update_instruction", "arguments": json.dumps(args)},
         }
         return [
             {"choices": [{"delta": {"tool_calls": [call]}}]},
