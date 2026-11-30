@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from collections.abc import Mapping
 from typing import TypedDict
 
@@ -46,6 +47,17 @@ from web.types import ChatChunk, JsonValue, ToolCallDelta
 log = logging.getLogger(__name__)
 
 _FIRST_LAST_FRAMES = 2  # first+last-frame models take the two most recent images
+_NO_REFS_IGNORED = (
+    "source_image 'no_references' was ignored: the user didn't ask for no reference images, so the "
+    "characters' and chat images were sent."
+)
+# The user's own words for "send no reference images"
+_ASKS_NO_REFS = re.compile(
+    r"\b(?:no|without|skip)\s+(?:(?:any|more|the|input)\s+)*(?:refs?|references?)\b"
+    r"|\b(?:don'?t|do not)\s+(?:use|send|include)\b[^.!?\n]{0,25}\b(?:refs?|references?)\b"
+    r"|\b(?:text|prompt)[ -](?:only|alone)\b|\bsend (?:none|nothing)\b",
+    re.IGNORECASE,
+)
 
 
 def _no_refs(args: Mapping[str, JsonValue]) -> bool:
@@ -265,12 +277,25 @@ class ToolsTurn(EditTurn):
         raw_names = args.get("characters")
         names = [name for name in raw_names if isinstance(name, str)] if isinstance(raw_names, list) else []
         chars = self._pick_characters(names, prompt)
+        ignored = _no_refs(args) and not self._asked_no_refs()
+        if ignored:  # a model's own whim isn't the user's say; dropped so history doesn't teach it either
+            args = {k: v for k, v in args.items() if k != "source_image"}
         try:
-            if name == "generate_image":
-                return self._image_tool(prompt, args, source, chars)
-            return self._video_tool(prompt, args, source, chars)
+            result = (
+                self._image_tool(prompt, args, source, chars)
+                if name == "generate_image"
+                else self._video_tool(prompt, args, source, chars)
+            )
         except openrouter.OpenRouterError as e:
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
+        if ignored and result.get("ok"):
+            result.setdefault("note", _NO_REFS_IGNORED)
+        return result
+
+    def _asked_no_refs(self) -> bool:
+        """Whether the user's latest message asks to send no reference images."""
+        last = self._last_user()
+        return bool(last and _ASKS_NO_REFS.search(last.content))
 
     @staticmethod
     def _parse_tool_arguments(arguments: str) -> tuple[Mapping[str, JsonValue] | None, str | None]:
