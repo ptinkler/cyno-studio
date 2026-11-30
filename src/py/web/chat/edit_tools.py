@@ -25,6 +25,14 @@ _SCOPE: dict[str, JsonValue] = {
 
 _NAME = {"type": "string", "description": "The character's current name, as listed."}
 
+TOOLS_LIST_CHARACTERS = _tool(
+    "list_characters",
+    "List the characters attached to this chat, each with its name, full description, how many reference images "
+    "it has and whether it is 'this chat' only or from the library. Call it before changing or removing one.",
+    {},
+    [],
+)
+
 TOOLS_UPDATE_CHARACTER = _tool(
     "update_character",
     "Change one of this chat's characters: rename it, replace its description, or replace its reference images "

@@ -15,6 +15,7 @@ class EditTurn(CharacterTools, InstructionTools):
         """Run a character / instruction tool; None when `name` is some other tool."""
         handlers: dict[str, Callable[[Mapping[str, JsonValue]], Result]] = {
             "create_character": self._create_character,
+            "list_characters": self._list_characters,
             "update_character": self._update_character,
             "delete_character": self._delete_character,
             "create_instruction": self._create_instruction,

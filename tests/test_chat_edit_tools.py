@@ -149,6 +149,17 @@ class TestInstructions:
 class TestCharacters:
     """Characters: the model can revise and remove this chat's own, but not library ones."""
 
+    def test_list_shows_description_images_and_scope(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The model reads back each attached character's description, image count and whether it is chat-only."""
+        mine = db.create_character("Silver", "grey hair", conv["id"])
+        lib = db.create_character("Linh", "short black hair")
+        db.update_conversation(conv["id"], character_ids=[mine.id, lib.id])
+        results, _ = _run(client, conv, monkeypatch, tool_chunks("list_characters", {}))
+        listed = {text(c, "name"): (text(c, "description"), text(c, "scope")) for c in rows(results[0], "characters")}
+        assert listed == {"Silver": ("grey hair", "this chat"), "Linh": ("short black hair", "library")}
+
     def test_update_changes_name_description_and_images(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
