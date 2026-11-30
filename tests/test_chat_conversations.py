@@ -600,7 +600,6 @@ class TestRememberedSettings:
         assert got["mode"] == "video"
         assert got["image_limit"] == 4
         assert got["history_limit"] is None  # filled in from the defaults
-        assert dig(got, "ref_choices", "on") == []
 
         db.update_conversation(conv["id"], settings_json='{"mode": "telepathy", "image_limit": "lots"}')
         opened = client.get(f"/api/chat/conversations/{conv['id']}")

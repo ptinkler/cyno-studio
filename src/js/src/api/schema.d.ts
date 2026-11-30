@@ -2385,14 +2385,6 @@ export interface components {
             mode: "auto" | "text" | "image" | "video" | "audio";
             /**
              * @default {
-             *       "characters_off": [],
-             *       "off": [],
-             *       "on": []
-             *     }
-             */
-            ref_choices: components["schemas"]["RefChoices"];
-            /**
-             * @default {
              *       "duration_auto": false
              *     }
              */

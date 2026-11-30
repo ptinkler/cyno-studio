@@ -19,6 +19,14 @@ export interface PlannedRef {
   source: 'chat' | 'character'
 }
 
+/** An attached character as the bar shows it: switched on for this prompt or left out. */
+export interface CastChip {
+  id: number
+  name: string
+  url: string
+  on: boolean
+}
+
 /** The part of a media card the plan reads. */
 interface MediaLike {
   kind: string
@@ -34,7 +42,7 @@ interface Hooks {
   characters: Ref<readonly Character[]>
   /** Files attached to the next message (they lead the list). */
   attached: Ref<readonly string[]>
-  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'imageLimit' | 'refChoices'>
+  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'imageLimit' | 'refChoices' | 'resetRefChoices'>
   /** Content keys for refs (the same picture has the same key); the server's by default. */
   keysFor?: (convId: string, refs: string[]) => Promise<Record<string, string>>
 }
@@ -70,7 +78,7 @@ export function useRefPlan({
   settings,
   keysFor = (id, refs) => fetchRefKeys(id, refs).then(r => r.keys),
 }: Hooks) {
-  const { mode, imageInfo, imageLimit, refChoices } = settings
+  const { mode, imageInfo, imageLimit, refChoices, resetRefChoices } = settings
   const active = computed(() => {
     const info = imageInfo.value
     return (mode.value === 'image' || mode.value === 'auto') && (!info || info.input_modalities.includes('image'))
@@ -111,6 +119,9 @@ export function useRefPlan({
   )
   const keyOf = (r: string): string => keys[r] ?? r
 
+  /** The attached characters in this prompt: all but those switched off. */
+  const cast = computed(() => characters.value.filter(c => !refChoices.characters_off.includes(c.id)))
+
   const plan = computed(() => {
     const chosen = refChoices.on.filter(r => images.value.includes(r) && !attached.value.includes(r))
     const recent = mode.value === 'auto' ? images.value : []
@@ -118,7 +129,7 @@ export function useRefPlan({
     const input = {
       lead: attached.value,
       chat,
-      characters: characters.value,
+      characters: cast.value,
       imageLimit: imageLimit.value,
       maxRefs: imageInfo.value?.max_refs ?? null,
     }
@@ -187,5 +198,37 @@ export function useRefPlan({
     refChoices.on = [...on]
   }
 
-  return { planned, toggle, hidden }
+  /** One chip per attached character (none when references don't apply). */
+  const castChips = computed<CastChip[]>(() =>
+    active.value
+      ? characters.value.map(c => ({
+          id: c.id,
+          name: c.name,
+          url: c.images[0] ? characterImageUrl(c.id, c.images[0]) : '',
+          on: !refChoices.characters_off.includes(c.id),
+        }))
+      : [],
+  )
+
+  /** Leave a character out of this prompt (images and description), or put her back. */
+  function toggleCharacter(id: number): void {
+    const off = new Set(refChoices.characters_off)
+    if (!off.delete(id)) off.add(id)
+    refChoices.characters_off = [...off]
+  }
+
+  /** Send no references with this prompt: every chat image and every character left out. */
+  function sendNone(): void {
+    const chat = planned.value.filter(p => p.source === 'chat' && p.state !== 'idle').map(p => p.ref)
+    refChoices.off = [...new Set([...refChoices.off, ...chat])]
+    refChoices.on = []
+    refChoices.characters_off = characters.value.map(c => c.id)
+  }
+
+  /** Whether anything differs from automatic. */
+  const picked = computed(
+    () => refChoices.on.length > 0 || refChoices.off.length > 0 || refChoices.characters_off.length > 0,
+  )
+
+  return { planned, toggle, hidden, castChips, toggleCharacter, sendNone, automatic: resetRefChoices, picked }
 }

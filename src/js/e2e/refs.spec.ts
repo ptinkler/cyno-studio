@@ -43,3 +43,41 @@ test('the References bar: a click picks an image, the chip folds the bar away', 
   await chip.click()
   await expect(page.locator('.compose .att.plan')).toHaveCount(1)
 })
+
+// A 1×1 PNG, enough for a character's reference image
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test('a character chip leaves her out of one prompt, then the bar is back on automatic', async ({ page }) => {
+  await newThread(page)
+  await pickModel(page, 'Image', 'Venice: Mock Image')
+  await setMode(page, 'Image')
+  await send(page, 'a castle')
+  await expect(replies(page).last().locator('.media-item.image img')).toBeVisible()
+  const made = (await (
+    await page.request.post('/api/characters', { data: { name: 'Linh', description: 'Red scarf' } })
+  ).json()) as {
+    id: number
+  }
+  await page.request.post(`/api/characters/${String(made.id)}/images`, {
+    multipart: { file: { name: 'a.png', mimeType: 'image/png', buffer: PIXEL } },
+  })
+  const { conversations } = (await (await page.request.get('/api/chat/conversations')).json()) as {
+    conversations: { id: string }[]
+  }
+  await page.request.patch(`/api/chat/conversations/${conversations[0]?.id ?? ''}`, {
+    data: { character_ids: [made.id] },
+  })
+  await page.reload()
+
+  const chip = page.locator('.compose .castchip')
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  await chip.click()
+  await expect(chip).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.compose .att.plan', { has: page.locator('img') })).toHaveCount(1) // her image left the bar
+  await send(page, 'the castle at night')
+  await expect(replies(page)).toHaveCount(2)
+  await expect(chip).toHaveAttribute('aria-pressed', 'true') // automatic again
+})

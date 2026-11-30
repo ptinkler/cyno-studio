@@ -60,7 +60,6 @@ export const composerSettings = (
   image_options: {},
   video_options: {},
   audio_options: {},
-  ref_choices: { on: [], off: [] },
   ...given,
 })
 

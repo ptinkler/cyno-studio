@@ -277,6 +277,17 @@ describe('useStudio', () => {
     expect(studio.streamingId.value).toBe(null)
   })
 
+  it("sends the prompt's reference picks with it, then goes back to automatic", async () => {
+    sendChatMessage.mockResolvedValue(undefined)
+    const { studio, settings } = setup()
+    settings.refChoices.off = ['a.png']
+    settings.refChoices.characters_off = [3]
+    studio.draft.value = 'hello'
+    await studio.send()
+    expect(sendChatMessage.mock.calls[0]?.[1].ref_choices).toEqual({ on: [], off: ['a.png'], characters_off: [3] })
+    expect(settings.refChoices).toEqual({ on: [], off: [], characters_off: [] })
+  })
+
   it('on a failed send, tells the user and drops the unsent prompt', async () => {
     sendChatMessage.mockRejectedValue(new Error('boom'))
     const { studio, showToast } = setup()

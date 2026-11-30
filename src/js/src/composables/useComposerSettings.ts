@@ -71,9 +71,13 @@ export function useComposerSettings(models: Catalogues) {
   const clipDuration = ref<number | null>(null)
   // Speech / music settings; '' / null = the model's own default
   const audioOpts = reactive(prefs.audioOpts)
-  // Reference images switched on (sent first) or off (never sent) in the
-  // composer: chat filenames or "char:<id>/<file>". Per chat, not per browser.
-  const refChoices = reactive<{ on: string[]; off: string[] }>({ on: [], off: [] })
+  // This prompt's reference picks: images switched on (sent first) or off (never sent), as chat filenames or
+  // "char:<id>/<file>", and the attached characters left out. They start each prompt on automatic.
+  const refChoices = reactive<{ on: string[]; off: string[]; characters_off: number[] }>({
+    on: [],
+    off: [],
+    characters_off: [],
+  })
 
   watch(
     [
@@ -178,16 +182,17 @@ export function useComposerSettings(models: Catalogues) {
     if (audio && known('audio', audio)) selected.audio = audio
   }
 
-  function setRefChoices(choices: { on?: readonly string[]; off?: readonly string[] } | null | undefined): void {
-    refChoices.on = [...(choices?.on ?? [])]
-    refChoices.off = [...(choices?.off ?? [])]
+  function resetRefChoices(): void {
+    refChoices.on = []
+    refChoices.off = []
+    refChoices.characters_off = []
   }
 
   // A chat's own models and settings, restored when it's opened
   function applyChat(conv: Pick<Conversation, 'text_model' | 'image_model' | 'video_model' | 'settings'>): void {
     applyChatModels(conv)
     const settings = conv.settings
-    setRefChoices(settings?.ref_choices)
+    resetRefChoices()
     if (!settings) return
     if (isMode(settings.mode)) mode.value = settings.mode
     const memory = stepFor(MEMORY_STEPS, settings.history_limit)
@@ -259,7 +264,7 @@ export function useComposerSettings(models: Catalogues) {
       image_options: { aspect_ratio: imageOpts.aspect_ratio || null, resolution: imageOpts.resolution || null },
       video_options: videoSettings(videoInfo.value, videoOpts, clipDuration.value),
       audio_options: audioSettings(audioInfo.value, audioOpts),
-      ref_choices: { on: [...refChoices.on], off: [...refChoices.off] },
+      ref_choices: { on: [...refChoices.on], off: [...refChoices.off], characters_off: [...refChoices.characters_off] },
     }
   }
 
@@ -288,7 +293,7 @@ export function useComposerSettings(models: Catalogues) {
     videoOpts,
     audioOpts,
     refChoices,
-    setRefChoices,
+    resetRefChoices,
     textInfo,
     imageInfo,
     videoInfo,
