@@ -21,7 +21,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -33,13 +33,14 @@ from web.auth.oauth import configured_providers, register_providers
 from web.auth.oauth_routes import router as oauth_router
 from web.auth.passwords import hash_password, needs_rehash, spend_verification_time, verify_password
 from web.auth.schemas import AuthStatus, LoginResult, Ok, login_result, session_user
-from web.auth.session import USER_COOKIE, check_secrets, set_user_cookie, user_secret
+from web.auth.session import USER_COOKIE, check_secrets, set_user_cookie, signing_key
 from web.auth.signin_requests import router as signin_requests_router
 from web.auth.user_keys import router as keys_router
-from web.auth.users import admin_emails, require_user, resolve_current_user
+from web.auth.users import REQUEST_USER, admin_emails, require_user, resolve_current_user
 from web.chat import router as chat_router
 from web.chat import startup_resume_chat
 from web.core.backup import start_backups
+from web.core.body_limit import BodyLimitMiddleware
 from web.core.env import bool_env
 from web.core.metadata import User, get_db, reset_tenant, set_tenant
 from web.core.metadata.schema import ensure_schema
@@ -50,10 +51,12 @@ from web.media.routes import router as media_router
 from web.transfer.chatgpt import router as chatgpt_import_router
 from web.transfer.export import router as chat_export_router
 from web.types import JsonValue
+from web.uploads.cleanup import start_cleanup
 from web.uploads.settings import router as upload_settings_router
 
 log = logging.getLogger(__name__)
 
+_MAX_PASSWORD_CHARS = 1024
 _MAX_TRACKED_LOGIN_KEYS = 2048  # above this many keys, idle ones are pruned so the map can't grow unbounded
 ROOT_DIR = Path(__file__).resolve().parents[3]  # the repo root (src/py/web/api.py)
 
@@ -79,7 +82,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     seed_dev_user()
     startup_resume_chat()
     stop_backups = start_backups()
+    stop_cleanup = start_cleanup()
     yield
+    stop_cleanup.set()
     if stop_backups:
         stop_backups.set()
 
@@ -131,7 +136,7 @@ app.add_middleware(
 # plain-HTTP LAN dev via COOKIE_SECURE=false.
 app.add_middleware(
     SessionMiddleware,
-    secret_key=user_secret().hex(),
+    secret_key=signing_key("oauth-state").hex(),  # not the login-cookie key: a signature for one use fails in another
     same_site="lax",
     https_only=bool_env("COOKIE_SECURE", default=True),
 )
@@ -164,6 +169,7 @@ class UserContextMiddleware:
             return jar[name].value if name in jar else None
 
         user = resolve_current_user(cookie("user_session"))
+        scope.setdefault("state", {})[REQUEST_USER] = user  # the routes' dependencies reuse it
         ktoken = keyctx.set_keys(user_keys.get_user_keys(user) if user else {})
         # "" owns no rows, so an unauthenticated API call sees no tenant data
         # (with None the scope filter would be bypassed entirely).
@@ -177,13 +183,14 @@ class UserContextMiddleware:
 
 app.add_middleware(UserContextMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(BodyLimitMiddleware)  # outermost: an oversized body is refused before anything reads it
 
 
 class LoginRequest(BaseModel):
     """Credentials submitted to the local email-and-password login endpoint."""
 
-    email: str
-    password: str
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=_MAX_PASSWORD_CHARS)  # argon2 hashes whatever it is given: bound the work
 
 
 # Login brute-force throttle: per-client-IP sliding window (in-memory).
@@ -242,43 +249,53 @@ def client_ip(request: Request) -> str:
     return forwarded or peer
 
 
-def _record_attempt(key: str, now: float) -> bool:
-    """Append an attempt under `key` (caller holds the lock); True if over the limit."""
-    attempts = [t for t in _login_attempts.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
-    attempts.append(now)
-    _login_attempts[key] = attempts
-    return len(attempts) > LOGIN_MAX_ATTEMPTS
+def _recent_failures(key: str, now: float) -> list[float]:
+    """The failed logins under `key` still inside the window (caller holds the lock)."""
+    return [t for t in _login_attempts.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
 
 
-def _login_rate_limited(request: Request, email: str) -> bool:
-    """Record this login attempt and report whether the client IP OR the target.
+def _login_keys(request: Request, email: str) -> tuple[str, str]:
+    """What a login is counted against: the client IP and the account.
 
-    The email key also prevents spoofed forwarding headers from lifting the
-    per-account cap.
+    The account key also stops rotated forwarding headers from lifting the per-account cap.
     """
+    return f"ip:{client_ip(request)}", f"email:{email}"
+
+
+def _login_blocked(keys: tuple[str, str]) -> bool:
+    """Whether the client IP or the account has used up its failed logins for now."""
     now = time.time()
     with _login_lock:
-        over_ip = _record_attempt(f"ip:{client_ip(request)}", now)
-        over_email = _record_attempt(f"email:{email}", now)
+        return any(len(_recent_failures(k, now)) >= LOGIN_MAX_ATTEMPTS for k in keys)
+
+
+def _record_login_failure(keys: tuple[str, str]) -> None:
+    """Count a wrong password against the client IP and the account (a right one costs nothing)."""
+    now = time.time()
+    with _login_lock:
+        for key in keys:
+            _login_attempts[key] = [*_recent_failures(key, now), now]
         # Opportunistically drop idle keys so the map can't grow unbounded.
         if len(_login_attempts) > _MAX_TRACKED_LOGIN_KEYS:
-            for k in [k for k, ts in _login_attempts.items() if all(now - t >= LOGIN_WINDOW_SECONDS for t in ts)]:
+            for k in [k for k in _login_attempts if not _recent_failures(k, now)]:
                 _login_attempts.pop(k, None)
-        return over_ip or over_email
 
 
 @app.post("/api/auth/login")
 async def api_auth_login(data: LoginRequest, response: Response, request: Request) -> LoginResult:
     """Authenticate a local user and set the signed-in session cookie."""
     email = data.email.strip().lower()
-    if _login_rate_limited(request, email):
-        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
+    keys = _login_keys(request, email)
+    if _login_blocked(keys):
+        raise HTTPException(status_code=429, detail="Too many failed login attempts. Try again later.")
     db = get_db()
     user = db.get_user_by_email(email)
     if not user or not user.password_hash:
         spend_verification_time(data.password)  # an unknown email must not answer faster than a wrong password
+        _record_login_failure(keys)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if not verify_password(user.password_hash, data.password):
+        _record_login_failure(keys)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if needs_rehash(user.password_hash):  # transparently upgrade to stronger params
         db.set_user_password(user.id, hash_password(data.password))

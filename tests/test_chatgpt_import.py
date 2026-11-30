@@ -386,6 +386,10 @@ class TestRoutes:
         assert client.post("/api/chat/import/chatgpt", json={"file": "nope.zip"}).status_code == 404
         assert client.post("/api/chat/import/chatgpt", json={"file": "../x.zip"}).status_code == 400
 
+    def test_the_folder_is_named_within_the_data_folder_not_on_the_server(self, imp: None, client: TestClient) -> None:
+        """The page says where in the data folder to put an export, without giving away where that is."""
+        assert client.get("/api/chat/import/chatgpt").json()["folder"] == "imports/test-user"
+
     def test_another_users_export_is_not_importable(
         self, imp: None, client: TestClient, story_zip: Path, tmp_path: Path
     ) -> None:
