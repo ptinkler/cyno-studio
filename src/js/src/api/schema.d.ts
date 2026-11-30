@@ -126,26 +126,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Me
-         * @description Return the signed-in user, if any.
-         */
-        get: operations["me_api_auth_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/providers": {
         parameters: {
             query?: never;
@@ -2175,15 +2155,8 @@ export interface components {
             volume?: number | null;
         };
         /**
-         * AuthMe
-         * @description The signed-in user's profile, if any.
-         */
-        AuthMe: {
-            user: components["schemas"]["AccountUser"] | null;
-        };
-        /**
          * AuthProviders
-         * @description The sign-in options this instance offers, and the current user.
+         * @description The sign-in options this instance offers, and the signed-in user's profile, if any.
          */
         AuthProviders: {
             /** Dev Login */
@@ -4820,37 +4793,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    me_api_auth_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                user_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthMe"];
                 };
             };
             /** @description Validation Error */
