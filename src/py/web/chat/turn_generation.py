@@ -42,7 +42,6 @@ class ImageSpec:
     prompt: str
     aspect_ratio: str | None
     ref_files: list[str]
-    ref_args: dict[str, JsonValue] | None = None  # the characters the chat model named
     chars: list[Character] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)  # references left out: more than the model takes
 
@@ -73,8 +72,6 @@ class GenerationTurn(HistoryTurn):
         }
         if spec.dropped:
             params["refs_dropped"] = spec.dropped  # more than the image model takes
-        if spec.ref_args:
-            params["ref_args"] = spec.ref_args  # the characters it named, replayed in history
         if spec.chars:
             params["characters"] = [c.id for c in spec.chars]  # described in the prompt at generation time
             params["character_names"] = [c.name for c in spec.chars]  # for display

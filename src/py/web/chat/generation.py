@@ -114,13 +114,7 @@ def characters_note(attached: list[Character]) -> str:
     """What the chat model is told about the attached characters ('' when there are none)."""
     if not attached:
         return ""
-    parts = ["The user has attached these characters to the chat:\n\n" + characters.describe(attached)]
-    parts.append(
-        "Whenever one of these characters is in an image or video you make, name them in the tool's "
-        "`characters` argument: their description and reference images are then sent to the model "
-        "for you, so they look the same as before."
-    )
-    return "\n\n".join(parts)
+    return "The user has attached these characters to the chat:\n\n" + characters.describe(attached)
 
 
 @dataclass(frozen=True)
@@ -422,10 +416,6 @@ def _history_tool_call(item: dict[str, JsonValue]) -> dict[str, JsonValue]:
     args: dict[str, JsonValue] = {"prompt": prompt if isinstance(prompt, str) else ""}
     if params.get("aspect_ratio"):
         args["aspect_ratio"] = params["aspect_ratio"]
-    # Replay the characters it named too, so the history doesn't read as a run of character-free calls
-    # (cards from before source_image was removed still carry it)
-    if item.get("kind") == "image":
-        args.update({k: v for k, v in as_object(params.get("ref_args")).items() if k != "source_image"})
     return {
         "id": f"call_{item.get('id', '')}",
         "type": "function",

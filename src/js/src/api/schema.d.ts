@@ -2385,6 +2385,7 @@ export interface components {
             mode: "auto" | "text" | "image" | "video" | "audio";
             /**
              * @default {
+             *       "characters_off": [],
              *       "off": [],
              *       "on": []
              *     }
@@ -2819,6 +2820,7 @@ export interface components {
             mode?: "auto" | "text" | "image" | "video" | "audio";
             /**
              * @default {
+             *       "characters_off": [],
              *       "off": [],
              *       "on": []
              *     }
@@ -3703,6 +3705,11 @@ export interface components {
          */
         RefChoices: {
             /**
+             * Characters Off
+             * @default []
+             */
+            characters_off?: number[];
+            /**
              * Off
              * @default []
              */
@@ -3860,6 +3867,7 @@ export interface components {
             mode?: "auto" | "text" | "image" | "video" | "audio";
             /**
              * @default {
+             *       "characters_off": [],
              *       "off": [],
              *       "on": []
              *     }
@@ -3911,6 +3919,7 @@ export interface components {
             mode?: "auto" | "text" | "image" | "video" | "audio";
             /**
              * @default {
+             *       "characters_off": [],
              *       "off": [],
              *       "on": []
              *     }
@@ -3985,6 +3994,7 @@ export interface components {
             mode?: "auto" | "text" | "image" | "video" | "audio";
             /**
              * @default {
+             *       "characters_off": [],
              *       "off": [],
              *       "on": []
              *     }

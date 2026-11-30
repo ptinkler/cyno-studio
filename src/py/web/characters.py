@@ -15,10 +15,8 @@ Images live under <data>/characters/<id>/. Elsewhere they're referred to as
 "char:<id>/<file>" (e.g. in a chat image's stored reference list).
 """
 
-import re
 import shutil
 import uuid
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Self
 
@@ -33,8 +31,6 @@ from web.media.paths import chat_file
 from web.safepath import inside
 from web.types import JsonValue
 from web.uploads.files import image_media_type, link_or_copy, read_image_upload, safe_filename
-
-_MIN_WORDS_FOR_SHORT_NAME = 2  # a first name only stands in for a name with more than one word
 
 router = APIRouter(prefix="/api/characters", dependencies=[Depends(require_user)])
 
@@ -87,66 +83,6 @@ def available(conv_id: str | None, db: MetadataDB | None = None) -> list[Charact
     """The characters a chat can use: every saved one plus its own ad-hoc ones."""
     db = db or get_db()
     return [c for c in db.list_characters() if c.conversation_id is None or c.conversation_id == conv_id]
-
-
-def _has_name(text: str, name: str) -> bool:
-    name = name.strip()
-    return bool(name) and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE) is not None
-
-
-def _part_of(char: Character, other: Character) -> bool:
-    """Whether char's name is a shorter whole-word part of other's ("Chloe" in "Chloe Muscle")."""
-    return other.id != char.id and len(other.name.strip()) > len(char.name.strip()) and _has_name(other.name, char.name)
-
-
-def _short_name(char: Character, chars: list[Character]) -> str | None:
-    """Return a multi-word name's first word when it uniquely identifies the character.
-
-    For example, return "Chloe" for "Chloe Muscle" if no other character shares that first name.
-    """
-    words = char.name.split()
-    if len(words) < _MIN_WORDS_FOR_SHORT_NAME:
-        return None
-    first = words[0].lower()
-    if any(c.id != char.id and (c.name.strip().lower() == first or c.name.split()[0].lower() == first) for c in chars):
-        return None
-    return words[0]
-
-
-def mentioned(chars: list[Character], text: str, prefer: Sequence[Character] = ()) -> list[Character]:
-    """Find characters named in text as a whole word, ignoring case.
-
-    Match full names or unambiguous short names, preferring longer or explicit names.
-    """
-    found = [c for c in chars if _has_name(text, c.name)]
-    # Two with one name (a library one attached beside the chat's own): the chat's own
-    own_names = {c.name.strip().lower() for c in found if c.conversation_id is not None}
-    found = [c for c in found if c.conversation_id is not None or c.name.strip().lower() not in own_names]
-    covering = found + list(prefer)
-    found = [c for c in found if not any(_part_of(c, o) for o in covering)]
-    short = [
-        c for c in chars if c not in found and c not in prefer and (n := _short_name(c, chars)) and _has_name(text, n)
-    ]
-    return found + short
-
-
-def named(chars: list[Character], names: list[str] | None) -> list[Character]:
-    """Resolve model-provided names to known characters.
-
-    Names may match a full character name or an unambiguous short name.
-    Names aren't unique: if the user attached a library character with the
-    same name as one of this chat's own, the name means the chat's own.
-    """
-    out: list[Character] = []
-    for raw in names or []:
-        n = str(raw).strip().lower()
-        same = sorted((c for c in chars if c.name.strip().lower() == n), key=lambda c: c.conversation_id is None)
-        hit = (same[0] if same else None) or next(
-            (c for c in chars if (s := _short_name(c, chars)) and s.lower() == n), None
-        )
-        if hit and hit not in out:
-            out.append(hit)
-    return out
 
 
 def _updated(db: MetadataDB, character_id: int, **fields: JsonValue) -> Character:

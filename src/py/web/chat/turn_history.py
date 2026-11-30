@@ -92,7 +92,7 @@ class HistoryTurn(TurnBase):
         if self.instructions:
             # The user's own custom instructions, verbatim
             messages.append({"role": "system", "content": self.instructions})
-        note = characters_note(self.characters)
+        note = characters_note(self.cast)
         if note:
             messages.append({"role": "system", "content": note})
         shape = HistoryShape(self.s.history_limit, self.s.image_limit)
@@ -145,16 +145,6 @@ class HistoryTurn(TurnBase):
             key=ref_key(self.conv_id),
         )
         return plan_refs(chat_refs, chars, limits)
-
-    def _pick_characters(self, names: list[str], prompt: str) -> list[Character]:
-        """Select attached characters named in the tool call or prompt.
-
-        Unattached characters are never included.
-        """
-        named = characters.named(self.characters, names)  # "Chloe" can mean attached "Chloe Muscle"
-        # "Chloe" in the prompt of a picture of "Chloe Muscle" is her, not an attached "Chloe"
-        mentioned = characters.mentioned(self.characters, prompt, prefer=named)
-        return list({c.id: c for c in named + mentioned}.values())
 
     def _attach(self, chars: list[Character]) -> None:
         """Attach characters to the chat (they stay for later turns) and tell the UI."""

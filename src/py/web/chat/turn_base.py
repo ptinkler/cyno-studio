@@ -4,7 +4,6 @@ import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from web import characters
 from web.chat.catalogue import model_info
@@ -15,11 +14,8 @@ from web.chat.helpers import branch_to, effective_ids
 from web.chat.models import TurnSettings
 from web.chat.schemas import DeltaEvent, MediaCard, MediaEvent, TurnEvent
 from web.core.metadata import get_db
-from web.core.metadata.models import ChatMessage
+from web.core.metadata.models import Character, ChatMessage
 from web.types import JsonValue
-
-if TYPE_CHECKING:
-    from web.core.metadata.models import Character
 
 log = logging.getLogger(__name__)
 
@@ -108,6 +104,12 @@ class TurnBase:
 
     def _emit_media(self, item: dict[str, JsonValue]) -> None:
         self.emit(MediaEvent(type="media", message_id=self.message_id, item=MediaCard.model_validate(item)))
+
+    @property
+    def cast(self) -> list[Character]:
+        """The attached characters in this prompt: all of them but those the user switched off."""
+        off = set(self.s.ref_choices.characters_off)
+        return [c for c in self.characters if c.id not in off]
 
     def _characters_usable(self) -> bool:
         """Return whether this turn's selected models can use characters.

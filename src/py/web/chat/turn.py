@@ -94,7 +94,7 @@ class Turn(ToolsTurn):
             return self._direct_image_tool(user, prompt, info)
         if not prompt:
             raise PromptRequiredError("image")
-        chars = self.characters  # every attached character
+        chars = self.cast
         dropped: list[str] = []
         refs = [
             file
@@ -155,7 +155,7 @@ class Turn(ToolsTurn):
             self.s.video_options.duration,
             self.s.video_options.aspect_ratio,
             frames[0] if frames else None,
-            chars=self.characters,
+            chars=self.cast,
             last_frame=frames[1] if len(frames) > 1 else None,
             attached=frames,
             ref_items=ref_items,
