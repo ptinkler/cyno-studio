@@ -291,11 +291,26 @@ class TestInChat:
         replies = iter([tool_chunks("generate_image", args), text_chunks("Done.")])
         monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
         got = _capture_images(monkeypatch)
-        item = _item(sse_events(_post(client, conv, "go")))
+        item = _item(sse_events(_post(client, conv, "Linh at the beach, no refs please")))
         assert dig(item, "params", "refs") == []
         assert not got.input_images
         assert "Linh: Short black hair" in got.prompt
         assert dig(item, "params", "characters") == [linh["id"]]
+
+    def test_no_references_is_ignored_when_the_user_did_not_ask(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a model's own no_references doesn't drop the characters' images, or stay in the history."""
+        linh = _make(client, images=2)
+        self._attach(client, conv, linh)
+        args = {"prompt": "Linh at the beach", "characters": ["Linh"], "source_image": "no_references"}
+        replies = iter([tool_chunks("generate_image", args), text_chunks("Done.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
+        got = _capture_images(monkeypatch)
+        item = _item(sse_events(_post(client, conv, "Linh at the beach")))
+        assert dig(item, "params", "refs") == [f"char:{linh['id']}/{f}" for f in linh["images"]]
+        assert len(must(got.input_images)) == 2
+        assert dig(item, "params", "ref_args") == {"characters": ["Linh"]}
 
     def _overlapping_names(self, client: TestClient, conv: ConversationOut) -> tuple[CharacterOut, CharacterOut]:
         chloe = _make(client, name="Chloe", description="Slim")

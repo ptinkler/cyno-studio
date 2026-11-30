@@ -44,8 +44,8 @@ TOOLS_IMAGE: dict[str, JsonValue] = {
                     "enum": ["none", "latest", "no_references"],
                     "description": "'latest' to edit/transform the most recent image in the conversation. "
                     "'no_references' to send NO reference images at all (no chat images, none of the "
-                    "characters' images; their written descriptions still go): use it when the user says "
-                    "to send none / no refs / generate from text alone.",
+                    "characters' images; their written descriptions still go): ONLY when the user's own "
+                    "message says to send none / no refs / generate from text alone, otherwise it is ignored.",
                 },
             },
             "required": ["prompt"],
