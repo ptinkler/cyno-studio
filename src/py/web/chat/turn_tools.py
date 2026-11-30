@@ -34,7 +34,6 @@ from web.chat.tools import (
     TOOLS_IMAGE,
     TOOLS_VIDEO,
     VIDEO_TOOL_RESULT,
-    with_character_arg,
 )
 from web.chat.turn_edit_tools import EditTurn
 from web.chat.turn_generation import ImageSpec, VideoSpec
@@ -140,14 +139,13 @@ class ToolsTurn(EditTurn):
         return offer_tools
 
     def _tools(self) -> list[dict[str, JsonValue]]:
-        names = list(dict.fromkeys(c.name for c in self.characters))  # a name shared by two is listed once
         tools: list[dict[str, JsonValue]] = []
         if self.s.image_model:
-            tools += [with_character_arg(TOOLS_IMAGE, names), TOOLS_CREATE_CHARACTER]
+            tools += [TOOLS_IMAGE, TOOLS_CREATE_CHARACTER]
         if self.characters:
             tools += [TOOLS_LIST_CHARACTERS, TOOLS_UPDATE_CHARACTER, TOOLS_DELETE_CHARACTER]
         if self.s.video_model:
-            tools.append(with_character_arg(TOOLS_VIDEO, names))
+            tools.append(TOOLS_VIDEO)
         if self.s.audio_model:
             tools.append(TOOLS_AUDIO)
         # Needs no media model: applies to the chat model itself.
@@ -254,14 +252,10 @@ class ToolsTurn(EditTurn):
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             return {"ok": False, "error": "prompt is required"}
-        raw_names = args.get("characters")
-        names = [name for name in raw_names if isinstance(name, str)] if isinstance(raw_names, list) else []
-        chars = self._pick_characters(names, prompt)
+        chars = self.cast
         try:
             result = (
-                self._image_tool(prompt, args, chars)
-                if name == "generate_image"
-                else self._video_tool(prompt, args, chars)
+                self._image_tool(prompt, chars) if name == "generate_image" else self._video_tool(prompt, args, chars)
             )
         except openrouter.OpenRouterError as e:
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
@@ -287,14 +281,13 @@ class ToolsTurn(EditTurn):
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
         return {"ok": True, "result": AUDIO_TOOL_RESULT}
 
-    def _image_tool(self, prompt: str, args: Mapping[str, JsonValue], chars: list[Character]) -> dict[str, JsonValue]:
+    def _image_tool(self, prompt: str, chars: list[Character]) -> dict[str, JsonValue]:
         # Aspect ratio is the composer's to set, not the chat model's. A ratio
         # picked there wins; left on "auto" it becomes the image model's own
         # "auto" value if it has one, else nothing — the model's natural shape.
         ratio = self.s.image_options.aspect_ratio or auto_ratio("image", self.s.image_model)
         refs, dropped = self._image_refs(chars)
-        ref_args = {k: args[k] for k in ("characters",) if k in args}
-        self._generate_image(ImageSpec(prompt, ratio, refs, ref_args, chars, dropped))
+        self._generate_image(ImageSpec(prompt, ratio, refs, chars, dropped))
         result: dict[str, JsonValue] = {"ok": True, "result": IMAGE_TOOL_RESULT}
         if chars:
             result["characters"] = [c.name for c in chars]
@@ -305,7 +298,7 @@ class ToolsTurn(EditTurn):
                 result["references_left_out"] = f"{len(dropped)} (the image model takes at most {len(refs)})"
             if set(refs) & set(chosen):
                 result["chosen_by_user"] = len(set(refs) & set(chosen))
-        elif (ref_args or chosen) and not self._accepts_refs():
+        elif chosen and not self._accepts_refs():
             result["note"] = "The selected image model can't take reference images, so none were sent."
         return result
 

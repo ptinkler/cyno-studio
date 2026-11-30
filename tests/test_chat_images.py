@@ -275,10 +275,10 @@ class TestConsistencyReferences:
         got, _item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"}, ref_choices={"on": ["g0.png"]})
         assert got.input_images is None
 
-    def test_history_replays_reference_choices(
+    def test_history_replays_the_prompt_the_model_sent(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that history replays reference choices."""
+        """Test that history shows the call as the model made it, whatever else the card stored."""
         db.add_chat_message(conv["id"], "user", "draw Linh again")
         db.add_chat_message(
             conv["id"],
@@ -300,10 +300,7 @@ class TestConsistencyReferences:
         monkeypatch.setattr(openrouter, "stream_chat", seen)
         sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "nice", **SETTINGS}))
         msgs = seen.messages[0]
-        assert json.loads(jp.text(msgs, 2, "tool_calls", 0, "function", "arguments")) == {
-            "prompt": "Linh",
-            "keep_consistent": True,
-        }
+        assert json.loads(jp.text(msgs, 2, "tool_calls", 0, "function", "arguments")) == {"prompt": "Linh"}
         assert json.loads(jp.text(msgs, 3, "content")) == {
             "ok": True,
             "result": chat_tools.IMAGE_TOOL_RESULT,

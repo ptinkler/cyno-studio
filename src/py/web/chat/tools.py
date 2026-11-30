@@ -3,9 +3,6 @@
 The tools are generate_* and create_*; this also has the helper that adds the `characters` argument.
 """
 
-from collections.abc import Mapping
-
-from web.jsonutil import as_object
 from web.types import JsonValue
 
 TITLE_PROMPT = """Write a short title, 2 to 6 words, for a chat that starts with the message below. \
@@ -139,23 +136,3 @@ TOOLS_VIDEO: dict[str, JsonValue] = {
         },
     },
 }
-
-
-def with_character_arg(tool: Mapping[str, JsonValue], names: list[str]) -> dict[str, JsonValue]:
-    """A generate_* tool with a `characters` argument listing the usable characters."""
-    if not names:
-        return dict(tool)
-    fn = as_object(tool["function"])
-    params = as_object(fn["parameters"])
-    properties = as_object(params["properties"])
-    characters: dict[str, JsonValue] = {
-        "type": "array",
-        "items": {"type": "string", "enum": list(names)},
-        "description": "The user's characters who appear in it. Their descriptions and reference "
-        "images are sent to the model automatically, so the prompt needn't "
-        "describe their looks.",
-    }
-    return {
-        **tool,
-        "function": {**fn, "parameters": {**params, "properties": {**properties, "characters": characters}}},
-    }

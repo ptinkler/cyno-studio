@@ -142,6 +142,7 @@ class RefChoices(BaseModel):
 
     on: list[str] = []  # sent ahead of the automatic picks
     off: list[str] = []  # never sent
+    characters_off: list[int] = []  # attached characters left out of this prompt: no images, no description
 
 
 class ComposerSettings(BaseModel):
