@@ -328,6 +328,8 @@ class SpendPart(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     reasoning_tokens: int
+    cached_tokens: int  # of prompt_tokens, read from the provider's prompt cache
+    cache_write_tokens: int  # of prompt_tokens, written to it
     seconds: float
     tools: list[str]
     complete: bool  # false: the call ended before the provider reported its usage, so its cost is not known

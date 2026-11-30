@@ -31,6 +31,8 @@ class ChatCall:
         """The call as stored; `complete` is False when no usage came, so its cost is unknown."""
         usage = self.usage or {}
         details = as_object(usage.get("completion_tokens_details"))
+        # OpenRouter and Venice both report the prompt cache here; prompt_tokens includes these
+        prompt_details = as_object(usage.get("prompt_tokens_details"))
         sent = (
             {"request": self.exchange.get("request"), "response": self.exchange.get("response")}
             if self.exchange
@@ -44,6 +46,8 @@ class ChatCall:
             "prompt_tokens": int(as_number(usage.get("prompt_tokens")) or 0),
             "completion_tokens": int(as_number(usage.get("completion_tokens")) or 0),
             "reasoning_tokens": int(as_number(details.get("reasoning_tokens")) or 0),
+            "cached_tokens": int(as_number(prompt_details.get("cached_tokens")) or 0),
+            "cache_write_tokens": int(as_number(prompt_details.get("cache_write_tokens")) or 0),
             "tools": list(self.tools),
             "complete": self.usage is not None,
         }

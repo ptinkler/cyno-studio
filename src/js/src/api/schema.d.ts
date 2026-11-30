@@ -4207,6 +4207,10 @@ export interface components {
          * @description One charge inside a request: a chat-model call, a generated file, or what is left over.
          */
         SpendPart: {
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Cached Tokens */
+            cached_tokens: number;
             /** Complete */
             complete: boolean;
             /** Completion Tokens */

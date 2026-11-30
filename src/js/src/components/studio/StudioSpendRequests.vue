@@ -81,7 +81,12 @@ const cost = (usd: number, credits: number): string =>
 const tokens = (p: SpendPart): string => {
   if (!p.prompt_tokens && !p.completion_tokens) return ''
   const thinking = p.reasoning_tokens ? ` (${p.reasoning_tokens.toLocaleString()} thinking)` : ''
-  return `${p.prompt_tokens.toLocaleString()} in · ${p.completion_tokens.toLocaleString()} out${thinking}`
+  const cache = [
+    p.cached_tokens ? `${p.cached_tokens.toLocaleString()} cached` : '',
+    p.cache_write_tokens ? `${p.cache_write_tokens.toLocaleString()} to cache` : '',
+  ].filter(Boolean)
+  const input = cache.length ? ` (${cache.join(', ')})` : ''
+  return `${p.prompt_tokens.toLocaleString()} in${input} · ${p.completion_tokens.toLocaleString()} out${thinking}`
 }
 const detail = (p: SpendPart): string =>
   [tokens(p), p.seconds ? fmtDuration(p.seconds) : '', p.tools.length ? `called ${p.tools.join(', ')}` : '']

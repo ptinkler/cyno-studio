@@ -19,6 +19,7 @@ pytest_plugins = ["tests.chat_fixtures"]
 def _usage_chunks(cost: float, reasoning: int) -> list[ChatChunk]:
     usage: dict[str, JsonValue] = {
         "prompt_tokens": 100,
+        "prompt_tokens_details": {"cached_tokens": 80, "cache_write_tokens": 15},
         "completion_tokens": reasoning + 5,
         "completion_tokens_details": {"reasoning_tokens": reasoning},
         "cost": cost,
@@ -105,6 +106,8 @@ class TestSpendRequests:
         chat_parts = [p for p in rows(request, "parts") if p["kind"] == "chat"]
         assert chat_parts
         assert all(p["complete"] for p in chat_parts)
+        last = chat_parts[-1]
+        assert (last["cached_tokens"], last["cache_write_tokens"]) == (80, 15)
         assert sum(float(str(dig(p, "usd"))) for p in chat_parts) == pytest.approx(0.003 + 0.02, abs=0.0005)
 
     def test_message_request_is_404_when_none_was_kept(
