@@ -9,7 +9,7 @@ from web.core.openapi import event_stream_only
 from web.jsonutil import as_object
 from web.types import JsonValue
 
-EVENTS = ("StartEvent", "DeltaEvent", "MediaEvent", "CharactersEvent", "InstructionsEvent", "TitleEvent")
+EVENTS = ("StartEvent", "DeltaEvent", "MediaEvent", "TitleEvent")
 STREAM_ROUTES = (
     "/api/chat/conversations/{conv_id}/messages",
     "/api/chat/conversations/{conv_id}/retry",

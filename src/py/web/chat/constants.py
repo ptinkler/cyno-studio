@@ -10,7 +10,6 @@ MAX_TOOL_ROUNDS = 4
 # composer and characters' images come on top; the image model's own maximum trims the whole list.
 AUTO_REFS = 6
 MODELS_CACHE_TTL = 30 * 60
-APPROVAL_SECONDS = 300  # how long a turn waits for the user to approve a change to a library item
 CHAT_ROUND_SECONDS = 300  # cap on one LLM call (long stories stream for a while)
 # Seconds between video status checks (the end-to-end tests poll faster); a floor so a typo can't hammer a provider
 VIDEO_POLL_INTERVAL = number_env("CYNO_VIDEO_POLL_SECONDS", 10, minimum=0.1)

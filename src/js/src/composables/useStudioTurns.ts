@@ -1,12 +1,9 @@
 import { reactive } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { TurnEvent, TurnEventOf } from './chatStreamApi'
-import type { Character } from './charactersApi'
-import type { Instruction } from './chatSettingsApi'
 import type { StudioState, UiMessage } from './studioTypes'
 import type { TurnSettingsBody } from './useComposerSettings'
 import { sendChatMessage, retryChatMessage, editChatMessage, cancelChatMessage } from './useChat'
-import { onApprovalEvent } from './useApprovals'
 import { upsert } from './useChatCharacters'
 import type { Attachment } from './useChatAttachments'
 import type { ShowToast } from './useToast'
@@ -48,11 +45,6 @@ interface TurnHooks {
     ensureThread: () => Promise<string>
     messageIndex: (id: number | string | null | undefined) => number
   }
-  /** What a turn calls back into when the chat model made or used something. */
-  used: {
-    onCharactersUsed: (characters: readonly Character[], ids: number[]) => void
-    onInstructionUsed: (item: Instruction | null | undefined, ids: number[]) => void
-  }
   polling: { ensure: () => void }
   refreshAfterBilling: () => void
   showToast: ShowToast
@@ -63,7 +55,7 @@ const isSent = (a: Attachment): a is Attachment & { file: string } => a.file !==
 // Sending and the streamed turn that follows (the same protocol as ChatView): send / retry / edit / stop.
 // `state` is the Studio's shared refs; `composer` is the draft's side (attachments, limits, settings to send);
 // `thread` and `used` are the pieces a turn calls back into.
-export function useStudioTurns({ state, composer, thread, used, polling, refreshAfterBilling, showToast }: TurnHooks) {
+export function useStudioTurns({ state, composer, thread, polling, refreshAfterBilling, showToast }: TurnHooks) {
   const { threads, active, activeThread, messages, streamingId, draft, lane, sending, sendingIds, canSend } = state
   const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, resetRefChoices } = composer
   const { openThread, ensureThread, messageIndex } = thread
@@ -114,12 +106,6 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
     if (i !== -1) messages.value.splice(i, 1, event.message)
   }
 
-  // What the turn used (its characters and instructions); an `error` ends with a `done` that carries the message
-  function onUsed(event: TurnEvent): void {
-    if (event.type === 'characters') used.onCharactersUsed(event.characters, event.character_ids)
-    else if (event.type === 'instructions') used.onInstructionUsed(event.instruction, event.instruction_ids)
-  }
-
   function handle(event: TurnEvent, tempUser: UiMessage | null): void {
     switch (event.type) {
       case 'start':
@@ -138,7 +124,7 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
         onDone(event)
         break
       default:
-        onUsed(event)
+        break // an `error` ends with a `done` that carries the message
     }
   }
 
@@ -189,10 +175,6 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
     (id: string, gallery: boolean, tempUser: UiMessage | null, progress: { started: boolean }) =>
     (event: TurnEvent): void => {
       progress.started ||= event.type === 'start'
-      if (event.type === 'approval') {
-        void onApprovalEvent(id, event, showToast) // asked wherever the user is: the reply is waiting
-        return
-      }
       if (active.value === id && !(gallery && event.type === 'delta')) handle(event, tempUser)
     }
 

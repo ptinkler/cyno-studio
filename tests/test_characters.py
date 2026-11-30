@@ -5,7 +5,7 @@ import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import TypedDict, cast
+from typing import TypedDict
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +21,6 @@ from web.chat import catalogue as chat_catalogue
 from web.chat import generation as chat_generation
 from web.chat import turn_base as chat_turn_base
 from web.core.metadata import MetadataDB
-from web.jsonutil import as_object
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter
 from web.types import ChatChunk, JsonValue, VideoJob
 from web.uploads.files import file_to_data_url
@@ -475,101 +474,6 @@ class TestUseByName:
         _capture_images(monkeypatch)
         ev = sse_events(_post(client, conv, "go"))
         assert _params(ev)["characters"] == [linh["id"]]
-
-    def test_create_character_from_the_latest_image_then_draw_them(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that create character from the latest image then draw them."""
-        (chat_pkg.conversation_dir(conv["id"]) / "g.png").write_bytes(png_bytes())
-        db.add_chat_message(conv["id"], "user", "draw a girl")
-        db.add_chat_message(
-            conv["id"],
-            "assistant",
-            "Here.",
-            media=[
-                {
-                    "id": "g",
-                    "kind": "image",
-                    "source": "generated",
-                    "status": "done",
-                    "file": "g.png",
-                    "prompt": "a girl",
-                }
-            ],
-        )
-        replies = iter(
-            [
-                tool_chunks("create_character", {"name": "Mai", "description": "Freckles, yellow raincoat"}),
-                tool_chunks("generate_image", {"prompt": "Mai in the rain"}, call_id="c2"),
-                text_chunks("Here's Mai again."),
-            ]
-        )
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        got = _capture_images(monkeypatch)
-        ev = sse_events(_post(client, conv, "make her a character called Mai and draw her in the rain"))
-        mai = next(c for c in db.list_characters() if c.name == "Mai")
-        assert mai.conversation_id == conv["id"]
-        assert len(mai.images) == 1
-        assert got.prompt == "Mai in the rain\n\nReference images: Mai = 1"  # her photo goes
-        # Her image is the chat's latest picture (she was made from it), so it goes once
-        assert _params(ev)["refs"] == [f"char:{mai.id}/{mai.images[0]}"]
-
-    def _chat_image(self, chat: None, conv: ConversationOut, db: MetadataDB) -> None:
-        (chat_pkg.conversation_dir(conv["id"]) / "g.png").write_bytes(png_bytes())
-        db.add_chat_message(conv["id"], "user", "draw a girl")
-        db.add_chat_message(
-            conv["id"],
-            "assistant",
-            "Here.",
-            media=[{"id": "g", "kind": "image", "source": "generated", "status": "done", "file": "g.png"}],
-        )
-
-    def _run(
-        self, client: TestClient, conv: ConversationOut, monkeypatch: pytest.MonkeyPatch, *calls: Iterator[ChatChunk]
-    ) -> list[dict[str, JsonValue]]:
-        replies = iter([*calls, text_chunks("Done.")])
-        results: list[dict[str, JsonValue]] = []
-
-        def stream(model: str, messages: Messages, options: StreamOptions | None = None) -> Iterator[ChatChunk]:
-            results.extend(
-                as_object(cast("object", json.loads(text(m, "content")))) for m in messages if dig(m, "role") == "tool"
-            )
-            return next(replies)
-
-        monkeypatch.setattr(openrouter, "stream_chat", stream)
-        sse_events(_post(client, conv, "go"))
-        return results
-
-    def test_create_character_needs_an_image(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that create character needs an image."""
-        results = self._run(client, conv, monkeypatch, tool_chunks("create_character", {"name": "Mai"}))
-        assert "no image" in text(results[0], "error")
-
-    def test_a_library_name_doesnt_stop_a_chat_making_its_own(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Names needn't be unique: a library Linh not in this chat is someone else."""
-        library = _make(client, name="Linh")
-        self._chat_image(chat, conv, db)
-        results = self._run(client, conv, monkeypatch, tool_chunks("create_character", {"name": "Linh"}))
-        assert results[0]["ok"]
-        linhs = [c for c in db.list_characters() if c.name == "Linh"]
-        assert len(linhs) == 2
-        own = next(c for c in linhs if c.id != library["id"])
-        assert own.conversation_id == conv["id"]
-
-    def test_a_name_already_in_this_chat_is_used_not_made_again(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that the model is told to use the chat's Linh rather than making another."""
-        linh = _make(client, name="Linh")
-        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [linh["id"]]})
-        self._chat_image(chat, conv, db)
-        results = self._run(client, conv, monkeypatch, tool_chunks("create_character", {"name": "linh"}))
-        assert "already one of this chat's characters" in text(results[0], "error")
-        assert len([c for c in db.list_characters() if c.name == "Linh"]) == 1
 
 
 def _pin_media(n: int) -> list[dict[str, JsonValue]]:

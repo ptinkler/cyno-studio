@@ -226,9 +226,10 @@ async function remove(): Promise<void> {
       >
     </template>
     <p class="sub">
-      The description is added to prompts and the images go to the model as references, so the character looks the same
-      every time. Drag the images into order: the first is the main one, and when an image model takes fewer images than
-      there are, each character's first ones go before the rest.
+      The chat model always knows the description; the images go to the image model as references, so the character
+      looks the same every time (the description goes with them only when none of the images can). Drag the images into
+      order: the first is the main one, and when an image model takes fewer images than there are, each character's
+      first ones go before the rest.
     </p>
 
     <label for="char-name">Name</label>

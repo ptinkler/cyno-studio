@@ -71,17 +71,6 @@ export function useChatInstructions({ convId, conversation, showToast, inherited
     void patch({ instruction_group_ids: ids })
   }
 
-  // The chat model saved and attached a snippet (create_instruction tool)
-  function onInstructionUsed(item: Instruction | null | undefined, ids: number[]): void {
-    if (item) {
-      const i = instructions.value.findIndex(x => x.id === item.id)
-      if (i === -1) instructions.value.push(item)
-      else instructions.value.splice(i, 1, item)
-    }
-    instructionIds.value = ids
-    void loadInstructions() // it may also have changed or deleted saved ones
-  }
-
   // The management dialog created/edited/deleted snippets or groups
   async function onInstructionsChanged(): Promise<void> {
     await loadInstructions()
@@ -101,7 +90,6 @@ export function useChatInstructions({ convId, conversation, showToast, inherited
     loadInstructions,
     setInstructions,
     setGroups,
-    onInstructionUsed,
     onInstructionsChanged,
   }
 }

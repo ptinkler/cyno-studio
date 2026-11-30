@@ -74,13 +74,7 @@ export {
 } from './chatTransferApi'
 
 // Composer helpers: estimate, enhance, voices, cancel
-export {
-  fetchAudioVoices,
-  estimateChatCost,
-  enhanceChatPrompt,
-  cancelChatMessage,
-  answerApproval,
-} from './chatToolsApi'
+export { fetchAudioVoices, estimateChatCost, enhanceChatPrompt, cancelChatMessage } from './chatToolsApi'
 
 // The streamed turns (send, retry, edit, reword) and their event types are in chatStreamApi.ts
 export { readSSE, sendChatMessage, retryChatMessage, editChatMessage, rewordChatMessage } from './chatStreamApi'

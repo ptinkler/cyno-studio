@@ -138,12 +138,6 @@ export function useChatCharacters({ convId, settings, ensureConversation, showTo
   }
 
   // The chat model used (or made) some: they're attached now
-  function onCharactersUsed(used: readonly Character[], ids: number[]): void {
-    for (const c of used) upsert(characters.value, c)
-    characterIds.value = ids
-    void loadCharacters() // it may also have changed or deleted saved ones
-  }
-
   function onCharacterSaved(saved: Character): void {
     upsert(characters.value, saved)
     if (charEditor.character?.id === saved.id) charEditor.character = saved
@@ -169,7 +163,6 @@ export function useChatCharacters({ convId, settings, ensureConversation, showTo
     setCharacters,
     editCharacter,
     newCharacter,
-    onCharactersUsed,
     onCharacterSaved,
     onCharacterDeleted,
   }
