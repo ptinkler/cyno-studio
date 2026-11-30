@@ -90,6 +90,10 @@ class RegenerateMedia(BaseModel):
     # The chat's pictures the new run is given as references (None = as the item had them; an edit
     # always leads with the picture itself). Taken as the whole set, so leaving one out drops it.
     refs: list[str] | None = None
+    # The shape, size and length to remake it at (None = as the item had them)
+    aspect_ratio: str | None = None
+    resolution: str | None = None
+    duration: int | None = None
 
 
 # A card's pictures: the live one is the item's own fields; the others are in
@@ -179,6 +183,16 @@ class _Rerun:
     params: dict[str, JsonValue]
 
 
+def _with_overrides(params: dict[str, JsonValue], data: RegenerateMedia) -> dict[str, JsonValue]:
+    """The item's params with the shape, size and length the redo asked for (unset: as they were)."""
+    asked: dict[str, JsonValue] = {
+        "aspect_ratio": data.aspect_ratio,
+        "resolution": data.resolution,
+        "duration": data.duration,
+    }
+    return {**params, **{k: v for k, v in asked.items() if v is not None}}
+
+
 def _regeneration_inputs(message_id: int, media_id: str, data: RegenerateMedia) -> tuple[dict[str, JsonValue], _Rerun]:
     """Validate a regenerate request; the item, and the model, prompt and params to run it with."""
     item = _regenerable_item(message_id, media_id)
@@ -191,7 +205,7 @@ def _regeneration_inputs(message_id: int, media_id: str, data: RegenerateMedia) 
     model = data.model or as_str(item.get("model"))
     if not model:
         raise HTTPException(400, "This item has no stored model to retry")
-    params = as_object(item.get("params"))
+    params = _with_overrides(as_object(item.get("params")), data)
     if data.edit and file:
         # The picture being edited leads the reference list; the references it
         # was itself made from are dropped, so the model edits this one image.

@@ -3,8 +3,16 @@ import { vTip } from '../../directives/tip'
 import { ref, computed, inject, onMounted, onBeforeUnmount } from 'vue'
 import { chatModelsKey } from '../../injection'
 import type { MediaCard } from '../../composables/chatConversationsApi'
+import type { ImageModel, VideoModel } from '../../composables/chatModelsApi'
 import { chatMediaPreviewUrl, chatMediaUrl } from '../../composables/useChat'
-import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
+import type {
+  GenerationItem,
+  ImagePick,
+  RedoChoice,
+  RedoChoices,
+  RegenerateRequest,
+  UiMessage,
+} from '../../composables/studioTypes'
 import { useCopy } from '../../composables/useClipboard'
 import { videoImageLimit } from '../../composables/useStudioAttachments'
 import { bigView } from '../../utils/chatMedia'
@@ -12,6 +20,7 @@ import { cardParams, cardRefFiles, cardSpecs } from '../../utils/cardSpecs'
 import MediaMadeWith from './MediaMadeWith.vue'
 import ModelPicker from './ModelPicker.vue'
 import PromptBox from './PromptBox.vue'
+import RedoOptions from './RedoOptions.vue'
 import RequestDialog from './RequestDialog.vue'
 
 const props = withDefaults(
@@ -95,11 +104,58 @@ interface PromptState {
   /** Pictures it began with, to tell whether they were changed. */
   start: string[]
   refs: string[]
+  /** The shape, size and length to remake it at, and what the card was made with. */
+  opts: RedoChoice
+  startOpts: RedoChoice
 }
 const promptBox = ref<PromptState | null>(null)
 function openPrompt(item: MediaCard, edit: boolean): void {
   const start = edit ? [] : cardRefFiles(item.params)
-  promptBox.value = { mediaId: item.id, edit, text: edit ? '' : (item.prompt ?? ''), start, refs: [...start] }
+  const opts = madeWith(item)
+  promptBox.value = {
+    mediaId: item.id,
+    edit,
+    text: edit ? '' : (item.prompt ?? ''),
+    start,
+    refs: [...start],
+    opts: { ...opts },
+    startOpts: opts,
+  }
+}
+// What the card was made with ('' where the model's default was used)
+function madeWith(item: MediaCard): RedoChoice {
+  const p = item.params ?? {}
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+  return {
+    aspect_ratio: text(p['aspect_ratio']),
+    resolution: text(p['resolution']),
+    duration: typeof p['duration'] === 'number' ? p['duration'] : '',
+  }
+}
+// The card's model, from the catalogue
+function cardModel(item: MediaCard): ImageModel | VideoModel | undefined {
+  return item.kind === 'video'
+    ? chatModels.video.find(m => m.id === item.model)
+    : chatModels.image.find(m => m.id === item.model)
+}
+// What the card's model offers to remake it at
+function choicesFor(item: MediaCard): RedoChoices {
+  const info = cardModel(item)
+  if (!info) return { ratios: [], resolutions: [], durations: [] }
+  return {
+    ratios: (info.aspect_ratios ?? []).filter(r => r !== 'auto'),
+    resolutions: info.resolutions ?? [],
+    durations: 'durations' in info ? (info.durations ?? []) : [],
+  }
+}
+// Only what was changed is sent: the rest stays as the card had it
+function changedOpts(box: PromptState): Partial<RegenerateRequest> {
+  const out: Partial<RegenerateRequest> = {}
+  if (box.opts.aspect_ratio && box.opts.aspect_ratio !== box.startOpts.aspect_ratio)
+    out.aspect_ratio = box.opts.aspect_ratio
+  if (box.opts.resolution && box.opts.resolution !== box.startOpts.resolution) out.resolution = box.opts.resolution
+  if (box.opts.duration !== '' && box.opts.duration !== box.startOpts.duration) out.duration = box.opts.duration
+  return out
 }
 // How many pictures the card's model takes (a video model's own limits; images take the usual most)
 function refLimit(item: MediaCard): number | undefined {
@@ -121,6 +177,7 @@ function submitPrompt(item: MediaCard): void {
     edit: box.edit,
     replace: true,
     ...(changed ? { refs: box.refs } : {}),
+    ...changedOpts(box),
   })
 }
 
@@ -294,7 +351,9 @@ const requestItem = ref<MediaCard | null>(null)
       :submit-label="promptBox.edit ? 'Edit' : 'Redo'"
       @submit="submitPrompt(item)"
       @cancel="promptBox = null"
-    />
+    >
+      <RedoOptions v-if="!promptBox.edit" v-model="promptBox.opts" v-bind="choicesFor(item)" />
+    </PromptBox>
   </div>
   <RequestDialog
     v-if="requestItem"

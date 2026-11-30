@@ -26,6 +26,7 @@ from web.chat.generation import (
     take_log,
 )
 from web.chat.helpers import new_media, saved_media
+from web.chat.models import VideoTurnOptions
 from web.chat.turn_history import HistoryTurn
 from web.core.metadata.models import Character
 from web.providers import openrouter
@@ -43,6 +44,7 @@ class ImageSpec:
     ref_files: list[str]
     chars: list[Character] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)  # references left out: more than the model takes
+    resolution: str | None = None  # None: the model's default (the chat model never picks one)
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,8 @@ class VideoSpec:
     last_frame: str | None = None
     attached: list[str] = field(default_factory=list)
     ref_items: Sequence[Mapping[str, JsonValue]] | None = None
+    # The composer's video settings (Video mode); None: the model's defaults (a video the chat model makes)
+    options: VideoTurnOptions | None = None
 
 
 class GenerationTurn(HistoryTurn):
@@ -66,7 +70,7 @@ class GenerationTurn(HistoryTurn):
         """The settings stored on an image card so a failed image can be retried as-is."""
         params: dict[str, JsonValue] = {
             "aspect_ratio": spec.aspect_ratio,
-            "resolution": self.s.image_options.resolution,
+            "resolution": spec.resolution,
             "refs": spec.ref_files,
         }
         if spec.dropped:
@@ -126,8 +130,9 @@ class GenerationTurn(HistoryTurn):
         if not self.s.video_model:
             raise ModelNotSelectedError("video")
         prompt, chars, ref_items = spec.prompt, spec.chars, spec.ref_items
+        opts = spec.options or VideoTurnOptions()
         duration, aspect_ratio, resolution = fit_video_params(
-            self.s.video_model, spec.duration, spec.aspect_ratio, self.s.video_options.resolution
+            self.s.video_model, spec.duration, spec.aspect_ratio, opts.resolution
         )
         # Reference-to-video supersedes the singular first frame: the attachments
         # all ride in the named refs list instead.
@@ -136,11 +141,11 @@ class GenerationTurn(HistoryTurn):
             "duration": duration,
             # Remembered so reusing a generation's settings puts Length back on
             # Auto rather than pinning whatever Auto resolved to (never sent).
-            "duration_auto": bool(self.s.video_options.duration_auto),
+            "duration_auto": bool(opts.duration_auto),
             "aspect_ratio": aspect_ratio,
             "resolution": resolution,
             "first_frame": first_frame,
-            "generate_audio": self.s.video_options.generate_audio,
+            "generate_audio": opts.generate_audio,
         }
         if ref_items:
             params["ref_items"] = ref_items

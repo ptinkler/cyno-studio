@@ -347,9 +347,9 @@ class TestConversationalImageModels:
             )
         )
         msgs = got.messages
-        # The model's 3:4 pick is ignored; the composer (on auto) governs the ratio
+        # In Auto the chat model picks the shape
         assert got.model == "i/model"
-        assert got.aspect_ratio is None
+        assert got.aspect_ratio == "3:4"
         assert [m["role"] for m in msgs] == ["user", "assistant", "user", "assistant", "user"]
         assert jp.text(msgs, 0, "content", 0, "text") == "write a story about Linh, with a photo"
         # the earlier generated image is in the context as pixels

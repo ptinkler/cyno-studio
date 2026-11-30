@@ -110,7 +110,10 @@ class Turn(ToolsTurn):
                 key=ref_key(self.conv_id),
             )
             refs, dropped = plan_refs(refs + self._chosen_images(), chars, limits)
-        self._generate_image(ImageSpec(prompt, self.s.image_options.aspect_ratio, refs, chars=chars, dropped=dropped))
+        opts = self.s.image_options
+        self._generate_image(
+            ImageSpec(prompt, opts.aspect_ratio, refs, chars=chars, dropped=dropped, resolution=opts.resolution)
+        )
         return None
 
     def _direct_image_tool(self, user: ChatMessage | None, prompt: str, info: ModelInfo) -> None:
@@ -159,6 +162,7 @@ class Turn(ToolsTurn):
             last_frame=frames[1] if len(frames) > 1 else None,
             attached=frames,
             ref_items=ref_items,
+            options=self.s.video_options,
         )
         self._generate_video(spec)
 

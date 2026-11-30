@@ -5,7 +5,8 @@ import type { MediaCard } from '../composables/chatConversationsApi'
 import type { UiMessage } from '../composables/studioTypes'
 import { one } from './dom'
 import { fakeServer } from './fakeServer'
-import { mediaCard, uiMessage } from './models'
+import { imageModel, mediaCard, uiMessage, videoModel } from './models'
+import { chatModelsKey } from '../injection'
 
 const image = mediaCard({ id: 'm1', file: 'img_a.png', prompt: 'a fox' })
 const video = mediaCard({ id: 'm2', kind: 'video', file: 'vid_a.mp4' })
@@ -484,6 +485,32 @@ describe('ChatMessage edit and redo a picture in place', () => {
     expect(w.find<HTMLTextAreaElement>('.prompt-box textarea').element.value).toBe('a fox')
     await w.find('.prompt-box .edit-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({ prompt: 'a fox', edit: false, replace: true })
+  })
+
+  it("Redo offers the card model's ratio, size and length, and sends only what was changed", async () => {
+    const card = mediaCard({
+      id: 'm2',
+      kind: 'video',
+      file: 'v.mp4',
+      prompt: 'waves',
+      model: 'v/model',
+      params: { duration: 5 },
+    })
+    const models = {
+      text: [],
+      image: [imageModel({ id: 'i/model' })],
+      video: [videoModel({ id: 'v/model', aspect_ratios: ['16:9', '9:16'], resolutions: [], durations: [5, 10, 15] })],
+      audio: [],
+    }
+    const w = mount(ChatMessage, { ...reply([card]), global: { provide: { [chatModelsKey as symbol]: models } } })
+    await w.find('button[data-tip^="Redo picture"]').trigger('click')
+    const length = w.find<HTMLSelectElement>('.redo-opts label:nth-child(2) select')
+    expect(length.element.value).toBe('5') // what it was made with
+    await length.setValue('15')
+    await w.find('.prompt-box .edit-send').trigger('click')
+    const sent = w.emitted('regenerate')?.[0]?.[0]
+    expect(sent).toMatchObject({ prompt: 'waves', duration: 15 })
+    expect(sent).not.toHaveProperty('aspect_ratio')
   })
 
   it('will not send an empty prompt', async () => {

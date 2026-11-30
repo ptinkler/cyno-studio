@@ -34,6 +34,7 @@ from web.chat.tools import (
     TOOLS_IMAGE,
     TOOLS_VIDEO,
     VIDEO_TOOL_RESULT,
+    with_choices,
 )
 from web.chat.turn_edit_tools import EditTurn
 from web.chat.turn_generation import ImageSpec, VideoSpec
@@ -145,11 +146,13 @@ class ToolsTurn(EditTurn):
     def _tools(self) -> list[dict[str, JsonValue]]:
         tools: list[dict[str, JsonValue]] = []
         if self.s.image_model:
-            tools += [TOOLS_IMAGE, TOOLS_CREATE_CHARACTER]
+            image = model_info("image", self.s.image_model) or {}
+            tools += [with_choices(TOOLS_IMAGE, image.get("aspect_ratios") or []), TOOLS_CREATE_CHARACTER]
         if self.characters:
             tools += [TOOLS_LIST_CHARACTERS, TOOLS_UPDATE_CHARACTER, TOOLS_DELETE_CHARACTER]
         if self.s.video_model:
-            tools.append(TOOLS_VIDEO)
+            video = model_info("video", self.s.video_model) or {}
+            tools.append(with_choices(TOOLS_VIDEO, video.get("aspect_ratios") or [], video.get("durations") or []))
         if self.s.audio_model:
             tools.append(TOOLS_AUDIO)
         # Needs no media model: applies to the chat model itself.
@@ -268,7 +271,9 @@ class ToolsTurn(EditTurn):
         chars = self.cast
         try:
             result = (
-                self._image_tool(prompt, chars) if name == "generate_image" else self._video_tool(prompt, args, chars)
+                self._image_tool(prompt, args, chars)
+                if name == "generate_image"
+                else self._video_tool(prompt, args, chars)
             )
         except openrouter.OpenRouterError as e:
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
@@ -294,11 +299,14 @@ class ToolsTurn(EditTurn):
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
         return {"ok": True, "result": AUDIO_TOOL_RESULT}
 
-    def _image_tool(self, prompt: str, chars: list[Character]) -> dict[str, JsonValue]:
-        # Aspect ratio is the composer's to set, not the chat model's. A ratio
-        # picked there wins; left on "auto" it becomes the image model's own
-        # "auto" value if it has one, else nothing — the model's natural shape.
-        ratio = self.s.image_options.aspect_ratio or auto_ratio("image", self.s.image_model)
+    def _image_tool(self, prompt: str, args: Mapping[str, JsonValue], chars: list[Character]) -> dict[str, JsonValue]:
+        # The chat model picks the shape (from the ratios the image model takes); left out, it's the image
+        # model's own "auto" value if it has one, else nothing: the model's natural shape. The composer's
+        # ratio is for Image mode only.
+        ratios = (model_info("image", self.s.image_model) or {}).get("aspect_ratios") or []
+        ratio_arg = args.get("aspect_ratio")
+        picked = ratio_arg if isinstance(ratio_arg, str) and (not ratios or ratio_arg in ratios) else None
+        ratio = picked or auto_ratio("image", self.s.image_model)
         refs, dropped = self._image_refs(chars)
         self._generate_image(ImageSpec(prompt, ratio, refs, chars, dropped))
         result: dict[str, JsonValue] = {"ok": True, "result": IMAGE_TOOL_RESULT}
@@ -327,14 +335,12 @@ class ToolsTurn(EditTurn):
         return first, last
 
     def _video_tool(self, prompt: str, args: Mapping[str, JsonValue], chars: list[Character]) -> dict[str, JsonValue]:
-        # The composer's settings beat the model's guesses; an animated image's own shape does too
+        # The chat model picks the shape and length (from what the video model takes; fit_video_params snaps
+        # anything else); an animated picture's own shape beats its ratio. The composer's are for Video mode.
         source, last = self._frames()
-        opts = self.s.video_options
         ratio_arg = args.get("aspect_ratio")
-        ratio = opts.aspect_ratio or (ratio_arg if isinstance(ratio_arg, str) and not source else None)
+        ratio = ratio_arg if isinstance(ratio_arg, str) and not source else None
         duration_arg = args.get("duration")
-        duration = opts.duration or (
-            duration_arg if isinstance(duration_arg, int) and not isinstance(duration_arg, bool) else None
-        )
+        duration = duration_arg if isinstance(duration_arg, int) and not isinstance(duration_arg, bool) else None
         self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last))
         return {"ok": True, "result": VIDEO_TOOL_RESULT}

@@ -91,6 +91,10 @@ export interface RegenerateRequest {
   replace?: boolean
   /** The chat's pictures to give the model as references (the whole set; omit to leave them as they were). */
   refs?: string[]
+  /** Remake it at this shape, size or length (omit to keep the card's). */
+  aspect_ratio?: string
+  resolution?: string
+  duration?: number
 }
 
 export type InstructionKind = 'snippet' | 'group'
@@ -140,4 +144,18 @@ export interface Balances {
   venice: number | null
   veniceCredits: number | null
   veniceDiem: number | null
+}
+
+/** The shape, size and length a picture or video is remade at ('' = the model's default). */
+export interface RedoChoice {
+  aspect_ratio: string
+  resolution: string
+  duration: number | ''
+}
+
+/** What a card's model offers to remake it at. */
+export interface RedoChoices {
+  ratios: string[]
+  resolutions: string[]
+  durations: number[]
 }
