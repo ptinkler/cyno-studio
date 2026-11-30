@@ -3,6 +3,9 @@
 The tools are generate_* and create_*; this also has the helper that adds the `characters` argument.
 """
 
+from collections.abc import Mapping
+
+from web.jsonutil import as_object
 from web.types import JsonValue
 
 TITLE_PROMPT = """Write a short title, 2 to 6 words, for a chat that starts with the message below. \
@@ -128,10 +131,31 @@ TOOLS_VIDEO: dict[str, JsonValue] = {
                     "type": "string",
                     "description": "Detailed description of the scene, action and camera motion.",
                 },
-                "duration": {"type": "integer", "description": "Length in seconds. Omit to use the model default."},
-                "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]},
+                "duration": {"type": "integer", "description": "Length in seconds. Leave out for the model's default."},
             },
             "required": ["prompt"],
         },
     },
 }
+
+
+def with_choices(
+    tool: Mapping[str, JsonValue], ratios: list[str], durations: list[int] | None = None
+) -> dict[str, JsonValue]:
+    """A generate_* tool offering only the aspect ratios (and video lengths) the selected model takes."""
+    fn = as_object(tool["function"])
+    params = as_object(fn["parameters"])
+    properties = dict(as_object(params["properties"]))
+    if ratios:
+        properties["aspect_ratio"] = {
+            "type": "string",
+            "enum": list[JsonValue](ratios),
+            "description": "Shape of the result. Leave out for the model's default.",
+        }
+    if durations:
+        properties["duration"] = {
+            "type": "integer",
+            "enum": list[JsonValue](durations),
+            "description": "Length in seconds. Leave out for the model's default.",
+        }
+    return {**tool, "function": {**fn, "parameters": {**params, "properties": properties}}}

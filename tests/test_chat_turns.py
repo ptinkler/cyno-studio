@@ -90,9 +90,8 @@ class TestTurns:
         assert len(stream.calls) == 1  # reply written + image made → complete
         assert images.calls[0].model == "i/model"
         assert images.calls[0].prompt == "a cat"
-        # The ratio is the composer's, not the model's: on "auto" with an image
-        # model that has no auto value, nothing is sent (its natural shape)
-        assert images.calls[0].aspect_ratio is None
+        # In Auto the chat model picks the shape
+        assert images.calls[0].aspect_ratio == "16:9"
         media_events = [jp.obj(e, "item") for e in ev if e["type"] == "media"]
         assert [m["status"] for m in media_events] == ["pending", "done"]
         done = ev[-1]
@@ -102,26 +101,33 @@ class TestTurns:
         path = chat_helpers.chat_root() / conv["id"] / jp.text(done, "message", "media", 0, "file")
         assert path.read_bytes() == png_bytes()
 
-    def test_image_models_own_auto_beats_the_chat_models_ratio_pick(
+    def test_the_chat_model_picks_from_the_image_models_ratios(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # With the composer ratio left unset and the image model offering its
-        # own "auto", that wins over whatever ratio the chat model guessed.
-        """Test that image models own auto beats the chat models ratio pick."""
+        """Test that the tool offers the image model's ratios, a valid pick is used and an invalid one isn't."""
         chat_catalogue.seed_models(
             {"text": [], "video": [], "image": [{"id": "i/model", "aspect_ratios": ["auto", "16:9", "1:1"]}]},
         )
-        rounds = iter([tool_chunks("generate_image", {"prompt": "a cat", "aspect_ratio": "16:9"}, text="A cat.")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
+        stream = FakeStream(
+            tool_chunks("generate_image", {"prompt": "a cat", "aspect_ratio": "16:9"}, text="A cat."),
+            tool_chunks("generate_image", {"prompt": "a dog", "aspect_ratio": "7:3"}, text="A dog."),
+        )
+        monkeypatch.setattr(openrouter, "stream_chat", stream)
         images = FakeImages()
         monkeypatch.setattr(openrouter, "generate_image", images)
-        sse_events(
-            client.post(
-                f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "draw a cat", "mode": "auto", **SETTINGS},
+        for word in ("cat", "dog"):
+            sse_events(
+                client.post(
+                    f"/api/chat/conversations/{conv['id']}/messages",
+                    json={"content": f"draw a {word}", "mode": "auto", **SETTINGS},
+                )
             )
+        tool = next(
+            t for t in jp.rows(jp.must(stream.calls[0].tools)) if jp.dig(t, "function", "name") == "generate_image"
         )
-        assert images.calls[0].aspect_ratio == "auto"  # the image model's auto, not the chat model's 16:9
+        assert jp.dig(tool, "function", "parameters", "properties", "aspect_ratio", "enum") == ["auto", "16:9", "1:1"]
+        assert images.calls[0].aspect_ratio == "16:9"  # the chat model's pick
+        assert images.calls[1].aspect_ratio == "auto"  # not one the model takes: the model's own auto
 
     def test_model_can_create_and_attach_an_instruction(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch, db: MetadataDB

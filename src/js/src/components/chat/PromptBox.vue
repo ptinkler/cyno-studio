@@ -81,6 +81,7 @@ function onDrop(event: DragEvent): void {
       @keydown.esc="cancel"
       @paste="onPaste"
     ></textarea>
+    <slot />
     <div class="prompt-box-actions">
       <span class="prompt-box-hint">{{ uploading ? 'Uploading…' : hint }}</span>
       <button class="meta-btn" @click="cancel">Cancel</button>

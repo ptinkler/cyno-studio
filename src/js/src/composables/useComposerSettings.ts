@@ -88,8 +88,9 @@ export function useComposerSettings(models: Catalogues) {
   const imageShowsRatio = computed(() => !imageInfo.value?.tool)
   const videoShowsRatio = computed(() => !(videoInfo.value?.type && !videoInfo.value.aspect_ratios))
   const videoShowsDuration = computed(() => !(videoInfo.value?.type && !videoInfo.value.durations))
-  const showImageOpts = computed(() => !!selected.image && (mode.value === 'auto' || mode.value === 'image'))
-  const showVideoOpts = computed(() => !!selected.video && (mode.value === 'auto' || mode.value === 'video'))
+  // Image / Video mode only: in Auto and Chat the chat model picks each picture's and video's shape and length
+  const showImageOpts = computed(() => !!selected.image && mode.value === 'image')
+  const showVideoOpts = computed(() => !!selected.video && mode.value === 'video')
   const showAudioOpts = computed(() => !!selected.audio && mode.value === 'audio')
   const currentMode = computed(() => MODES.find(m => m.id === mode.value) ?? MODES[0])
 

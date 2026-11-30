@@ -117,6 +117,13 @@ class TestRegenerateWithRefs:
         assert self._post(client, msg, refs=["up_ref2.png"]) == 200
         assert self._refs(db, msg) == ["up_ref2.png", "char:3/c.png"]
 
+    def test_redo_at_another_shape_size_and_length(self, client: TestClient, db: MetadataDB, msg: ChatMessage) -> None:
+        """Test that a redo's ratio, resolution and length replace the card's; what isn't given stays."""
+        assert self._post(client, msg, aspect_ratio="1:1", duration=10) == 200
+        params = jp.obj(jp.must(db.get_chat_message(msg.id)).media[0], "params")
+        assert (params["aspect_ratio"], params["duration"]) == ("1:1", 10)
+        assert params["refs"] == ["up_ref1.png", "char:3/c.png"]
+
     def test_no_refs_leaves_them_as_they_were(self, client: TestClient, db: MetadataDB, msg: ChatMessage) -> None:
         """Omitting `refs` is today's behaviour."""
         assert self._post(client, msg) == 200

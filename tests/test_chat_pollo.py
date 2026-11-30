@@ -147,8 +147,8 @@ class TestPolloImageModels:
         assert jp.number(msg, "cost") == pytest.approx(0.003)  # OpenRouter text only — credits aren't dollars
         key, kwargs = pollo.generators[0]
         assert key == "seedream"
-        # The model's 16:9 is ignored; composer on auto → no ratio sent (model default)
-        assert (kwargs["prompt"], kwargs["aspect_ratio"], kwargs["images"]) == ("a red fox", None, None)
+        # In Auto the chat model's 16:9 is used
+        assert (kwargs["prompt"], kwargs["aspect_ratio"], kwargs["images"]) == ("a red fox", "16:9", None)
 
     def test_unsupported_ratio_falls_back_to_model_default(
         self,
@@ -778,7 +778,7 @@ class TestPolloImageModels:
         assert item["status"] == "error"
         assert "needs a source image" in jp.text(item, "error")
 
-    def test_auto_mode_uses_composer_video_settings_and_records_what_was_sent(
+    def test_auto_mode_leaves_video_settings_to_the_chat_model_and_records_what_was_sent(
         self,
         client: TestClient,
         conv: ConversationOut,
@@ -814,10 +814,10 @@ class TestPolloImageModels:
             "message",
         )
         kwargs = pollo.generators[0][1]
-        # composer picks apply in Auto; the chat model's duration fills the gap
-        assert (kwargs["resolution"], kwargs["aspect_ratio"], kwargs["length"]) == ("720p", "16:9", 6)
+        # The composer's video settings are for Video mode: in Auto the chat model's length goes, the rest defaults
+        assert (kwargs["resolution"], kwargs["aspect_ratio"], kwargs["length"]) == (None, None, 6)
         params = jp.obj(msg, "media", 0, "params")
-        assert (params["resolution"], params["aspect_ratio"], params["duration"]) == ("720p", "16:9", 6)
+        assert (params["resolution"], params["aspect_ratio"], params["duration"]) == (None, None, 6)
 
     def test_model_pollo_doesnt_serve_explains_itself(
         self,

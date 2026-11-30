@@ -439,8 +439,8 @@ class TestModerationAndRegenerate:
         item = jp.obj(done, "media", 0)
         assert item["status"] == "error"
         assert item["moderated"] is True
-        # The model's 9:16 is ignored — ratio is the composer's, left on auto here
-        assert item["params"] == {"aspect_ratio": None, "resolution": None, "refs": []}
+        # In Auto the chat model's ratio is used; resolution is the model's default
+        assert item["params"] == {"aspect_ratio": "9:16", "resolution": None, "refs": []}
 
     @pytest.mark.parametrize(
         ("status", "msg", "expected"),

@@ -3760,6 +3760,10 @@ export interface components {
          * @description Optional model, prompt, and replacement behavior for a media retry.
          */
         RegenerateMedia: {
+            /** Aspect Ratio */
+            aspect_ratio?: string | null;
+            /** Duration */
+            duration?: number | null;
             /**
              * Edit
              * @default false
@@ -3776,6 +3780,8 @@ export interface components {
              * @default false
              */
             replace?: boolean;
+            /** Resolution */
+            resolution?: string | null;
         };
         /**
          * RequestLog
