@@ -12,6 +12,8 @@ export interface MediaFilters {
   source?: string | null | undefined
   origin?: string | null | undefined
   q?: string | null | undefined
+  /** A chat's id: only that chat's media. */
+  conversation?: string | null | undefined
 }
 
 const enc = encodeURIComponent

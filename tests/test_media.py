@@ -333,6 +333,10 @@ class TestListing:
         found = client.get("/api/media?q=fox")  # matches prompts / names / where-from
         assert rows(found, "items")
         assert integer(found, "total") == len(rows(found, "items"))
+        here = rows(client.get(f"/api/media?conversation={conv.id}"), "items")
+        assert here
+        assert all(i.get("conversation_id") == conv.id for i in here)
+        assert not rows(client.get("/api/media?conversation=elsewhere"), "items")
 
 
 class TestListFreshness:

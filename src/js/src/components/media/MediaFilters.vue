@@ -2,7 +2,8 @@
 import type { MediaFilterState } from '../../composables/useMedia'
 
 // Filter bar for the media library: v-model:filters is useMediaFilters' state
-withDefaults(defineProps<{ showKind?: boolean }>(), { showKind: true })
+// `here`: offer "This chat" (the chat the picker was opened from) as a where-from choice
+const props = withDefaults(defineProps<{ showKind?: boolean; here?: boolean }>(), { showKind: true, here: false })
 const filters = defineModel<MediaFilterState>('filters', { required: true })
 
 type Choice = readonly [value: string, label: string]
@@ -17,6 +18,7 @@ const SOURCES: readonly Choice[] = [
   ['upload', 'Uploads'],
   ['generated', 'Creations'],
 ]
+const HERE: Choice = ['here', 'This chat']
 const ORIGINS: readonly Choice[] = [
   ['all', 'Everywhere'],
   ['library', 'Library'],
@@ -42,7 +44,7 @@ const ORIGINS: readonly Choice[] = [
       <option v-for="[v, l] in SOURCES" :key="v" :value="v">{{ l }}</option>
     </select>
     <select v-model="filters.origin" aria-label="Where from">
-      <option v-for="[v, l] in ORIGINS" :key="v" :value="v">{{ l }}</option>
+      <option v-for="[v, l] in props.here ? [HERE, ...ORIGINS] : ORIGINS" :key="v" :value="v">{{ l }}</option>
     </select>
     <input v-model="filters.q" type="search" placeholder="Search prompts, projects, chats…" aria-label="Search" />
   </div>

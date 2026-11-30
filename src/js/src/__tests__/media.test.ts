@@ -17,6 +17,7 @@ const ITEMS = [
     origin: 'chat',
     name: 'g.png',
     url: '/g',
+    conversation_id: 'c',
     conversation_title: 'Fox chat',
     prompt: 'fox in snow',
   }),
@@ -60,6 +61,7 @@ function stubLibrary(rows = ITEMS) {
       (!p.get('kind') || i.kind === p.get('kind')) &&
       (!p.get('source') || i.source === p.get('source')) &&
       (!p.get('origin') || i.origin === p.get('origin')) &&
+      (!p.get('conversation') || i.conversation_id === p.get('conversation')) &&
       (!q || [i.prompt, i.name, i.conversation_title].some(v => v?.toLowerCase().includes(q)))
     const hits = library.filter(matches)
     const offset = Number(p.get('offset') ?? 0)
@@ -116,6 +118,15 @@ describe('MediaPicker', () => {
     // ITEMS has one upload (lib:a.png) and one generated (chat:c:g.png)
     expect(all('.tile')).toHaveLength(1)
     expect(one(HTMLSelectElement, 'select[aria-label="Source"]').value).toBe('upload')
+    w.unmount()
+  })
+
+  it("opened from a chat, it shows that chat's pictures, generated ones included", async () => {
+    const w = await open({ source: 'upload', conversation: 'c' })
+    // ITEMS: lib:a.png is a library upload, chat:c:g.png was generated in chat c
+    expect(all('.tile')).toHaveLength(1)
+    expect(one(HTMLSelectElement, 'select[aria-label="Where from"]').value).toBe('here')
+    expect(one(HTMLSelectElement, 'select[aria-label="Source"]').value).toBe('all')
     w.unmount()
   })
 
