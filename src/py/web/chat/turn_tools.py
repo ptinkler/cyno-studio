@@ -14,6 +14,7 @@ from web.chat.constants import (
 from web.chat.edit_tools import (
     TOOLS_DELETE_CHARACTER,
     TOOLS_DELETE_INSTRUCTION,
+    TOOLS_LIST_CHARACTERS,
     TOOLS_LIST_INSTRUCTIONS,
     TOOLS_UPDATE_CHARACTER,
     TOOLS_UPDATE_INSTRUCTION,
@@ -144,7 +145,7 @@ class ToolsTurn(EditTurn):
         if self.s.image_model:
             tools += [with_character_arg(TOOLS_IMAGE, names), TOOLS_CREATE_CHARACTER]
         if self.characters:
-            tools += [TOOLS_UPDATE_CHARACTER, TOOLS_DELETE_CHARACTER]
+            tools += [TOOLS_LIST_CHARACTERS, TOOLS_UPDATE_CHARACTER, TOOLS_DELETE_CHARACTER]
         if self.s.video_model:
             tools.append(with_character_arg(TOOLS_VIDEO, names))
         if self.s.audio_model:

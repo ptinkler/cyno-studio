@@ -94,6 +94,20 @@ class CharacterTools(EditBase):
             f"to this chat. Name them in generate_image's `characters` to use them.",
         }
 
+    def _list_characters(self, _args: Mapping[str, JsonValue]) -> Result:
+        return {
+            "ok": True,
+            "characters": [
+                {
+                    "name": c.name,
+                    "description": c.description,
+                    "images": len(c.images),
+                    "scope": "this chat" if c.conversation_id else "library",
+                }
+                for c in self.characters
+            ],
+        }
+
     def _character_edit(self, found: Character, args: Mapping[str, JsonValue], others: list[Character]) -> _Edit | str:
         """What an update_character call changes: fields and new image files; or why it can't."""
         fields: dict[str, JsonValue] = {}
