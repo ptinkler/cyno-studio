@@ -4,7 +4,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from web.chat.constants import DEFAULT_IMAGE_LIMIT
 from web.types import JsonValue
 
 
@@ -157,8 +156,6 @@ class ComposerSettings(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     mode: Literal["auto", "text", "image", "video", "audio"] = "auto"
-    history_limit: int | None = Field(default=None, ge=1)  # past messages sent to the chat model; None = all
-    image_limit: int | None = Field(default=DEFAULT_IMAGE_LIMIT, ge=0)  # chat images per request; None = all
     audio_model: str | None = None  # remembered here, not a conversation column
     # The composer's picks, applied in every mode (Auto included). Unset =
     # the chat model's choice (Auto), else the media model's default.

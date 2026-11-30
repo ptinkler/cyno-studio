@@ -573,16 +573,12 @@ class TestRememberedSettings:
                     "content": "hi",
                     **SETTINGS,
                     "mode": "text",
-                    "history_limit": 10,
-                    "image_limit": 2,
                     "image_options": {"aspect_ratio": "16:9"},
                 },
             )
         )
         got = obj(client.get(f"/api/chat/conversations/{conv['id']}"), "conversation", "settings")
         assert got["mode"] == "text"
-        assert got["history_limit"] == 10
-        assert got["image_limit"] == 2
         assert dig(got, "image_options", "aspect_ratio") == "16:9"
         new = obj(
             client.post(
@@ -598,10 +594,10 @@ class TestRememberedSettings:
         db.update_conversation(conv["id"], settings_json='{"mode": "video", "image_limit": 4}')
         got = obj(client.get(f"/api/chat/conversations/{conv['id']}"), "conversation", "settings")
         assert got["mode"] == "video"
-        assert got["image_limit"] == 4
-        assert got["history_limit"] is None  # filled in from the defaults
+        assert "image_limit" not in got  # a setting since removed is dropped
+        assert got["audio_model"] is None  # filled in from the defaults
 
-        db.update_conversation(conv["id"], settings_json='{"mode": "telepathy", "image_limit": "lots"}')
+        db.update_conversation(conv["id"], settings_json='{"mode": "telepathy"}')
         opened = client.get(f"/api/chat/conversations/{conv['id']}")
         assert opened.status_code == 200
         assert dig(opened, "conversation", "settings") is None

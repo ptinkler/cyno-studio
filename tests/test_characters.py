@@ -18,7 +18,6 @@ from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events
 from tests.jsonpath import dig, flag, integer, must, obj, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
-from web.chat import constants as chat_constants
 from web.chat import generation as chat_generation
 from web.chat import turn_base as chat_turn_base
 from web.core.metadata import MetadataDB
@@ -122,8 +121,11 @@ def _capture_chat(monkeypatch: pytest.MonkeyPatch) -> ChatCapture:
 
 
 def _system_texts(seen: ChatCapture) -> list[str]:
-    """The text of every system message the chat model was sent."""
-    return [str(dig(m, "content")) for m in seen.messages if dig(m, "role") == "system"]
+    """The text the chat model was sent besides the history: its system messages and the newest message's text."""
+    system = [str(dig(m, "content")) for m in seen.messages if dig(m, "role") == "system"]
+    newest = seen.messages[-1] if seen.messages else {}
+    parts = dig(newest, "content")
+    return system + ([str(dig(p, "text")) for p in parts if isinstance(p, dict)] if isinstance(parts, list) else [])
 
 
 def _item(ev: Events) -> dict[str, JsonValue]:
@@ -587,12 +589,12 @@ def _pin_media(n: int) -> list[dict[str, JsonValue]]:
 
 
 class TestReferenceCaps:
-    """The image slider (default 6) caps every reference sent, characters' images included."""
+    """What the user picked and the characters all go, in priority order; only the image model's maximum trims it."""
 
-    def test_slider_caps_character_and_chat_images_together(
+    def test_chosen_images_and_characters_all_go_mains_first(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that the slider caps characters and chat images together, mains first."""
+        """Test that with no model maximum every chosen image and character image goes, the mains early."""
         linh, bao = _make(client, images=5), _make(client, name="Bao", images=4)
         client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [linh["id"], bao["id"]]})
         # 4 chosen chat images and 9 character images: the slider's number go in all
@@ -604,25 +606,25 @@ class TestReferenceCaps:
         choices = {"on": [f"p{i}.png" for i in range(4)], "off": []}
         ev = sse_events(_post(client, conv, "both", mode="image", ref_choices=choices))
         refs = [text(r) for r in seq(_params(ev), "refs")]
-        assert len(refs) == chat_constants.DEFAULT_IMAGE_LIMIT
+        assert len(refs) == 4 + 5 + 4
         assert refs[:4] == ["p0.png", "p1.png", "p2.png", "p3.png"]
-        assert refs[4:] == [
+        assert refs[4:6] == [
             f"char:{linh['id']}/{linh['images'][0]}",
             f"char:{bao['id']}/{bao['images'][0]}",
         ]  # the mains
-        assert len(must(got.input_images)) == chat_constants.DEFAULT_IMAGE_LIMIT
+        assert len(must(got.input_images)) == len(refs)
 
-    def test_slider_raises_the_chat_image_cap(
+    def test_every_chosen_chat_image_goes(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that slider raises the chat image cap."""
+        """Test that images switched on are not capped (only the recent ones that go by themselves are)."""
         db.add_chat_message(conv["id"], "user", "pics")
         for i in range(8):
             (chat_pkg.conversation_dir(conv["id"]) / f"p{i}.png").write_bytes(png_bytes(color=f"rgb({i * 20},90,90)"))
         db.add_chat_message(conv["id"], "assistant", "ok", media=_pin_media(8))
         monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], None)))
         choices = {"on": [f"p{i}.png" for i in range(8)], "off": []}
-        ev = sse_events(_post(client, conv, "go", mode="image", image_limit=None, ref_choices=choices))
+        ev = sse_events(_post(client, conv, "go", mode="image", ref_choices=choices))
         assert len(seq(_params(ev), "refs")) == 8
 
     def _pins(self, chat: None, db: MetadataDB, conv: ConversationOut, n: int) -> None:
@@ -656,7 +658,7 @@ class TestReferenceCaps:
     def test_a_model_maximum_keeps_room_for_chat_images(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Chosen chat images first, then each character's main image, then their other images (within the slider)."""
+        """Chosen chat images first, then each character's main image, then their other images."""
         a, b = _make(client, name="A", images=3), _make(client, name="B", images=3)
         client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [a["id"], b["id"]]})
         self._pins(chat, db, conv, 2)
@@ -667,7 +669,7 @@ class TestReferenceCaps:
             return f"char:{c['id']}/{c['images'][i]}"
 
         assert params["refs"] == ["p0.png", "p1.png", ref(a, 0), ref(b, 0)]
-        assert params["refs_dropped"] == [ref(a, 1), ref(b, 1)]  # the slider (6) already cut the rest
+        assert params["refs_dropped"] == [ref(a, 1), ref(b, 1), ref(a, 2), ref(b, 2)]
 
     def test_composer_picks_switch_references_on_and_off(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch

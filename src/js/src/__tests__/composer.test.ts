@@ -2,16 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { audioSettings, dropUnsupported, ratiosOf, videoSettings } from '../composables/composerOptions'
 import { presetFrom, snapshotKey } from '../composables/composerPresets'
-import {
-  IMAGE_STEPS,
-  MEMORY_STEPS,
-  PREFS_KEY,
-  defaultAudioOpts,
-  defaultVideoOpts,
-  loadPrefs,
-  stepFor,
-  stepIndex,
-} from '../composables/composerPrefs'
+import { PREFS_KEY, defaultAudioOpts, defaultVideoOpts, loadPrefs } from '../composables/composerPrefs'
 
 beforeEach(() => {
   localStorage.clear()
@@ -22,7 +13,6 @@ describe('loadPrefs', () => {
     const prefs = loadPrefs()
     expect(prefs.models).toEqual({})
     expect(prefs.mode).toBe('auto')
-    expect(prefs.memory).toBeUndefined()
     expect(prefs.videoOpts).toEqual(defaultVideoOpts())
   })
 
@@ -41,34 +31,13 @@ describe('loadPrefs', () => {
     const prefs = loadPrefs()
     expect(prefs.models).toEqual({ image: 'pollo/seedream' })
     expect(prefs.mode).toBe('auto')
-    expect(prefs.memory).toBeUndefined()
     expect(prefs.imageOpts).toEqual({ aspect_ratio: '', resolution: '2K' })
     expect(prefs.videoOpts).toEqual({ ...defaultVideoOpts(), duration: 8 })
-  })
-
-  it('tells "all" (null) from "never set"', () => {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ memory: null }))
-    expect(loadPrefs().memory).toBeNull()
   })
 
   it('survives storage that is not JSON', () => {
     localStorage.setItem(PREFS_KEY, '{nope')
     expect(loadPrefs().mode).toBe('auto')
-  })
-})
-
-describe('slider stops', () => {
-  it('finds the stop for a remembered value, else the default', () => {
-    expect(MEMORY_STEPS[stepIndex(MEMORY_STEPS, 40, 20)]).toBe(40)
-    expect(MEMORY_STEPS[stepIndex(MEMORY_STEPS, 41, 20)]).toBe(20)
-    expect(MEMORY_STEPS[stepIndex(MEMORY_STEPS, null, 20)]).toBeNull()
-    expect(MEMORY_STEPS[stepIndex(MEMORY_STEPS, undefined, 20)]).toBe(20)
-  })
-
-  it('maps a saved value to its stop, null to "All", and an odd one to nothing', () => {
-    expect(stepFor(IMAGE_STEPS, 6)).toBe(IMAGE_STEPS.indexOf(6))
-    expect(stepFor(IMAGE_STEPS, null)).toBe(IMAGE_STEPS.length - 1)
-    expect(stepFor(IMAGE_STEPS, 7)).toBeUndefined()
   })
 })
 

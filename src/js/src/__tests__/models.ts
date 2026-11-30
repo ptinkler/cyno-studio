@@ -54,8 +54,6 @@ export const composerSettings = (
   given: Partial<NonNullable<Conversation['settings']>> = {},
 ): NonNullable<Conversation['settings']> => ({
   mode: 'auto',
-  history_limit: null,
-  image_limit: 6,
   audio_model: null,
   image_options: {},
   video_options: {},

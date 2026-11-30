@@ -11,7 +11,6 @@ from web.chat.errors import (
     ModelNotSelectedError,
 )
 from web.chat.generation import (
-    HistoryShape,
     ImageAsk,
     ImageResult,
     RefLimits,
@@ -85,10 +84,9 @@ class GenerationTurn(HistoryTurn):
         Also records on `params` that it was used, so a retry does the same.
         """
         direct = self.s.mode == "image"
-        params.update(context=True, direct=direct, history_limit=self.s.history_limit, image_limit=self.s.image_limit)
-        shape = HistoryShape(self.s.history_limit, self.s.image_limit)
+        params.update(context=True, direct=direct)
         ask = ImageAsk(self.content, None if direct else prompt, ref_files, chars)
-        return image_context(self.conv_id, self.history, shape, ask, self.instructions)
+        return image_context(self.conv_id, self.history, ask, self.instructions, image_model=self.s.image_model)
 
     def _store_images(
         self, item: dict[str, JsonValue], params: dict[str, JsonValue], prompt: str, result: ImageResult
@@ -175,11 +173,9 @@ class GenerationTurn(HistoryTurn):
         out: dict[str, JsonValue] = {}
         if info.get("reference_images") or info.get("family") == "motion":
             lead = dedupe([*attached, *([first_frame] if first_frame else [])])
-            # Attachments always go; the Images slider caps the chosen chat images on top of them
+            # Attachments go first, then the chat images switched on; the model's maximum trims the rest
             chosen = [f for f in self._chosen_images() if f not in lead]
-            limit = self.s.image_limit
             limits = RefLimits(
-                None if limit is None else len(lead) + limit,
                 after=len(lead),
                 max_refs=info.get("max_refs"),
                 choices=self.s.ref_choices,

@@ -7,9 +7,9 @@ from fastapi import HTTPException
 
 from web import characters
 from web.characters import CharacterInfo
-from web.chat.catalogue import RefMode
+from web.chat.catalogue import RefMode, model_info
+from web.chat.constants import AUTO_REFS
 from web.chat.generation import (
-    HistoryShape,
     RefLimits,
     characters_note,
     conversation,
@@ -29,6 +29,17 @@ from web.media.paths import chat_file
 from web.types import JsonValue
 
 log = logging.getLogger(__name__)
+
+
+def _with_note(messages: list[dict[str, JsonValue]], note: str) -> None:
+    """Put `note` at the start of the newest user message (or after everything when the last isn't one)."""
+    part: dict[str, JsonValue] = {"type": "text", "text": note}
+    last = messages[-1] if messages else None
+    content = last.get("content") if last and last.get("role") == "user" else None
+    if isinstance(content, list):
+        content.insert(0, part)
+    else:
+        messages.append({"role": "user", "content": [part]})
 
 
 class HistoryTurn(TurnBase):
@@ -92,11 +103,15 @@ class HistoryTurn(TurnBase):
         if self.instructions:
             # The user's own custom instructions, verbatim
             messages.append({"role": "system", "content": self.instructions})
+        window = (model_info("text", self.s.text_model) or {}).get("context_length")
+        messages += conversation(
+            self.conv_id, self.history, vision=vision, context_length=window, as_tool_calls=as_tool_calls
+        )
+        # The cast can change from one prompt to the next, so it goes with the newest message, not at the top,
+        # where it would change the start of the request and lose the provider's cache
         note = characters_note(self.cast)
         if note:
-            messages.append({"role": "system", "content": note})
-        shape = HistoryShape(self.s.history_limit, self.s.image_limit)
-        messages += conversation(self.conv_id, self.history, shape, vision=vision, as_tool_calls=as_tool_calls)
+            _with_note(messages, note)
         if self.rewrite:
             previous, instruction = self.rewrite
             rewrite_turn: list[dict[str, JsonValue]] = [
@@ -126,19 +141,17 @@ class HistoryTurn(TurnBase):
     def _image_refs(self, chars: list[Character]) -> tuple[list[str], list[str]]:
         """Choose reference images for image generation and report any omitted.
 
-        Priority is the images chosen in the References bar, selected characters, then the most recent chat
-        images. The composer's Images slider caps the chat images (`plan_refs`): leave the slider at 0 or
-        switch an image off to keep it out.
+        Priority is the images chosen in the References bar, selected characters, then the AUTO_REFS most
+        recent chat images (`plan_refs`); switch an image off to keep it out.
         """
         if not self._accepts_refs():
             return [], []  # this image model can't take references
         chosen = self._chosen_images()
         # A conversational model already has the chat's images in its context, as pixels
-        recent = [] if is_conversational(self.s.image_model) else self._latest_images(None)
+        recent = [] if is_conversational(self.s.image_model) else self._latest_images(AUTO_REFS)
         recent = [f for f in recent if f not in chosen]
         chat_refs = dedupe(chosen + recent)
         limits = RefLimits(
-            self.s.image_limit,
             after=0,
             max_refs=self._max_refs(),
             choices=self.s.ref_choices,

@@ -13,11 +13,9 @@ from pydantic import BaseModel
 from web.chat import polling
 from web.chat.audio import AudioJob, submit_audio_generation
 from web.chat.catalogue import fit_video_params
-from web.chat.constants import DEFAULT_IMAGE_LIMIT
 from web.chat.deps import router, start_lock
 from web.chat.errors import InvalidMediaItemError
 from web.chat.generation import (
-    HistoryShape,
     ImageAsk,
     conversation_instructions,
     exchange_fields,
@@ -413,17 +411,13 @@ def _regen_image_context(r: _Regen) -> list[dict[str, JsonValue]] | None:
     msg = get_db().get_chat_message(r.message_id)
     history = branch_to(get_db().get_chat_messages(r.conv_id), r.message_id)[:-1]
     refs = r.params.get("refs")
-    image_limit = as_int(r.params.get("image_limit"))
-    shape = HistoryShape(
-        as_int(r.params.get("history_limit")), image_limit if image_limit is not None else DEFAULT_IMAGE_LIMIT
-    )
     ask = ImageAsk(
         msg.content if msg else "",
         None if r.params.get("direct") is True else r.prompt,
         [ref for ref in refs if isinstance(ref, str)] if isinstance(refs, list) else [],
         param_characters(r.params),
     )
-    return image_context(r.conv_id, history, shape, ask, conversation_instructions(r.conv_id))
+    return image_context(r.conv_id, history, ask, conversation_instructions(r.conv_id), image_model=r.model)
 
 
 def _regen_image(r: _Regen) -> None:

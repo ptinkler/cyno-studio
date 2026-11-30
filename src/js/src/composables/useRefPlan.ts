@@ -5,10 +5,11 @@ import type { Character } from './charactersApi'
 import { chatMediaUrl } from './chatFilesApi'
 import { fetchRefKeys } from './chatMediaApi'
 import type { ComposerSettings } from './useComposerSettings'
+import { AUTO_REFS } from './composerPrefs'
 import { planRefs } from '../utils/refPlan'
 
-/** What happens to a reference: it goes, or it is left out (by you, the slider, or the model's maximum), or just isn't picked. */
-export type RefState = 'sent' | 'capped' | 'dropped' | 'off' | 'idle'
+/** What happens to a reference: it goes, or it is left out (by you or by the model's maximum), or just isn't picked. */
+export type RefState = 'sent' | 'dropped' | 'off' | 'idle'
 
 /** One reference image the next generation may carry, and what will happen to it. */
 export interface PlannedRef {
@@ -42,7 +43,7 @@ interface Hooks {
   characters: Ref<readonly Character[]>
   /** Files attached to the next message (they lead the list). */
   attached: Ref<readonly string[]>
-  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'imageLimit' | 'refChoices' | 'resetRefChoices'>
+  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'refChoices' | 'resetRefChoices'>
   /** Content keys for refs (the same picture has the same key); the server's by default. */
   keysFor?: (convId: string, refs: string[]) => Promise<Record<string, string>>
 }
@@ -68,7 +69,7 @@ function storedHidden(): boolean {
 }
 
 // The references the next image will go out with (mirrors Turn._image_refs / _direct_image): Image mode sends
-// attachments + the chat images you switched on; Auto also sends the most recent chat images. Characters go in both.
+// attachments + the chat images you switched on; Auto also sends the AUTO_REFS most recent chat images. Characters go in both.
 // The same picture kept in two places (a character's image that is also in the chat) shows and goes once.
 export function useRefPlan({
   convId,
@@ -78,7 +79,7 @@ export function useRefPlan({
   settings,
   keysFor = (id, refs) => fetchRefKeys(id, refs).then(r => r.keys),
 }: Hooks) {
-  const { mode, imageInfo, imageLimit, refChoices, resetRefChoices } = settings
+  const { mode, imageInfo, refChoices, resetRefChoices } = settings
   const active = computed(() => {
     const info = imageInfo.value
     return (mode.value === 'image' || mode.value === 'auto') && (!info || info.input_modalities.includes('image'))
@@ -124,13 +125,12 @@ export function useRefPlan({
 
   const plan = computed(() => {
     const chosen = refChoices.on.filter(r => images.value.includes(r) && !attached.value.includes(r))
-    const recent = mode.value === 'auto' ? images.value : []
+    const recent = mode.value === 'auto' ? images.value.slice(0, AUTO_REFS) : []
     const chat = [...new Set([...chosen, ...recent])].filter(f => !attached.value.includes(f))
     const input = {
       lead: attached.value,
       chat,
       characters: cast.value,
-      imageLimit: imageLimit.value,
       maxRefs: imageInfo.value?.max_refs ?? null,
     }
     return { input, plan: planRefs({ ...input, choices: refChoices, key: keyOf }) }
@@ -147,7 +147,7 @@ export function useRefPlan({
           ? 'dropped'
           : result.off.includes(r)
             ? 'off'
-            : 'capped'
+            : 'idle'
     const urlOf = (r: string): string => {
       const char = /^char:(\d+)\/(.+)$/.exec(r)
       return char?.[1] && char[2] ? characterImageUrl(Number(char[1]), char[2]) : chatMediaUrl(id ?? '', r)
@@ -156,7 +156,7 @@ export function useRefPlan({
     // A fixed order, so switching one off or on never moves the others
     const order = planRefs({ ...input }).sent
     const rank = (r: string): number => order.indexOf(r)
-    const all = [...result.sent, ...result.dropped, ...result.capped, ...result.off].sort((a, b) => rank(a) - rank(b))
+    const all = [...result.sent, ...result.dropped, ...result.off].sort((a, b) => rank(a) - rank(b))
     // Copies of one picture show once; copies of an attachment not at all
     const seen = new Set(attached.value.map(keyOf))
     const shown = all.filter(r => {
@@ -184,7 +184,7 @@ export function useRefPlan({
   /** Leave a reference out, or send it (an unpicked chat image is switched on). */
   function toggle(r: string): void {
     const state = planned.value.find(p => p.ref === r)?.state
-    const out = state === 'sent' || state === 'capped' || state === 'dropped'
+    const out = state === 'sent' || state === 'dropped'
     const off = new Set(refChoices.off)
     const on = new Set(refChoices.on)
     if (out) {

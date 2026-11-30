@@ -56,7 +56,6 @@ const NOTES: Record<RefState, string> = {
   sent: 'Will be sent. Click to leave it out.',
   off: 'Left out. Click to send it.',
   idle: 'Not sent. Click to send it with the next message.',
-  capped: 'Over the Images sent limit, so it is not sent. Click to leave it out for good.',
   dropped: 'The image model takes fewer references, so it is not sent. Click to leave out another instead.',
 }
 
@@ -253,7 +252,6 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
 }
 .att.plan.idle,
 .att.plan.off,
-.att.plan.capped,
 .att.plan.dropped {
   opacity: 0.4;
   filter: grayscale(1);

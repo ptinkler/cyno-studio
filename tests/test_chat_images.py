@@ -20,6 +20,7 @@ from tests.errors import server_disconnected
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
 from web.chat import tools as chat_tools
+from web.chat.constants import AUTO_REFS
 from web.core import request_log
 from web.core.metadata import MetadataDB
 from web.providers import ImageRequest, openrouter
@@ -121,12 +122,13 @@ class TestConsistencyReferences:
         assert len(jp.must(got.input_images)) == 1
         assert jp.dig(item, "params", "refs") == ["g0.png"]
 
-    def test_the_images_slider_at_zero_sends_none(
+    def test_every_image_switched_off_sends_none(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """How a chat opts out."""
+        """How a prompt opts out."""
         self._prior_images(chat, db, conv, 2)
-        got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "something new"}, image_limit=0)
+        choices = {"on": [], "off": ["g0.png", "g1.png"]}
+        got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "something new"}, ref_choices=choices)
         assert got.input_images is None
         assert jp.dig(item, "params", "refs") == []
 
@@ -150,24 +152,13 @@ class TestConsistencyReferences:
         assert got.prompt == "exactly what the model wrote"
         assert len(jp.must(got.input_images)) == 1
 
-    @pytest.mark.parametrize(
-        ("limit", "expected"),
-        [(2, ["g2.png", "g1.png"]), (6, ["g2.png", "g1.png", "g0.png"])],
-    )
-    def test_the_images_slider_caps_how_many_go(
-        self,
-        client: TestClient,
-        conv: ConversationOut,
-        chat: None,
-        db: MetadataDB,
-        monkeypatch: pytest.MonkeyPatch,
-        limit: int,
-        expected: list[str],
+    def test_only_the_most_recent_go_by_themselves(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The most recent ones, newest first."""
-        self._prior_images(chat, db, conv, 3)
-        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "scene 4"}, image_limit=limit)
-        assert jp.dig(item, "params", "refs") == expected
+        """The AUTO_REFS most recent, newest first."""
+        self._prior_images(chat, db, conv, AUTO_REFS + 2)
+        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "next scene"})
+        assert jp.dig(item, "params", "refs") == [f"g{i}.png" for i in range(AUTO_REFS + 1, 1, -1)]
 
     def test_first_image_in_chat_has_no_refs(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -201,18 +192,11 @@ class TestConsistencyReferences:
     def test_a_switched_off_image_never_goes(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """With room for one, the newest wins; switching it off hands the place to the next."""
+        """Test that the newest image, switched off, is left out and the others still go."""
         self._prior_images(chat, db, conv, 3)
-        _got, item = self._run(
-            client,
-            conv,
-            chat,
-            monkeypatch,
-            {"prompt": "next"},
-            image_limit=1,
-            ref_choices={"on": [], "off": ["g2.png"]},
-        )
-        assert jp.dig(item, "params", "refs") == ["g1.png"]
+        choices = {"on": [], "off": ["g2.png"]}
+        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"}, ref_choices=choices)
+        assert jp.dig(item, "params", "refs") == ["g1.png", "g0.png"]
 
     def test_the_same_picture_under_two_names_goes_once(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -394,11 +378,25 @@ class TestConversationalImageModels:
         assert jp.dig(last, "content", -1) == {"type": "text", "text": "Linh and Marcus high-five"}
         assert len(got.messages) == 3
 
-    def test_memory_slider_applies_to_image_context(
+    def test_image_context_fits_the_image_models_window(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that memory slider applies to image context."""
+        """Test that a chat longer than the image model's window loses its oldest messages, starting on a user one."""
         self._setup(chat, db, conv, with_prior_image=False)
+        chat_catalogue.seed_models(
+            {
+                "text": [],
+                "video": [],
+                "image": [
+                    {
+                        "id": "i/model",
+                        "input_modalities": ["text", "image"],
+                        "conversational": True,
+                        "context_length": 20,
+                    }
+                ],
+            }
+        )
         for i in range(3):
             db.add_chat_message(conv["id"], "user", f"q{i}")
             db.add_chat_message(conv["id"], "assistant", f"a{i}")
@@ -406,10 +404,10 @@ class TestConversationalImageModels:
         sse_events(
             client.post(
                 f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "draw it", "mode": "image", "history_limit": 3, **SETTINGS},
+                json={"content": "draw it, the whole story so far, in one picture", "mode": "image", **SETTINGS},
             )
         )
-        assert [m["role"] for m in got.messages] == ["user", "assistant", "user"]
+        assert [m["role"] for m in got.messages] == ["user"]
 
     def test_non_conversational_models_still_use_images_api(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
