@@ -223,7 +223,7 @@ class TestTurns:
     ) -> None:
         """Test that chained image then video in one response."""
         args_img = json.dumps({"prompt": "a fox"})
-        args_vid = json.dumps({"prompt": "the fox runs", "source_image": "latest"})
+        args_vid = json.dumps({"prompt": "the fox runs"})
         chunks: list[ChatChunk] = [
             {"choices": [{"delta": {"content": "A fox, then it runs."}}]},
             {
@@ -251,13 +251,13 @@ class TestTurns:
             )
         )
         assert len(stream.calls) == 1
-        assert jp.must(submit.first_frame).startswith("data:image/png;base64,")
+        assert submit.first_frame is None  # nothing was switched on to animate
         assert [m["kind"] for m in jp.rows(ev[-1], "message", "media")] == ["image", "video"]
 
-    def test_source_latest_uses_previous_image(
+    def test_attached_image_goes_to_the_image_model(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that source latest uses previous image."""
+        """Test that an attached image is sent to the image model as a reference."""
         up = jp.text(
             client.post(
                 f"/api/chat/conversations/{conv['id']}/attachments", files={"file": ("a.png", png_bytes(), "image/png")}
@@ -266,7 +266,7 @@ class TestTurns:
         )
         rounds = iter(
             [
-                tool_chunks("generate_image", {"prompt": "make it blue", "source_image": "latest"}),
+                tool_chunks("generate_image", {"prompt": "make it blue"}),
                 text_chunks("Done."),
             ]
         )

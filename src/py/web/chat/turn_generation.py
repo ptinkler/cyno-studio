@@ -42,7 +42,7 @@ class ImageSpec:
     prompt: str
     aspect_ratio: str | None
     ref_files: list[str]
-    ref_args: dict[str, JsonValue] | None = None  # the chat model's own reference choices
+    ref_args: dict[str, JsonValue] | None = None  # the characters the chat model named
     chars: list[Character] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)  # references left out: more than the model takes
 
@@ -59,7 +59,6 @@ class VideoSpec:
     last_frame: str | None = None
     attached: list[str] = field(default_factory=list)
     ref_items: Sequence[Mapping[str, JsonValue]] | None = None
-    no_refs: bool = False  # the chat model asked for no reference images, characters' included
 
 
 class GenerationTurn(HistoryTurn):
@@ -75,7 +74,7 @@ class GenerationTurn(HistoryTurn):
         if spec.dropped:
             params["refs_dropped"] = spec.dropped  # more than the image model takes
         if spec.ref_args:
-            params["ref_args"] = spec.ref_args  # the model's own reference choices, replayed in history
+            params["ref_args"] = spec.ref_args  # the characters it named, replayed in history
         if spec.chars:
             params["characters"] = [c.id for c in spec.chars]  # described in the prompt at generation time
             params["character_names"] = [c.name for c in spec.chars]  # for display
@@ -153,8 +152,6 @@ class GenerationTurn(HistoryTurn):
         if chars:
             params["characters"] = [c.id for c in chars]
         inputs = self._video_inputs(first_frame, spec.last_frame, spec.attached, chars)
-        if spec.no_refs:
-            inputs.pop("refs", None)
         params.update(inputs)
         item = new_media("video", "generated", prompt=prompt, model=self.s.video_model, params=params)
         self._add_media(item)

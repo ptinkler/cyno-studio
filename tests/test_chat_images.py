@@ -187,28 +187,6 @@ class TestConsistencyReferences:
         got, _item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"})
         assert got.input_images is None
 
-    def test_edit_source_comes_first(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that edit source comes first."""
-        self._prior_images(chat, db, conv, 2)
-        _got, item = self._run(
-            client,
-            conv,
-            chat,
-            monkeypatch,
-            {"prompt": "make it night", "source_image": "latest"},
-        )
-        assert jp.dig(item, "params", "refs") == ["g1.png", "g0.png"]
-
-    def test_edit_sends_the_source_first(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The edit source leads; the other recent images follow."""
-        self._prior_images(chat, db, conv, 2)
-        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "make it night", "source_image": "latest"})
-        assert jp.dig(item, "params", "refs") == ["g1.png", "g0.png"]
-
     def test_chosen_images_go_ahead_of_the_recent_ones(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -219,22 +197,6 @@ class TestConsistencyReferences:
         )
         assert jp.dig(item, "params", "refs") == ["g0.png", "g2.png", "g1.png"]
         assert len(jp.must(got.input_images)) == 3
-
-    def test_order_is_edit_source_then_chosen_then_recent_picks(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Also the priority when a model takes fewer images (Venice edit models keep the first N)."""
-        self._prior_images(chat, db, conv, 3)
-        _got, item = self._run(
-            client,
-            conv,
-            chat,
-            monkeypatch,
-            {"prompt": "make it night", "source_image": "latest"},
-            ref_choices={"on": ["g0.png"], "off": []},
-        )
-        assert jp.dig(item, "params", "refs") == ["g2.png", "g0.png", "g1.png"]
-        assert jp.dig(item, "params", "ref_args") == {"source_image": "latest"}
 
     def test_a_switched_off_image_never_goes(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch

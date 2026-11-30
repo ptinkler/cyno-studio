@@ -37,10 +37,6 @@ class HistoryTurn(TurnBase):
     def _last_user(self) -> ChatMessage | None:
         return next((m for m in reversed(self.history) if m.role == "user"), None)
 
-    def _latest_image(self) -> str | None:
-        images = self._latest_images(1)
-        return images[0] if images else None
-
     def _latest_images(self, n: int | None) -> list[str]:
         """The n most recent finished images (None = all), this turn first, then history."""
 
@@ -127,25 +123,23 @@ class HistoryTurn(TurnBase):
                 ids.update(group.snippet_ids)
         return [i for i in self.db.list_instructions() if i.id in ids]
 
-    def _image_refs(self, source: str | None, chars: list[Character]) -> tuple[list[str], list[str]]:
+    def _image_refs(self, chars: list[Character]) -> tuple[list[str], list[str]]:
         """Choose reference images for image generation and report any omitted.
 
-        Priority is the edit source, selected characters, the images chosen in the
-        References bar, then the most recent chat images. The composer's Images slider caps the chat images
-        (`plan_refs`), so the model needn't ask for them: leave the slider at 0 or
+        Priority is the images chosen in the References bar, selected characters, then the most recent chat
+        images. The composer's Images slider caps the chat images (`plan_refs`): leave the slider at 0 or
         switch an image off to keep it out.
         """
         if not self._accepts_refs():
             return [], []  # this image model can't take references
-        lead = [source] if source else []
         chosen = self._chosen_images()
         # A conversational model already has the chat's images in its context, as pixels
         recent = [] if is_conversational(self.s.image_model) else self._latest_images(None)
-        recent = [f for f in recent if f not in chosen and f not in lead]
-        chat_refs = dedupe(lead + chosen + recent)
+        recent = [f for f in recent if f not in chosen]
+        chat_refs = dedupe(chosen + recent)
         limits = RefLimits(
             self.s.image_limit,
-            after=len(lead),
+            after=0,
             max_refs=self._max_refs(),
             choices=self.s.ref_choices,
             key=ref_key(self.conv_id),
