@@ -1,12 +1,15 @@
 """Expired upload URLs are blanked from stored media and request logs, and live ones are left alone."""
 
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
+import web.api as api_mod
 from tests.stubs import stub
-from web.core import config
+from web.core import config, metadata
 from web.core.metadata import MetadataDB
 from web.uploads import cleanup, hosts
 from web.uploads.settings import UploadPrefs
@@ -70,3 +73,41 @@ def test_upload_records_when_the_host_drops_it(db: MetadataDB, monkeypatch: pyte
     prefs = UploadPrefs(primary="tmpfiles", backup=None, expiry_minutes=720, selfhost_base="")
     assert hosts.upload_file(Path("f"), prefs) == DEAD
     assert timedelta(minutes=59) < seen[DEAD] - _now() <= timedelta(minutes=60)
+
+
+def test_the_app_runs_the_cleanup_while_it_is_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The hourly scrub is started at startup and stopped at shutdown (it never ran when nothing started it)."""
+    stop = threading.Event()
+    started: list[bool] = []
+    monkeypatch.setenv("SESSION_SECRET", "s" * 40)
+    monkeypatch.setattr(api_mod, "start_cleanup", lambda: (started.append(True), stop)[1])
+    monkeypatch.setattr(api_mod, "start_backups", lambda: None)
+    monkeypatch.setattr(api_mod, "startup_resume_chat", lambda: None)
+    with TestClient(api_mod.app):
+        assert started == [True]
+        assert not stop.is_set()
+    assert stop.is_set()
+
+
+@pytest.mark.usefixtures("chat")
+def test_every_users_rows_are_scrubbed_in_one_pass(db: MetadataDB) -> None:
+    """The scrub is a system task: rows of any owner are cleaned, however many URLs there are."""
+    urls = [f"https://litter.example/dead{i}.png" for i in range(150)]  # more than one batch
+    mine = _message_with(db, urls[0])
+    token = metadata.set_tenant("someone-else")
+    try:
+        theirs = _message_with(db, urls[-1])
+    finally:
+        metadata.reset_tenant(token)
+    for url in urls:
+        db.record_hosted_upload(url, _now() - timedelta(minutes=1))
+
+    assert cleanup.purge_expired() == len(urls)
+
+    outside = metadata.set_tenant(None)
+    try:
+        texts = [m.media_json or "" for m in db.get_chat_messages_by_ids([mine, theirs])]
+    finally:
+        metadata.reset_tenant(outside)
+    assert all(cleanup.PLACEHOLDER in t and "litter.example" not in t for t in texts)
+    assert db.expired_hosted_uploads() == []

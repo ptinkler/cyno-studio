@@ -70,13 +70,17 @@ def is_blank_image(data: bytes) -> bool:
         return False  # not an image Pillow reads; leave it to the caller
 
 
+_ACCEPTED_IMAGE_FORMATS = frozenset({"JPEG", "PNG", "WEBP", "GIF"})  # Pillow's names for IMAGE_UPLOAD_TYPES
+
+
 def _is_real_image(content: bytes) -> bool:
-    """The bytes really are an image, whatever content type the client claimed."""
+    """The bytes really are a JPEG, PNG, WebP or GIF, whatever content type the client claimed."""
     try:
-        Image.open(io.BytesIO(content)).verify()
+        with Image.open(io.BytesIO(content)) as image:
+            image.verify()
+            return image.format in _ACCEPTED_IMAGE_FORMATS
     except _NOT_AN_IMAGE:  # anything Pillow rejects is not an image
         return False
-    return True
 
 
 def _is_real_video(content: bytes) -> bool:
@@ -108,9 +112,12 @@ async def _read_upload(file: UploadFile, rule: _UploadRule) -> tuple[bytes, str]
     ext = rule.types.get(file.content_type or "")
     if not ext:
         raise HTTPException(400, f"Unsupported file type: {file.content_type}. Use {rule.accepted}.")
-    content = await file.read()
+    too_large = HTTPException(400, f"File too large (max {rule.max_bytes // 1024 // 1024} MB)")
+    if file.size is not None and file.size > rule.max_bytes:
+        raise too_large  # the size is known before a byte is read into memory
+    content = await file.read(rule.max_bytes + 1)
     if len(content) > rule.max_bytes:
-        raise HTTPException(400, f"File too large (max {rule.max_bytes // 1024 // 1024} MB)")
+        raise too_large
     if rule.check and not rule.check(content):
         raise HTTPException(400, f"File is not a valid {rule.kind}")
     return content, ext

@@ -1,14 +1,17 @@
 """Public upload URLs and their expiry, so dead ones can be scrubbed from what the app stored."""
 
 from datetime import datetime
+from typing import cast
 
 import sqlalchemy as sa
 
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase
 from web.core.metadata.models import ChatLibraryItem, ChatMessage, HostedUpload
+from web.core.metadata.tenant import reset_tenant, set_tenant
 
 _STORED_JSON = ((ChatMessage, ChatMessage.media_json), (ChatLibraryItem, ChatLibraryItem.item_json))
+_BATCH = 100  # URLs per query: each adds a LIKE term, and SQLite limits how long an expression can get
 
 
 class UploadMixin(DBBase):
@@ -31,17 +34,26 @@ class UploadMixin(DBBase):
             return [r[0] for r in rows]
 
     def scrub_hosted_uploads(self, urls: list[str], placeholder: str) -> None:
-        """Replace each URL in stored messages and library items, then forget it."""
-        with self.write_session() as session:
-            for url in urls:
-                for model, column in (
-                    (ChatMessage, ChatMessage.media_json),
-                    (ChatLibraryItem, ChatLibraryItem.item_json),
-                ):
-                    session.execute(
-                        sa.update(model)
-                        .where(column.contains(url, autoescape=True))
-                        .values({column.key: sa.func.replace(column, url, placeholder)})
-                    )
-                session.execute(sa.delete(HostedUpload).where(HostedUpload.url == url))
-            session.commit()
+        """Replace each URL in stored messages and library items, then forget it.
+
+        Every user's rows are cleaned (this is a system task). Each table is read once per batch of URLs,
+        not once per URL.
+        """
+        token = set_tenant(None)  # None disables the per-tenant select filter
+        try:
+            with self.write_session() as session:
+                for start in range(0, len(urls), _BATCH):
+                    batch = urls[start : start + _BATCH]
+                    for model, column in _STORED_JSON:
+                        rows = session.query(model).filter(
+                            sa.or_(*(column.contains(u, autoescape=True) for u in batch))
+                        )
+                        for row in rows:
+                            text = cast("str", getattr(row, column.key))
+                            for url in batch:
+                                text = text.replace(url, placeholder)
+                            setattr(row, column.key, text)
+                    session.execute(sa.delete(HostedUpload).where(HostedUpload.url.in_(batch)))
+                session.commit()
+        finally:
+            reset_tenant(token)

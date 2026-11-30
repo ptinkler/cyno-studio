@@ -49,12 +49,13 @@ def prune(directory: Path, keep: int) -> int:
 def run_backup(directory: Path | None = None, keep: int | None = None) -> Path:
     """Write one backup (to a temp name first, so a crash never leaves a half file that looks real), then prune."""
     directory = directory or config.backup_dir()
-    directory.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)  # the copy holds every user's chats and stored keys
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     final = directory / f"{PREFIX}{stamp}{SUFFIX}"
     partial = final.with_suffix(".partial")
     partial.unlink(missing_ok=True)
     get_db().backup_to(partial)
+    partial.chmod(0o600)
     partial.replace(final)
     prune(directory, keep or keep_count())
     return final

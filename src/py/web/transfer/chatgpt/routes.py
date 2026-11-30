@@ -84,7 +84,7 @@ def api_import_status() -> ImportStatus:
     folder = _import_dir()
     files = sorted(folder.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True) if folder.is_dir() else []
     return ImportStatus(
-        folder=str(folder),
+        folder=folder.relative_to(config.ROOT_DIR).as_posix(),  # where in the data folder, not where on the server
         files=[
             ImportFile(
                 name=p.name,
