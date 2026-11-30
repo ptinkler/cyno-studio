@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 import web.api as api_mod
 from tests.jsonpath import obj
-from web.auth import passwords
+from web.auth import oauth_routes, passwords
 from web.auth.passwords import hash_password
 from web.core.metadata import MetadataDB
 
@@ -120,3 +120,46 @@ def test_unknown_email_still_spends_the_time_of_a_password_check(
     r = client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "pw"})
     assert r.status_code == 401
     assert spent == ["pw"]
+
+
+class TestLoginFailureThrottle:
+    """Only wrong passwords count toward the throttle, and what is sent is bounded."""
+
+    def test_right_passwords_never_trip_it(self, client: TestClient, db: MetadataDB) -> None:
+        """Signing in over and over with the right password is not a brute force."""
+        db.create_local_admin("admin@x.com", hash_password("longenough1"), name="Admin")
+        for _ in range(api_mod.LOGIN_MAX_ATTEMPTS + 3):
+            ok = client.post("/api/auth/login", json={"email": "admin@x.com", "password": "longenough1"})
+            assert ok.status_code == 200
+
+    def test_failures_trip_it_then_even_the_right_password_waits(self, client: TestClient, db: MetadataDB) -> None:
+        """After the allowed wrong guesses the account answers 429 until the window passes."""
+        db.create_local_admin("admin@x.com", hash_password("longenough1"), name="Admin")
+        for _ in range(api_mod.LOGIN_MAX_ATTEMPTS):
+            assert client.post("/api/auth/login", json={"email": "admin@x.com", "password": "no"}).status_code == 401
+        blocked = client.post("/api/auth/login", json={"email": "admin@x.com", "password": "longenough1"})
+        assert blocked.status_code == 429
+
+    def test_an_enormous_password_is_refused_before_hashing(self, client: TestClient) -> None:
+        """A password far past any real one is a 422, not work for argon2."""
+        r = client.post("/api/auth/login", json={"email": "a@x.com", "password": "x" * 5000})
+        assert r.status_code == 422
+
+
+def test_oauth_failures_are_logged_not_shown(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The provider's reason for refusing goes to the log; the caller gets a fixed message."""
+
+    class _Client:
+        async def authorize_access_token(self, _request: object) -> dict[str, str]:
+            msg = "secret provider detail"
+            raise RuntimeError(msg)
+
+    monkeypatch.setattr(oauth_routes, "configured_providers", lambda: ["google"])
+
+    def create_client(_name: str) -> _Client:
+        return _Client()
+
+    monkeypatch.setattr(oauth_routes.oauth, "create_client", create_client)
+    r = client.get("/api/auth/callback/google")
+    assert r.status_code == 400
+    assert "secret provider detail" not in r.text

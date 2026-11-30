@@ -22,6 +22,14 @@ def test_backup_is_a_readable_copy(tmp_path: Path) -> None:
     assert get_db().db_path != path
 
 
+def test_backup_is_private_to_the_owner(tmp_path: Path) -> None:
+    """The copy holds every user's chats and stored keys: nobody else on the machine may read it."""
+    folder = tmp_path / "backups"
+    path = backup.run_backup(folder)
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert folder.stat().st_mode & 0o777 == 0o700
+
+
 def test_backup_prunes_to_the_newest(tmp_path: Path) -> None:
     """Test that only the newest `keep` backups survive."""
     for stamp in ("20240101-000000", "20240102-000000", "20240103-000000"):
