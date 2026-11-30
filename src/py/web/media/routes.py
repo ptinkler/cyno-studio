@@ -78,11 +78,13 @@ class MediaFilter:
     source: str = "all"
     origin: str = "all"
     q: str = ""
+    conversation: str = ""  # a chat's id: only the media of that chat
 
     @property
     def active(self) -> bool:
         """Whether any filter narrows the list."""
-        return self.kind != "all" or self.source != "all" or self.origin != "all" or bool(self.q.strip())
+        narrowed = self.kind != "all" or self.source != "all" or self.origin != "all"
+        return narrowed or bool(self.q.strip() or self.conversation)
 
 
 @router.get("")
@@ -99,6 +101,8 @@ def api_list_media(
     if filters.active:
         ql = filters.q.strip().lower()
         items = [i for i in items if item_matches(i, filters.kind, filters.source, filters.origin, ql)]
+        if filters.conversation:
+            items = [i for i in items if i.get("conversation_id") == filters.conversation]
     total = len(items)
     items = items[offset : offset + limit] if limit else items[offset:]
     fill_durations(items)

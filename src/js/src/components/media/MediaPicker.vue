@@ -30,6 +30,8 @@ const props = withDefaults(
     origin?: string | undefined
     /** The source filter it opens on ('upload' = your uploads, not generated). */
     source?: string | undefined
+    /** The chat it was opened from: it opens on that chat's media, newest first (any source). */
+    conversation?: string | null | undefined
   }>(),
   {
     open: false,
@@ -40,6 +42,7 @@ const props = withDefaults(
     limits: null,
     origin: 'all',
     source: 'all',
+    conversation: null,
   },
 )
 const emit = defineEmits<{ pick: [items: LibraryEntry[]]; close: [] }>()
@@ -95,7 +98,8 @@ const params = (offset: number) => ({
   limit: PAGE,
   kind: kindParam(),
   source: filters.source === 'all' ? undefined : filters.source,
-  origin: filters.origin === 'all' ? undefined : filters.origin,
+  origin: filters.origin === 'all' || filters.origin === 'here' ? undefined : filters.origin,
+  conversation: filters.origin === 'here' ? props.conversation : undefined,
   q: filters.q.trim() === '' ? undefined : filters.q.trim(),
 })
 
@@ -141,8 +145,8 @@ watch(
   open => {
     if (!open) return
     picked.value = new Map()
-    filters.origin = props.origin
-    filters.source = props.source
+    filters.origin = props.conversation ? 'here' : props.origin
+    filters.source = props.conversation ? 'all' : props.source
     filters.kind = 'all'
     filters.q = ''
     void load()
@@ -236,7 +240,7 @@ function confirm(): void {
           <span v-if="uploading" class="muted">Uploading {{ uploading }}…</span>
           <span class="muted hint">or drop files here, or choose from your uploads and creations below</span>
         </div>
-        <MediaFilters v-model:filters="filters" :show-kind="false" />
+        <MediaFilters v-model:filters="filters" :show-kind="false" :here="!!props.conversation" />
 
         <div class="body">
           <p v-if="loading && !items.length" class="muted">Loading…</p>
