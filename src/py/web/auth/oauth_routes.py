@@ -15,7 +15,7 @@ from fastapi.responses import RedirectResponse
 from web.auth import users
 from web.auth.dev_login import dev_login_enabled
 from web.auth.oauth import EMAIL_PROVIDERS, configured_providers, normalize_profile, oauth
-from web.auth.schemas import AuthMe, AuthProviders, account_user
+from web.auth.schemas import AuthProviders, account_user
 from web.auth.session import set_user_cookie
 from web.core.metadata import get_db
 
@@ -43,13 +43,6 @@ async def providers(user_session: Annotated[str | None, Cookie()] = None) -> Aut
         dev_login=dev_login_enabled(),
         user=account_user(user) if user else None,
     )
-
-
-@router.get("/me")
-async def me(user_session: Annotated[str | None, Cookie()] = None) -> AuthMe:
-    """Return the signed-in user, if any."""
-    user = users.resolve_current_user(user_session)
-    return AuthMe(user=account_user(user) if user else None)
 
 
 @router.get("/login/{provider}", name="oauth_login")

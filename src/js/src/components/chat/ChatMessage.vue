@@ -2,7 +2,7 @@
 import { vTip } from '../../directives/tip'
 import { computed, ref, nextTick } from 'vue'
 import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { vSafeHtml } from '../../directives/safeHtml'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import { useCopy } from '../../composables/useClipboard'
 import { fetchMessageRequest } from '../../composables/useChat'
@@ -50,13 +50,6 @@ const emit = defineEmits<{
 }>()
 
 marked.setOptions({ gfm: true, breaks: true })
-// A link in a reply opens in a new tab (the chat is not left behind), and that page gets no handle back to this one
-DOMPurify.addHook('afterSanitizeAttributes', node => {
-  if (node.tagName === 'A' && node.hasAttribute('href')) {
-    node.setAttribute('target', '_blank')
-    node.setAttribute('rel', 'noopener noreferrer')
-  }
-})
 
 const isUser = computed(() => props.message.role === 'user')
 const streaming = computed(() => props.message.status === 'streaming')
@@ -71,9 +64,9 @@ const displayText = computed(() =>
     .replace(/\n{3,}/g, '\n\n')
     .trim(),
 )
-const html = computed(() => {
+const markup = computed(() => {
   if (!displayText.value) return ''
-  return DOMPurify.sanitize(marked.parse(displayText.value, { async: false }))
+  return marked.parse(displayText.value, { async: false }) // cleaned by v-safe-html where it is shown
 })
 // Image/Video mode failures already show on the media card — don't repeat them
 const errorShownOnMedia = computed(() =>
@@ -290,12 +283,11 @@ const { copiedKey, copy } = useCopy()
       </div>
 
       <template v-if="!isUser">
-        <!-- eslint-disable-next-line vue/no-v-html -- sanitised with DOMPurify (see `html`) -->
-        <div v-if="html" class="markdown" v-html="html"></div>
+        <div v-if="markup" v-safe-html="markup" class="markdown"></div>
         <div v-else-if="streaming && !message.media?.length" class="thinking">
           <span></span><span></span><span></span>
         </div>
-        <span v-if="streaming && html" class="cursor"></span>
+        <span v-if="streaming && markup" class="cursor"></span>
 
         <div v-if="message.status === 'error' && message.error && !errorShownOnMedia" class="msg-error">
           ⚠ {{ message.error }}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
 import SidebarSpaceFolder from './SidebarSpaceFolder.vue'
-import SidebarThreadRow from './SidebarThreadRow.vue'
+import SidebarThreadItem from './SidebarThreadItem.vue'
 import { ref, computed } from 'vue'
 import type { ConversationSummary } from '../../composables/chatConversationsApi'
 import type { Space, ThreadKind } from '../../composables/studioTypes'
@@ -197,26 +197,22 @@ const bySpace = computed(() => {
             <svg class="ic sm"><use href="#s-chev" /></svg>
             <span>Pinned</span>
           </button>
-          <div
+          <SidebarThreadItem
             v-for="t in pinned"
             v-show="pinnedSectionOpen"
             :key="t.id"
-            class="nrow"
-            :class="{ active: t.id === active }"
-          >
-            <SidebarThreadRow
-              v-model:rename-text="renameText"
-              :thread="t"
-              :renaming="renamingId === t.id"
-              always-pinned
-              @open="emit('open', t.id)"
-              @pin="emit('pin', t)"
-              @start-rename="startRename(t)"
-              @commit-rename="commitRename(t)"
-              @cancel-rename="cancelRename"
-              @delete="emit('delete', t)"
-            />
-          </div>
+            v-model:rename-text="renameText"
+            :thread="t"
+            :active="t.id === active"
+            :renaming="renamingId === t.id"
+            always-pinned
+            @open="emit('open', t.id)"
+            @pin="emit('pin', t)"
+            @start-rename="startRename(t)"
+            @commit-rename="commitRename(t)"
+            @cancel-rename="cancelRename"
+            @delete="emit('delete', t)"
+          />
         </template>
 
         <div class="nlabel row">
@@ -253,27 +249,23 @@ const bySpace = computed(() => {
             @drop="onDrop(g.space.id)"
           />
           <div v-show="spacesSectionOpen && openSpaces.has(g.space.id)" class="fkids">
-            <div
+            <SidebarThreadItem
               v-for="t in g.items"
               :key="t.id"
-              class="nrow sm"
-              :class="{ active: t.id === active }"
-              draggable="true"
+              v-model:rename-text="renameText"
+              :thread="t"
+              :active="t.id === active"
+              :renaming="renamingId === t.id"
+              small
+              draggable
               @dragstart="dragId = t.id"
-            >
-              <SidebarThreadRow
-                v-model:rename-text="renameText"
-                :thread="t"
-                :renaming="renamingId === t.id"
-                :pinned="t.pinned"
-                @open="emit('open', t.id)"
-                @pin="emit('pin', t)"
-                @start-rename="startRename(t)"
-                @commit-rename="commitRename(t)"
-                @cancel-rename="cancelRename"
-                @delete="emit('delete', t)"
-              />
-            </div>
+              @open="emit('open', t.id)"
+              @pin="emit('pin', t)"
+              @start-rename="startRename(t)"
+              @commit-rename="commitRename(t)"
+              @cancel-rename="cancelRename"
+              @delete="emit('delete', t)"
+            />
             <div v-if="!g.items.length" class="fempty">Empty — drag threads here</div>
           </div>
         </template>
@@ -290,28 +282,24 @@ const bySpace = computed(() => {
           <svg class="ic sm"><use href="#s-chev" /></svg>
           <span>Recent</span>
         </button>
-        <div
+        <SidebarThreadItem
           v-for="t in bySpace.unfiled"
           v-show="recentSectionOpen"
           :key="t.id"
-          class="nrow sm"
-          :class="{ active: t.id === active }"
-          draggable="true"
+          v-model:rename-text="renameText"
+          :thread="t"
+          :active="t.id === active"
+          :renaming="renamingId === t.id"
+          small
+          draggable
           @dragstart="dragId = t.id"
-        >
-          <SidebarThreadRow
-            v-model:rename-text="renameText"
-            :thread="t"
-            :renaming="renamingId === t.id"
-            :pinned="t.pinned"
-            @open="emit('open', t.id)"
-            @pin="emit('pin', t)"
-            @start-rename="startRename(t)"
-            @commit-rename="commitRename(t)"
-            @cancel-rename="cancelRename"
-            @delete="emit('delete', t)"
-          />
-        </div>
+          @open="emit('open', t.id)"
+          @pin="emit('pin', t)"
+          @start-rename="startRename(t)"
+          @commit-rename="commitRename(t)"
+          @cancel-rename="cancelRename"
+          @delete="emit('delete', t)"
+        />
       </div>
       <div class="pfoot">
         <a class="footbtn" href="/media" @click.prevent="emit('media')">

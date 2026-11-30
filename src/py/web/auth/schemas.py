@@ -38,15 +38,10 @@ class AuthStatus(BaseModel):
     user: SessionUser | None
 
 
-class AuthMe(BaseModel):
-    """The signed-in user's profile, if any."""
+class AuthProviders(BaseModel):
+    """The sign-in options this instance offers, and the signed-in user's profile, if any."""
 
     user: AccountUser | None
-
-
-class AuthProviders(AuthMe):
-    """The sign-in options this instance offers, and the current user."""
-
     providers: list[str]
     open_signup: bool
     dev_login: bool
