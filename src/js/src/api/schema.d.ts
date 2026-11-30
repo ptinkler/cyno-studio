@@ -7606,6 +7606,7 @@ export interface operations {
                 source?: string;
                 origin?: string;
                 q?: string;
+                conversation?: string;
             };
             header?: never;
             path?: never;
