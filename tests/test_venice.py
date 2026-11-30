@@ -852,32 +852,6 @@ class TestVideoFamiliesInChat:
         )
         return [_attach(client, conv, "a.png", "red"), _attach(client, conv, "b.png", "blue")]
 
-    def test_images_slider_caps_chosen_images_but_not_attachments(
-        self,
-        client: TestClient,
-        conv: ConversationOut,
-        chat: None,
-        db: MetadataDB,
-        venice: FakeVenice,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """With Images sent at 0, only the attachments go: the chosen image stays out."""
-        self._load_catalogue(client, chat, monkeypatch)
-        self._queue(venice)
-        ups = self._chosen_and_attached(client, conv, chat, db)
-        ev = _send(
-            client,
-            conv,
-            "they dance",
-            attachments=ups,
-            mode="video",
-            image_limit=0,
-            ref_choices={"on": ["pin.png"], "off": []},
-            video_model="venice/wan-3-0-reference-to-video",
-        )
-        assert len(seq(venice.body("/video/queue"), "reference_image_urls")) == 2
-        assert dig(obj(ev[-1], "message", "media", 0), "params", "refs") == ups
-
     def test_reference_model_gets_attached_chosen_and_character_images(
         self,
         client: TestClient,

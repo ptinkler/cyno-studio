@@ -103,7 +103,6 @@ class Turn(ToolsTurn):
         ]
         if self._accepts_refs():
             limits = RefLimits(
-                self.s.image_limit,
                 after=len(refs),
                 max_refs=self._max_refs(),
                 choices=self.s.ref_choices,

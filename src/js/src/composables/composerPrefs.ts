@@ -14,15 +14,8 @@ export const MODES: readonly { id: Mode; label: string; icon: string }[] = [
 
 export const isMode = (value: unknown): value is Mode => MODES.some(m => m.id === value)
 
-/** A slider stop: a count, or null for "all". */
-export type Step = number | null
-
-// Memory slider stops: how many past messages the chat model gets (null = all)
-export const MEMORY_STEPS: readonly Step[] = [2, 4, 6, 10, 14, 20, 30, 40, 60, 80, 100, null]
-export const DEFAULT_MEMORY = 20
-// Image slider stops: how many recent chat images go with each request (null = all)
-export const IMAGE_STEPS: readonly Step[] = [0, 1, 2, 3, 4, 6, 8, 10, 12, 16, 20, null]
-export const DEFAULT_IMAGES = 6 // mirrors DEFAULT_IMAGE_LIMIT in web/chat/constants.py
+// The most recent chat images sent as references by themselves (mirrors AUTO_REFS in web/chat/constants.py)
+export const AUTO_REFS = 6
 
 // --- The option objects ----------------------------------------------------------------------------------------
 // Each is described once, by field and kind of value; its type and its reader of stored (untrusted) JSON follow.
@@ -114,17 +107,12 @@ export interface Prefs {
   /** The model last picked per kind; a kind is absent until one was picked ('' is a deliberate "None"). */
   models: Partial<Record<PickKind, string>>
   mode: Mode
-  /** The memory / image slider values; absent until set (null is "all"). */
-  memory?: Step
-  images?: Step
   imageOpts: ImageOpts
   videoOpts: VideoOpts
   audioOpts: AudioOpts
 }
 
 export const PREFS_KEY = 'chat.prefs'
-
-const hasStep = (value: unknown): value is Step => value === null || typeof value === 'number'
 
 /** The model last picked per kind; a kind that was never picked, or holds something else, is left out. */
 function readModels(stored: Record<string, unknown>): Prefs['models'] {
@@ -138,29 +126,11 @@ function readModels(stored: Record<string, unknown>): Prefs['models'] {
 
 export function loadPrefs(): Prefs {
   const stored = asRecord(readStored(PREFS_KEY))
-  const prefs: Prefs = {
+  return {
     models: readModels(stored),
     mode: isMode(stored['mode']) ? stored['mode'] : 'auto',
     imageOpts: imageOptsFrom(stored['imageOpts']),
     videoOpts: videoOptsFrom(stored['videoOpts']),
     audioOpts: audioOptsFrom(stored['audioOpts']),
   }
-  const { memory, images } = stored
-  if (hasStep(memory)) prefs.memory = memory
-  if (hasStep(images)) prefs.images = images
-  return prefs
-}
-
-// --- Sliders ---------------------------------------------------------------------------------------------------
-
-/** The slider stop for a remembered value, else for the default. */
-export function stepIndex(steps: readonly Step[], remembered: Step | undefined, fallback: number): number {
-  const i = steps.indexOf(remembered === undefined ? fallback : remembered)
-  return i === -1 ? steps.indexOf(fallback) : i
-}
-
-/** The stop for a saved value (null = "All"), or undefined when it isn't one of them. */
-export function stepFor(steps: readonly Step[], value: Step | undefined): number | undefined {
-  const i = steps.indexOf(value ?? null)
-  return i === -1 ? undefined : i
 }

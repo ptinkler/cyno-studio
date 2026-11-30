@@ -1,8 +1,8 @@
 // Which reference images the next image will be sent with, and which won't
 // fit the image model (mirrors plan_refs in web/chat/generation.py). The priority:
 // `lead` (attachments), the ones switched on, each character's main image,
-// the other chat images, then the characters' other images. The image slider
-// caps the whole list; what it cuts is `capped`. The same picture kept under
+// the other chat images, then the characters' other images. The model's maximum
+// trims the list; what it cuts is `dropped`. The same picture kept under
 // two names (a character's image that is also in the chat) goes once.
 
 export const charRef = (id: number, file: string): string => `char:${String(id)}/${file}`
@@ -57,8 +57,6 @@ export interface RefPlanInput {
   /** The other chat image refs (pins). */
   chat?: readonly string[]
   characters?: readonly RefCharacter[]
-  /** Cap on all references sent (null = all). */
-  imageLimit?: number | null
   /** The model's maximum number of refs (null = unknown). */
   maxRefs?: number | null
   /** The composer's switches: refs turned on or off. */
@@ -72,8 +70,6 @@ export interface RefPlan {
   sent: string[]
   /** Left out because the model takes fewer. */
   dropped: string[]
-  /** Left out because of the image slider. */
-  capped: string[]
   off: string[]
 }
 
@@ -83,15 +79,13 @@ export function planRefs({
   lead = [],
   chat = [],
   characters = [],
-  imageLimit = null,
   maxRefs = null,
   choices,
   key = ref => ref,
 }: RefPlanInput): RefPlan {
-  const { ordered: all, off } = orderRefs({ lead, chat, characters }, choices, key)
-  const ordered = take(all, imageLimit)
+  const { ordered, off } = orderRefs({ lead, chat, characters }, choices, key)
   const sent = take(ordered, maxRefs)
-  return { sent, dropped: ordered.slice(sent.length), capped: all.slice(ordered.length), off }
+  return { sent, dropped: ordered.slice(sent.length), off }
 }
 
 /** Every ref in send order (before the model's maximum cuts it), and the ones the user switched off. */

@@ -1,8 +1,7 @@
 import { expect, test } from './fixtures'
 import { dropImages, newThread, pickModel, replies, send, setMode } from './studio'
 
-test('Images sent at 0 keeps chosen images out of a reference video; attachments still go', async ({ page, mock }) => {
-  // Regression: reference-to-video models got every chosen image, whatever the slider said
+test('a reference video gets the attachments and the chat images switched on', async ({ page, mock }) => {
   await newThread(page)
   await pickModel(page, 'Image', 'Venice: Mock Image')
   await pickModel(page, 'Video', 'Venice: Mock Ref Video (refs→video)')
@@ -15,14 +14,12 @@ test('Images sent at 0 keeps chosen images out of a reference video; attachments
   await expect(tile).toHaveAttribute('aria-pressed', 'true')
 
   await setMode(page, 'Video')
-  await page.locator('.isection', { hasText: 'Images sent' }).locator('input[type=range]').last().fill('0')
-  await expect(page.locator('.isection', { hasText: 'Images sent' })).toContainText('None')
   await dropImages(page, [['green']])
   await expect(page.locator('.compose .note')).toHaveText('')
   await send(page, 'the castle at night')
   await expect.poll(async () => (await mock.requests('/video/queue')).length).toBe(1)
   const [queued] = await mock.requests('/video/queue')
-  expect((queued?.body as { reference_image_urls?: unknown[] }).reference_image_urls).toHaveLength(1)
+  expect((queued?.body as { reference_image_urls?: unknown[] }).reference_image_urls).toHaveLength(2)
 })
 
 test('the References bar: a click picks an image, the chip folds the bar away', async ({ page }) => {

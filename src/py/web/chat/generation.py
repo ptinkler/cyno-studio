@@ -15,8 +15,9 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from web import characters, providers
+from web.chat import context_fit
 from web.chat.catalogue import auto_ratio, model_info
-from web.chat.constants import DEFAULT_IMAGE_LIMIT, IMAGE_EXTS, TITLE_SECONDS
+from web.chat.constants import CHAT_PREVIEW_SIZE, IMAGE_EXTS, TITLE_SECONDS
 from web.chat.errors import EmptyPromptError
 from web.chat.helpers import conversation_dir, effective_ids
 from web.chat.models import RefChoices
@@ -25,6 +26,7 @@ from web.core import request_log
 from web.core.metadata import get_db
 from web.core.metadata.models import Character, ChatMessage
 from web.jsonutil import as_list, as_object
+from web.media import thumbs
 from web.media.digest import file_digest
 from web.media.paths import chat_file
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter, pollo, stream_chat
@@ -32,6 +34,7 @@ from web.types import JsonValue, VideoJob
 from web.uploads.files import file_to_data_url, is_blank_image
 
 _MAX_TITLE_LINE = 80  # a model reply longer than this is not a title
+IMAGE_MODEL_CONTEXT = 32_000  # tokens of chat a conversational image model gets when its window isn't listed
 
 # Chat APIs don't accept images inside assistant messages, so images the
 # model generated ride along with the next user message, after this label
@@ -119,14 +122,13 @@ def characters_note(attached: list[Character]) -> str:
 
 @dataclass(frozen=True)
 class RefLimits:
-    """How many reference images go with a generation, and which of them.
+    """Which reference images go with a generation, and how many.
 
-    `image_limit` caps the chat images (None = all); `after` is how many of the leading chat images are
-    attachments or the edit source and so go first (None = no such lead); `max_refs` is what the model takes
-    at most (None = unknown); `choices` are the user's switches from the composer.
+    `after` is how many of the leading chat images are attachments and so go first (None = no such lead);
+    `max_refs` is what the model takes at most (None = unknown); `choices` are the user's switches from the
+    composer.
     """
 
-    image_limit: int | None
     after: int | None = None
     max_refs: int | None = None
     choices: RefChoices | None = None
@@ -137,15 +139,11 @@ class RefLimits:
 def plan_refs(chat_refs: list[str], chars: list[Character], limits: RefLimits) -> tuple[list[str], list[str]]:
     """The reference images to send, and those left out because the model takes fewer (`limits.max_refs`).
 
-    `limits.image_limit` caps the whole list, characters' images included.
-
-    They're sent in priority order, so a model that trims the list itself
-    keeps the important ones too: the first `after` chat images (attachments,
-    the edit source), the ones the user switched on in the composer, each
-    character's main image, the other chat images (pins, recent), then the
-    characters' other images. Images the user switched off never go.
+    They're sent in priority order, so the model's maximum keeps the important ones: the first `after` chat
+    images (attachments), the ones the user switched on in the composer, each character's main image, the other
+    chat images (the recent ones), then the characters' other images. Images the user switched off never go.
     """
-    image_limit, after, max_refs, choices = limits.image_limit, limits.after, limits.max_refs, limits.choices
+    after, max_refs, choices = limits.after, limits.max_refs, limits.choices
     key: Callable[[str], str] = limits.key or str
     on: list[str] = choices.on if choices else []
     # Switching one off switches off every copy of the same picture
@@ -158,7 +156,6 @@ def plan_refs(chat_refs: list[str], chars: list[Character], limits: RefLimits) -
     mains = characters.reference_refs(chars, per_character=1, skip=off)
     candidates = set(kept) | set(every)
     ordered = dedupe_by(kept[:split] + [r for r in on if r in candidates] + mains + kept[split:] + every, key)
-    ordered = ordered[:image_limit]  # the slider is a hard cap; the priority order decides what survives
     if max_refs is None:
         return ordered, []
     return ordered[:max_refs], ordered[max_refs:]
@@ -191,46 +188,26 @@ def _ref_file(conv_id: str, ref: str) -> Path:
     return characters.ref_path(ref) or conversation_dir(conv_id) / ref
 
 
-def _history_window(history: list[ChatMessage], limit: int | None) -> list[ChatMessage]:
-    """The last `limit` messages (None = all), starting on a user message.
-
-    So the model never sees a reply without the prompt that caused it.
-    """
-    if not limit or len(history) <= limit:
-        return history
-    window = history[-limit:]
-    while window and window[0].role != "user":
-        window = window[1:]
-    return window or history[-1:]
-
-
-@dataclass(frozen=True)
-class HistoryShape:
-    """How much of the chat a model sees: the last `history_limit` messages and `image_limit` images (None = all)."""
-
-    history_limit: int | None
-    image_limit: int | None = DEFAULT_IMAGE_LIMIT
-
-
 def conversation(
     conv_id: str,
     history: list[ChatMessage],
-    shape: HistoryShape,
     *,
     vision: bool,
+    context_length: int | None = None,
     as_tool_calls: bool = False,
 ) -> list[dict[str, JsonValue]]:
     """Convert chat history into OpenRouter messages.
 
-    Include recent images as pixels according to `shape.image_limit`.
+    The newest messages that fit `context_length` go (see `context_fit`), every image in them as a picture
+    where it appears, so the request only grows at its end and providers can cache the rest.
     Shared by the chat model and conversational image models.
 
     `as_tool_calls` (only when tools are offered — providers reject tool
     calls otherwise) records generated media as the tool calls and results
     that produced it; without it, media is summarised in bracketed notes.
     """
-    history = _history_window(history, shape.history_limit)
-    pixels = _pixels_for(conversation_dir(conv_id), _pixel_files(history, shape.image_limit if vision else 0))
+    history = context_fit.fit(history, context_length, vision=vision)
+    pixels = _pixels_for(conversation_dir(conv_id), _image_files(history) if vision else set())
     messages: list[dict[str, JsonValue]] = []
     carried: list[dict[str, JsonValue]] = []
     for msg in history:
@@ -249,18 +226,16 @@ def conversation(
     return messages
 
 
-def _pixel_files(history: list[ChatMessage], budget: int | None) -> set[str]:
-    """The most recent `budget` images (None = all), uploaded or generated.
-
-    These go over as pixels so the model can see what's in them; older ones are described by a note instead.
-    """
-    images: list[str] = []
-    for msg in reversed(history):
-        for item in reversed(msg.media):
-            file = item.get("file")
-            if item.get("kind") == "image" and isinstance(file, str) and item.get("status", "done") == "done":
-                images.append(file)
-    return set(images if budget is None else images[:budget])
+def _image_files(history: list[ChatMessage]) -> set[str]:
+    """Every finished image in the history, uploaded or generated: they go over as pictures."""
+    return {
+        file
+        for msg in history
+        for item in msg.media
+        if item.get("kind") == "image"
+        and isinstance((file := item.get("file")), str)
+        and item.get("status", "done") == "done"
+    }
 
 
 def _pixels_for(conv_dir: Path, files: set[str]) -> Callable[[dict[str, JsonValue]], dict[str, JsonValue] | None]:
@@ -268,9 +243,11 @@ def _pixels_for(conv_dir: Path, files: set[str]) -> Callable[[dict[str, JsonValu
 
     def pixels(item: dict[str, JsonValue]) -> dict[str, JsonValue] | None:
         f = item.get("file")
-        if isinstance(f, str) and f in files and (conv_dir / f).is_file():
-            return {"type": "image_url", "image_url": {"url": file_to_data_url(conv_dir / f)}}
-        return None
+        if not (isinstance(f, str) and f in files and (conv_dir / f).is_file()):
+            return None
+        # The chat's preview size: fewer tokens, and the same bytes every time, so it stays cacheable
+        picture = thumbs.make_thumb(conv_dir / f, CHAT_PREVIEW_SIZE) or conv_dir / f
+        return {"type": "image_url", "image_url": {"url": file_to_data_url(picture)}}
 
     return pixels
 
@@ -341,9 +318,10 @@ class ImageAsk:
 def image_context(
     conv_id: str,
     history: list[ChatMessage],
-    shape: HistoryShape,
     ask: ImageAsk,
     instructions: str | None = None,
+    *,
+    image_model: str | None,
 ) -> list[dict[str, JsonValue]]:
     """Build the conversation context sent to an image model.
 
@@ -351,7 +329,9 @@ def image_context(
     In Image mode (`ask.prompt` is None), the user's message is already last.
     """
     reply_text, prompt, refs, chars = ask.reply_text, ask.prompt, ask.refs, ask.chars
-    messages = conversation(conv_id, history, shape, vision=True)
+    info = model_info("image", image_model) or {}
+    window = info.get("context_length") or IMAGE_MODEL_CONTEXT
+    messages = conversation(conv_id, history, vision=True, context_length=window)
     system = [s for s in (instructions, characters.describe(chars)) if s]
     messages[:0] = [{"role": "system", "content": s} for s in system]
     if prompt is not None:

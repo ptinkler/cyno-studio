@@ -4,33 +4,19 @@ import type { Conversation } from './chatConversationsApi'
 import type { AudioModel, ImageModel, ModelCatalogue, ModelKind, VideoModel } from './chatModelsApi'
 import { isTextModel } from './chatModelsApi'
 import { audioSettings, dropUnsupported, ratiosOf, videoSettings } from './composerOptions'
-import {
-  DEFAULT_IMAGES,
-  DEFAULT_MEMORY,
-  IMAGE_STEPS,
-  MEMORY_STEPS,
-  MODES,
-  PREFS_KEY,
-  audioOptsFrom,
-  imageOptsFrom,
-  isMode,
-  loadPrefs,
-  stepFor,
-  stepIndex,
-  videoOptsFrom,
-} from './composerPrefs'
+import { MODES, PREFS_KEY, audioOptsFrom, imageOptsFrom, isMode, loadPrefs, videoOptsFrom } from './composerPrefs'
 import type { Mode, PickKind } from './composerPrefs'
 import { readPresets, serverPresets, snapshotKey, storePresets } from './composerPresets'
 import type { Snapshot, StoredPreset } from './composerPresets'
 import { writeStored } from '../utils/storage'
 
-// The chat composer's settings: models, mode, the memory and image sliders and the media options. Remembered
+// The chat composer's settings: models, mode and the media options. Remembered
 // per browser (the last ones used) and per chat (restored when it's opened).
 //
 // The pieces live beside it: composerPrefs (what is remembered, and the option shapes), composerOptions (ratios,
 // and how options become a turn's settings) and composerPresets.
 
-export { IMAGE_STEPS, MEMORY_STEPS, MODES } from './composerPrefs'
+export { MODES } from './composerPrefs'
 
 type Schemas = components['schemas']
 
@@ -59,10 +45,6 @@ export function useComposerSettings(models: Catalogues) {
     audio: prefs.models.audio ?? '',
   })
   const mode = ref<Mode>(prefs.mode)
-  const memoryIndex = ref(stepIndex(MEMORY_STEPS, prefs.memory, DEFAULT_MEMORY))
-  const imageIndex = ref(stepIndex(IMAGE_STEPS, prefs.images, DEFAULT_IMAGES))
-  const historyLimit = computed(() => MEMORY_STEPS[memoryIndex.value] ?? null)
-  const imageLimit = computed(() => IMAGE_STEPS[imageIndex.value] ?? null)
   // Settings for generated media, used in every mode (Auto too).
   // '' = let the chat model choose (Auto), else the media model's default.
   const imageOpts = reactive(prefs.imageOpts)
@@ -80,21 +62,11 @@ export function useComposerSettings(models: Catalogues) {
   })
 
   watch(
-    [
-      () => ({ ...selected }),
-      mode,
-      memoryIndex,
-      imageIndex,
-      () => ({ ...imageOpts }),
-      () => ({ ...videoOpts }),
-      () => ({ ...audioOpts }),
-    ],
+    [() => ({ ...selected }), mode, () => ({ ...imageOpts }), () => ({ ...videoOpts }), () => ({ ...audioOpts })],
     () => {
       writeStored(PREFS_KEY, {
         ...selected,
         mode: mode.value,
-        memory: historyLimit.value,
-        images: imageLimit.value,
         imageOpts: { ...imageOpts },
         videoOpts: { ...videoOpts },
         audioOpts: { ...audioOpts },
@@ -195,10 +167,6 @@ export function useComposerSettings(models: Catalogues) {
     resetRefChoices()
     if (!settings) return
     if (isMode(settings.mode)) mode.value = settings.mode
-    const memory = stepFor(MEMORY_STEPS, settings.history_limit)
-    if (memory !== undefined) memoryIndex.value = memory
-    const images = stepFor(IMAGE_STEPS, settings.image_limit)
-    if (images !== undefined) imageIndex.value = images
     Object.assign(imageOpts, imageOptsFrom(settings.image_options))
     const video = videoOptsFrom(settings.video_options)
     // null = the chat's video model never offered audio: keep what the composer has
@@ -255,8 +223,6 @@ export function useComposerSettings(models: Catalogues) {
   function turnSettings(): TurnSettingsBody {
     return {
       mode: mode.value,
-      history_limit: historyLimit.value,
-      image_limit: imageLimit.value,
       text_model: selected.text || null,
       image_model: selected.image || null,
       video_model: selected.video || null,
@@ -285,10 +251,6 @@ export function useComposerSettings(models: Catalogues) {
   return {
     selected,
     mode,
-    memoryIndex,
-    imageIndex,
-    historyLimit,
-    imageLimit,
     imageOpts,
     videoOpts,
     audioOpts,

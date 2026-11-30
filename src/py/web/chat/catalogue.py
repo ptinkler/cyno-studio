@@ -47,6 +47,7 @@ class ModelInfo(TypedDict, total=False):
 
     aspect_ratios: list[str] | None
     audio_input: bool
+    context_length: int | None
     conversational: bool
     durations: list[int] | None
     family: str

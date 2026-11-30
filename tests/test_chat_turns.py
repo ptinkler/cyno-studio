@@ -19,7 +19,6 @@ from tests.errors import InsufficientCreditsError, SeedOverloadedError, Upstream
 from tests.jsonpath import dig, rows, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
-from web.chat import constants as chat_constants
 from web.chat import helpers as chat_helpers
 from web.chat import polling as chat_polling
 from web.chat import tools as chat_tools
@@ -620,7 +619,7 @@ class TestContext:
         kinds = [jp.dig(p, "type") for p in jp.seq(last, "content")]
         assert kinds == ["text", "image_url", "text"]
         assert "images you generated" in jp.text(last, "content", 0, "text")
-        assert jp.text(last, "content", 1, "image_url", "url").startswith("data:image/png;base64,")
+        assert jp.text(last, "content", 1, "image_url", "url").startswith("data:image/jpeg;base64,")  # the preview
         assert jp.text(last, "content", 2, "text") == "what is she wearing?"
         # the image appears in history as the tool call that made it
         assert jp.dig(msgs[-3], "tool_calls", 0, "function", "name") == "generate_image"
@@ -652,25 +651,11 @@ class TestContext:
             if jp.dig(p, "type") == "image_url"
         )
 
-    def test_only_most_recent_images_as_pixels(
+    def test_every_image_goes_as_pixels(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that only most recent images as pixels."""
-        assert self._pixels_sent(client, conv, chat, db, monkeypatch) == chat_constants.DEFAULT_IMAGE_LIMIT == 6
-
-    @pytest.mark.parametrize(("limit", "expected"), [(2, 2), (0, 0), (None, 8)])
-    def test_image_slider_sets_how_many(
-        self,
-        client: TestClient,
-        conv: ConversationOut,
-        chat: None,
-        db: MetadataDB,
-        monkeypatch: pytest.MonkeyPatch,
-        limit: int | None,
-        expected: int,
-    ) -> None:
-        """Test that image slider sets how many."""
-        assert self._pixels_sent(client, conv, chat, db, monkeypatch, image_limit=limit) == expected
+        """Test that every image in the history goes as a picture, where it appears, so nothing shifts."""
+        assert self._pixels_sent(client, conv, chat, db, monkeypatch) == 8
 
     def test_no_pixels_for_text_only_models(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -689,24 +674,27 @@ class TestContext:
         sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "next", **SETTINGS}))
         assert stream.calls[-1].messages[-1] == {"role": "user", "content": [{"type": "text", "text": "next"}]}
 
-    def test_history_limit_keeps_recent_messages_starting_on_user(
+    def test_a_chat_over_the_window_drops_its_oldest_messages_in_steps(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that history limit keeps recent messages starting on user."""
-        for i in range(5):
-            db.add_chat_message(conv["id"], "user", f"q{i}")
+        """Test that the oldest messages go a whole DROP_STEP at a time, the rest starting on a user message."""
+        chat_catalogue.seed_models(
+            {
+                "image": [],
+                "video": [],
+                "text": [
+                    {"id": "t/model", "supports_tools": True, "input_modalities": ["text"], "context_length": 3000}
+                ],
+            },
+        )
+        for i in range(30):  # ~100 tokens a question: ~3000 in all, over the 2400 that may be filled
+            db.add_chat_message(conv["id"], "user", f"q{i} " + "x" * 400)
             db.add_chat_message(conv["id"], "assistant", f"a{i}")
         stream = self._capture(chat, monkeypatch)
-        # limit 4 of 11 history messages → [a3?, q4, a4, now] trimmed to start on a user message
-        sse_events(
-            client.post(
-                f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "now", "history_limit": 4, **SETTINGS},
-            )
-        )
+        sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "now", **SETTINGS}))
         body = stream.calls[-1].messages[1:]
-        assert [m["role"] for m in body] == ["user", "assistant", "user"]
-        assert jp.dig(body[0], "content", 0, "text") == "q4"
+        assert jp.text(body[0], "content", 0, "text").startswith("q10 ")  # 20 dropped, not just the 11 needed
+        assert jp.dig(body[-1], "content", 0, "text") == "now"
 
     def test_no_limit_sends_everything(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -720,13 +708,6 @@ class TestContext:
         msgs = stream.calls[-1].messages
         assert len(msgs) == 1 + 7
         assert "omitted" not in jp.text(msgs[0], "content")
-
-    def test_invalid_limit_rejected(self, client: TestClient, conv: ConversationOut) -> None:
-        """Test that invalid limit rejected."""
-        r = client.post(
-            f"/api/chat/conversations/{conv['id']}/messages", json={"content": "x", "history_limit": 0, **SETTINGS}
-        )
-        assert r.status_code == 422
 
 
 class TestStallProtection:

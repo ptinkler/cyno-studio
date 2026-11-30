@@ -2368,13 +2368,6 @@ export interface components {
             audio_model: string | null;
             /** @default {} */
             audio_options: components["schemas"]["AudioOptions"];
-            /** History Limit */
-            history_limit: number | null;
-            /**
-             * Image Limit
-             * @default 6
-             */
-            image_limit: number | null;
             /** @default {} */
             image_options: components["schemas"]["TurnOptions"];
             /**
@@ -2791,13 +2784,6 @@ export interface components {
             audio_options?: components["schemas"]["AudioOptions"];
             /** Content */
             content: string;
-            /** History Limit */
-            history_limit?: number | null;
-            /**
-             * Image Limit
-             * @default 6
-             */
-            image_limit?: number | null;
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
@@ -3838,13 +3824,6 @@ export interface components {
             audio_model?: string | null;
             /** @default {} */
             audio_options?: components["schemas"]["AudioOptions"];
-            /** History Limit */
-            history_limit?: number | null;
-            /**
-             * Image Limit
-             * @default 6
-             */
-            image_limit?: number | null;
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
@@ -3885,13 +3864,6 @@ export interface components {
             audio_model?: string | null;
             /** @default {} */
             audio_options?: components["schemas"]["AudioOptions"];
-            /** History Limit */
-            history_limit?: number | null;
-            /**
-             * Image Limit
-             * @default 6
-             */
-            image_limit?: number | null;
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
@@ -3965,13 +3937,6 @@ export interface components {
              * @default
              */
             content?: string;
-            /** History Limit */
-            history_limit?: number | null;
-            /**
-             * Image Limit
-             * @default 6
-             */
-            image_limit?: number | null;
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
