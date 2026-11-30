@@ -25,7 +25,8 @@ def stream_chat(
     """Yield chat-completion chunks with usage cost in USD.
 
     Cost comes from Venice's reported value or token counts and model prices.
-    Venice has no session concept, so ``session_id`` only labels the request in the debug log.
+    ``session_id`` is sent as Venice's ``prompt_cache_key``, which keeps a chat on one upstream host, whose cache
+    has it.
     """
     options = options or StreamOptions()
     log.debug("venice chat %s (session %s)", model_id, options.session_id)
@@ -38,6 +39,8 @@ def stream_chat(
     }
     if options.tools:
         body["tools"] = options.tools
+    if options.session_id:
+        body["prompt_cache_key"] = options.session_id
     start = time.monotonic()
     try:
         with (

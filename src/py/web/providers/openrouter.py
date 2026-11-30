@@ -25,6 +25,7 @@ from web.auth import keyctx
 from web.core import net_guard, request_log, sse
 from web.core.env import text_env
 from web.jsonutil import as_object, as_objects, as_strings, body_of, loads
+from web.providers import cache_marks
 from web.providers.specs import ImageRequest, StreamOptions, VideoRequest
 from web.types import ChatChunk, JsonValue, OpenRouterCredits, VideoJob
 from web.uploads.files import file_to_data_url
@@ -376,13 +377,15 @@ def stream_chat(
     options = options or StreamOptions()
     body: dict[str, JsonValue] = {
         "model": model,
-        "messages": messages,
+        "messages": list[JsonValue](
+            cache_marks.with_cache_mark(messages) if cache_marks.needs_mark(model) else messages
+        ),
         "stream": True,  # usage (incl. cost) always arrives on the final chunk
     }
     if options.tools:
         body["tools"] = options.tools
     if options.session_id:
-        body["session_id"] = options.session_id
+        body["session_id"] = options.session_id  # keeps a chat on one upstream host, whose cache has it
 
     with (
         request_log.logged("openrouter", "POST", "/chat/completions", body) as outcome,

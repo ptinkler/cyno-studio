@@ -723,10 +723,11 @@ class TestText:
             for c in v.stream_chat(
                 "venice/llama-big",
                 [{"role": "user", "content": "hello"}],
-                StreamOptions(tools=[{"type": "function", "function": {"name": "f"}}]),
+                StreamOptions(tools=[{"type": "function", "function": {"name": "f"}}], session_id="c1"),
             )
         ]
         body = venice.body("/chat/completions")
+        assert body["prompt_cache_key"] == "c1"  # keeps the chat on one host, whose cache has it
         assert body["model"] == "llama-big"
         assert body["venice_parameters"] == {"include_venice_system_prompt": False}
         assert body["stream_options"] == {"include_usage": True}
