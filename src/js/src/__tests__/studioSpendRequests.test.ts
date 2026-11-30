@@ -14,6 +14,8 @@ const part = (over: object) => ({
   prompt_tokens: 8732,
   completion_tokens: 19832,
   reasoning_tokens: 19398,
+  cached_tokens: 8000,
+  cache_write_tokens: 0,
   seconds: 129,
   tools: ['update_character'],
   complete: true,
@@ -50,6 +52,7 @@ describe('StudioSpendRequests', () => {
     await w.find('.rq-row').trigger('click')
     const text = w.find('.rq-parts').text()
     expect(text).toContain('19,398 thinking')
+    expect(text).toContain('8,732 in (8,000 cached)')
     expect(text).toContain('called update_character')
     expect(text).toContain('Other (title)')
   })

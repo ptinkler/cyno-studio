@@ -26,6 +26,8 @@ class SpendPart(TypedDict):
     prompt_tokens: int
     completion_tokens: int
     reasoning_tokens: int
+    cached_tokens: int
+    cache_write_tokens: int
     seconds: float
     tools: list[str]
     complete: bool  # False: the call ended before the provider reported usage, so its cost is not known
@@ -56,6 +58,8 @@ def _part(kind: str, label: str, model: str | None, usd: float = 0.0, credit_cos
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "reasoning_tokens": 0,
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
         "seconds": 0.0,
         "tools": [],
         "complete": True,
@@ -68,6 +72,8 @@ def _call_part(call: dict[str, JsonValue]) -> SpendPart:
     part["prompt_tokens"] = int(as_number(call.get("prompt_tokens")) or 0)
     part["completion_tokens"] = int(as_number(call.get("completion_tokens")) or 0)
     part["reasoning_tokens"] = int(as_number(call.get("reasoning_tokens")) or 0)
+    part["cached_tokens"] = int(as_number(call.get("cached_tokens")) or 0)
+    part["cache_write_tokens"] = int(as_number(call.get("cache_write_tokens")) or 0)
     part["seconds"] = as_number(call.get("seconds")) or 0.0
     tools = call.get("tools")
     part["tools"] = [t for t in tools if isinstance(t, str)] if isinstance(tools, list) else []
