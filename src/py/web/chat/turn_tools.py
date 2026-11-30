@@ -2,7 +2,6 @@
 
 import json
 import logging
-import re
 from collections.abc import Mapping
 from typing import TypedDict
 
@@ -48,22 +47,6 @@ from web.types import ChatChunk, JsonValue, ToolCallDelta
 log = logging.getLogger(__name__)
 
 _FIRST_LAST_FRAMES = 2  # first+last-frame models take the two most recent images
-_NO_REFS_IGNORED = (
-    "source_image 'no_references' was ignored: the user didn't ask for no reference images, so the "
-    "characters' and chat images were sent."
-)
-# The user's own words for "send no reference images"
-_ASKS_NO_REFS = re.compile(
-    r"\b(?:no|without|skip)\s+(?:(?:any|more|the|input)\s+)*(?:refs?|references?)\b"
-    r"|\b(?:don'?t|do not)\s+(?:use|send|include)\b[^.!?\n]{0,25}\b(?:refs?|references?)\b"
-    r"|\b(?:text|prompt)[ -](?:only|alone)\b|\bsend (?:none|nothing)\b",
-    re.IGNORECASE,
-)
-
-
-def _no_refs(args: Mapping[str, JsonValue]) -> bool:
-    """Whether the model asked for no reference images at all (`source_image: "no_references"`)."""
-    return args.get("source_image") == "no_references"
 
 
 class _ToolFunction(TypedDict):
@@ -271,32 +254,18 @@ class ToolsTurn(EditTurn):
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             return {"ok": False, "error": "prompt is required"}
-        wants_latest = args.get("source_image") == "latest"
-        source = self._latest_image() if wants_latest else None
-        if wants_latest and not source:
-            return {"ok": False, "error": "There is no earlier image in the conversation to use"}
         raw_names = args.get("characters")
         names = [name for name in raw_names if isinstance(name, str)] if isinstance(raw_names, list) else []
         chars = self._pick_characters(names, prompt)
-        ignored = _no_refs(args) and not self._asked_no_refs()
-        if ignored:  # a model's own whim isn't the user's say; dropped so history doesn't teach it either
-            args = {k: v for k, v in args.items() if k != "source_image"}
         try:
             result = (
-                self._image_tool(prompt, args, source, chars)
+                self._image_tool(prompt, args, chars)
                 if name == "generate_image"
-                else self._video_tool(prompt, args, source, chars)
+                else self._video_tool(prompt, args, chars)
             )
         except openrouter.OpenRouterError as e:
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
-        if ignored and result.get("ok"):
-            result.setdefault("note", _NO_REFS_IGNORED)
         return result
-
-    def _asked_no_refs(self) -> bool:
-        """Whether the user's latest message asks to send no reference images."""
-        last = self._last_user()
-        return bool(last and _ASKS_NO_REFS.search(last.content))
 
     @staticmethod
     def _parse_tool_arguments(arguments: str) -> tuple[Mapping[str, JsonValue] | None, str | None]:
@@ -318,15 +287,13 @@ class ToolsTurn(EditTurn):
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
         return {"ok": True, "result": AUDIO_TOOL_RESULT}
 
-    def _image_tool(
-        self, prompt: str, args: Mapping[str, JsonValue], source: str | None, chars: list[Character]
-    ) -> dict[str, JsonValue]:
+    def _image_tool(self, prompt: str, args: Mapping[str, JsonValue], chars: list[Character]) -> dict[str, JsonValue]:
         # Aspect ratio is the composer's to set, not the chat model's. A ratio
         # picked there wins; left on "auto" it becomes the image model's own
         # "auto" value if it has one, else nothing — the model's natural shape.
         ratio = self.s.image_options.aspect_ratio or auto_ratio("image", self.s.image_model)
-        refs, dropped = ([], []) if _no_refs(args) else self._image_refs(source, chars)
-        ref_args = {k: args[k] for k in ("source_image", "characters") if k in args}
+        refs, dropped = self._image_refs(chars)
+        ref_args = {k: args[k] for k in ("characters",) if k in args}
         self._generate_image(ImageSpec(prompt, ratio, refs, ref_args, chars, dropped))
         result: dict[str, JsonValue] = {"ok": True, "result": IMAGE_TOOL_RESULT}
         if chars:
@@ -349,10 +316,9 @@ class ToolsTurn(EditTurn):
         recent = self._latest_images(_FIRST_LAST_FRAMES)
         return (recent[1], recent[0]) if len(recent) == _FIRST_LAST_FRAMES else (source, None)
 
-    def _video_tool(
-        self, prompt: str, args: Mapping[str, JsonValue], source: str | None, chars: list[Character]
-    ) -> dict[str, JsonValue]:
+    def _video_tool(self, prompt: str, args: Mapping[str, JsonValue], chars: list[Character]) -> dict[str, JsonValue]:
         # The composer's settings beat the model's guesses; an animated image's own shape does too
+        source = next(iter(self._chosen_images()), None)  # the first frame is the image the user switched on
         opts = self.s.video_options
         ratio_arg = args.get("aspect_ratio")
         ratio = opts.aspect_ratio or (ratio_arg if isinstance(ratio_arg, str) and not source else None)
@@ -360,6 +326,6 @@ class ToolsTurn(EditTurn):
         duration = opts.duration or (
             duration_arg if isinstance(duration_arg, int) and not isinstance(duration_arg, bool) else None
         )
-        source, last = (source, None) if _no_refs(args) else self._frames(source)
-        self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last, no_refs=_no_refs(args)))
+        source, last = self._frames(source)
+        self._generate_video(VideoSpec(prompt, duration, ratio, source, chars, last_frame=last))
         return {"ok": True, "result": VIDEO_TOOL_RESULT}

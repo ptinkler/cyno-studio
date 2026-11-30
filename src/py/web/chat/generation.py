@@ -422,10 +422,10 @@ def _history_tool_call(item: dict[str, JsonValue]) -> dict[str, JsonValue]:
     args: dict[str, JsonValue] = {"prompt": prompt if isinstance(prompt, str) else ""}
     if params.get("aspect_ratio"):
         args["aspect_ratio"] = params["aspect_ratio"]
-    # Replay the reference choices too, so the history doesn't read as a
-    # run of reference-free calls that the model then imitates
+    # Replay the characters it named too, so the history doesn't read as a run of character-free calls
+    # (cards from before source_image was removed still carry it)
     if item.get("kind") == "image":
-        args.update(as_object(params.get("ref_args")))
+        args.update({k: v for k, v in as_object(params.get("ref_args")).items() if k != "source_image"})
     return {
         "id": f"call_{item.get('id', '')}",
         "type": "function",
