@@ -688,8 +688,10 @@ class TestReferenceCaps:
         # The ones switched on go first; switched-off ones never go
         assert params["refs"] == [ref(2), "p0.png"]
         assert params["refs_dropped"] == [ref(1)]
-        settings = dig(client.get(f"/api/chat/conversations/{conv['id']}"), "conversation", "settings", "ref_choices")
-        assert settings == {**choices, "characters_off": []}  # remembered with the chat
+        # Per prompt: not kept with the chat
+        assert (
+            dig(client.get(f"/api/chat/conversations/{conv['id']}"), "conversation", "settings", "ref_choices") is None
+        )
 
 
 class TestNoDuplicateImages:

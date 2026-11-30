@@ -6,7 +6,7 @@ import type { Attachment } from '../../composables/useChatAttachments'
 import type { Mode } from '../../composables/composerPrefs'
 import { fmtCost, creditsToUsd } from '../../utils/format'
 import { takeFiles } from '../../utils/files'
-import type { PlannedRef } from '../../composables/useRefPlan'
+import type { CastChip, PlannedRef } from '../../composables/useRefPlan'
 import { buildRefItems } from '../../utils/refItems'
 import type { RefItem, RefMode } from '../../utils/refItems'
 import { useMentionEditor } from '../../composables/useMentionEditor'
@@ -34,6 +34,10 @@ const props = withDefaults(
     refMode?: RefMode | null | undefined
     /** Other references the next message may carry (pins, recent chat images, characters). */
     planned?: readonly PlannedRef[] | undefined
+    /** The attached characters, each in this prompt or left out. */
+    cast?: readonly CastChip[] | undefined
+    /** The reference picks differ from automatic. */
+    picked?: boolean | undefined
     /** The References part of the attachment strip is folded away. */
     refsHidden?: boolean | undefined
   }>(),
@@ -52,6 +56,8 @@ const props = withDefaults(
     audioInput: false,
     refMode: null,
     planned: () => [],
+    cast: () => [],
+    picked: false,
     refsHidden: false,
   },
 )
@@ -65,6 +71,9 @@ const emit = defineEmits<{
   library: []
   enhance: []
   'toggle-plan': [ref: string]
+  'toggle-character': [id: number]
+  'send-none': []
+  automatic: []
   'toggle-refs': []
 }>()
 
@@ -133,6 +142,8 @@ defineExpose({ focusPrompt })
         :insertable="refByKey"
         :media-mode="canAdd"
         :planned="planned"
+        :cast="cast"
+        :picked="picked"
         :refs-hidden="refsHidden"
         :audio-clip="audioClip"
         @add-clip="aud?.click()"
@@ -142,6 +153,9 @@ defineExpose({ focusPrompt })
         @clear="emit('clear')"
         @remove-unused="removeUnused"
         @toggle-plan="ref => emit('toggle-plan', ref)"
+        @toggle-character="id => emit('toggle-character', id)"
+        @send-none="emit('send-none')"
+        @automatic="emit('automatic')"
         @toggle-refs="emit('toggle-refs')"
       />
 

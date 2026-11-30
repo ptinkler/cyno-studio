@@ -165,11 +165,13 @@ class ComposerSettings(BaseModel):
     image_options: TurnOptions = TurnOptions()
     video_options: VideoTurnOptions = VideoTurnOptions()
     audio_options: AudioOptions = AudioOptions()
-    ref_choices: RefChoices = RefChoices()
 
 
 class TurnSettings(ComposerSettings):
     """Model, history, and media-generation settings for a chat turn."""
+
+    # This prompt's picks only: not remembered with the chat, the composer starts each one on automatic
+    ref_choices: RefChoices = RefChoices()
 
     text_model: str | None = None
     image_model: str | None = None

@@ -40,6 +40,8 @@ interface TurnHooks {
     imageLimit: () => number
     clearAttachments: () => void
     turnSettings: () => TurnSettingsBody
+    /** Back to automatic: a prompt's reference picks last for that prompt only. */
+    resetRefChoices: () => void
   }
   thread: {
     openThread: (id: string) => Promise<boolean>
@@ -63,7 +65,7 @@ const isSent = (a: Attachment): a is Attachment & { file: string } => a.file !==
 // `thread` and `used` are the pieces a turn calls back into.
 export function useStudioTurns({ state, composer, thread, used, polling, refreshAfterBilling, showToast }: TurnHooks) {
   const { threads, active, activeThread, messages, streamingId, draft, lane, sending, sendingIds, canSend } = state
-  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings } = composer
+  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, resetRefChoices } = composer
   const { openThread, ensureThread, messageIndex } = thread
   const aborts = new Map<string, AbortController>() // thread id -> AbortController of its live turn
 
@@ -245,12 +247,9 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
     clearAttachments()
     // Don't wait for the whole reply: once runTurn has started (chat turns are
     // then guarded by `sending`) a gallery send can go again straight away.
-    const turn = runTurn(
-      sendChatMessage,
-      id,
-      { ...turnSettings(), content, attachments: sent.map(a => a.file), lane: lane.value },
-      tempUser,
-    )
+    const body = { ...turnSettings(), content, attachments: sent.map(a => a.file), lane: lane.value }
+    resetRefChoices()
+    const turn = runTurn(sendChatMessage, id, body, tempUser)
     await Promise.race([turn, new Promise(resolve => setTimeout(resolve, SEND_HANDOFF_MS))])
   }
 
@@ -273,7 +272,9 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
     const i = messageIndex(msg.id)
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
     messages.value = messages.value.slice(0, i)
-    await runTurn(retryChatMessage, active.value, { ...turnSettings(), message_id: msg.id }, null)
+    const body = { ...turnSettings(), message_id: msg.id }
+    resetRefChoices()
+    await runTurn(retryChatMessage, active.value, body, null)
   }
 
   async function editMessage(msg: UiMessage, content: string): Promise<void> {
@@ -281,7 +282,9 @@ export function useStudioTurns({ state, composer, thread, used, polling, refresh
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
     const tempUser = reactive<UiMessage>({ ...msg, id: `tmp-${String(Date.now())}`, content, siblings: [] })
     messages.value = [...messages.value.slice(0, i), tempUser]
-    await runTurn(editChatMessage, active.value, { ...turnSettings(), message_id: msg.id, content }, tempUser)
+    const body = { ...turnSettings(), message_id: msg.id, content }
+    resetRefChoices()
+    await runTurn(editChatMessage, active.value, body, tempUser)
   }
 
   const resendMessage = (msg: UiMessage): Promise<void> => editMessage(msg, msg.content)

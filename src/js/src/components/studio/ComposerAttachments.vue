@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { vTip } from '../../directives/tip'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { RefItem } from '../../utils/refItems'
-import type { PlannedRef, RefState } from '../../composables/useRefPlan'
+import type { CastChip, PlannedRef, RefState } from '../../composables/useRefPlan'
 
 const props = withDefaults(
   defineProps<{
@@ -18,6 +18,10 @@ const props = withDefaults(
     audioClip?: boolean | undefined
     /** Pins, recent images and character images the next message may carry; click to switch one off. */
     planned?: readonly PlannedRef[] | undefined
+    /** The attached characters, each switched on or off for this prompt. */
+    cast?: readonly CastChip[] | undefined
+    /** Something differs from automatic. */
+    picked?: boolean | undefined
     /** The References part is folded away. */
     refsHidden?: boolean | undefined
   }>(),
@@ -28,6 +32,8 @@ const props = withDefaults(
     mediaMode: false,
     audioClip: false,
     planned: () => [],
+    cast: () => [],
+    picked: false,
     refsHidden: false,
   },
 )
@@ -39,6 +45,9 @@ defineEmits<{
   clear: []
   'remove-unused': []
   'toggle-plan': [ref: string]
+  'toggle-character': [id: number]
+  'send-none': []
+  automatic: []
   'toggle-refs': []
 }>()
 
@@ -58,7 +67,10 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
 </script>
 
 <template>
-  <div v-if="props.attachments.length || props.planned.length || mediaMode || audioClip" class="atts">
+  <div
+    v-if="props.attachments.length || props.planned.length || props.cast.length || mediaMode || audioClip"
+    class="atts"
+  >
     <button
       v-if="mediaMode || audioClip"
       v-tip="audioClip ? 'Upload an audio clip' : 'Add references — pick from your media or upload'"
@@ -69,7 +81,7 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
       <svg class="ic"><use href="#s-plus" /></svg>
     </button>
     <button
-      v-if="props.planned.length"
+      v-if="props.planned.length || props.cast.length"
       v-tip="
         `References: ${sentCount} of ${props.planned.length} will be sent. ${props.refsHidden ? 'Click to show them' : 'Click to hide them'}`
       "
@@ -124,6 +136,22 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
       </div>
     </div>
     <button
+      v-for="c in props.refsHidden ? [] : props.cast"
+      :key="`char-${String(c.id)}`"
+      v-tip="
+        c.on
+          ? `${c.name} is in this prompt. Click to leave them out.`
+          : `${c.name} is left out. Click to put them back.`
+      "
+      class="castchip"
+      :class="{ off: !c.on }"
+      :aria-pressed="c.on"
+      @click="$emit('toggle-character', c.id)"
+    >
+      <img v-if="c.url" :src="c.url" alt="" />
+      <span>{{ c.name }}</span>
+    </button>
+    <button
       v-for="r in props.refsHidden ? [] : props.planned"
       :key="r.ref"
       v-tip="`${SOURCES[r.source]}. ${NOTES[r.state]}`"
@@ -134,6 +162,25 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
     >
       <div class="att-media"><img :src="r.url" alt="" /></div>
     </button>
+    <template v-if="!props.refsHidden && (props.planned.length || props.cast.length)">
+      <button
+        v-tip="'Send no references with this prompt'"
+        class="refact"
+        aria-label="Send no references"
+        @click="$emit('send-none')"
+      >
+        <svg class="ic"><use href="#s-close" /></svg>
+      </button>
+      <button
+        v-if="props.picked"
+        v-tip="'Back to automatic'"
+        class="refact"
+        aria-label="Back to automatic references"
+        @click="$emit('automatic')"
+      >
+        <svg class="ic"><use href="#s-refresh" /></svg>
+      </button>
+    </template>
   </div>
   <div v-if="props.unused.size" class="unused-note">
     {{ props.unused.size }} attachment{{ props.unused.size === 1 ? '' : 's' }} won't be sent — this model can't use
@@ -291,6 +338,52 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
 .refchip.on {
   border-color: var(--saccent);
   background: var(--saccent-soft);
+  color: var(--sfg);
+}
+.castchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.2rem;
+  padding: 0 0.6rem 0 0.3rem;
+  border: 1px solid var(--saccent);
+  border-radius: 66.6rem;
+  background: var(--saccent-soft);
+  color: var(--sfg);
+  font: inherit;
+  font-size: 0.8667rem;
+  cursor: pointer;
+}
+.castchip img {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.castchip.off {
+  border-color: var(--sborder);
+  background: none;
+  color: var(--smuted);
+  text-decoration: line-through;
+}
+.castchip.off img {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.refact {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--sborder);
+  border-radius: 0.5333rem;
+  background: none;
+  color: var(--smuted);
+  cursor: pointer;
+}
+.refact:hover {
+  border-color: var(--saccent);
   color: var(--sfg);
 }
 .badge {

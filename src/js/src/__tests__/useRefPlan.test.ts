@@ -11,7 +11,12 @@ function plan(mode: string, limit: number | null, characters = chars(), keys: Re
     mode: ref(mode),
     imageInfo: ref({ input_modalities: ['image'], max_refs: null }),
     imageLimit: ref(limit),
-    refChoices: reactive<{ on: string[]; off: string[] }>({ on: [], off: [] }),
+    refChoices: reactive<{ on: string[]; off: string[]; characters_off: number[] }>({
+      on: [],
+      off: [],
+      characters_off: [],
+    }),
+    resetRefChoices: () => undefined,
   }
   // old.png is the oldest image in the thread, new.png the newest
   const messages = ref([{ media: [media('old.png'), media('mid.png')] }, { media: [media('new.png')] }])
@@ -107,5 +112,24 @@ describe('useRefPlan', () => {
       expect(localStorage.getItem('cyno.refsBarHidden')).toBe('1')
       p.hidden.value = false
     })
+  })
+  it('a character switched off leaves the plan and shows as off; a second click puts her back', () => {
+    const p = plan('auto', 6, chars({ id: 1, images: ['a0'] }))
+    expect(states(p)['char:1/a0']).toBe('sent')
+    p.toggleCharacter(1)
+    expect(states(p)['char:1/a0']).toBeUndefined()
+    expect(p.castChips.value.map(c => c.on)).toEqual([false])
+    p.toggleCharacter(1)
+    expect(states(p)['char:1/a0']).toBe('sent')
+    expect(p.castChips.value.map(c => c.on)).toEqual([true])
+  })
+
+  it('send none leaves every chat image and every character out', () => {
+    const p = plan('auto', 6, chars({ id: 1, images: ['a0'] }))
+    expect(p.picked.value).toBe(false)
+    p.sendNone()
+    expect(states(p)).toEqual({ 'new.png': 'off', 'mid.png': 'off', 'old.png': 'off' })
+    expect(p.settings.refChoices.characters_off).toEqual([1])
+    expect(p.picked.value).toBe(true)
   })
 })
