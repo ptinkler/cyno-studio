@@ -20,6 +20,7 @@ class StreamOptions:
     """
 
     tools: list[dict[str, JsonValue]] | None = None
+    tool_choice: str | None = None  # "none": the tools are shown but may not be called
     session_id: str | None = None
     max_seconds: float | None = None
     should_stop: Callable[[], bool] | None = None

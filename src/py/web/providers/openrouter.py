@@ -384,6 +384,8 @@ def stream_chat(
     }
     if options.tools:
         body["tools"] = options.tools
+        if options.tool_choice:
+            body["tool_choice"] = options.tool_choice
     if options.session_id:
         body["session_id"] = options.session_id  # keeps a chat on one upstream host, whose cache has it
 

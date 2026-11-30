@@ -54,7 +54,8 @@ class TestTurns:
         assert jp.text(done, "message", "status") == "done"
         assert jp.number(done, "message", "cost") == 0.001
         seen = stream.calls[0]
-        assert seen.tools is None
+        assert seen.tools  # shown, so the request starts as it does in Auto (and stays cached)...
+        assert seen.tool_choice == "none"  # ...but not to be used
         assert seen.messages[0]["role"] == "system"
         assert seen.messages[-1] == {"role": "user", "content": [{"type": "text", "text": "Say hello"}]}
         # model picks are remembered on the conversation
@@ -424,7 +425,7 @@ class TestTurns:
     ) -> None:
         """A reply sent in Chat mode, retried with Auto selected, reruns in Auto.
 
-        That means tools are offered, and the prompt's mode tag follows it.
+        That means tools may be used, and the prompt's mode tag follows it.
         """
         stream = FakeStream(text_chunks("ok"), text_chunks("ok"))
         monkeypatch.setattr(openrouter, "stream_chat", stream)
@@ -439,7 +440,7 @@ class TestTurns:
                 json={"message_id": jp.integer(first, "message", "id"), **SETTINGS, "mode": "auto"},
             )
         )
-        assert [bool(call.tools) for call in stream.calls] == [False, True]
+        assert [call.tool_choice for call in stream.calls] == ["none", None]
         msgs = jp.rows(client.get(f"/api/chat/conversations/{conv['id']}"), "messages")
         assert [(m["role"], m["mode"]) for m in msgs] == [("user", "auto"), ("assistant", "auto")]
 
@@ -508,10 +509,10 @@ class TestTurns:
         assert m[5]["role"] == "user"
         assert not any("[generated image" in json.dumps(x) for x in m[1:])
 
-    def test_history_uses_notes_when_no_tools_are_offered(
+    def test_history_uses_notes_for_a_model_without_tools(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that history uses notes when no tools are offered."""
+        """Test that a model that takes no tools sees past media as notes."""
         db.add_chat_message(conv["id"], "user", "draw a fox")
         db.add_chat_message(
             conv["id"],
@@ -527,6 +528,13 @@ class TestTurns:
                     "prompt": "a fox",
                 }
             ],
+        )
+        chat_catalogue.seed_models(
+            {
+                "image": [],
+                "video": [],
+                "text": [{"id": "t/model", "supports_tools": False, "input_modalities": ["text"]}],
+            }
         )
         stream = FakeStream(text_chunks("ok"))
         monkeypatch.setattr(openrouter, "stream_chat", stream)
@@ -618,7 +626,7 @@ class TestContext:
         assert last["role"] == "user"
         kinds = [jp.dig(p, "type") for p in jp.seq(last, "content")]
         assert kinds == ["text", "image_url", "text"]
-        assert "images you generated" in jp.text(last, "content", 0, "text")
+        assert "images from the previous reply" in jp.text(last, "content", 0, "text")
         assert jp.text(last, "content", 1, "image_url", "url").startswith("data:image/jpeg;base64,")  # the preview
         assert jp.text(last, "content", 2, "text") == "what is she wearing?"
         # the image appears in history as the tool call that made it
@@ -804,7 +812,7 @@ class TestFollowUpRounds:
         chat: None,
         monkeypatch: pytest.MonkeyPatch,
         rounds: list[Iterator[ChatChunk]],
-    ) -> tuple[list[list[dict[str, JsonValue]] | None], dict[str, JsonValue]]:
+    ) -> tuple[list[str | None], dict[str, JsonValue]]:
         upcoming = iter(rounds)
         spy = StreamSpy(lambda: next(upcoming))
         monkeypatch.setattr(openrouter, "stream_chat", spy)
@@ -814,7 +822,7 @@ class TestFollowUpRounds:
                 f"/api/chat/conversations/{conv['id']}/messages", json={"content": "story and a picture", **SETTINGS}
             )
         )
-        return spy.tools, jp.obj(ev[-1], "message")
+        return spy.tool_choices, jp.obj(ev[-1], "message")
 
     def test_tool_first_gets_one_text_only_follow_up(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
@@ -830,9 +838,7 @@ class TestFollowUpRounds:
                 text_chunks("Here is the story."),
             ],
         )
-        assert len(calls) == 2
-        assert calls[0]
-        assert calls[1] is None
+        assert calls == [None, "none"]  # may call, then only write
         assert done["content"] == "Here is the story."
         assert len(jp.seq(done, "media")) == 1
 

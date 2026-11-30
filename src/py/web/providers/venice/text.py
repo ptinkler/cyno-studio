@@ -19,6 +19,23 @@ from web.types import ChatChunk, JsonValue
 log = logging.getLogger(__name__)
 
 
+def _chat_body(model_id: str, messages: list[dict[str, JsonValue]], options: StreamOptions) -> dict[str, JsonValue]:
+    body: dict[str, JsonValue] = {
+        "model": model_id[len(PREFIX) :],
+        "messages": list[JsonValue](messages),
+        "stream": True,
+        "stream_options": {"include_usage": True},
+        "venice_parameters": {"include_venice_system_prompt": False},
+    }
+    if options.tools:
+        body["tools"] = list[JsonValue](options.tools)
+        if options.tool_choice:
+            body["tool_choice"] = options.tool_choice
+    if options.session_id:
+        body["prompt_cache_key"] = options.session_id  # keeps a chat on one upstream host, whose cache has it
+    return body
+
+
 def stream_chat(
     model_id: str, messages: list[dict[str, JsonValue]], options: StreamOptions | None = None
 ) -> Iterator[ChatChunk]:
@@ -30,17 +47,7 @@ def stream_chat(
     """
     options = options or StreamOptions()
     log.debug("venice chat %s (session %s)", model_id, options.session_id)
-    body: dict[str, JsonValue] = {
-        "model": model_id[len(PREFIX) :],
-        "messages": messages,
-        "stream": True,
-        "stream_options": {"include_usage": True},
-        "venice_parameters": {"include_venice_system_prompt": False},
-    }
-    if options.tools:
-        body["tools"] = options.tools
-    if options.session_id:
-        body["prompt_cache_key"] = options.session_id
+    body = _chat_body(model_id, messages, options)
     start = time.monotonic()
     try:
         with (

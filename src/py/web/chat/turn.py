@@ -70,6 +70,7 @@ class Turn(ToolsTurn):
             error=error,
             cost=round(self.cost, 6) if self.cost else None,
             calls_json=json.dumps(self.calls) if self.calls else None,
+            transcript_json=json.dumps(self.transcript) if self.transcript else None,
         )
         if error:
             self.emit(ErrorEvent(type="error", message=error))
