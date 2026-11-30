@@ -40,7 +40,7 @@ test('the model is sent the earlier turns as context', async ({ page, mock }) =>
   expect(JSON.stringify(last.messages)).toContain('remember seven')
 })
 
-test('editing a prompt sends it as a new branch and the original stays reachable', async ({ page }) => {
+test('editing a prompt changes it in place and redoes its response, without a branch', async ({ page }) => {
   await startChat(page)
   await turn(page, 'original wording', 1)
   const bubble = page.locator('.msg-user').first()
@@ -50,9 +50,8 @@ test('editing a prompt sends it as a new branch and the original stays reachable
   await page.locator('.edit-box').getByRole('button', { name: 'Send' }).click()
   await expect(prompts(page)).toHaveText(['better wording'])
   await expect(replies(page).last()).toContainText('You said: better wording')
-  await expect(page.locator('.branch-nav')).toBeVisible()
-  await page.locator('.branch-nav button').first().click()
-  await expect(prompts(page)).toHaveText(['original wording'])
+  await expect(replies(page)).toHaveCount(1)
+  await expect(page.locator('.branch-nav')).toHaveCount(0)
 })
 
 test('retrying a reply asks the provider again and keeps one reply on screen', async ({ page, mock }) => {

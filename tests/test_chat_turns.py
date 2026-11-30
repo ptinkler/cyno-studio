@@ -510,7 +510,7 @@ class TestStartupResume:
 def test_resend_same_prompt_gets_fresh_reply(
     client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Retry on a prompt = edit with unchanged text: a new branch with a fresh reply."""
+    """Resending a prompt unchanged redoes its response in place; what came after stays."""
     replies = iter([text_chunks("a"), text_chunks("b"), text_chunks("c")])
     monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
     first = jp.obj(
@@ -529,7 +529,13 @@ def test_resend_same_prompt_gets_fresh_reply(
         )
     )
     msgs = jp.rows(client.get(f"/api/chat/conversations/{conv['id']}"), "messages")
-    assert [(m["role"], m["content"]) for m in msgs] == [("user", "tell me a joke"), ("assistant", "c")]
+    assert [(m["role"], m["content"]) for m in msgs] == [
+        ("user", "tell me a joke"),
+        ("assistant", "c"),
+        ("user", "another"),
+        ("assistant", "b"),
+    ]
+    assert msgs[0]["prompt_history"] == []  # the same words: no new wording
 
 
 class TestContext:

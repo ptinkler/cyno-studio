@@ -114,6 +114,7 @@ class MediaVersion(BaseModel):
     error: str | None = None
     moderated: bool | None = None
     hidden: bool | None = None  # the user dismissed it (a failed attempt, say); it stays, out of the way
+    prompt_version: int | None = None  # which wording of the prompt it was made from
 
 
 class MediaCard(BaseModel):
@@ -142,6 +143,7 @@ class MediaCard(BaseModel):
     response: JsonObject | None = None
     favourite: bool | None = None
     hidden: bool | None = None  # the user dismissed the version showing (a failed attempt, say)
+    prompt_version: int | None = None  # which wording of the prompt it was made from
     versions: list[MediaVersion] | None = None  # the card's other versions
     version_shown: int | None = None  # where the live one sits among them (missing = last)
 
@@ -162,8 +164,11 @@ class Message(BaseModel):
     error: str | None
     cost: float | None
     has_request: bool  # the reply's request to the chat model was kept (see /messages/{id}/request)
-    text_versions: int  # how many earlier wordings the reply has
+    text_versions: int  # how many earlier wordings the reply (or prompt) has
     text_shown: int  # which of them is shown
+    # A prompt: its wording now (0 until first edited). A reply: the wording its words showing came from.
+    prompt_version: int | None = None
+    prompt_history: list[str] = []  # a prompt's wordings, oldest first (empty until it's first edited)
     created_at: str | None
 
 

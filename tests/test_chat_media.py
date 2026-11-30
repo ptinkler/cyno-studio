@@ -101,10 +101,10 @@ class TestEditAndLibrary:
         """Document the  switch test helper."""
         return client.post(f"/api/chat/conversations/{conv['id']}/branch", json={"message_id": message_id})
 
-    def test_edit_starts_a_branch_and_keeps_the_old_one(
+    def test_edit_changes_the_prompt_in_place_and_redoes_its_response(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that edit starts a branch and keeps the old one."""
+        """Test that an edit keeps the prompt (and what follows) in place: new wording, the response redone."""
         stream = FakeStream(text_chunks("one"), text_chunks("two"), text_chunks("edited reply"))
         monkeypatch.setattr(openrouter, "stream_chat", stream)
         first = jp.obj(self._send(client, conv, "first")[0], "user_message")
@@ -117,20 +117,37 @@ class TestEditAndLibrary:
             )
         )
         edited = jp.obj(ev[0], "user_message")
-        assert edited["id"] != first["id"]
+        assert edited["id"] == first["id"]
         assert edited["content"] == "first, but better"
-        assert edited["siblings"] == [first["id"], edited["id"]]
-        assert [(m["role"], m["content"]) for m in self._messages(client, conv)] == [
+        assert edited["prompt_history"] == ["first", "first, but better"]
+        assert edited["prompt_version"] == 1
+        shown = self._messages(client, conv)
+        assert [(m["role"], m["content"]) for m in shown] == [
             ("user", "first, but better"),
             ("assistant", "edited reply"),
+            ("user", "second"),
+            ("assistant", "two"),
         ]
-        # the model only saw the edited prompt, not the other branch
+        assert shown[1]["text_versions"] == 2  # "one" is kept as the earlier version
+        assert shown[1]["prompt_version"] == 1  # written from the new wording
+        # the model redoing it saw the prompt it answers, not what came after
         assert [m["role"] for m in stream.calls[-1].messages] == ["system", "user"]
 
-        old = jp.rows(self._switch(client, conv, jp.integer(first, "id")), "messages")
-        assert [m["content"] for m in old] == ["first", "one", "second", "two"]
-        assert old[0]["siblings"] == [first["id"], edited["id"]]
-        assert [m["content"] for m in self._messages(client, conv)] == ["first", "one", "second", "two"]
+    def test_an_earlier_wording_of_a_prompt_can_be_restored(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that the prompt's history switches its words back (for the next redo); its response is untouched."""
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(text_chunks("one"), text_chunks("two")))
+        first = jp.obj(self._send(client, conv, "first")[0], "user_message")
+        sse_events(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/edit",
+                json={"message_id": first["id"], "content": "first, better", **SETTINGS},
+            )
+        )
+        back = client.post(f"/api/chat/messages/{first['id']}/text-version", json={"index": 0})
+        assert (jp.text(back, "content"), jp.dig(back, "prompt_version")) == ("first", 0)
+        assert [m["content"] for m in self._messages(client, conv)] == ["first", "two"]
 
     def test_messages_remember_their_mode(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
@@ -155,19 +172,16 @@ class TestEditAndLibrary:
         assert [m["mode"] for m in self._messages(client, conv)] == ["image", "image"]
 
     def test_switching_goes_to_the_newest_end_of_a_branch(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that switching goes to the newest end of a branch."""
-        stream = FakeStream(text_chunks("a1"), text_chunks("a2"), text_chunks("b1"), text_chunks("a3"))
+        """Test that switching to an older chat's branch goes to its newest end."""
+        stream = FakeStream(text_chunks("a1"), text_chunks("a2"), text_chunks("a3"))
         monkeypatch.setattr(openrouter, "stream_chat", stream)
         first = jp.obj(self._send(client, conv, "q1")[0], "user_message")
         self._send(client, conv, "q2")
-        sse_events(
-            client.post(
-                f"/api/chat/conversations/{conv['id']}/edit",
-                json={"message_id": first["id"], "content": "other q1", **SETTINGS},
-            )
-        )
+        # A branch beside q1, as chats made before edits stayed in place have
+        other = db.add_chat_message(conv["id"], "user", "other q1", parent_id=None)
+        db.add_chat_message(conv["id"], "assistant", "b1", parent_id=other.id)
         self._switch(client, conv, jp.integer(first, "id"))
         # A new message continues the branch being shown
         self._send(client, conv, "q3")
@@ -212,10 +226,10 @@ class TestEditAndLibrary:
         )[0]
         assert [i["file"] for i in jp.rows(edited, "user_message", "media")] == [up]
 
-    def test_edit_keeps_generated_media_on_the_old_branch(
+    def test_edit_keeps_the_responses_picture(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that edit keeps generated media on the old branch."""
+        """Test that the response redone after an edit keeps its picture (no new one made), from the old wording."""
         rounds = iter(
             [
                 tool_chunks("generate_image", {"prompt": "a cat"}),
@@ -235,9 +249,10 @@ class TestEditAndLibrary:
                 json={"message_id": user_id, "content": "just say hi", **SETTINGS},
             )
         )
-        assert all(not m["media"] for m in self._messages(client, conv))
-        lib = jp.rows(client.get("/api/chat/library"), "items")
-        assert [(i["id"], i["attached"]) for i in lib] == [(img["id"], True)]
+        reply = self._messages(client, conv)[1]
+        assert reply["content"] == "No image this time."
+        (card,) = jp.rows(reply, "media")
+        assert (card["id"], card["prompt_version"]) == (img["id"], 0)  # made from the first wording
         old = jp.rows(self._switch(client, conv, user_id), "messages")
         assert jp.dig(old[1], "media", 0, "id") == img["id"]
 

@@ -546,10 +546,10 @@ export interface paths {
         put?: never;
         /**
          * Api Edit
-         * @description Resend a user message with new text, as a new branch beside it (same attachments), and stream a fresh reply.
+         * @description Change a prompt's words in place and answer it again: its response gets new versions, nothing branches.
          *
-         *     The original prompt and
-         *     everything after it stay on their branch.
+         *     The earlier wording is kept in the prompt's history, and each version of the response remembers the wording
+         *     it was made from.
          */
         post: operations["api_edit_api_chat_conversations__conv_id__edit_post"];
         delete?: never;
@@ -1304,10 +1304,10 @@ export interface paths {
         put?: never;
         /**
          * Api Show Text Version
-         * @description Switch a reply to one of its earlier (or later) wordings.
+         * @description Switch a reply, or a prompt, to one of its earlier (or later) wordings.
          *
-         *     The chosen words become the reply's text — what's shown and what the chat
-         *     model sees from then on. Its pictures are untouched; nothing is generated.
+         *     The chosen words become its text: what's shown and what the chat model sees from then on (for a prompt, what
+         *     its next redo answers). Pictures are untouched; nothing is generated.
          */
         post: operations["api_show_text_version_api_chat_messages__message_id__text_version_post"];
         delete?: never;
@@ -2483,6 +2483,13 @@ export interface components {
             /** Parent Id */
             parent_id: number | null;
             /**
+             * Prompt History
+             * @default []
+             */
+            prompt_history?: string[];
+            /** Prompt Version */
+            prompt_version?: number | null;
+            /**
              * Role
              * @enum {string}
              */
@@ -3295,6 +3302,8 @@ export interface components {
             params?: components["schemas"]["JsonObject"] | null;
             /** Prompt */
             prompt?: string | null;
+            /** Prompt Version */
+            prompt_version?: number | null;
             request?: components["schemas"]["JsonObject"] | null;
             response?: components["schemas"]["JsonObject"] | null;
             /** Source */
@@ -3441,6 +3450,8 @@ export interface components {
             params?: components["schemas"]["JsonObject"] | null;
             /** Prompt */
             prompt?: string | null;
+            /** Prompt Version */
+            prompt_version?: number | null;
             request?: components["schemas"]["JsonObject"] | null;
             response?: components["schemas"]["JsonObject"] | null;
             /** Source */
@@ -3513,6 +3524,8 @@ export interface components {
             params?: components["schemas"]["JsonObject"] | null;
             /** Prompt */
             prompt?: string | null;
+            /** Prompt Version */
+            prompt_version?: number | null;
             request?: components["schemas"]["JsonObject"] | null;
             response?: components["schemas"]["JsonObject"] | null;
             /** Status */
@@ -4032,6 +4045,13 @@ export interface components {
             model: string | null;
             /** Parent Id */
             parent_id: number | null;
+            /**
+             * Prompt History
+             * @default []
+             */
+            prompt_history?: string[];
+            /** Prompt Version */
+            prompt_version?: number | null;
             /**
              * Role
              * @enum {string}

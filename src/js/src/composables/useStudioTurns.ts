@@ -262,11 +262,12 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
   async function editMessage(msg: UiMessage, content: string): Promise<void> {
     const i = messageIndex(msg.id)
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
-    const tempUser = reactive<UiMessage>({ ...msg, id: `tmp-${String(Date.now())}`, content, siblings: [] })
-    messages.value = [...messages.value.slice(0, i), tempUser]
+    // Changed in place: the prompt keeps its place and what follows it; its response is redone as new versions
+    const shown = messages.value[i]
+    if (shown) shown.content = content
     const body = { ...turnSettings(), message_id: msg.id, content }
     resetRefChoices()
-    await runTurn(editChatMessage, active.value, body, tempUser)
+    await runTurn(editChatMessage, active.value, body, null)
   }
 
   const resendMessage = (msg: UiMessage): Promise<void> => editMessage(msg, msg.content)

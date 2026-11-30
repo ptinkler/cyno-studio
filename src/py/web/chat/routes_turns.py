@@ -8,7 +8,6 @@ import json
 import logging
 import queue
 import threading
-import uuid
 from collections.abc import Callable, Iterator
 
 from fastapi import HTTPException
@@ -24,6 +23,7 @@ from web.chat.generation import (
     story_text,
 )
 from web.chat.helpers import (
+    branch_to,
     remember_settings,
     require_conv,
     require_idle,
@@ -56,7 +56,7 @@ from web.chat.turn import Turn
 from web.chat.turn_base import Reword, TurnLink
 from web.chat.workers import ctx_thread
 from web.core.metadata import get_db
-from web.core.metadata.models import ChatMessage
+from web.core.metadata.models import ChatConversation, ChatMessage
 from web.media.kinds import kind_of
 from web.media.paths import chat_file
 from web.providers import openrouter, pollo
@@ -196,37 +196,45 @@ def api_retry(conv_id: str, data: RetryMessage) -> StreamingResponse:
     """
     require_text_provider(data.mode)
     conv = require_conv(conv_id)
+    msg = _require_rewordable(get_db().get_chat_message(data.message_id), conv_id, "")
+    with start_lock:
+        require_idle(conv_id, msg.lane)
+        return _rerun_in_place(conv, data, msg, None)
+
+
+def _rerun_in_place(
+    conv: ChatConversation, data: TurnSettings, msg: ChatMessage, prompt: ChatMessage | None
+) -> StreamingResponse:
+    """Run a response's turn again on the same message (under `start_lock`); `prompt` is sent when it was edited."""
     db = get_db()
-    msg = _require_rewordable(db.get_chat_message(data.message_id), conv_id, "")
+    if (db.get_chat_message(msg.id) or msg).status == "streaming":
+        raise HTTPException(409, "Wait for the reply to finish first")
     previous = msg.content or ""
+    parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
     items: list[dict[str, JsonValue]] = msg.text_versions[0] or (
         [{"content": previous, "model": msg.model}] if previous.strip() else []
     )
-    after = _reword_finisher(msg.id, previous, items, data.text_model)
-    with start_lock:
-        require_idle(conv_id, msg.lane)
-        if (db.get_chat_message(msg.id) or msg).status == "streaming":
-            raise HTTPException(409, "Wait for the reply to finish first")
-        # The retry runs in the mode selected now; the prompt's mode tag follows it
-        if msg.parent_id:
-            db.update_chat_message(msg.parent_id, mode=data.mode)
-        remember_settings(conv, data)
-        db.update_chat_message(msg.id, content="", status="streaming", error=None, mode=data.mode)
-        start = StartEvent(
-            type="start",
-            user_message=None,
-            assistant_message=shown_message(msg).model_copy(update={"content": "", "status": "streaming"}),
-            replaces=msg.id,
-        )
-        return _stream_turn(conv_id, data, msg.id, start, Reword(msg.cost or 0.0, None, after))
+    after = _reword_finisher(msg.id, previous, items, (data.text_model, parent.prompt_version or 0 if parent else 0))
+    # The rerun goes in the mode selected now; the prompt's mode tag follows it
+    if parent:
+        db.update_chat_message(parent.id, mode=data.mode)
+    remember_settings(conv, data)
+    db.update_chat_message(msg.id, content="", status="streaming", error=None, mode=data.mode)
+    start = StartEvent(
+        type="start",
+        user_message=shown_message(prompt) if prompt else None,
+        assistant_message=shown_message(msg).model_copy(update={"content": "", "status": "streaming"}),
+        replaces=msg.id,
+    )
+    return _stream_turn(conv.id, data, msg.id, start, Reword(msg.cost or 0.0, None, after))
 
 
 @router.post("/conversations/{conv_id}/edit", responses=TURN_STREAM)
 def api_edit(conv_id: str, data: EditMessage) -> StreamingResponse:
-    """Resend a user message with new text, as a new branch beside it (same attachments), and stream a fresh reply.
+    """Change a prompt's words in place and answer it again: its response gets new versions, nothing branches.
 
-    The original prompt and
-    everything after it stay on their branch.
+    The earlier wording is kept in the prompt's history, and each version of the response remembers the wording
+    it was made from.
     """
     require_text_provider(data.mode)
     conv = require_conv(conv_id)
@@ -237,14 +245,36 @@ def api_edit(conv_id: str, data: EditMessage) -> StreamingResponse:
     content = data.content.strip()
     if not content and not msg.media:
         raise HTTPException(400, "Message is empty")
-    media = [{**item, "id": uuid.uuid4().hex[:8]} for item in msg.media]
     with start_lock:
         require_idle(conv_id, msg.lane)
-        user_msg = db.add_chat_message(
-            conv_id, "user", content, media=media, parent_id=msg.parent_id, mode=data.mode, lane=msg.lane
-        )
+        prompt = _with_wording(msg, content)
+        reply = _response_to(prompt)
+        if reply:
+            _require_rewordable(reply, conv_id, "")
+            return _rerun_in_place(conv, data, reply, prompt)
         remember_settings(conv, data)
-        return _start_turn(conv_id, data, user_msg, parent_id=user_msg.id, lane=msg.lane)
+        return _start_turn(conv_id, data, prompt, parent_id=prompt.id, lane=prompt.lane)
+
+
+def _with_wording(msg: ChatMessage, content: str) -> ChatMessage:
+    """The prompt with `content` as its wording now, the earlier ones kept in its history (unchanged: as it is)."""
+    if content == (msg.content or ""):
+        return msg
+    earlier: list[dict[str, JsonValue]] = msg.text_versions[0] or [{"content": msg.content or ""}]
+    items: list[dict[str, JsonValue]] = [*earlier, {"content": content}]
+    updated = get_db().update_chat_message(
+        msg.id, content=content, text_versions_json=_text_versions_json(items, len(items) - 1)
+    )
+    return updated or msg
+
+
+def _response_to(prompt: ChatMessage) -> ChatMessage | None:
+    """The response to a prompt on the branch being shown (None: it has none)."""
+    db = get_db()
+    messages = db.get_chat_messages(prompt.conversation_id)
+    shown = {m.id for m in branch_to(messages, db.get_chat_leaf_id(prompt.conversation_id))}
+    replies = [m for m in messages if m.parent_id == prompt.id and m.lane == prompt.lane and m.role == "assistant"]
+    return next((m for m in replies if m.id in shown), replies[-1] if replies else None)
 
 
 def _sse(event: TurnEvent) -> str:
@@ -345,9 +375,13 @@ def _require_rewordable(msg: ChatMessage | None, conv_id: str, instruction: str)
 
 
 def _reword_finisher(
-    message_id: int, previous: str, items: list[dict[str, JsonValue]], text_model: str | None
+    message_id: int, previous: str, items: list[dict[str, JsonValue]], made: tuple[str | None, int]
 ) -> Callable[[], ChatMessage | None]:
-    """A callback that files the new words as the latest version (or restores the old ones)."""
+    """A callback that files the new words as the latest version (or restores the old ones).
+
+    `made` is the chat model that writes them and the wording of the prompt they answer.
+    """
+    text_model, prompt_version = made
 
     def after() -> ChatMessage | None:
         """File the new words as the latest version — or, if none came, put the old ones back."""
@@ -357,7 +391,8 @@ def _reword_finisher(
             return None
         if not (done.content or "").strip():
             return db.update_chat_message(message_id, content=previous)
-        versions: list[dict[str, JsonValue]] = [*items, {"content": done.content, "model": text_model}]
+        newest: dict[str, JsonValue] = {"content": done.content, "model": text_model, "prompt_version": prompt_version}
+        versions: list[dict[str, JsonValue]] = [*items, newest]
         return db.update_chat_message(message_id, text_versions_json=_text_versions_json(versions, len(versions) - 1))
 
     return after
@@ -388,7 +423,10 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
     if not items:  # first rewrite: the words it has become version 1
         items = [{"content": previous, "model": msg.model}]
     message_id = msg.id
-    after = _reword_finisher(message_id, previous, items, settings.text_model)
+    parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
+    after = _reword_finisher(
+        message_id, previous, items, (settings.text_model, parent.prompt_version or 0 if parent else 0)
+    )
 
     with start_lock:
         require_idle(conv_id, msg.lane)
@@ -414,14 +452,14 @@ class ShowTextVersion(BaseModel):
 
 @router.post("/messages/{message_id}/text-version")
 def api_show_text_version(message_id: int, data: ShowTextVersion) -> ShownMessage:
-    """Switch a reply to one of its earlier (or later) wordings.
+    """Switch a reply, or a prompt, to one of its earlier (or later) wordings.
 
-    The chosen words become the reply's text — what's shown and what the chat
-    model sees from then on. Its pictures are untouched; nothing is generated.
+    The chosen words become its text: what's shown and what the chat model sees from then on (for a prompt, what
+    its next redo answers). Pictures are untouched; nothing is generated.
     """
     db = get_db()
     msg = db.get_chat_message(message_id)
-    if not msg or msg.role != "assistant":
+    if not msg:
         raise HTTPException(404, "Message not found")
     if msg.status == "streaming":
         raise HTTPException(409, "Wait for the reply to finish first")
