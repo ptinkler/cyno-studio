@@ -8,7 +8,7 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image
 from starlette.datastructures import Headers
 
-from web.uploads.files import image_media_type, read_image_upload, safe_filename
+from web.uploads.files import MAX_IMAGE_UPLOAD_BYTES, image_media_type, read_image_upload, safe_filename
 
 
 def _upload(content: bytes, content_type: str) -> UploadFile:
@@ -62,3 +62,30 @@ def test_read_image_upload_rejects(content: bytes, content_type: str, msg: str) 
         asyncio.run(read_image_upload(_upload(content, content_type)))
     assert e.value.status_code == 400
     assert msg in e.value.detail
+
+
+def test_read_image_upload_refuses_an_image_format_that_is_not_accepted() -> None:
+    """A real image in a format outside the accepted four (here BMP) is refused whatever type it claims."""
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(buf, "BMP")
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(read_image_upload(_upload(buf.getvalue(), "image/png")))
+    assert e.value.status_code == 400
+    assert "not a valid image" in e.value.detail
+
+
+def test_an_upload_known_to_be_too_big_is_refused_unread() -> None:
+    """A file whose size is announced as over the cap is refused before any of it is read."""
+    big = UploadFile(io.BytesIO(b""), size=MAX_IMAGE_UPLOAD_BYTES + 1, headers=Headers({"content-type": "image/png"}))
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(read_image_upload(big))
+    assert e.value.status_code == 400
+    assert "too large" in e.value.detail
+
+
+def test_an_upload_that_lies_about_its_size_is_still_capped() -> None:
+    """Without a known size, no more than the cap (plus one byte, to notice) is ever read."""
+    over = UploadFile(io.BytesIO(b"x" * (MAX_IMAGE_UPLOAD_BYTES + 5)), headers=Headers({"content-type": "image/png"}))
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(read_image_upload(over))
+    assert "too large" in e.value.detail

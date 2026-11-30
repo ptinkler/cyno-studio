@@ -124,15 +124,6 @@ def public_address(url: str) -> str:
     return addresses[0]
 
 
-def assert_public_url(url: str) -> None:
-    """Require an HTTP(S) URL whose resolved addresses are all public.
-
-    Raises:
-        UnsafeURLError: If the scheme, host, or any resolved address is unsafe.
-    """
-    public_address(url)
-
-
 @contextmanager
 def open_public(
     client: httpx2.Client,

@@ -5,6 +5,7 @@ Logout is handled by /api/auth/logout in api.py, which clears the session cookie
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Annotated
 from urllib.parse import urlencode
@@ -18,6 +19,8 @@ from web.auth.oauth import EMAIL_PROVIDERS, configured_providers, normalize_prof
 from web.auth.schemas import AuthMe, AuthProviders, account_user
 from web.auth.session import set_user_cookie
 from web.core.metadata import get_db
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth")
 
@@ -71,7 +74,8 @@ async def callback(provider: str, request: Request) -> RedirectResponse:
         token = await client.authorize_access_token(request)
         profile = await normalize_profile(provider, client, token)
     except Exception as e:  # provider errors, denied consent, bad state
-        raise HTTPException(status_code=400, detail=f"OAuth sign-in failed: {e}") from e
+        log.warning("OAuth sign-in with %s failed: %s", provider, e)  # the reason is for the log, not the caller
+        raise HTTPException(status_code=400, detail="OAuth sign-in failed. Try again.") from e
     sub, email = profile.get("sub"), profile.get("email")
     if not sub or (provider in EMAIL_PROVIDERS and not email):
         raise HTTPException(
