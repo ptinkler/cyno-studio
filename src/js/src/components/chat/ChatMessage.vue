@@ -379,7 +379,7 @@ const { copiedKey, copy } = useCopy()
             @open-chat="id => emit('open-chat', id)"
           />
           <span v-if="!hasMedia && (modelsLine || message.cost)" class="meta-info">
-            <span v-if="modelsLine" v-tip="message.model ?? undefined" class="model">{{ modelsLine }}</span>
+            <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
             <template v-if="modelsLine && message.cost"> · </template>
             <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
           </span>

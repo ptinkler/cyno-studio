@@ -36,7 +36,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
   <div class="fpanel" role="group" aria-label="Filters" @mousedown.stop>
     <template v-if="props.providers.length">
       <div class="fhead">Provider <span class="fhint">any of</span></div>
-      <label v-for="p in props.providers" :key="p.id" v-tip="p.title" class="frow provider">
+      <label v-for="p in props.providers" :key="p.id" class="frow provider">
         <input type="checkbox" :checked="props.selProviders.includes(p.id)" @change="$emit('toggle-provider', p.id)" />
         <span class="flabel"
           ><span class="fpill" :style="{ '--b': p.color }">{{ p.label }}</span></span

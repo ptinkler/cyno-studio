@@ -92,7 +92,7 @@ function onDrop(event: DragEvent): void {
   >
     <div v-if="slots.top" class="pb-head">
       <slot name="top" />
-      <button v-tip="'Cancel'" class="iconbtn pb-close" aria-label="Cancel" @click="cancel">
+      <button class="iconbtn pb-close" aria-label="Cancel" @click="cancel">
         <svg class="ic"><use href="#s-close" /></svg>
       </button>
     </div>
@@ -120,7 +120,7 @@ function onDrop(event: DragEvent): void {
       <slot />
       <span class="pb-spacer"></span>
       <span v-if="uploading" class="pb-note">Uploading…</span>
-      <button v-if="!slots.top" v-tip="'Cancel'" class="iconbtn pb-close" aria-label="Cancel" @click="cancel">
+      <button v-if="!slots.top" class="iconbtn pb-close" aria-label="Cancel" @click="cancel">
         <svg class="ic"><use href="#s-close" /></svg>
       </button>
       <button

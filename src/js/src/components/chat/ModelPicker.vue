@@ -145,14 +145,7 @@ function onKeydown(event: KeyboardEvent): void {
     <button v-else-if="triggerText" type="button" class="picker-trigger" :class="{ active: open }" @click="toggle">
       {{ triggerText }}
     </button>
-    <button
-      v-else
-      v-tip="modelValue || 'None selected'"
-      type="button"
-      class="picker-btn"
-      :class="{ active: open }"
-      @click="toggle"
-    >
+    <button v-else type="button" class="picker-btn" :class="{ active: open }" @click="toggle">
       <span class="picker-text">
         <span class="picker-label"
           ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label }}
@@ -161,13 +154,9 @@ function onKeydown(event: KeyboardEvent): void {
         <span class="picker-value">
           <template v-if="loading">Loading…</template>
           <span v-else class="picker-name">{{ currentName || 'None' }}</span>
-          <span
-            v-if="modelValue"
-            v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
-            class="provider-tag"
-            :class="providerOf(modelValue)"
-            >{{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
-          >
+          <span v-if="modelValue" class="provider-tag" :class="providerOf(modelValue)">{{
+            ALL_PROVIDERS[providerOf(modelValue)].label
+          }}</span>
         </span>
       </span>
       <svg class="ic sm chev"><use href="#s-down" /></svg>

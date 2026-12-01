@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vTip } from '../../directives/tip'
 import type { Character } from '../../composables/charactersApi'
 import type { Catalogues } from '../../composables/useComposerSettings'
 import type {
@@ -46,24 +45,12 @@ defineEmits<{
 <template>
   <aside class="side right" :class="{ collapsed }">
     <!-- The collapsed rail expands on click. -->
-    <button
-      v-tip="'Expand inspector'"
-      class="rail"
-      type="button"
-      aria-label="Expand inspector"
-      @click="$emit('update:collapsed', false)"
-    >
+    <button class="rail" type="button" aria-label="Expand inspector" @click="$emit('update:collapsed', false)">
       <svg class="ic lg chev"><use href="#s-chevL" /></svg>
       <span class="rail-label">Inspector</span>
     </button>
     <div class="panel">
-      <button
-        v-tip="'Collapse inspector'"
-        class="panelhead"
-        type="button"
-        aria-label="Collapse inspector"
-        @click="$emit('update:collapsed', true)"
-      >
+      <button class="panelhead" type="button" aria-label="Collapse inspector" @click="$emit('update:collapsed', true)">
         <svg class="ic"><use href="#s-chev" /></svg>
         <span class="brand mirrored">Inspector</span>
       </button>

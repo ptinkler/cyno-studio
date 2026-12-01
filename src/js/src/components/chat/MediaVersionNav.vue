@@ -26,7 +26,7 @@ const next = computed(() => stepFrom(props.item, 1, showHidden.value))
     >
       <svg class="ic sm"><use href="#s-chevL" /></svg>
     </button>
-    <span v-tip="`Version ${String(position)}: ${item.prompt || ''}`">{{ position }}/{{ list.length }}</span>
+    <span>{{ position }}/{{ list.length }}</span>
     <button
       :disabled="!canSwitch || next === null"
       aria-label="Next version"

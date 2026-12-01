@@ -118,13 +118,7 @@ const bySpace = computed(() => {
 
 <template>
   <aside class="side" :class="{ collapsed }">
-    <button
-      v-tip="'Expand sidebar'"
-      class="rail"
-      type="button"
-      aria-label="Expand sidebar"
-      @click="emit('update:collapsed', false)"
-    >
+    <button class="rail" type="button" aria-label="Expand sidebar" @click="emit('update:collapsed', false)">
       <svg class="ic lg chev"><use href="#s-chev" /></svg>
       <span class="rail-label">Studio</span>
       <svg class="ic lg"><use href="#s-plus" /></svg>
@@ -133,13 +127,7 @@ const bySpace = computed(() => {
     <div class="panel">
       <div class="panelhead brandhead">
         <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Cyno Studio</span>
-        <button
-          v-tip="'Collapse sidebar'"
-          class="headbtn"
-          type="button"
-          aria-label="Collapse sidebar"
-          @click="emit('update:collapsed', true)"
-        >
+        <button class="headbtn" type="button" aria-label="Collapse sidebar" @click="emit('update:collapsed', true)">
           <svg class="ic"><use href="#s-chevL" /></svg>
         </button>
       </div>

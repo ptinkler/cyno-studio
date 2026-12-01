@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref, withDirectives } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
-import { vTip } from '../directives/tip'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TIP_DELAY_MS, vTip } from '../directives/tip'
 
 const bubble = () => document.querySelector<HTMLElement>('#tip-bubble')
 const shown = () => (bubble() && !bubble()?.hidden ? bubble()?.textContent : null)
@@ -14,13 +14,24 @@ function mountButton(text = ref<string | null>('Rename')) {
 }
 
 describe('v-tip', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
   afterEach(() => {
+    vi.useRealTimers()
     document.body.innerHTML = ''
   })
+  // A hover shows the tip once the pointer has rested a moment
+  async function hover(w: ReturnType<typeof mountButton>['w']): Promise<void> {
+    await w.trigger('mouseenter')
+    vi.advanceTimersByTime(TIP_DELAY_MS)
+  }
 
-  it('opens on hover and closes on leave', async () => {
+  it('opens on hover after a moment, and closes on leave', async () => {
     const { w } = mountButton()
     await w.trigger('mouseenter')
+    expect(shown()).toBeNull() // passing over shows nothing
+    vi.advanceTimersByTime(TIP_DELAY_MS)
     expect(shown()).toBe('Rename')
     await w.trigger('mouseleave')
     expect(shown()).toBeNull()
@@ -38,7 +49,7 @@ describe('v-tip', () => {
 
   it('closes when the button is pressed, since that does its own action', async () => {
     const { w } = mountButton()
-    await w.trigger('mouseenter')
+    await hover(w)
     await w.trigger('click')
     expect(shown()).toBeNull()
   })
@@ -53,15 +64,23 @@ describe('v-tip', () => {
 
   it('shows nothing for an empty value', async () => {
     const { w } = mountButton(ref(null))
-    await w.trigger('mouseenter')
+    await hover(w)
     expect(shown()).toBeNull()
     expect(w.attributes('data-tip')).toBeUndefined()
   })
 
   it('closes when its element goes away', async () => {
     const { w } = mountButton()
-    await w.trigger('mouseenter')
+    await hover(w)
     w.unmount()
+    expect(shown()).toBeNull()
+  })
+
+  it('shows nothing when the pointer leaves before the moment is up', async () => {
+    const { w } = mountButton()
+    await w.trigger('mouseenter')
+    await w.trigger('mouseleave')
+    vi.advanceTimersByTime(TIP_DELAY_MS)
     expect(shown()).toBeNull()
   })
 })

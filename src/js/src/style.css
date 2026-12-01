@@ -677,7 +677,13 @@ label:has(> input[type='radio']) {
   color: var(--stip-fg);
   font-size: 0.8rem;
   pointer-events: none;
+  animation: tip-in 0.15s ease-out;
 }
 .tip-bubble[hidden] {
   display: none;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
 }
