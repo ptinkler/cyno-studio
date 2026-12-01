@@ -8,7 +8,7 @@ import { usePopPlacement } from '../../composables/usePopPlacement'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
 import { dotBadges, dotColumns, modelBadges } from '../../utils/modelBadges'
 import ModelFilterPanel from './ModelFilterPanel.vue'
-import ModelBadge from './ModelBadge.vue'
+import ModelDots from './ModelDots.vue'
 import ModelRow from './ModelRow.vue'
 import ModelSortMenu from './ModelSortMenu.vue'
 
@@ -156,22 +156,18 @@ function onKeydown(event: KeyboardEvent): void {
       <span class="picker-text">
         <span class="picker-label"
           ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label }}
-          <span class="picker-marks">
-            <span v-if="!loading && currentDots.length" class="picker-dots">
-              <ModelBadge v-for="b in currentDots" :key="b.t" :badge="b" dot />
-            </span>
-            <span
-              v-if="modelValue"
-              v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
-              class="provider-tag"
-              :class="providerOf(modelValue)"
-              >{{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
-            >
-          </span></span
-        >
+          <span class="picker-marks"> <ModelDots v-if="!loading && currentDots.length" :cells="currentDots" /> </span
+        ></span>
         <span class="picker-value">
           <template v-if="loading">Loading…</template>
           <span v-else class="picker-name">{{ currentName || 'None' }}</span>
+          <span
+            v-if="modelValue"
+            v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
+            class="provider-tag"
+            :class="providerOf(modelValue)"
+            >{{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
+          >
         </span>
       </span>
       <svg class="ic sm chev"><use href="#s-down" /></svg>
@@ -336,7 +332,7 @@ function onKeydown(event: KeyboardEvent): void {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-/* The picked model's dots and its provider, at the right of the box's top line */
+/* The picked model's dots at the right of the box's top line; its provider at the right of the name's line */
 .picker-marks {
   display: inline-flex;
   align-items: center;
@@ -345,10 +341,11 @@ function onKeydown(event: KeyboardEvent): void {
   text-transform: none;
   letter-spacing: 0;
 }
-.picker-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2667rem;
+.picker-value .provider-tag {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 0.5333rem;
+  font-size: 0.8rem;
 }
 
 .picker-value {

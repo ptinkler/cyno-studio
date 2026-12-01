@@ -2,6 +2,7 @@
 import { vTip } from '../../directives/tip'
 import { computed } from 'vue'
 import ModelBadge from './ModelBadge.vue'
+import ModelDots from './ModelDots.vue'
 import type { Model, ModelKind } from '../../composables/chatModelsApi'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
 import { badgeKey, dotBadges, modelBadges } from '../../utils/modelBadges'
@@ -31,7 +32,7 @@ const texts = computed(() => badges.value.filter(b => b.cls === 'duration' || b.
 // One cell per column of the list: this model's dot there, or an empty gap
 const cells = computed(() => {
   const byKey = new Map(dots.value.map(b => [badgeKey(b), b]))
-  return props.columns.map(key => ({ key, badge: byKey.get(key) ?? null }))
+  return props.columns.map(key => byKey.get(key) ?? null)
 })
 const provider = computed(() => providerOf(props.model?.id))
 // "Venice: GLM" under Venice reads "GLM"; a maker's name ("Google: Gemma" under OpenRouter) stays
@@ -75,12 +76,7 @@ const name = computed(() => {
       }}</span>
       <span class="item-caps">
         <ModelBadge v-for="b in texts" :key="b.t" :badge="b" />
-        <span class="item-dots">
-          <template v-for="c in cells" :key="c.key">
-            <ModelBadge v-if="c.badge" :badge="c.badge" dot />
-            <span v-else class="dot-gap" aria-hidden="true"></span>
-          </template>
-        </span>
+        <ModelDots :cells="cells" />
       </span>
     </span>
   </div>
@@ -147,15 +143,6 @@ const name = computed(() => {
   min-width: 0;
 }
 /* Values as short plain words; the dots after them */
-.item-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3333rem;
-}
-.dot-gap {
-  width: 0.5333rem;
-  height: 0.5333rem;
-}
 .item-caps :deep(.item-badge) {
   padding: 0;
   background: none;

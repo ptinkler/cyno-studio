@@ -15,11 +15,10 @@ withDefaults(
 
 <template>
   <span
-    v-tip="badge.title"
+    v-tip="dot ? undefined : badge.title"
     :class="[dot ? 'dot' : 'item-badge', badge.cls, { picked }]"
     :style="badge.color ? { '--b': badge.color } : undefined"
-    :role="dot ? 'img' : undefined"
-    :aria-label="dot ? badge.title : undefined"
+    :aria-hidden="dot ? 'true' : undefined"
     >{{ dot ? '' : badge.t }}</span
   >
 </template>
