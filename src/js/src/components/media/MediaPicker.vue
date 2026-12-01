@@ -3,6 +3,8 @@ import { ref, computed, watch, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { useFocusTrap } from '../../composables/useFocusTrap'
 import MediaGrid from './MediaGrid.vue'
+import GenerationModal from '../studio/GenerationModal.vue'
+import { libraryToGeneration } from '../../utils/libraryItem'
 import MediaTabs from './MediaTabs.vue'
 import MediaToolbar from './MediaToolbar.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
@@ -53,6 +55,9 @@ const showToast = inject(showToastKey, noToast)
 const browser = useMediaBrowser()
 const { tab, query, items, counts, choices, loading, hasMore, filterCount, loadMore } = browser
 const uploading = ref(0)
+// 👁 on a tile: the same large viewer as the Media page, just to look (a click on the tile still picks it)
+const viewing = ref<LibraryEntry | null>(null)
+const viewed = computed(() => (viewing.value ? libraryToGeneration(viewing.value) : null))
 const dragging = ref(false)
 
 // What's ticked, by id: kept as the items themselves so a pick survives scrolling, searching and filtering
@@ -215,8 +220,10 @@ function confirm(): void {
             :has-more="hasMore"
             selectable
             favourites
+            previews
             @toggle="toggle"
             @favourite="favourite"
+            @preview="viewing = $event"
             @more="loadMore"
           />
         </div>
@@ -236,6 +243,16 @@ function confirm(): void {
       </div>
     </div>
   </Teleport>
+  <!-- Outside the dialog's Teleport: nested teleports to <body> crash on teardown -->
+  <GenerationModal
+    v-if="open"
+    :item="viewed"
+    look-only
+    @close="viewing = null"
+    @favourite="
+      viewing && void favourite(viewing).then(() => (viewing = items.find(i => i.id === viewing?.id) ?? null))
+    "
+  />
 </template>
 
 <style scoped>

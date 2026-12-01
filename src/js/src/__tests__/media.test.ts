@@ -169,6 +169,19 @@ describe('MediaPicker', () => {
     w.unmount()
   })
 
+  it('the eye shows a picture large, just to look: the tile stays unpicked', async () => {
+    const w = await open()
+    one('.tile .badge.view').click()
+    await flushPromises()
+    expect(document.querySelector('.gm-back.raised .gm-card')).not.toBeNull()
+    expect(all('.tile.selected')).toHaveLength(0)
+    expect(document.querySelector('.gm-grid')).toBeNull() // no Edit / Animate / Character from here
+    one('.gm-x').click()
+    await flushPromises()
+    expect(document.querySelector('.gm-card')).toBeNull()
+    w.unmount()
+  })
+
   it('a filter change empties the grid at once, before the answer comes', async () => {
     const w = await open()
     expect(all('.tile')).toHaveLength(2)

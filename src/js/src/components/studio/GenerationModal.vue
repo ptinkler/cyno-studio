@@ -13,8 +13,10 @@ const props = withDefaults(
     canManage?: boolean | undefined
     /** Studio theme ('dark' | 'light'), so the body-teleported modal keeps the --s* vars. */
     theme?: string | undefined
+    /** Just a look, opened over another dialog (the media picker): drawn above it, with nothing that leaves it. */
+    lookOnly?: boolean | undefined
   }>(),
-  { item: null, canManage: false, theme: '' },
+  { item: null, canManage: false, theme: '', lookOnly: false },
 )
 const emit = defineEmits<{
   close: []
@@ -67,7 +69,13 @@ onBeforeUnmount(() => {
        fails and the modal never opens. The `studio` class + data-theme re-supply the
        --s* theme vars that would otherwise only cascade from the .studio ancestor. -->
   <Teleport to="body">
-    <div v-if="item" class="gm-back studio" :data-theme="theme || undefined" @click="emit('close')">
+    <div
+      v-if="item"
+      class="gm-back studio"
+      :class="{ raised: lookOnly }"
+      :data-theme="theme || undefined"
+      @click="emit('close')"
+    >
       <div ref="card" class="gm-card" role="dialog" aria-modal="true" aria-label="Generation" @click.stop>
         <button class="overlaybtn gm-x" aria-label="Close" @click="emit('close')">
           <svg class="ic"><use href="#s-close" /></svg>
@@ -139,7 +147,7 @@ onBeforeUnmount(() => {
                   <svg class="ic"><use href="#s-download" /></svg>
                 </a>
                 <button
-                  v-if="canManage"
+                  v-if="canManage && !lookOnly"
                   v-tip="'Delete'"
                   class="iconbtn boxed danger gm-btn icon"
                   aria-label="Delete"
@@ -157,7 +165,7 @@ onBeforeUnmount(() => {
                   <svg class="ic"><use href="#s-code" /></svg>
                 </button>
               </div>
-              <div class="gm-grid">
+              <div v-if="!lookOnly" class="gm-grid">
                 <!-- Only a picture can start another picture, a video or a character -->
                 <template v-if="!isError && item.kind === 'image'">
                   <button
@@ -237,6 +245,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 1.6rem;
+}
+.gm-back.raised {
+  z-index: var(--z-modal-top);
 }
 .gm-card {
   position: relative;

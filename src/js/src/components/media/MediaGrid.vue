@@ -25,6 +25,8 @@ const props = withDefaults(
     hasMore?: boolean | undefined
     /** Offer ☆ on what a chat made ('favourite'); uploads show ⬆ there instead. */
     favourites?: boolean | undefined
+    /** Offer ⤢ on hover to see it large ('preview'), where a click picks rather than opens. */
+    previews?: boolean | undefined
   }>(),
   {
     items: () => [],
@@ -34,6 +36,7 @@ const props = withDefaults(
     pageSize: 20,
     hasMore: false,
     favourites: false,
+    previews: false,
   },
 )
 const emit = defineEmits<{
@@ -41,6 +44,7 @@ const emit = defineEmits<{
   open: [item: LibraryEntry]
   more: []
   favourite: [item: LibraryEntry]
+  preview: [item: LibraryEntry]
 }>()
 
 const shown = ref(props.pageSize)
@@ -142,6 +146,15 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       <span v-else-if="item.source === 'upload'" class="badge source" aria-label="Uploaded"
         ><svg class="ic sm"><use href="#s-upload" /></svg
       ></span>
+      <button
+        v-if="previews"
+        type="button"
+        class="badge view"
+        :aria-label="`See ${item.name} large`"
+        @click.stop.prevent="emit('preview', item)"
+      >
+        <svg class="ic sm"><use href="#s-eye" /></svg>
+      </button>
       <span v-if="item.kind === 'video'" class="duration"
         ><svg class="ic sm"><use href="#s-play" /></svg
         ><template v-if="item.duration">{{ fmtDuration(item.duration) }}</template></span
@@ -225,6 +238,21 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 .badge.source,
 .badge.fav {
   right: 0.4rem;
+}
+/* 👁 to see it large: bottom-left, on hover (or focus) */
+.badge.view {
+  top: auto;
+  bottom: 0.4rem;
+  left: 0.4rem;
+  border: none;
+  padding: 0;
+  cursor: zoom-in;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tile:hover .badge.view,
+.badge.view:focus-visible {
+  opacity: 1;
 }
 /* ☆ shows on hover (or focus); a favourite's ★ stays, filled and yellow */
 .badge.fav {
