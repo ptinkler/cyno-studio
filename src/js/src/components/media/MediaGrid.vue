@@ -10,9 +10,10 @@ import { reloadImageLater } from '../../utils/imageRetry'
 // server-made thumbnail loads only when the tile is near the screen.
 // With `selectable`, clicking toggles an item's selection ('toggle', with
 // the click event, e.g. for shift-click ranges); otherwise it opens it
-// ('open'). `checkboxes`: each tile's tick circle (top-left) shows on hover, and
+// ('open'). `checkboxes`: each tile's tick box (top left) shows on hover, and
 // clicking it toggles that item even when not `selectable` — so selecting
-// can start from any tile. A selected tile always shows its tick.
+// can start from any tile. A selected tile always shows its tick; until
+// something is selected, the empty ones show only on hover.
 const props = withDefaults(
   defineProps<{
     items?: readonly LibraryEntry[] | undefined
@@ -24,6 +25,10 @@ const props = withDefaults(
     hasMore?: boolean | undefined
     /** Offer ☆ on what a chat made ('favourite'); uploads show ⬆ there instead. */
     favourites?: boolean | undefined
+    /** Offer 👁 on hover to see it large ('preview'), where a click picks rather than opens. */
+    previews?: boolean | undefined
+    /** Offer 🗑 on hover ('delete'; the caller asks first). */
+    deletable?: boolean | undefined
   }>(),
   {
     items: () => [],
@@ -33,6 +38,8 @@ const props = withDefaults(
     pageSize: 20,
     hasMore: false,
     favourites: false,
+    previews: false,
+    deletable: false,
   },
 )
 const emit = defineEmits<{
@@ -40,6 +47,8 @@ const emit = defineEmits<{
   open: [item: LibraryEntry]
   more: []
   favourite: [item: LibraryEntry]
+  preview: [item: LibraryEntry]
+  delete: [item: LibraryEntry]
 }>()
 
 const shown = ref(props.pageSize)
@@ -127,20 +136,41 @@ function onThumbError(item: LibraryEntry, event: Event): void {
         ><svg class="ic"><use :href="item.kind === 'video' ? '#s-film' : '#s-image'" /></svg
       ></span>
       <img v-else :src="item.thumb_url" alt="" loading="lazy" decoding="async" @error="onThumbError(item, $event)" />
-      <button
-        v-if="favourites && item.message_id != null"
-        type="button"
-        class="badge fav"
-        :class="{ on: item.favourite }"
-        :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
-        :aria-pressed="!!item.favourite"
-        @click.stop.prevent="emit('favourite', item)"
-      >
-        <svg class="ic sm"><use href="#s-star" /></svg>
-      </button>
-      <span v-else-if="item.source === 'upload'" class="badge source" aria-label="Uploaded"
-        ><svg class="ic sm"><use href="#s-upload" /></svg
-      ></span>
+      <!-- Top right, one group: look, star, delete (each on hover; a favourite's ★ stays) -->
+      <span v-if="previews || favourites || deletable" class="corner">
+        <button
+          v-if="previews"
+          type="button"
+          class="badge view"
+          :aria-label="`See ${item.name} large`"
+          @click.stop.prevent="emit('preview', item)"
+        >
+          <svg class="ic sm"><use href="#s-eye" /></svg>
+        </button>
+        <button
+          v-if="favourites && item.message_id != null"
+          type="button"
+          class="badge fav"
+          :class="{ on: item.favourite }"
+          :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
+          :aria-pressed="!!item.favourite"
+          @click.stop.prevent="emit('favourite', item)"
+        >
+          <svg class="ic sm"><use href="#s-star" /></svg>
+        </button>
+        <span v-else-if="favourites && item.source === 'upload'" class="badge source" aria-label="Uploaded"
+          ><svg class="ic sm"><use href="#s-upload" /></svg
+        ></span>
+        <button
+          v-if="deletable"
+          type="button"
+          class="badge del"
+          :aria-label="`Delete ${item.name}`"
+          @click.stop.prevent="emit('delete', item)"
+        >
+          <svg class="ic sm"><use href="#s-trash" /></svg>
+        </button>
+      </span>
       <span v-if="item.kind === 'video'" class="duration"
         ><svg class="ic sm"><use href="#s-play" /></svg
         ><template v-if="item.duration">{{ fmtDuration(item.duration) }}</template></span
@@ -148,7 +178,7 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       <span
         v-if="selectable || checkboxes"
         class="check"
-        :class="{ hover: !selectable && !props.selected.has(item.id) }"
+        :class="{ hover: !props.selected.has(item.id) && (!selectable || !props.selected.size) }"
         role="checkbox"
         :aria-checked="props.selected.has(item.id)"
         :aria-label="`Select ${item.name}`"
@@ -209,32 +239,37 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   height: 1px;
 }
 
-.badge {
+.corner {
   position: absolute;
   top: 0.4rem;
+  right: 0.4rem;
+  display: flex;
+  gap: 0.2667rem;
+}
+.badge {
   display: grid;
   place-items: center;
   width: 1.4667rem;
   height: 1.4667rem;
+  border: none;
+  padding: 0;
   border-radius: 0.4rem;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
 }
-
-.badge.source,
-.badge.fav {
-  right: 0.4rem;
-}
-/* ☆ shows on hover (or focus); a favourite's ★ stays, filled and yellow */
-.badge.fav {
-  border: none;
-  padding: 0;
+/* The buttons show on hover (or focus); a favourite's ★ stays, filled and yellow */
+.badge.view,
+.badge.fav,
+.badge.del {
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.12s;
 }
-.tile:hover .badge.fav,
-.badge.fav:focus-visible,
+.badge.view {
+  cursor: zoom-in;
+}
+.tile:hover .badge,
+.badge:focus-visible,
 .badge.fav.on {
   opacity: 1;
 }
@@ -243,6 +278,9 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 }
 .badge.fav.on .ic {
   fill: currentColor;
+}
+.badge.del:hover {
+  background: var(--sdanger);
 }
 
 .duration {
@@ -260,6 +298,7 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   font-variant-numeric: tabular-nums;
 }
 
+/* A square box, top left (the buttons are top right) */
 .check {
   position: absolute;
   top: 0.4rem;
@@ -268,13 +307,13 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   place-items: center;
   width: 1.4667rem;
   height: 1.4667rem;
-  border-radius: 50%;
+  border-radius: 0.3333rem;
   border: 2px solid #fff;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
 }
 
-/* Until something is selected, the circle only shows on hover (or keyboard focus) */
+/* Until something is selected, the box only shows on hover (or keyboard focus) */
 .check.hover {
   opacity: 0;
   transition: opacity 0.12s;

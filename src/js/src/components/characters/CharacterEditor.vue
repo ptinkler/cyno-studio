@@ -18,7 +18,7 @@ import {
   copyChatImageToCharacter,
   characterImageUrl,
 } from '../../composables/useCharacters'
-import { takeFiles } from '../../utils/files'
+import DropZone from '../DropZone.vue'
 import { describeCharacter } from '../../composables/chatToolsApi'
 import { useModelName } from '../../composables/useModelName'
 import { shrinkPicture } from '../../utils/shrinkPicture'
@@ -271,7 +271,7 @@ async function remove(): Promise<void> {
 
     <label for="char-name">Name</label>
     <input id="char-name" ref="nameInput" v-model="name" maxlength="100" placeholder="e.g. Linh" />
-    <div class="desc-head">
+    <div class="fhead">
       <label for="char-desc">Description</label>
       <button
         v-if="describeModel"
@@ -294,7 +294,13 @@ async function remove(): Promise<void> {
     <label
       >Images <span class="count">{{ total }}/{{ MAX_IMAGES }}</span></label
     >
-    <div class="images" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer?.files ?? [])">
+    <div
+      v-if="images.length"
+      class="images"
+      :style="{ '--max-images': MAX_IMAGES }"
+      @dragover.prevent
+      @drop.prevent="addFiles($event.dataTransfer?.files ?? [])"
+    >
       <div
         v-for="(img, i) in images"
         :key="img.key"
@@ -323,24 +329,17 @@ async function remove(): Promise<void> {
           <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </div>
-      <template v-if="total < MAX_IMAGES">
-        <label v-tip="'Upload images'" class="img add">
-          <svg class="ic lg"><use href="#s-upload" /></svg>
-          <span class="add-label">Upload</span>
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            multiple
-            hidden
-            @change="addFiles(takeFiles($event))"
-          />
-        </label>
-        <button v-tip="'Choose from Media'" type="button" class="img add" @click="pickerOpen = true">
-          <svg class="ic lg"><use href="#s-grid" /></svg>
-          <span class="add-label">Library</span>
-        </button>
-      </template>
     </div>
+    <template v-if="total < MAX_IMAGES">
+      <button type="button" class="btn frommedia" @click="pickerOpen = true">
+        <svg class="ic"><use href="#s-grid" /></svg> Choose from your media
+      </button>
+      <p class="or" aria-hidden="true"><span>or</span></p>
+      <DropZone class="zone" :compact="total > 0" accept="image/png,image/jpeg,image/webp,image/gif" @files="addFiles">
+        Drag & drop pictures here
+        <template #hint>PNG, JPG, WebP or GIF · {{ MAX_IMAGES - total }} more allowed</template>
+      </DropZone>
+    </template>
 
     <MediaPicker
       :open="pickerOpen"
@@ -365,7 +364,8 @@ async function remove(): Promise<void> {
 </template>
 
 <style scoped>
-.desc-head {
+/* A field's name, with a small action for it on the right (Describe) */
+.fhead {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -403,9 +403,10 @@ textarea {
   min-height: 7.3333rem;
 }
 
+/* All the images a character can have fit on one line, each as big as that allows */
 .images {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  grid-template-columns: repeat(var(--max-images), minmax(0, 1fr));
   gap: 0.5333rem;
 }
 
@@ -437,27 +438,28 @@ textarea {
   display: block;
 }
 
-.img.add {
+/* The two ways in, one under the other: the library, or a drop */
+.or {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: 1.6rem;
-  color: var(--text2);
-  cursor: pointer;
-  border-style: dashed;
-  margin: 0;
-  text-transform: none;
-}
-
-.add-label {
+  gap: 0.6667rem;
+  margin: 0.5333rem 0;
+  color: var(--sfaint);
   font-size: 0.8rem;
 }
-
-.img.add:hover {
-  color: var(--text);
-  border-color: var(--accent);
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--sborder2);
+}
+.images + .frommedia {
+  margin-top: 0.5333rem;
+}
+.frommedia {
+  width: 100%;
+  min-height: 2.6667rem;
+  justify-content: center;
 }
 
 .main-tag {

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFocusTrap } from '../../composables/useFocusTrap'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd } from '../../utils/format'
-import { useModelName } from '../../composables/useModelName'
+import GenerationDetails from './GenerationDetails.vue'
 import RequestDialog from '../chat/RequestDialog.vue'
 
 const props = withDefaults(
@@ -13,8 +13,12 @@ const props = withDefaults(
     canManage?: boolean | undefined
     /** Studio theme ('dark' | 'light'), so the body-teleported modal keeps the --s* vars. */
     theme?: string | undefined
+    /** Just a look, opened over another dialog (the media picker): drawn above it, with nothing that leaves it. */
+    lookOnly?: boolean | undefined
+    /** Offer Delete (the Media page; a chat's own gallery offers it through canManage). */
+    deletable?: boolean | undefined
   }>(),
-  { item: null, canManage: false, theme: '' },
+  { item: null, canManage: false, theme: '', lookOnly: false, deletable: false },
 )
 const emit = defineEmits<{
   close: []
@@ -26,7 +30,6 @@ const emit = defineEmits<{
   'open-thread': [id: string]
   'make-character': [item: GenerationItem]
 }>()
-const modelName = useModelName()
 const card = ref<HTMLElement | null>(null)
 useFocusTrap(
   card,
@@ -42,13 +45,26 @@ const costLabel = computed(() => {
   if (credits) return `${fmtCost(creditsToUsd(credits))} (${String(credits)} cr)`
   return fmtCost(cost)
 })
+// Only what fits where it was opened: a picture can start an edit, a video or a character; its own gallery can
+// remake it; a look from the picker leads nowhere
+const actions = computed(() => !props.lookOnly && ((!isError.value && props.item?.kind === 'image') || props.canManage))
+// The picture's or video's own size, once loaded
+const size = ref<{ width: number; height: number } | null>(null)
+watch(
+  () => props.item?.url,
+  () => {
+    size.value = null
+  },
+)
+function onImageSize(event: Event): void {
+  const img = event.target
+  if (img instanceof HTMLImageElement) size.value = { width: img.naturalWidth, height: img.naturalHeight }
+}
+function onVideoSize(event: Event): void {
+  const video = event.target
+  if (video instanceof HTMLVideoElement) size.value = { width: video.videoWidth, height: video.videoHeight }
+}
 const loop = ref(false) // videos don't autoplay; the user opts into looping
-const when = computed(() => {
-  const created = props.item?.created_at
-  if (!created) return ''
-  const date = new Date(created)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString()
-})
 
 function onKey(event: KeyboardEvent): void {
   if (event.key === 'Escape' && props.item) emit('close')
@@ -67,7 +83,13 @@ onBeforeUnmount(() => {
        fails and the modal never opens. The `studio` class + data-theme re-supply the
        --s* theme vars that would otherwise only cascade from the .studio ancestor. -->
   <Teleport to="body">
-    <div v-if="item" class="gm-back studio" :data-theme="theme || undefined" @click="emit('close')">
+    <div
+      v-if="item"
+      class="gm-back studio"
+      :class="{ raised: lookOnly }"
+      :data-theme="theme || undefined"
+      @click="emit('close')"
+    >
       <div ref="card" class="gm-card" role="dialog" aria-modal="true" aria-label="Generation" @click.stop>
         <button class="overlaybtn gm-x" aria-label="Close" @click="emit('close')">
           <svg class="ic"><use href="#s-close" /></svg>
@@ -80,83 +102,64 @@ onBeforeUnmount(() => {
               <div class="gm-err-msg">{{ item.error || 'Unknown error' }}</div>
             </div>
             <template v-else-if="isVideo">
-              <video :src="item.url" controls :loop="loop" playsinline></video>
+              <video :src="item.url" controls :loop="loop" playsinline @loadedmetadata="onVideoSize"></video>
               <label class="gm-loop"><input v-model="loop" type="checkbox" /> Loop</label>
             </template>
-            <img v-else :src="item.url" alt="" />
+            <img v-else :src="item.url" alt="" @load="onImageSize" />
           </div>
 
           <div class="gm-side">
-            <div class="gm-scroll">
-              <div class="gm-prompt">{{ item.original_prompt || item.prompt || 'No prompt' }}</div>
-              <details
-                v-if="item.original_prompt && item.prompt && item.prompt !== item.original_prompt"
-                class="gm-sent"
+            <div class="gm-top">
+              <button
+                v-if="!isError"
+                v-tip="item.favourite ? 'Unfavourite' : 'Favourite'"
+                class="iconbtn boxed"
+                :class="{ on: item.favourite }"
+                :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
+                :aria-pressed="!!item.favourite"
+                @click="emit('favourite', item)"
               >
-                <summary>Prompt sent to the model</summary>
-                <div class="gm-prompt">{{ item.prompt }}</div>
-              </details>
-              <dl class="gm-meta">
-                <template v-if="item.model">
-                  <dt>Model</dt>
-                  <dd>{{ modelName(item.model) }}</dd>
-                </template>
-                <template v-if="costLabel">
-                  <dt>Cost</dt>
-                  <dd>{{ costLabel }}</dd>
-                </template>
-                <template v-if="when">
-                  <dt>Created</dt>
-                  <dd>{{ when }}</dd>
-                </template>
-                <template v-if="item.conversation_title">
-                  <dt>Thread</dt>
-                  <dd>{{ item.conversation_title }}</dd>
-                </template>
-              </dl>
+                <svg class="ic"><use href="#s-star" /></svg>
+              </button>
+              <a
+                v-if="!isError"
+                v-tip="'Download'"
+                class="iconbtn boxed"
+                :href="item.url"
+                :download="item.file"
+                aria-label="Download"
+              >
+                <svg class="ic"><use href="#s-download" /></svg>
+              </a>
+              <button
+                v-if="item.request"
+                v-tip="'What was sent and what came back'"
+                class="iconbtn boxed"
+                aria-label="View request"
+                @click="requestOpen = true"
+              >
+                <svg class="ic"><use href="#s-code" /></svg>
+              </button>
+              <button
+                v-if="(canManage || deletable) && !lookOnly"
+                v-tip="'Delete'"
+                class="iconbtn boxed danger"
+                aria-label="Delete"
+                @click="emit('delete', item)"
+              >
+                <svg class="ic"><use href="#s-trash" /></svg>
+              </button>
+            </div>
+            <div class="gm-scroll">
+              <GenerationDetails
+                :item="item"
+                :cost="costLabel"
+                :size="size"
+                @open-thread="id => emit('open-thread', id)"
+              />
             </div>
 
-            <div class="gm-actions">
-              <div class="gm-icons">
-                <button
-                  v-if="!isError"
-                  v-tip="item.favourite ? 'Unfavourite' : 'Favourite'"
-                  class="iconbtn boxed gm-btn icon"
-                  :class="{ on: item.favourite }"
-                  :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
-                  @click="emit('favourite', item)"
-                >
-                  <svg class="ic"><use href="#s-star" /></svg>
-                </button>
-                <a
-                  v-if="!isError"
-                  v-tip="'Download'"
-                  class="iconbtn boxed gm-btn icon"
-                  :href="item.url"
-                  :download="item.file"
-                  aria-label="Download"
-                >
-                  <svg class="ic"><use href="#s-download" /></svg>
-                </a>
-                <button
-                  v-if="canManage"
-                  v-tip="'Delete'"
-                  class="iconbtn boxed danger gm-btn icon"
-                  aria-label="Delete"
-                  @click="emit('delete', item)"
-                >
-                  <svg class="ic"><use href="#s-trash" /></svg>
-                </button>
-                <button
-                  v-if="item.request"
-                  v-tip="'View request'"
-                  class="iconbtn boxed gm-btn icon req"
-                  aria-label="View request"
-                  @click="requestOpen = true"
-                >
-                  <svg class="ic"><use href="#s-code" /></svg>
-                </button>
-              </div>
+            <div v-if="actions" class="gm-actions">
               <div class="gm-grid">
                 <!-- Only a picture can start another picture, a video or a character -->
                 <template v-if="!isError && item.kind === 'image'">
@@ -193,14 +196,6 @@ onBeforeUnmount(() => {
                 >
                   <svg class="ic"><use href="#s-refresh" /></svg>{{ isError ? 'Retry' : 'Regenerate' }}
                 </button>
-                <a
-                  v-if="!canManage && item.conversation_id"
-                  class="btn gm-btn"
-                  :href="`/${item.conversation_id}`"
-                  @click.prevent="emit('open-thread', item.conversation_id)"
-                >
-                  <svg class="ic"><use href="#s-chat" /></svg>Open thread
-                </a>
               </div>
             </div>
           </div>
@@ -220,14 +215,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.gm-sent {
-  margin-top: 0.6667rem;
-  font-size: 0.8333rem;
-  color: var(--smuted, inherit);
-}
-.gm-sent summary {
-  cursor: pointer;
-}
 .gm-back {
   position: fixed;
   inset: 0;
@@ -237,6 +224,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 1.6rem;
+}
+.gm-back.raised {
+  z-index: var(--z-modal-top);
 }
 .gm-card {
   position: relative;
@@ -331,29 +321,18 @@ onBeforeUnmount(() => {
 .gm-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 2.9333rem 1.0667rem 0.8rem;
+  padding: 0.8rem 1.0667rem;
 }
-.gm-prompt {
-  font-size: 0.8667rem;
-  line-height: 1.5;
-  color: var(--sfg);
-  white-space: pre-wrap;
-  margin-bottom: 0.9333rem;
+.gm-top {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.8rem 3.2rem 0 0.8rem; /* clear of the ✕ in the corner */
 }
-.gm-meta {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.2667rem 0.8rem;
-  margin: 0;
-  font-size: 0.8rem;
+.gm-top .on {
+  color: var(--sstar);
 }
-.gm-meta dt {
-  color: var(--sfaint);
-}
-.gm-meta dd {
-  margin: 0;
-  color: var(--smuted);
-  word-break: break-word;
+.gm-top .on .ic {
+  fill: currentColor;
 }
 .gm-actions {
   display: flex;
@@ -362,11 +341,7 @@ onBeforeUnmount(() => {
   padding: 0.8rem;
   border-top: 1px solid var(--sborder);
 }
-.gm-icons {
-  display: flex;
-  gap: 0.4rem;
-}
-/* Every text action is a cell, so the column stays even however many show */
+/* Every action is a cell with its words, so the column stays even however many show */
 .gm-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -377,17 +352,6 @@ onBeforeUnmount(() => {
 }
 .gm-grid .gm-btn:last-child:nth-child(odd) {
   grid-column: 1 / -1;
-}
-.gm-btn.icon {
-  flex: 1;
-  justify-content: center;
-}
-.gm-btn.on {
-  color: var(--sstar);
-  border-color: color-mix(in srgb, var(--sstar) 50%, var(--sborder));
-}
-.gm-btn.on .ic {
-  fill: currentColor;
 }
 /* rem here follows Settings → Text size (in an @media it would not): a larger size stacks sooner */
 @container (max-width: 44rem) {

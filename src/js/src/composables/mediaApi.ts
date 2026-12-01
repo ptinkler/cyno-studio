@@ -54,8 +54,8 @@ export async function fetchMediaPage({
       .filter(([, value]) => value != null && value !== '' && value !== 'all')
       .map(([key, value]) => [key, String(value)]),
   ).toString()
-  const { items, total, choices, counts } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
-  return { items, total, choices, counts }
+  const { items, total, choices, counts, fresh } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
+  return { items, total, choices, counts, fresh }
 }
 
 export const uploadMedia = (file: Blob) => api.upload('/api/media/upload', file)

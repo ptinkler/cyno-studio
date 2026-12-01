@@ -20,6 +20,13 @@ from web.uploads.files import (
 type MediaItem = dict[str, JsonValue]
 
 
+class ChatRef(TypedDict):
+    """A chat a picture is in: its id and title."""
+
+    id: str
+    title: str | None
+
+
 class LibraryEntry(TypedDict):
     """One row of the media library list: a file from the library, a chat, or an orphan, with where it is."""
 
@@ -35,10 +42,13 @@ class LibraryEntry(TypedDict):
     # chat and orphan rows only
     conversation_id: NotRequired[str | None]
     conversation_title: NotRequired[str | None]
+    # every chat it's in: its own, branches that share the file, and chats holding a copy of the same picture
+    chats: NotRequired[list[ChatRef]]
     # generated chat rows only
     prompt: NotRequired[str | None]
     model: NotRequired[str | None]
     cost: NotRequired[float | None]
+    params: NotRequired[dict[str, JsonValue] | None]  # the settings it was made with
     # rows a chat message still holds: where to star it, and whether it is starred
     message_id: NotRequired[int | None]
     media_id: NotRequired[str | None]

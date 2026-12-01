@@ -47,6 +47,28 @@ describe('useFocusTrap', () => {
     w.unmount()
   })
 
+  it('leaves focus alone in a dialog opened over it', async () => {
+    const w = mount(Dialog, { attachTo: document.body })
+    await flushPromises()
+    const above = document.createElement('div')
+    above.setAttribute('aria-modal', 'true')
+    const inside = document.createElement('button')
+    above.append(inside)
+    document.body.append(above)
+    inside.focus()
+    press('Tab')
+    expect(document.activeElement).toBe(inside)
+    above.remove()
+    // One underneath (earlier on the page) doesn't count: focus that wandered there comes back
+    const below = above.cloneNode(true) as HTMLElement
+    document.body.prepend(below)
+    ;(below.firstElementChild as HTMLElement).focus()
+    press('Tab')
+    expect(document.activeElement?.id).toBe('a')
+    below.remove()
+    w.unmount()
+  })
+
   it('pulls focus back if it has wandered out to the page', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)

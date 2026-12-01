@@ -7,7 +7,7 @@ import threading
 import time
 import types
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NoReturn
@@ -26,7 +26,7 @@ import web.media.index as index_mod
 import web.media.paths as paths_mod
 import web.media.thumbs as thumbs_mod
 import web.media.video as video_mod
-from tests.jsonpath import integer, obj, rows, seq, text
+from tests.jsonpath import flag, integer, obj, rows, seq, text
 from tests.stubs import stub
 from web.core import metadata
 from web.core.metadata import ChatConversation, MetadataDB
@@ -381,6 +381,132 @@ class TestListFreshness:
         first = index_mod.all_items()
         client.get("/api/media")
         assert index_mod.all_items() is first
+
+
+class TestEveryChatItsIn:
+    """A picture's row names every chat it's in, and carries the settings it was made with."""
+
+    def test_a_branch_sharing_the_file_is_named_too(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """Test that a branch linking the same file is listed after the chat it came from."""
+        branch = db.create_conversation(title="Fox branch")
+        d = config.ROOT_DIR / "chat" / branch.id
+        d.mkdir(parents=True)
+        os.link(config.ROOT_DIR / "chat" / conv.id / "img_1.png", d / "img_1.png")
+        db.add_chat_message(
+            branch.id,
+            "assistant",
+            "",
+            media=[{"id": "b", "kind": "image", "source": "generated", "status": "done", "file": "img_1.png"}],
+        )
+        row = _items(client)[f"chat:{conv.id}:img_1.png"]
+        assert [text(c, "title") for c in rows(row, "chats")] == ["Fox chat", "Fox branch"]
+
+    def test_a_copy_hidden_as_a_duplicate_still_names_its_chat(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """Test that the one row left for a picture kept in two chats names both."""
+        other = db.create_conversation(title="Wolf chat")
+        d = config.ROOT_DIR / "chat" / other.id
+        d.mkdir(parents=True)
+        shutil.copy(config.ROOT_DIR / "chat" / conv.id / "img_1.png", d / "up_copy.png")
+        db.add_chat_message(
+            other.id,
+            "user",
+            "",
+            media=[{"id": "c", "kind": "image", "source": "upload", "status": "done", "file": "up_copy.png"}],
+        )
+        listed = [
+            i
+            for i in _items(client).values()
+            if {"Fox chat", "Wolf chat"} & {text(c, "title") for c in rows(i, "chats")}
+        ]
+        same = [i for i in listed if len(rows(i, "chats")) == 2]
+        assert len(same) == 1
+
+    def test_the_settings_it_was_made_with_come_along(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """Test that a generated row carries its params."""
+        (config.ROOT_DIR / "chat" / conv.id / "img_p.png").write_bytes(_png("navy"))
+        db.add_chat_message(
+            conv.id,
+            "assistant",
+            "",
+            media=[
+                {
+                    "id": "p",
+                    "kind": "image",
+                    "source": "generated",
+                    "status": "done",
+                    "file": "img_p.png",
+                    "params": {"aspect_ratio": "1:1", "seed": 7},
+                }
+            ],
+        )
+        assert obj(_items(client)[f"chat:{conv.id}:img_p.png"], "params") == {"aspect_ratio": "1:1", "seed": 7}
+
+
+class TestListWithoutWaiting:
+    """A stale list is answered at once while a new one is built; uploads and deletes show straight away."""
+
+    @pytest.fixture
+    def deferred(self, monkeypatch: pytest.MonkeyPatch) -> list[Callable[[], None]]:
+        """Background rebuilds held back, to run when the test says."""
+        held: list[Callable[[], None]] = []
+        monkeypatch.setattr(index_mod, "in_background", held.append)
+        return held
+
+    def test_a_stale_list_is_answered_at_once_and_rebuilt_once(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation, deferred: list[Callable[[], None]]
+    ) -> None:
+        """Test that the old list comes back (marked not fresh) while one rebuild runs, then the new one."""
+
+        def titles() -> set[str]:
+            return {text(i, "conversation_title") for i in rows(page, "items") if i.get("conversation_id")}
+
+        page = client.get("/api/media")
+        assert flag(page, "fresh")
+        db.update_conversation(conv.id, title="Wolf chat")
+        for _ in range(2):
+            page = client.get("/api/media")
+            assert not flag(page, "fresh")
+            assert titles() == {"Fox chat"}
+        assert len(deferred) == 1  # asked twice, built once
+        deferred[0]()
+        page = client.get("/api/media")
+        assert flag(page, "fresh")
+        assert titles() == {"Wolf chat"}
+
+    def test_an_upload_and_a_delete_show_without_waiting_for_a_rebuild(
+        self, client: TestClient, conv: ChatConversation, deferred: list[Callable[[], None]]
+    ) -> None:
+        """Test that an upload is listed, and a deleted item gone, before the background rebuild has run."""
+        _items(client)
+        new = _upload(client)
+        assert text(new, "id") in _items(client)
+        gen_id = f"chat:{conv.id}:img_1.png"
+        assert client.delete(f"/api/media/{gen_id}").status_code == 200
+        assert gen_id not in _items(client)
+        assert deferred  # a rebuild was still asked for, to catch anything else that changed
+
+    def test_each_folder_is_read_once_per_build(
+        self, db: MetadataDB, conv: ChatConversation, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that building reads each folder once, not each file (every lookup is a round trip on NFS)."""
+        for n in range(5):
+            (config.ROOT_DIR / "chat" / conv.id / f"img_x{n}.png").write_bytes(_png((n, 0, 0)))
+        reads: list[str] = []
+        real = os.scandir
+
+        def counted(path: str | os.PathLike[str]) -> Iterator[os.DirEntry[str]]:
+            reads.append(str(path))
+            return real(path)
+
+        monkeypatch.setattr(os, "scandir", counted)
+        index_mod.build_items(db)
+        assert len(reads) == len(set(reads))  # no folder twice
 
 
 class TestOrphans:

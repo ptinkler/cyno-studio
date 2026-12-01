@@ -28,6 +28,7 @@ async function mountMedia() {
     total: ITEMS.length,
     choices: CHOICES,
     counts: { image: 4, video: 0 },
+    fresh: true,
   })
   const w = mount(StudioMedia)
   await flushPromises()
@@ -75,6 +76,7 @@ describe('StudioMedia selecting', () => {
       total: ITEMS.length,
       choices: CHOICES,
       counts: { image: 4, video: 0 },
+      fresh: true,
     })
     await flushPromises()
     await w.findAll('.check')[1]?.trigger('click')
@@ -159,6 +161,7 @@ describe('StudioMedia selecting', () => {
       total: 5,
       choices: CHOICES,
       counts: { image: 5, video: 0 },
+      fresh: true,
     })
     const w = mount(StudioMedia)
     await flushPromises()

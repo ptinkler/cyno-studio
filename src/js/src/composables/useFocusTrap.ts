@@ -34,6 +34,12 @@ function wrapTarget(root: HTMLElement, backwards: boolean): HTMLElement | null |
   return atEdge ? (backwards ? last : first) : undefined
 }
 
+/** Focus is in another dialog opened over `root` (a viewer over the media picker): one placed after it on the page. */
+function inDialogAbove(root: HTMLElement): boolean {
+  const other = document.activeElement?.closest('[aria-modal="true"]')
+  return !!other && !root.contains(other) && !!(root.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
+}
+
 /**
  * Keeps keyboard focus in a dialog while it is open: focus moves in when it opens (unless something inside
  * already took it, like an autofocused field), Tab and Shift+Tab wrap at the ends instead of leaving for the
@@ -45,6 +51,7 @@ export function useFocusTrap(container: Ref<HTMLElement | null>, active: Ref<boo
   function onKeydown(event: KeyboardEvent): void {
     const root = container.value
     if (event.key !== 'Tab' || !root) return
+    if (inDialogAbove(root)) return // a dialog opened over this one keeps its own focus
     const target = wrapTarget(root, event.shiftKey)
     if (target !== undefined) {
       event.preventDefault()

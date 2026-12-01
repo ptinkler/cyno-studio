@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { nextTick } from 'vue'
 import MediaPicker from '../components/media/MediaPicker.vue'
-import { useMediaFilters, mediaOrigin } from '../composables/useMedia'
+import { mediaOrigin } from '../composables/useMedia'
 import type { LibraryEntry } from '../composables/mediaApi'
 import { all, one } from './dom'
 import { fakeServer } from './fakeServer'
@@ -23,20 +23,7 @@ const ITEMS = [
   }),
 ]
 
-describe('useMediaFilters', () => {
-  it('filters by kind, source, origin and search', () => {
-    const { filters, filtered } = useMediaFilters(ref(ITEMS))
-    expect(filtered.value).toHaveLength(2)
-    filters.kind = 'image'
-    expect(filtered.value.map(i => i.id)).toEqual(['lib:a.png', 'chat:c:g.png'])
-    filters.source = 'generated'
-    expect(filtered.value.map(i => i.id)).toEqual(['chat:c:g.png'])
-    filters.kind = 'all'
-    filters.source = 'all'
-    filters.q = 'fox chat' // matches where it's from
-    expect(filtered.value.map(i => i.id)).toEqual(['chat:c:g.png'])
-  })
-
+describe('mediaOrigin', () => {
   it('names where an item is from', () => {
     expect(ITEMS.map(mediaOrigin)).toEqual(['Library', 'Fox chat'])
     expect(mediaOrigin({ origin: 'orphan', conversation_title: 'Old chat' })).toBe('Old chat (orphaned)')
@@ -44,18 +31,19 @@ describe('useMediaFilters', () => {
   })
 })
 
-// The picker pages and filters server-side now, so the stub has to answer the
-// way /api/media does: apply the query, then slice.
+// The picker pages and filters server-side, so the stub answers the way /api/media does: apply the query, then
+// slice. Uploads join the library, as on the server.
 function stubLibrary(rows = ITEMS) {
   const library = [...rows]
+  const asked: URLSearchParams[] = []
   fakeServer(({ url }) => {
     if (url.endsWith('/api/media/upload')) {
-      // As the server does: it joins the library, so the next list request has it
-      const item = libraryEntry({ id: 'lib:new.png', name: 'new.png', url: '/n' })
+      const item = libraryEntry({ id: `lib:new${String(library.length)}.png`, name: 'new.png', url: '/n' })
       library.unshift(item)
       return item
     }
     const p = new URL(url, 'http://t').searchParams
+    asked.push(p)
     const q = (p.get('q') ?? '').toLowerCase()
     const matches = (i: LibraryEntry): boolean =>
       (!p.get('kind') || i.kind === p.get('kind')) &&
@@ -67,8 +55,19 @@ function stubLibrary(rows = ITEMS) {
     const offset = Number(p.get('offset') ?? 0)
     const limit = Number(p.get('limit') ?? 0)
     const items = limit ? hits.slice(offset, offset + limit) : hits.slice(offset)
-    return { items, total: hits.length, offset }
+    const counts = {
+      image: library.filter(i => i.kind === 'image').length,
+      video: library.filter(i => i.kind === 'video').length,
+    }
+    return { items, total: hits.length, offset, choices: { models: [], chats: [] }, counts, fresh: true }
   })
+  return asked
+}
+
+const pickFile = (name = 'n.png'): void => {
+  const input = one(HTMLInputElement, 'input[type=file]')
+  Object.defineProperty(input, 'files', { value: [new File(['x'], name, { type: 'image/png' })], configurable: true })
+  input.dispatchEvent(new Event('change'))
 }
 
 describe('MediaPicker', () => {
@@ -87,11 +86,14 @@ describe('MediaPicker', () => {
     const withVideo = [...ITEMS, libraryEntry({ id: 'lib:v.mp4', kind: 'video', name: 'v.mp4', url: '/v' })]
     stubLibrary(withVideo)
     const w = await open()
+    expect(document.querySelector('[role="tablist"]')).toBeNull() // pictures only: no tabs
     const tiles = all('.tile')
-    expect(tiles).toHaveLength(2) // asked the server for images only, so the video isn't offered
+    expect(tiles).toHaveLength(2)
+    expect(one('.actions .muted').textContent).toBe('Nothing picked yet')
     tiles[0]?.click()
     tiles[1]?.click()
     await flushPromises()
+    expect(one('.actions .muted').textContent).toBe('2 pictures picked')
     one('.actions .btn-primary').click()
     expect(w.emitted('pick')?.[0]).toEqual([
       [expect.objectContaining({ id: 'lib:a.png' }), expect.objectContaining({ id: 'chat:c:g.png' })],
@@ -100,33 +102,38 @@ describe('MediaPicker', () => {
     w.unmount()
   })
 
-  it('shows the given kinds and enforces per-kind caps', async () => {
+  it("shows pictures and videos as tabs and keeps to each kind's cap", async () => {
     const withVideo = [...ITEMS, libraryEntry({ id: 'lib:v.mp4', kind: 'video', name: 'v.mp4', url: '/v' })]
     stubLibrary(withVideo)
     const w = await open({ kinds: ['image', 'video'], limits: { image: 1, video: 1 } })
-    expect(all('.tile')).toHaveLength(3) // both images + the video are offered
     const tiles = all('.tile')
-    tiles[0]?.click() // image 1
-    tiles[1]?.click() // image 2 — over the image cap of 1, ignored
+    expect(tiles).toHaveLength(2)
+    tiles[0]?.click()
+    tiles[1]?.click() // over the picture cap of 1: refused
     await flushPromises()
     expect(all('.tile.selected')).toHaveLength(1)
+    all('[role="tab"]')[1]?.click()
+    await flushPromises()
+    expect(all('.tile')).toHaveLength(1)
+    all('.tile')[0]?.click()
+    await flushPromises()
+    expect(one('.actions .muted').textContent).toBe('1 of 1 picture · 1 of 1 video')
     w.unmount()
   })
 
-  it('opens on the source it was given (uploads only)', async () => {
+  it('opens on the source it was given (uploads only), as one filter', async () => {
     const w = await open({ source: 'upload' })
-    // ITEMS has one upload (lib:a.png) and one generated (chat:c:g.png)
-    expect(all('.tile')).toHaveLength(1)
-    expect(one(HTMLSelectElement, 'select[aria-label="Source"]').value).toBe('upload')
+    expect(all('.tile')).toHaveLength(1) // ITEMS: one upload, one generated
+    expect(one('.nbadge').textContent).toBe('1')
     w.unmount()
   })
 
   it("opened from a chat, it shows that chat's pictures, generated ones included", async () => {
+    const asked = stubLibrary()
     const w = await open({ source: 'upload', conversation: 'c' })
-    // ITEMS: lib:a.png is a library upload, chat:c:g.png was generated in chat c
     expect(all('.tile')).toHaveLength(1)
-    expect(one(HTMLSelectElement, 'select[aria-label="Where from"]').value).toBe('here')
-    expect(one(HTMLSelectElement, 'select[aria-label="Source"]').value).toBe('all')
+    expect(asked.at(-1)?.get('conversation')).toBe('c')
+    expect(asked.at(-1)?.get('source')).toBeNull()
     w.unmount()
   })
 
@@ -140,26 +147,54 @@ describe('MediaPicker', () => {
     w.unmount()
   })
 
-  it('uploads go to the library and come back selected', async () => {
+  it('an upload shows as a tile, picked, as soon as it is stored', async () => {
+    const asked = stubLibrary()
     const w = await open()
-    const input = one(HTMLInputElement, 'input[type=file]')
-    Object.defineProperty(input, 'files', { value: [new File(['x'], 'n.png', { type: 'image/png' })] })
-    input.dispatchEvent(new Event('change'))
+    const before = asked.length
+    pickFile()
     await flushPromises()
-    expect(all('.tile.selected')).toHaveLength(1)
     expect(all('.tile')).toHaveLength(3)
+    expect(all('.tile.selected')).toHaveLength(1)
+    expect(asked).toHaveLength(before) // no reload: the tile was put in straight away
     w.unmount()
   })
 
-  it('opens on the origin it was given, widening it for an upload', async () => {
-    const w = await open({ origin: 'chat' })
-    expect(one(HTMLSelectElement, 'select[aria-label="Where from"]').value).toBe('chat')
+  it('an upload a filter would hide clears the filters, so it shows', async () => {
+    const w = await open({ source: 'generated' })
     expect(all('.tile')).toHaveLength(1)
-    const input = one(HTMLInputElement, 'input[type=file]')
-    Object.defineProperty(input, 'files', { value: [new File(['x'], 'n.png', { type: 'image/png' })] })
-    input.dispatchEvent(new Event('change'))
+    pickFile()
     await flushPromises()
     expect(all('.tile')).toHaveLength(3)
+    expect(document.querySelector('.nbadge')).toBeNull()
+    w.unmount()
+  })
+
+  it('the eye shows a picture large, just to look: the tile stays unpicked', async () => {
+    const w = await open()
+    one('.tile .badge.view').click()
+    await flushPromises()
+    expect(document.querySelector('.gm-back.raised .gm-card')).not.toBeNull()
+    expect(all('.tile.selected')).toHaveLength(0)
+    expect(document.querySelector('.gm-grid')).toBeNull() // no Edit / Animate / Character from here
+    one('.gm-x').click()
+    await flushPromises()
+    expect(document.querySelector('.gm-card')).toBeNull()
+    w.unmount()
+  })
+
+  it('a filter change empties the grid at once, before the answer comes', async () => {
+    const w = await open()
+    expect(all('.tile')).toHaveLength(2)
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    const source = one(HTMLSelectElement, '.pop select') // the first row: Source
+    source.value = 'upload'
+    source.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(all('.tile')).toHaveLength(0)
+    expect(one('.body .muted').textContent).toBe('Loading…')
+    await flushPromises()
+    expect(all('.tile')).toHaveLength(1)
     w.unmount()
   })
 })

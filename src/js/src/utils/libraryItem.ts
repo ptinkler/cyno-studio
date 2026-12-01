@@ -2,11 +2,15 @@ import type { LibraryEntry } from '../composables/mediaApi'
 import type { GenerationItem } from '../composables/studioTypes'
 
 // What a chat made, as the library lists it (null where the library row has none)
-const madeWith = (e: LibraryEntry): Pick<GenerationItem, 'prompt' | 'model' | 'cost' | 'conversation_title'> => ({
+const madeWith = (
+  e: LibraryEntry,
+): Pick<GenerationItem, 'prompt' | 'model' | 'cost' | 'params' | 'conversation_title' | 'chats'> => ({
   prompt: e.prompt ?? null,
   model: e.model ?? null,
   cost: e.cost ?? null,
+  params: e.params ?? null,
   conversation_title: e.conversation_title ?? null,
+  chats: e.chats ?? null,
 })
 
 /** A library row as the full picture viewer takes it (the same viewer galleries, Favourites and chat use). */

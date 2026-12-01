@@ -1,7 +1,10 @@
 """The media index: every library upload, recorded chat media and orphaned file, built and cached per user."""
 
+import contextvars
+import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -12,7 +15,8 @@ from web.core.metadata import ChatLibraryItem, ChatMessage, MetadataDB, current_
 from web.jsonutil import as_list, as_number, as_object, as_objects, as_str
 from web.media.digest import file_digest
 from web.media.durations import known_duration
-from web.media.paths import LibraryEntry, MediaItem, chat_dir, library_dir, library_kind, media_thumb_url, mtime_iso
+from web.media.folders import Folders, entry_mtime_iso, stat_of
+from web.media.paths import ChatRef, LibraryEntry, MediaItem, chat_dir, library_dir, library_kind, media_thumb_url
 
 if TYPE_CHECKING:
     from web.types import JsonValue
@@ -25,47 +29,65 @@ ORPHAN_GRACE = 3600
 PARAM_FILES = ("first_frame", "last_frame", "source_video")  # chat media params naming one file
 
 
-def library_items() -> list[LibraryEntry]:
+def library_entry(path: Path, created_at: str | None) -> LibraryEntry:
+    """The row for one file uploaded straight to the library."""
+    kind = library_kind(path)
+    return LibraryEntry(
+        id=f"lib:{path.name}",
+        kind=kind,
+        source="upload",
+        origin="library",
+        name=path.name,
+        url=f"/api/media/library/{path.name}",
+        thumb_url=media_thumb_url(f"lib:{path.name}"),
+        created_at=created_at,
+        duration=known_duration(path, kind),
+    )
+
+
+def library_items(folders: Folders | None = None) -> list[LibraryEntry]:
     """The images uploaded straight to the library."""
     d = library_dir()
-    if not d.is_dir():
-        return []
-    return [
-        LibraryEntry(
-            id=f"lib:{p.name}",
-            kind=library_kind(p),
-            source="upload",
-            origin="library",
-            name=p.name,
-            url=f"/api/media/library/{p.name}",
-            thumb_url=media_thumb_url(f"lib:{p.name}"),
-            created_at=mtime_iso(p),
-            duration=known_duration(p, library_kind(p)),
-        )
-        for p in d.iterdir()
-        if p.is_file() and library_kind(p)
-    ]
+    found = (folders or Folders()).files(d)
+    return [library_entry(d / name, entry_mtime_iso(e)) for name, e in found.items() if library_kind(name)]
 
 
-def chat_records(
-    msgs: list[ChatMessage], lib_items: list[ChatLibraryItem], titles: dict[str, str]
-) -> list[LibraryEntry]:
-    """The media each chat message and detached library entry records."""
-    # Keyed by file name alone: a branched chat links its media in under the
-    # same names (web/chat/routes.py api_fork_conversation), so each shows once —
-    # in the oldest chat that still has it
-    items: dict[str, LibraryEntry] = {}
+class _ChatRecords:
+    """The rows for media that chat messages and detached library entries record, one per file name.
+
+    Keyed by file name alone: a branched chat links its media in under the same names (web/chat/routes.py
+    api_fork_conversation), so each shows once, in the oldest chat that still has it, naming every chat it's in.
+    """
+
+    def __init__(self, titles: dict[str, str], folders: Folders) -> None:
+        self.titles = titles
+        self.folders = folders
+        self.items: dict[str, LibraryEntry] = {}
+        self.seen_in: dict[str, list[str]] = defaultdict(list)  # each file's chats, newest first
 
     def add(
-        conv_id: str, item: MediaItem, created_at: datetime, *, message_id: int | None = None, replace: bool = False
+        self,
+        conv_id: str,
+        item: MediaItem,
+        created_at: datetime,
+        *,
+        message_id: int | None = None,
+        replace: bool = False,
     ) -> None:
+        """Record a file in a chat; with `replace`, this (older) record becomes the row."""
         file = as_str(item.get("file"))
-        if not file or item.get("status", "done") != "done" or (file in items and not replace):
+        if not file or item.get("status", "done") != "done" or not self.folders.file(chat_dir(conv_id) / file):
             return
-        if not (chat_dir(conv_id) / file).is_file():
-            return
+        if conv_id not in self.seen_in[file]:
+            self.seen_in[file].append(conv_id)
+        if file not in self.items or replace:
+            self.items[file] = self._row(conv_id, file, item, created_at, message_id)
+
+    def _row(
+        self, conv_id: str, file: str, item: MediaItem, created_at: datetime, message_id: int | None
+    ) -> LibraryEntry:
         kind = as_str(item.get("kind")) or library_kind(file)
-        items[file] = LibraryEntry(
+        return LibraryEntry(
             id=f"chat:{conv_id}:{file}",
             kind=kind,
             duration=known_duration(chat_dir(conv_id) / file, kind),
@@ -76,21 +98,39 @@ def chat_records(
             thumb_url=media_thumb_url(f"chat:{conv_id}:{file}"),
             created_at=iso(created_at),
             conversation_id=conv_id,
-            conversation_title=titles.get(conv_id),
+            conversation_title=self.titles.get(conv_id),
             prompt=as_str(item.get("prompt")),
             model=as_str(item.get("model")),
             cost=as_number(item.get("cost")),
+            params=as_object(item.get("params")) or None,
             message_id=message_id,
             media_id=as_str(item.get("id")) if message_id is not None else None,
             favourite=item.get("favourite") is True,
         )
 
+    def rows(self) -> list[LibraryEntry]:
+        """The rows, each naming every chat its file is in (oldest first)."""
+        for file, entry in self.items.items():
+            entry["chats"] = chat_refs(reversed(self.seen_in[file]), self.titles)
+        return list(self.items.values())
+
+
+def chat_records(
+    msgs: list[ChatMessage], lib_items: list[ChatLibraryItem], titles: dict[str, str], folders: Folders | None = None
+) -> list[LibraryEntry]:
+    """The media each chat message and detached library entry records."""
+    records = _ChatRecords(titles, folders or Folders())
     for msg in msgs:  # newest first, so older copies win
         for item in msg.media:
-            add(msg.conversation_id, item, msg.created_at, message_id=msg.id, replace=True)
+            records.add(msg.conversation_id, item, msg.created_at, message_id=msg.id, replace=True)
     for lib in lib_items:  # media detached from its message by older edits/retries
-        add(lib.conversation_id, lib.item, lib.created_at)
-    return list(items.values())
+        records.add(lib.conversation_id, lib.item, lib.created_at)
+    return records.rows()
+
+
+def chat_refs(conv_ids: Iterable[str], titles: dict[str, str]) -> list[ChatRef]:
+    """The user's chats among these ids (oldest first, as given), with their titles."""
+    return [ChatRef(id=c, title=titles.get(c)) for c in dict.fromkeys(conv_ids) if c in titles]
 
 
 def referenced_files(item: MediaItem) -> list[str]:
@@ -136,7 +176,7 @@ def _used_files(msgs: list[ChatMessage], lib_items: list[ChatLibraryItem]) -> se
     return used
 
 
-def _orphan_item(p: Path, conv_id: str, kind: str, titles: dict[str, str]) -> LibraryEntry:
+def _orphan_item(p: Path, created_at: str | None, conv_id: str, kind: str, titles: dict[str, str]) -> LibraryEntry:
     """The library row for one unrecorded file in a chat's folder."""
     media_id = f"chat:{conv_id}:{p.name}"
     return LibraryEntry(
@@ -147,25 +187,29 @@ def _orphan_item(p: Path, conv_id: str, kind: str, titles: dict[str, str]) -> Li
         name=p.name,
         url=f"/api/chat/media/{conv_id}/{p.name}",
         thumb_url=media_thumb_url(media_id),
-        created_at=mtime_iso(p),
+        created_at=created_at,
         duration=known_duration(p, kind),
         conversation_id=conv_id if conv_id in titles else None,
         conversation_title=titles.get(conv_id),
+        chats=chat_refs([conv_id], titles),
     )
 
 
-def _orphans_in(folder: Path, used: set[tuple[str, str]], cutoff: float, titles: dict[str, str]) -> list[LibraryEntry]:
+def _orphans_in(
+    folder: Path, used: set[tuple[str, str]], cutoff: float, titles: dict[str, str], folders: Folders
+) -> list[LibraryEntry]:
     """The old-enough, unrecorded media files in one chat folder."""
     items: list[LibraryEntry] = []
-    for p in folder.iterdir():
-        kind = library_kind(p) if p.is_file() and (folder.name, p.name) not in used else None
-        if kind and p.stat().st_mtime <= cutoff:
-            items.append(_orphan_item(p, folder.name, kind, titles))
+    for name, entry in folders.files(folder).items():
+        kind = library_kind(name) if (folder.name, name) not in used else None
+        st = stat_of(entry) if kind else None
+        if kind and st and st.st_mtime <= cutoff:
+            items.append(_orphan_item(folder / name, entry_mtime_iso(entry), folder.name, kind, titles))
     return items
 
 
 def _chat_orphans(
-    msgs: list[ChatMessage], lib_items: list[ChatLibraryItem], titles: dict[str, str]
+    msgs: list[ChatMessage], lib_items: list[ChatLibraryItem], titles: dict[str, str], folders: Folders
 ) -> list[LibraryEntry]:
     """Files in chat folders that no message or library entry records."""
     root = config.ROOT_DIR / "chat"
@@ -177,10 +221,9 @@ def _chat_orphans(
     # Only the current user's conversation folders (titles is tenant-scoped), so
     # one user's orphan scan never lists another user's files.
     for conv_id in titles:
-        d = root / conv_id
-        if not d.is_dir() or d.name.startswith("."):  # .deleting-<id>: a deleted chat's files, going
+        if conv_id.startswith("."):  # .deleting-<id>: a deleted chat's files, going
             continue
-        items.extend(_orphans_in(d, used, cutoff, titles))
+        items.extend(_orphans_in(root / conv_id, used, cutoff, titles, folders))
     return items
 
 
@@ -195,23 +238,22 @@ def _item_path(item: LibraryEntry) -> Path | None:
     return chat_dir(conv_id) / item["name"] if conv_id else None
 
 
-def _by_size(items: list[LibraryEntry]) -> list[list[tuple[LibraryEntry, Path]]]:
+def _by_size(items: list[LibraryEntry], folders: Folders) -> list[list[tuple[LibraryEntry, Path]]]:
     """Rows grouped by their file's size; only groups of several can hold a duplicate."""
     sizes: dict[int, list[tuple[LibraryEntry, Path]]] = defaultdict(list)
     for item in items:
         path = _item_path(item)
-        try:
-            if path:
-                sizes[path.stat().st_size].append((item, path))
-        except OSError:
-            continue  # gone since it was listed: it stays as it is
+        entry = folders.file(path) if path else None
+        st = stat_of(entry) if entry else None
+        if path and st:  # one gone since it was listed stays as it is
+            sizes[st.st_size].append((item, path))
     return [g for g in sizes.values() if len(g) > 1]
 
 
-def _same_picture_groups(items: list[LibraryEntry]) -> list[list[LibraryEntry]]:
+def _same_picture_groups(items: list[LibraryEntry], folders: Folders) -> list[list[LibraryEntry]]:
     """Rows whose files hold the same bytes (only files of one size are read)."""
     groups: list[list[LibraryEntry]] = []
-    for same_size in _by_size(items):
+    for same_size in _by_size(items, folders):
         by_digest: dict[str, list[LibraryEntry]] = defaultdict(list)
         for item, path in same_size:
             if digest := file_digest(path):
@@ -220,7 +262,13 @@ def _same_picture_groups(items: list[LibraryEntry]) -> list[list[LibraryEntry]]:
     return groups
 
 
-def without_duplicates(items: list[LibraryEntry]) -> list[LibraryEntry]:
+def _all_chats(group: list[LibraryEntry]) -> list[ChatRef]:
+    """Every chat any of these copies is in, oldest copy first, each once."""
+    oldest_first = sorted(group, key=lambda i: as_str(i.get("created_at")) or "")
+    return list({r["id"]: r for i in oldest_first for r in i.get("chats", [])}.values())
+
+
+def without_duplicates(items: list[LibraryEntry], folders: Folders | None = None) -> list[LibraryEntry]:
     """The list with each picture once, however many times it was uploaded or copied into a chat.
 
     An upload is stored under its content hash, so using a library picture in a chat, or uploading it
@@ -228,9 +276,10 @@ def without_duplicates(items: list[LibraryEntry]) -> list[LibraryEntry]:
     that the oldest recorded one.
     """
     hidden: set[str] = set()
-    for group in _same_picture_groups(items):
+    for group in _same_picture_groups(items, folders or Folders()):
         keep = min(group, key=lambda i: (_ORIGIN_RANK[i["origin"]], as_str(i.get("created_at")) or ""))
         hidden.update(i["id"] for i in group if i is not keep)
+        keep["chats"] = _all_chats(group)  # the one row left names every chat the picture is in
     return [i for i in items if i["id"] not in hidden]
 
 
@@ -243,17 +292,25 @@ def build_items(db: MetadataDB) -> list[LibraryEntry]:
     msgs = db.get_chat_messages_with_media()  # newest first (id desc)
     lib_items = db.list_chat_library()
     titles = db.conversation_titles()
-    items = [*library_items(), *chat_records(msgs, lib_items, titles), *_chat_orphans(msgs, lib_items, titles)]
+    folders = Folders()  # each folder read once for the whole build
+    items = [
+        *library_items(folders),
+        *chat_records(msgs, lib_items, titles, folders),
+        *_chat_orphans(msgs, lib_items, titles, folders),
+    ]
     items.sort(key=lambda i: as_str(i.get("created_at")) or "", reverse=True)
-    return without_duplicates(items)
+    return without_duplicates(items, folders)
 
 
-# The built list, cached so paging through it doesn't rebuild it each request
-# (scanning the user's chat folders and the chat DB is slow on network or slow storage). Keyed on
-# (ROOT_DIR, tenant) so one user never sees another's list, and tests (each with
-# their own ROOT_DIR) stay isolated. Library writes invalidate it, and so does any database write since it was
-# built (a generated image, a deleted chat, a rename). A short TTL catches files that changed with no write.
+# The built list, cached so paging and filtering never rebuild it (scanning the user's chat folders and the chat DB
+# takes seconds on network storage). Keyed on (ROOT_DIR, tenant) so one user never sees another's list, and tests
+# (each with their own ROOT_DIR) stay isolated. It goes stale after any database write since it was built (a
+# generated image, a deleted chat, a rename), after a library change, and after a short TTL (files that changed with
+# no write). A stale list is still served at once while a fresh one is built in the background: only the very first
+# build makes a request wait. Uploads and deletes edit the cached list in place, so they show straight away.
 _LIST_TTL = 30.0
+
+type _Key = tuple[Path, str | None]
 
 
 @dataclass
@@ -265,24 +322,81 @@ class _ListCacheEntry:
     items: list[LibraryEntry]
 
 
-_list_cache: dict[tuple[Path, str | None], _ListCacheEntry] = {}
+_list_cache: dict[_Key, _ListCacheEntry] = {}
+_building: set[_Key] = set()
+_building_lock = threading.Lock()
+
+
+def in_background(work: Callable[[], None]) -> None:
+    """Run `work` on its own thread, in this request's context (its tenant). Tests replace it to run inline."""
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+
+
+def _key() -> _Key:
+    return (config.ROOT_DIR, current_tenant())
+
+
+def _stale(entry: _ListCacheEntry) -> bool:
+    return entry.writes != write_count() or time.monotonic() - entry.at > _LIST_TTL
+
+
+def _build(key: _Key) -> _ListCacheEntry:
+    entry = _ListCacheEntry(at=time.monotonic(), writes=write_count(), items=build_items(get_db()))
+    _list_cache[key] = entry
+    return entry
+
+
+def _rebuild(key: _Key) -> None:
+    try:
+        _build(key)
+    finally:
+        with _building_lock:
+            _building.discard(key)
+
+
+def listing() -> tuple[list[LibraryEntry], bool]:
+    """The current user's media list, newest first, and whether it is up to date.
+
+    A stale list comes back at once while it is rebuilt in the background; ask again shortly for the fresh one.
+    """
+    key = _key()
+    entry = _list_cache.get(key)
+    if entry is None:
+        return _build(key).items, True
+    if not _stale(entry):
+        return entry.items, True
+    with _building_lock:
+        start = key not in _building
+        _building.add(key)
+    if start:
+        in_background(lambda: _rebuild(key))
+    entry = _list_cache[key]  # already rebuilt when the work ran inline
+    return entry.items, not _stale(entry)
 
 
 def all_items() -> list[LibraryEntry]:
-    """The complete media list for the current user, newest first, cached briefly."""
-    key = (config.ROOT_DIR, current_tenant())
-    now = time.monotonic()
-    writes = write_count()
-    entry = _list_cache.get(key)
-    if entry is None or entry.writes != writes or now - entry.at > _LIST_TTL:
-        entry = _ListCacheEntry(at=now, writes=writes, items=build_items(get_db()))
-        _list_cache[key] = entry
-    return entry.items
+    """The complete media list for the current user, newest first (possibly a little stale; see `listing`)."""
+    return listing()[0]
 
 
 def invalidate_list() -> None:
-    """Drop the cached media list so the next request rebuilds it."""
-    _list_cache.clear()
+    """Mark the cached lists stale: the next request still gets them, and starts a rebuild."""
+    for entry in _list_cache.values():
+        entry.at = -_LIST_TTL
+
+
+def remember_item(item: LibraryEntry) -> None:
+    """Put a new item (an upload) at the top of the current user's cached list, so it shows before any rebuild."""
+    entry = _list_cache.get(_key())
+    if entry and all(i["id"] != item["id"] for i in entry.items):
+        entry.items = [item, *entry.items]
+
+
+def forget_items(ids: set[str]) -> None:
+    """Take deleted items out of the current user's cached list straight away."""
+    entry = _list_cache.get(_key())
+    if entry:
+        entry.items = [i for i in entry.items if i["id"] not in ids]
 
 
 def origin_label(item: LibraryEntry) -> str:

@@ -41,6 +41,22 @@ async function imageReply(page: Page, prompt: string): Promise<void> {
   await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
 }
 
+/** A small one-colour PNG, made in the page (no image files kept in the repo for this). */
+async function picture(page: Page, colour: string, name: string) {
+  const base64 = await page.evaluate(c => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = c
+      ctx.fillRect(0, 0, 64, 64)
+    }
+    return canvas.toDataURL('image/png').split(',')[1] ?? ''
+  }, colour)
+  return { name, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }
+}
+
 // Nothing about an account or a key may reach a committed picture, even the throwaway e2e ones: they are covered
 const PRIVATE = ['.who', '.krow', '.kset']
 
@@ -91,6 +107,35 @@ for (const choice of THEMES) {
       await page.goto('/media')
       await expect(page.locator('.media-grid .tile')).toHaveCount(1)
       await shoot(page, `media-${choice}`)
+      // A tile's buttons on hover, then the picture opened large
+      const tile = page.locator('.media-grid .tile').first()
+      await tile.hover()
+      await shoot(page, `media-hover-${choice}`)
+      await tile.click()
+      await expect(page.locator('.gm-card')).toBeVisible()
+      await shoot(page, `media-viewer-${choice}`)
+    })
+
+    test('the media picker', async ({ page }) => {
+      await imageReply(page, 'a quiet harbour')
+      await page.getByRole('button', { name: 'Add references — pick from your media or upload' }).click()
+      const picker = page.getByRole('dialog', { name: 'Attach images' })
+      await expect(picker.locator('.media-grid .tile')).toHaveCount(1)
+      await picker.locator('.media-grid .tile').first().click()
+      await shoot(page, `media-picker-${choice}`)
+    })
+
+    test('a new character', async ({ page }) => {
+      await page.goto('/characters')
+      await page.getByRole('button', { name: 'New character' }).click()
+      await expect(page.getByText('Drag & drop pictures here')).toBeVisible()
+      await shoot(page, `character-editor-${choice}`)
+      // All six pictures it can have, on one line
+      const colours = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085']
+      const files = await Promise.all(colours.map((c, i) => picture(page, c, `p${String(i)}.png`)))
+      await page.locator('.dropzone input[type=file]').setInputFiles(files)
+      await expect(page.locator('.images .img')).toHaveCount(6)
+      await shoot(page, `character-editor-full-${choice}`)
     })
 
     test('settings', async ({ page }) => {

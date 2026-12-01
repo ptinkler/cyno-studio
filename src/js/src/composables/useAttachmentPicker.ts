@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import type { ComposerSettings } from './useComposerSettings'
 import { attType } from '../utils/refItems'
 import type { RefAttachment } from '../utils/refItems'
+import type { MediaTab } from './useMediaBrowser'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
@@ -27,10 +28,10 @@ export function useAttachmentPicker({
     const info = settings.activeInfo.value
     return mode.value === 'video' && info && 'frame_images' in info ? info : null
   })
-  const pickerKinds = computed<string[]>(() => {
+  const pickerKinds = computed<MediaTab[]>(() => {
     const info = activeVideo.value
     if (!info) return ['image']
-    if (info.ref_mode) return (info.ref_mode.types ?? ['image', 'video']).filter(t => t !== 'audio')
+    if (info.ref_mode) return (info.ref_mode.types ?? ['image', 'video']).filter(t => t === 'image' || t === 'video')
     if (info.video_input) return ['image', 'video']
     return ['image']
   })

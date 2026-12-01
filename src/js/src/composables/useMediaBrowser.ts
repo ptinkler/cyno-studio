@@ -1,0 +1,236 @@
+import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
+import type { LibraryEntry } from './mediaApi'
+import { fetchMediaPage } from './useMedia'
+import { favouriteChatMedia } from './chatMediaApi'
+import { readStored, writeStored } from '../utils/storage'
+
+// The media library as a page of tiles: the Media page and the media picker both browse it this way. One tab
+// (pictures or videos), the toolbar's search, order and filters, and server-side paging. A change of query empties
+// the grid at once (so it's plain something is happening); the server may answer from a list it is still rebuilding
+// (`fresh: false`), and then the same page is asked for again shortly, quietly, to bring in anything new.
+
+export type MediaTab = 'image' | 'video'
+
+/** What the toolbar sets: the search, the order and every filter ('all' / '' = any). */
+export interface MediaQuery {
+  q: string
+  sort: string
+  favsOnly: boolean
+  source: string
+  origin: string
+  model: string
+  chat: string
+  when: string
+  provider: string
+  cost: string
+  shape: string
+  length: string
+}
+
+export const NEWEST = 'date-desc'
+const PAGE = 30
+const SEARCH_DELAY_MS = 250
+const STALE_RETRY_MS = 1500
+const STALE_RETRIES = 8
+
+/** The toolbar's resting state: nothing filtered, newest first. */
+export const restingQuery = (): MediaQuery => ({
+  q: '',
+  sort: NEWEST,
+  favsOnly: false,
+  source: 'all',
+  origin: 'all',
+  model: '',
+  chat: '',
+  when: 'all',
+  provider: 'all',
+  cost: 'all',
+  shape: 'all',
+  length: 'all',
+})
+
+/** How many filters in the popover are set (the search, order and ☆ have their own controls). */
+export const filtersSet = (query: MediaQuery): number =>
+  (['source', 'origin', 'when', 'provider', 'cost', 'shape', 'length'] as const).filter(k => query[k] !== 'all')
+    .length +
+  (query.model ? 1 : 0) +
+  (query.chat ? 1 : 0)
+
+interface BrowserOptions {
+  /** localStorage key the open tab is remembered under (none: it opens on the first tab). */
+  rememberTab?: string | undefined
+}
+
+export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
+  const stored = rememberTab ? readStored(rememberTab) : null
+  const tab = ref<MediaTab>(stored === 'video' ? 'video' : 'image')
+  const query = reactive<MediaQuery>(restingQuery())
+  const items = ref<LibraryEntry[]>([])
+  const total = ref(0)
+  const counts = ref<Record<MediaTab, number>>({ image: 0, video: 0 })
+  // The models and chats the filters offer, from the whole library (sent with each page)
+  const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }>({ models: [], chats: [] })
+  const loading = ref(false)
+  const hasMore = computed(() => items.value.length < total.value)
+  const filterCount = computed(() => filtersSet(query))
+
+  function params(offset: number, limit: number) {
+    const [by = 'date', way = 'desc'] = query.sort.split('-')
+    return {
+      offset,
+      limit,
+      q: query.q.trim(),
+      kind: tab.value,
+      source: query.source,
+      origin: query.origin,
+      model: query.model,
+      conversation: query.chat,
+      when: query.when,
+      provider: query.provider,
+      cost: query.cost,
+      shape: query.shape,
+      length: tab.value === 'video' ? query.length : 'all',
+      favourites: query.favsOnly || null,
+      ...(query.sort === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
+    }
+  }
+
+  let seq = 0 // the latest query: an answer to an older one is dropped
+  let staleTimer: ReturnType<typeof setTimeout> | undefined
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  let staleTries = 0
+  // The query the grid shows, whole and without the search text (a change of search alone waits for a pause)
+  const keyOf = (): string => JSON.stringify(params(0, 0))
+  const keyWithoutSearch = (): string => JSON.stringify({ ...params(0, 0), q: '' })
+  let loadedKey = ''
+  let loadedWithoutSearch = ''
+
+  async function fetchFirst(limit: number): Promise<void> {
+    const mine = seq
+    const page = await fetchMediaPage(params(0, limit))
+    if (mine !== seq) return
+    items.value = page.items
+    total.value = page.total
+    choices.value = page.choices
+    counts.value = page.counts
+    clearTimeout(staleTimer)
+    if (!page.fresh && staleTries < STALE_RETRIES) {
+      staleTries++
+      staleTimer = setTimeout(() => void fetchFirst(Math.max(PAGE, items.value.length)), STALE_RETRY_MS)
+    }
+  }
+
+  /** Ask for the first page of the current query, emptying the grid while it comes. */
+  async function load(): Promise<void> {
+    seq++
+    clearTimeout(searchTimer)
+    loadedKey = keyOf()
+    loadedWithoutSearch = keyWithoutSearch()
+    staleTries = 0
+    items.value = []
+    total.value = 0
+    loading.value = true
+    const mine = seq
+    try {
+      await fetchFirst(PAGE)
+    } finally {
+      if (mine === seq) loading.value = false
+    }
+  }
+
+  async function loadMore(): Promise<void> {
+    if (!hasMore.value || loading.value) return
+    const mine = seq
+    const page = await fetchMediaPage(params(items.value.length, PAGE))
+    if (mine === seq) items.value = [...items.value, ...page.items]
+  }
+
+  function clearFilters(): void {
+    const { q, sort, favsOnly } = query
+    Object.assign(query, restingQuery(), { q, sort, favsOnly })
+  }
+
+  /** Back to the resting query on `start` (the picker, each time it opens), then load. */
+  function reset(start: Partial<MediaQuery> = {}, startTab: MediaTab = 'image'): void {
+    Object.assign(query, restingQuery(), start)
+    tab.value = startTab
+    void load()
+  }
+
+  // Nothing searched, filtered or reordered: a new upload belongs at the top as it is
+  const atRest = (): boolean => filtersSet(query) === 0 && !query.q.trim() && !query.favsOnly && query.sort === NEWEST
+
+  /** New uploads: shown at the top straight away (the query goes back to resting first if they'd be hidden). */
+  function showUploaded(added: readonly LibraryEntry[]): void {
+    const mine = added.filter(i => i.kind === tab.value && !items.value.some(x => x.id === i.id))
+    for (const i of added) if (i.kind === 'image' || i.kind === 'video') counts.value[i.kind]++
+    if (!atRest()) {
+      reset({}, tab.value) // the server lists them already: the resting query brings them first
+      return
+    }
+    items.value = [...mine, ...items.value]
+    total.value += mine.length
+  }
+
+  /** Take deleted items out of the grid and the counts straight away. */
+  function removeItems(ids: ReadonlySet<string>): void {
+    for (const i of items.value) if (ids.has(i.id) && (i.kind === 'image' || i.kind === 'video')) counts.value[i.kind]--
+    const left = items.value.filter(i => !ids.has(i.id))
+    total.value -= items.value.length - left.length
+    items.value = left
+  }
+
+  /** ☆ on a tile: star or unstar what a chat made. */
+  async function favourite(item: LibraryEntry): Promise<void> {
+    if (item.message_id == null || !item.media_id) return
+    const next = !item.favourite
+    await favouriteChatMedia(item.message_id, item.media_id, next)
+    items.value = items.value.map(i => (i.id === item.id ? { ...i, favourite: next } : i))
+    if (query.favsOnly && !next) {
+      items.value = items.value.filter(i => i.id !== item.id)
+      total.value -= 1
+    }
+  }
+
+  // Pictures have no length: leaving videos on a length order goes back to newest first (before the query is read)
+  watch(
+    tab,
+    t => {
+      if (rememberTab) writeStored(rememberTab, t)
+      if (t === 'image' && query.sort.startsWith('length')) query.sort = NEWEST
+    },
+    { flush: 'sync' },
+  )
+  // Any tab, filter or order change asks again at once; typing waits for a pause; what's loaded already isn't asked
+  watch(keyOf, key => {
+    clearTimeout(searchTimer)
+    if (key === loadedKey) return
+    if (keyWithoutSearch() === loadedWithoutSearch) searchTimer = setTimeout(() => void load(), SEARCH_DELAY_MS)
+    else void load()
+  })
+  onScopeDispose(() => {
+    clearTimeout(searchTimer)
+    clearTimeout(staleTimer)
+  })
+
+  return {
+    tab,
+    query,
+    items,
+    total,
+    counts,
+    choices,
+    loading,
+    hasMore,
+    filterCount,
+    load,
+    loadMore,
+    clearFilters,
+    reset,
+    showUploaded,
+    removeItems,
+    favourite,
+  }
+}
+
+export type MediaBrowser = ReturnType<typeof useMediaBrowser>

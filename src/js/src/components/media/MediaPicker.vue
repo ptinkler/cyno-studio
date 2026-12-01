@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, inject, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { useFocusTrap } from '../../composables/useFocusTrap'
-import MediaFilters from './MediaFilters.vue'
 import MediaGrid from './MediaGrid.vue'
+import GenerationModal from '../studio/GenerationModal.vue'
+import { libraryToGeneration } from '../../utils/libraryItem'
+import MediaTabs from './MediaTabs.vue'
+import MediaToolbar from './MediaToolbar.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
-import { fetchMediaPage, uploadMedia } from '../../composables/useMedia'
-import type { MediaFilterState } from '../../composables/useMedia'
-import { takeFiles } from '../../utils/files'
+import { uploadMedia } from '../../composables/useMedia'
+import { useMediaBrowser } from '../../composables/useMediaBrowser'
+import type { MediaTab } from '../../composables/useMediaBrowser'
+import DropZone from '../DropZone.vue'
 import { messageOf } from '../../utils/errors'
 
-// Pick media from the library, or upload new from this computer (they go into
-// the library and come back selected). Supports several kinds (image/video) at
-// once with per-kind caps, for reference-to-video. Emits 'pick' with the chosen
-// items; the caller imports them where they're used.
+// Pick pictures (and videos, for references to video) from the media library, browsed as on the Media page, or
+// upload new ones (drop them anywhere on the dialog, paste them, or click the drop zone): they show, picked, at
+// once. Per-kind caps for references. Emits 'pick' with the chosen items; the caller brings them in where needed.
 const props = withDefaults(
   defineProps<{
     open?: boolean | undefined
@@ -22,14 +25,12 @@ const props = withDefaults(
     /** Total that can be picked when no per-kind limits (null = no limit). */
     max?: number | null | undefined
     /** Which media kinds to show / accept. */
-    kinds?: readonly string[] | undefined
+    kinds?: readonly MediaTab[] | undefined
     /** Per-kind caps, e.g. { image: 10, video: 5 } (overrides `max`). */
     limits?: Readonly<Record<string, number>> | null | undefined
-    /** The where-from filter it opens on. */
-    origin?: string | undefined
     /** The source filter it opens on ('upload' = your uploads, not generated). */
     source?: string | undefined
-    /** The chat it was opened from: it opens on that chat's media, newest first (any source). */
+    /** The chat it was opened from: it opens on that chat's media (any source). */
     conversation?: string | null | undefined
   }>(),
   {
@@ -39,7 +40,6 @@ const props = withDefaults(
     max: null,
     kinds: () => ['image'],
     limits: null,
-    origin: 'all',
     source: 'all',
     conversation: null,
   },
@@ -52,26 +52,34 @@ useFocusTrap(
 )
 const showToast = inject(showToastKey, noToast)
 
-// A page at a time, filtered server-side: the whole library in one request is
-// a long wait before anything shows (and most of it is never scrolled to).
-const PAGE = 30
-const SEARCH_DELAY_MS = 250
-const items = ref<LibraryEntry[]>([])
-const total = ref(0)
-const loading = ref(false)
+const browser = useMediaBrowser()
+const { tab, query, items, counts, choices, loading, hasMore, filterCount, loadMore } = browser
 const uploading = ref(0)
-const filters = reactive<MediaFilterState>({ kind: 'all', source: props.source, origin: props.origin, q: '' })
-const hasMore = computed(() => items.value.length < total.value)
+// 👁 on a tile: the same large viewer as the Media page, just to look (a click on the tile still picks it)
+const viewing = ref<LibraryEntry | null>(null)
+const viewed = computed(() => (viewing.value ? libraryToGeneration(viewing.value) : null))
+const dragging = ref(false)
 
-// What's ticked, by id — kept as the items themselves so a pick survives
-// scrolling on, searching, or changing a filter.
+// What's ticked, by id: kept as the items themselves so a pick survives scrolling, searching and filtering
 const picked = ref(new Map<string, LibraryEntry>())
 const selected = computed(() => new Set(picked.value.keys()))
 const kindCount = (kind: string | null): number => [...picked.value.values()].filter(i => i.kind === kind).length
-// Per-kind tallies for the footer, e.g. "Images 2/10 · Videos 1/5"
-const tallies = computed(() =>
-  props.kinds.map(kind => ({ kind, n: kindCount(kind), cap: props.limits?.[kind] ?? null })),
-)
+const NOUNS: Readonly<Record<string, readonly [string, string]>> = {
+  image: ['picture', 'pictures'],
+  video: ['video', 'videos'],
+}
+const noun = (kind: string, n: number): string => (NOUNS[kind] ?? [kind, kind])[n === 1 ? 0 : 1]
+// "2 pictures picked (up to 10)", or per kind for references: "1 of 4 pictures · 0 of 1 video"
+const limitSummary = (limits: Readonly<Record<string, number>>): string =>
+  props.kinds.map(k => `${String(kindCount(k))} of ${String(limits[k] ?? 0)} ${noun(k, limits[k] ?? 0)}`).join(' · ')
+function countSummary(): string {
+  const n = picked.value.size
+  if (!n) return 'Nothing picked yet'
+  const what = props.kinds.length === 1 ? noun(props.kinds[0] ?? 'image', n) : n === 1 ? 'item' : 'items'
+  const cap = props.max !== null && props.multiple ? ` (up to ${String(props.max)})` : ''
+  return `${String(n)} ${what} picked${cap}`
+}
+const summary = computed(() => (props.limits ? limitSummary(props.limits) : countSummary()))
 
 const ACCEPT: Readonly<Record<string, string>> = {
   image: 'image/png,image/jpeg,image/webp,image/gif',
@@ -83,72 +91,18 @@ const accept = computed(() =>
     .filter(Boolean)
     .join(','),
 )
-const kindOf = (file: File): 'video' | 'image' | null =>
+const kindOf = (file: File): MediaTab | null =>
   file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null
-
-// The dialog only ever offers `kinds`; one of them narrows the query, and both
-// is every kind the library holds, so it asks for all of them.
-function kindParam(): string | undefined {
-  if (filters.kind !== 'all') return filters.kind
-  return props.kinds.length === 1 ? props.kinds[0] : undefined
-}
-const params = (offset: number) => ({
-  offset,
-  limit: PAGE,
-  kind: kindParam(),
-  source: filters.source === 'all' ? undefined : filters.source,
-  origin: filters.origin === 'all' || filters.origin === 'here' ? undefined : filters.origin,
-  conversation: filters.origin === 'here' ? props.conversation : undefined,
-  q: filters.q.trim() === '' ? undefined : filters.q.trim(),
-})
-
-let seq = 0
-async function load(): Promise<void> {
-  const mine = ++seq
-  loading.value = true
-  try {
-    const { items: page, total: count } = await fetchMediaPage(params(0))
-    if (mine !== seq) return // a newer search already answered
-    items.value = page
-    total.value = count
-  } catch (e) {
-    if (mine === seq) showToast(`Couldn't load the library: ${messageOf(e)}`, 'error')
-  } finally {
-    if (mine === seq) loading.value = false
-  }
-}
-
-async function loadMore(): Promise<void> {
-  if (!hasMore.value || loading.value) return
-  const mine = seq
-  const { items: page } = await fetchMediaPage(params(items.value.length))
-  if (mine === seq) items.value = [...items.value, ...page]
-}
-
-// Typing re-queries, but only once you pause
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(
-  () => filters.q,
-  () => {
-    clearTimeout(searchTimer)
-    searchTimer = setTimeout(() => void load(), SEARCH_DELAY_MS)
-  },
-)
-watch([() => filters.kind, () => filters.source, () => filters.origin], () => void load())
-onBeforeUnmount(() => {
-  clearTimeout(searchTimer)
-})
 
 watch(
   () => props.open,
   open => {
     if (!open) return
     picked.value = new Map()
-    filters.origin = props.conversation ? 'here' : props.origin
-    filters.source = props.conversation ? 'all' : props.source
-    filters.kind = 'all'
-    filters.q = ''
-    void load()
+    browser.reset(
+      props.conversation ? { chat: props.conversation } : { source: props.source },
+      props.kinds[0] ?? 'image',
+    )
   },
 )
 
@@ -160,9 +114,10 @@ function refusal(item: LibraryEntry): string | null {
 
 /** The per-kind caps say no: this kind is full. */
 function limitRefusal(item: LibraryEntry, limits: Readonly<Record<string, number>>): string | null {
-  const cap = limits[item.kind ?? '']
+  const kind = item.kind ?? 'item'
+  const cap = limits[kind]
   if (cap === undefined || kindCount(item.kind) < cap) return null
-  return `Up to ${String(cap)} ${item.kind ?? 'item'}${cap === 1 ? '' : 's'}`
+  return `Up to ${String(cap)} ${noun(kind, cap)}`
 }
 
 function toggle(item: LibraryEntry): void {
@@ -183,29 +138,40 @@ function toggle(item: LibraryEntry): void {
   picked.value = next.set(item.id, item)
 }
 
-// An upload lands in the library and the server drops its cached list, so a
-// reload brings it back at the top; the pick is held in `picked`, not in the
-// page, so it survives that reload.
+async function favourite(item: LibraryEntry): Promise<void> {
+  try {
+    await browser.favourite(item)
+  } catch (e) {
+    showToast(messageOf(e), 'error')
+  }
+}
+
+// Each file shows as a tile, picked, the moment it's stored (on its own tab if it's the other kind)
 async function upload(files: Iterable<File>): Promise<void> {
-  let widened = false
+  dragging.value = false
   for (const file of [...files]) {
     const kind = kindOf(file)
     if (!kind || !props.kinds.includes(kind)) continue
     uploading.value++
     try {
       const item = await uploadMedia(file)
-      toggle(item) // pre-select what was just uploaded
-      if (![item.origin, 'all'].includes(filters.origin)) {
-        filters.origin = 'all' // so the upload shows (its watcher reloads)
-        widened = true
-      }
+      if (tab.value !== kind) tab.value = kind
+      browser.showUploaded([item])
+      toggle(item)
     } catch (e) {
       showToast(`Upload failed: ${messageOf(e)}`, 'error')
     } finally {
       uploading.value--
     }
   }
-  if (!widened) await load()
+}
+// Only a drag that carries files lights the dialog up (not text or a tile dragged about)
+const carriesFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files')
+function onDragOver(event: DragEvent): void {
+  if (carriesFiles(event)) dragging.value = true
+}
+function onDragLeave(event: DragEvent): void {
+  if (!card.value?.contains(event.relatedTarget as Node | null)) dragging.value = false
 }
 
 function confirm(): void {
@@ -223,30 +189,29 @@ function confirm(): void {
         role="dialog"
         aria-modal="true"
         :aria-label="title"
-        @dragover.prevent
+        @dragover.prevent="onDragOver"
+        @dragleave="onDragLeave"
         @drop.prevent="upload($event.dataTransfer?.files ?? [])"
       >
         <div class="head">
           <h3>{{ title }}</h3>
+          <MediaTabs v-if="kinds.length > 1" v-model="tab" :counts="counts" />
+          <span class="spacer"></span>
           <button class="iconbtn x" aria-label="Close" @click="emit('close')">
             <svg class="ic"><use href="#s-close" /></svg>
           </button>
         </div>
 
-        <div class="toolbar">
-          <label class="btn upload">
-            <svg class="ic"><use href="#s-download" /></svg> Upload from computer
-            <input type="file" :accept="accept" :multiple="multiple" hidden @change="upload(takeFiles($event))" />
-          </label>
-          <span v-if="uploading" class="muted">Uploading {{ uploading }}…</span>
-          <span class="muted hint">or drop files here, or choose from your uploads and creations below</span>
-        </div>
-        <MediaFilters v-model:filters="filters" :show-kind="false" :here="!!props.conversation" />
+        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices" />
 
         <div class="body">
           <p v-if="loading && !items.length" class="muted">Loading…</p>
           <p v-else-if="!items.length" class="muted">
-            {{ filters.q.trim() ? 'Nothing matches that search.' : 'Nothing here yet — upload above.' }}
+            {{
+              filterCount || query.q.trim() || query.favsOnly
+                ? 'Nothing matches these filters.'
+                : 'Nothing here yet: drop or paste pictures below.'
+            }}
           </p>
           <MediaGrid
             v-else
@@ -254,18 +219,21 @@ function confirm(): void {
             :selected="selected"
             :has-more="hasMore"
             selectable
+            favourites
+            previews
             @toggle="toggle"
+            @favourite="favourite"
+            @preview="viewing = $event"
             @more="loadMore"
           />
         </div>
 
+        <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
+          <template v-if="uploading">Uploading {{ uploading }}…</template>
+          <template v-else>Drag & drop {{ kinds.length > 1 ? 'pictures or videos' : 'pictures' }} here</template>
+        </DropZone>
         <div class="actions">
-          <span class="muted tallies">
-            <span v-for="t in tallies" :key="t.kind"
-              >{{ t.kind === 'image' ? 'Images' : t.kind === 'video' ? 'Videos' : 'Audio' }} {{ t.n
-              }}<template v-if="t.cap != null">/{{ t.cap }}</template></span
-            >
-          </span>
+          <span class="muted">{{ summary }}</span>
           <span class="spacer"></span>
           <button class="btn btn-secondary" @click="emit('close')">Cancel</button>
           <button class="btn btn-primary" :disabled="!selected.size" @click="confirm">
@@ -275,6 +243,16 @@ function confirm(): void {
       </div>
     </div>
   </Teleport>
+  <!-- Outside the dialog's Teleport: nested teleports to <body> crash on teardown -->
+  <GenerationModal
+    v-if="open"
+    :item="viewed"
+    look-only
+    @close="viewing = null"
+    @favourite="
+      viewing && void favourite(viewing).then(() => (viewing = items.find(i => i.id === viewing?.id) ?? null))
+    "
+  />
 </template>
 
 <style scoped>
@@ -289,7 +267,7 @@ function confirm(): void {
 }
 
 .dialog {
-  container-type: inline-size;
+  position: relative;
   width: min(60rem, 100%);
   height: min(48rem, calc(100dvh - 2.1333rem));
   display: flex;
@@ -305,11 +283,10 @@ function confirm(): void {
 .head {
   display: flex;
   align-items: center;
-  gap: 0.5333rem;
+  gap: 0.8rem;
 }
 
 .head h3 {
-  flex: 1;
   font-size: 1rem;
   font-weight: 600;
 }
@@ -318,18 +295,6 @@ function confirm(): void {
   width: 1.8667rem;
   height: 1.8667rem;
   margin-right: -6px;
-  font-size: 0.8667rem;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.6667rem;
-  flex-wrap: wrap;
-}
-
-.upload .ic {
-  transform: rotate(180deg);
 }
 
 .body {
@@ -348,19 +313,8 @@ function confirm(): void {
   align-items: center;
   gap: 0.5333rem;
 }
-.tallies {
-  display: flex;
-  gap: 0.8rem;
-}
 
 .spacer {
   flex: 1;
-}
-
-/* rem in a container query follows Settings → Text size, which an @media breakpoint would not */
-@container (max-width: 36rem) {
-  .hint {
-    display: none;
-  }
 }
 </style>
