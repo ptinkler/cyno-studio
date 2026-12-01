@@ -193,7 +193,7 @@ function onKeydown(event: KeyboardEvent): void {
           v-if="hasFacets"
           v-tip="'Filters'"
           type="button"
-          class="filters-btn"
+          class="iconbtn boxed filters-btn"
           :class="{ on: filtersOpen || anyFilter }"
           aria-haspopup="true"
           :aria-expanded="filtersOpen"
@@ -268,7 +268,7 @@ function onKeydown(event: KeyboardEvent): void {
           <template v-if="query">No models match “{{ query }}”</template>
           <template v-else-if="anyFilter">No models match the current filters</template>
           <template v-else>No models available</template>
-          <button v-if="anyFilter" type="button" class="tab-hint" @click="clearAll">Clear filters →</button>
+          <button v-if="anyFilter" type="button" class="linkbtn tab-hint" @click="clearAll">Clear filters →</button>
         </div>
       </div>
     </div>
@@ -418,21 +418,13 @@ function onKeydown(event: KeyboardEvent): void {
   color: var(--p-openrouter);
 }
 
-.tab-hint {
-  display: block;
-  margin: 0.5333rem auto 0;
-  background: none;
-  border: none;
-  color: var(--accent2);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
 /* Search + Filters button on one row; the menu itself is ModelFilterPanel */
 .picker-searchrow {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 0.4rem;
   flex-shrink: 0;
+  padding-right: 0.5333rem;
   border-bottom: 1px solid var(--border);
 }
 .picker-searchrow .picker-search {
@@ -442,27 +434,25 @@ function onKeydown(event: KeyboardEvent): void {
 }
 .filters-btn {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2667rem;
-  margin: 0.4rem 0.5333rem 0.4rem 0;
-  padding: 0 0.6667rem;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  color: var(--text2);
-  cursor: pointer;
 }
-.filters-btn:hover,
 .filters-btn.on {
-  color: var(--text);
-  border-color: var(--accent);
+  color: var(--sfg);
+  border-color: var(--sfaint);
 }
 .filters-n {
-  font-size: 0.7333rem;
+  position: absolute;
+  top: -0.3333rem;
+  right: -0.3333rem;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  border-radius: 66.6rem;
+  background: var(--saccent-fill);
+  color: #fff;
+  font-size: 0.6667rem;
   font-weight: 700;
-  color: var(--accent);
 }
 /* Room for the menu even when only a few models are listed */
 .picker-pop.filters-open {
@@ -519,5 +509,10 @@ function onKeydown(event: KeyboardEvent): void {
   text-align: center;
   color: var(--text2);
   font-size: 0.85rem;
+}
+/* Where it sits (its look is the shared .linkbtn) */
+.tab-hint {
+  display: block;
+  margin: 0.5333rem auto 0;
 }
 </style>

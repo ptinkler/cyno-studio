@@ -211,11 +211,11 @@ async function close(): Promise<void> {
           <button
             v-tip="`Remove ${s.name}`"
             type="button"
-            class="chip-x"
+            class="xbtn chip-x"
             :aria-label="`Remove ${s.name}`"
             @click="removeMember(s)"
           >
-            ✕
+            <svg class="ic"><use href="#s-close" /></svg>
           </button>
         </span>
         <span v-if="!members.length" class="empty">No snippets in it yet</span>
@@ -308,22 +308,6 @@ textarea {
   width: 0.4667rem;
   height: 0.4667rem;
   border-radius: 50%;
-}
-
-.chip-x {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  font-size: 0.7333rem;
-  padding: 2px 0.3333rem;
-  border-radius: 66.6rem;
-}
-
-.chip-x:hover {
-  background: var(--border);
-  color: var(--text);
 }
 
 .adder {

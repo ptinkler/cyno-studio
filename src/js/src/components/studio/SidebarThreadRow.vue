@@ -56,7 +56,7 @@ const threadIcon = (thread: ConversationSummary): string => (thread.kind === 'ga
     <template v-if="renaming">
       <button
         v-tip="'Confirm rename'"
-        class="nact"
+        class="iconbtn sm nact"
         aria-label="Confirm rename"
         @mousedown.prevent
         @click="emit('commit-rename')"
@@ -65,7 +65,7 @@ const threadIcon = (thread: ConversationSummary): string => (thread.kind === 'ga
       </button>
       <button
         v-tip="'Cancel rename'"
-        class="nact"
+        class="iconbtn sm nact"
         aria-label="Cancel rename"
         @mousedown.prevent
         @click="emit('cancel-rename')"
@@ -74,12 +74,12 @@ const threadIcon = (thread: ConversationSummary): string => (thread.kind === 'ga
       </button>
     </template>
     <template v-else>
-      <button v-tip="'Rename'" class="nact" aria-label="Rename" @click.stop="emit('start-rename')">
+      <button v-tip="'Rename'" class="iconbtn sm nact" aria-label="Rename" @click.stop="emit('start-rename')">
         <svg class="ic sm"><use href="#s-pencil" /></svg>
       </button>
       <button
         v-tip="alwaysPinned || pinned ? 'Unpin' : 'Pin'"
-        class="nact"
+        class="iconbtn sm nact"
         :class="{ on: alwaysPinned || pinned }"
         :aria-label="alwaysPinned || pinned ? 'Unpin chat' : 'Pin chat'"
         :aria-pressed="alwaysPinned || pinned"
@@ -87,7 +87,7 @@ const threadIcon = (thread: ConversationSummary): string => (thread.kind === 'ga
       >
         <svg class="ic sm"><use href="#s-pin" /></svg>
       </button>
-      <button v-tip="'Delete'" class="nact danger" aria-label="Delete chat" @click.stop="emit('delete')">
+      <button v-tip="'Delete'" class="iconbtn sm nact danger" aria-label="Delete chat" @click.stop="emit('delete')">
         <svg class="ic sm"><use href="#s-trash" /></svg>
       </button>
     </template>

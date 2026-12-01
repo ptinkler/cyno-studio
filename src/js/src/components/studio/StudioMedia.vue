@@ -275,7 +275,7 @@ onMounted(load)
         <svg class="ic"><use href="#s-search" /></svg>
         <input v-model="q" type="search" placeholder="Search prompts…" @keyup.enter="load" />
       </div>
-      <SortMenu v-model="sort" :options="sorts" :resting="NEWEST" boxed />
+      <SortMenu v-model="sort" :options="sorts" :resting="NEWEST" />
       <button
         v-tip="favsOnly ? 'Show everything' : 'Favourites only'"
         class="iconbtn boxed favs"

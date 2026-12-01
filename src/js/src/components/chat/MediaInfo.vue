@@ -29,7 +29,7 @@ function viewRequest(): void {
   <div ref="root" class="media-info" @click.stop>
     <button
       v-tip="'How it was made'"
-      class="media-btn"
+      class="overlaybtn"
       :class="{ on: open }"
       aria-label="How it was made"
       :aria-expanded="open"

@@ -173,7 +173,7 @@ describe('action buttons use the icon sprite', () => {
         }),
       },
     })
-    const labels = w.findAll('button, a.media-btn').map(b => b.text())
+    const labels = w.findAll('button, a.overlaybtn').map(b => b.text())
     expect(labels.filter(l => EMOJI.test(l))).toEqual([])
   })
 

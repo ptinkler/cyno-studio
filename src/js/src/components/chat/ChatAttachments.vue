@@ -35,6 +35,7 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
       <span v-if="item.kind !== 'audio'" class="use-btns">
         <button
           v-tip="'Use in Image mode'"
+          class="overlaybtn"
           aria-label="Use in Image mode"
           @click="emit('use-image', { file: item.file, mode: 'image' })"
         >
@@ -42,6 +43,7 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
         </button>
         <button
           v-tip="'Use in Video mode'"
+          class="overlaybtn"
           aria-label="Use in Video mode"
           @click="emit('use-image', { file: item.file, mode: 'video' })"
         >
@@ -71,20 +73,6 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
   gap: 0.2667rem;
   opacity: 0;
   transition: opacity 0.15s;
-}
-.use-btns button {
-  display: grid;
-  place-items: center;
-  width: 1.8667rem;
-  height: 1.8667rem;
-  border: none;
-  border-radius: 0.5333rem;
-  background: rgba(0, 0, 0, 0.65);
-  color: rgba(255, 255, 255, 0.85);
-  cursor: pointer;
-}
-.use-btns button:hover {
-  color: #fff;
 }
 .attachment:hover .use-btns,
 .use-btns:focus-within {

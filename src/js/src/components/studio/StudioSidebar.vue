@@ -127,16 +127,21 @@ const bySpace = computed(() => {
     <div class="panel">
       <div class="panelhead brandhead">
         <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Cyno Studio</span>
-        <button class="headbtn" type="button" aria-label="Collapse sidebar" @click="emit('update:collapsed', true)">
+        <button
+          class="iconbtn headbtn"
+          type="button"
+          aria-label="Collapse sidebar"
+          @click="emit('update:collapsed', true)"
+        >
           <svg class="ic"><use href="#s-chevL" /></svg>
         </button>
       </div>
       <div class="pbody">
         <div class="newrow">
-          <a class="newbtn" href="/" @click.prevent="emit('new', 'chat')">
+          <a class="btn newbtn" href="/" @click.prevent="emit('new', 'chat')">
             <svg class="ic"><use href="#s-newchat" /></svg> New chat
           </a>
-          <a class="newbtn" href="/?new=gallery" @click.prevent="emit('new', 'gallery')">
+          <a class="btn newbtn" href="/?new=gallery" @click.prevent="emit('new', 'gallery')">
             <svg class="ic"><use href="#s-newgrid" /></svg> New gallery
           </a>
         </div>
@@ -213,7 +218,7 @@ const bySpace = computed(() => {
             <svg class="ic sm"><use href="#s-chev" /></svg>
             <span>Spaces</span>
           </button>
-          <button v-tip="'New space'" class="addspace" aria-label="New space" @click="emit('add-space')">
+          <button v-tip="'New space'" class="iconbtn sm addspace" aria-label="New space" @click="emit('add-space')">
             <svg class="ic sm"><use href="#s-plus" /></svg>
           </button>
         </div>
@@ -341,21 +346,6 @@ const bySpace = computed(() => {
   width: 1.4667rem;
   height: 1.4667rem;
 }
-.headbtn {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  border-radius: var(--r);
-  background: none;
-  color: var(--smuted);
-  cursor: pointer;
-}
-.headbtn:hover {
-  background: var(--shover);
-  color: var(--sfg);
-}
 .pbody {
   flex: 1;
   overflow-y: auto;
@@ -369,23 +359,8 @@ const bySpace = computed(() => {
   margin-bottom: 0.5333rem;
 }
 .newbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
   height: 2.2667rem;
   min-width: 0;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  background: var(--spanel2);
-  color: var(--sfg);
-  font-size: 0.8667rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.newbtn:hover {
-  border-color: var(--sfaint);
-  background: var(--shover);
 }
 .newbtn .ic {
   color: var(--smuted);
@@ -490,31 +465,6 @@ const bySpace = computed(() => {
 .nrow.active :deep(.nactions) {
   background: linear-gradient(to right, transparent, color-mix(in srgb, var(--saccent) 16%, var(--sbg)) 20px);
 }
-.side :deep(.nact) {
-  width: 1.6667rem;
-  height: 1.6667rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.4rem;
-  color: var(--sfaint);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-.side :deep(.nact:hover) {
-  background: var(--sborder);
-  color: var(--sfg);
-}
-.side :deep(.nact.on) {
-  color: var(--saccent);
-}
-.side :deep(.nact.danger),
-.side :deep(.nact.danger:hover) {
-  color: var(--sdanger);
-}
-.side :deep(.nact.danger:hover) {
-  background: color-mix(in srgb, var(--sdanger) 12%, var(--sbg2));
-}
 .nrow:hover :deep(.nactions),
 .nrow:focus-within :deep(.nactions) {
   visibility: visible;
@@ -534,21 +484,6 @@ const bySpace = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.addspace {
-  width: 1.3333rem;
-  height: 1.3333rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.4rem;
-  color: var(--sfaint);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-.addspace:hover {
-  background: var(--shover);
-  color: var(--sfg);
 }
 .drop-target.drop {
   color: var(--saccent);

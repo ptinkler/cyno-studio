@@ -242,8 +242,12 @@ const { copiedKey, copy } = useCopy()
         <textarea ref="editBox" v-model="editText" rows="1" @input="fitEditBox" @keydown="onEditKeydown"></textarea>
         <div class="edit-actions">
           <span class="edit-note">Changes the prompt and redoes its response; the earlier wording is kept (🕓).</span>
-          <button class="meta-btn" @click="editing = false">Cancel</button>
-          <button class="edit-send" :disabled="!editText.trim() && !message.media?.length" @click="submitEdit">
+          <button class="btn btn-sm" @click="editing = false">Cancel</button>
+          <button
+            class="btn btn-primary btn-sm"
+            :disabled="!editText.trim() && !message.media?.length"
+            @click="submitEdit"
+          >
             Send
           </button>
         </div>
@@ -476,5 +480,4 @@ const { copiedKey, copy } = useCopy()
   </div>
 </template>
 
-<style scoped src="./chatButtons.css"></style>
 <style scoped src="./ChatMessage.css"></style>

@@ -42,7 +42,9 @@ onBeforeUnmount(() => {
           <RouterLink class="btn btn-sm" :to="{ name: 'studio-requests' }" @click="emit('close')"
             >All requests</RouterLink
           >
-          <button class="iconbtn x" aria-label="Close" @click="emit('close')">✕</button>
+          <button class="iconbtn x" aria-label="Close" @click="emit('close')">
+            <svg class="ic"><use href="#s-close" /></svg>
+          </button>
         </div>
         <p v-if="error" class="req-error">{{ error }}</p>
         <div class="req-body">

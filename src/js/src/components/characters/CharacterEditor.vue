@@ -324,7 +324,9 @@ async function remove(): Promise<void> {
         >
           ★
         </button>
-        <button v-tip="'Remove'" class="img-btn x-btn" aria-label="Remove" @click="removeImage(img)">✕</button>
+        <button v-tip="'Remove'" class="xbtn onpic img-btn x-btn" aria-label="Remove" @click="removeImage(img)">
+          <svg class="ic"><use href="#s-close" /></svg>
+        </button>
       </div>
       <template v-if="total < MAX_IMAGES">
         <label v-tip="'Upload images'" class="img add">

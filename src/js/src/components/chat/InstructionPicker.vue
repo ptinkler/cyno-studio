@@ -259,11 +259,11 @@ function onToggle(item: InstructionCard): void {
         <span class="chip-src">{{ fromIcon(g.from) }}</span>
         <button
           v-tip="`Hide ${g.name} in this chat`"
-          class="chip-x"
+          class="xbtn chip-x"
           :aria-label="`Hide ${g.name} in this chat`"
           @click="emit('hide', { kind: 'group', id: g.id })"
         >
-          ✕
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -287,11 +287,11 @@ function onToggle(item: InstructionCard): void {
         <span class="chip-src">{{ fromIcon(s.from) }}</span>
         <button
           v-tip="`Hide ${s.name} in this chat`"
-          class="chip-x"
+          class="xbtn chip-x"
           :aria-label="`Hide ${s.name} in this chat`"
           @click="emit('hide', { kind: 'snippet', id: s.id })"
         >
-          ✕
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -311,8 +311,8 @@ function onToggle(item: InstructionCard): void {
         <button class="chip-main" @click="emit('edit', { kind: 'group', id: g.id })">
           <span class="chip-name">📦 {{ g.name }}</span>
         </button>
-        <button v-tip="`Detach ${g.name}`" class="chip-x" :aria-label="`Detach ${g.name}`" @click="detachGroup(g)">
-          ✕
+        <button v-tip="`Detach ${g.name}`" class="xbtn chip-x" :aria-label="`Detach ${g.name}`" @click="detachGroup(g)">
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -334,8 +334,13 @@ function onToggle(item: InstructionCard): void {
           <span class="chip-name">{{ s.name }}</span>
         </button>
         <span v-if="s.chat_only" class="chip-src">💬</span>
-        <button v-tip="`Detach ${s.name}`" class="chip-x" :aria-label="`Detach ${s.name}`" @click="detachSnippet(s)">
-          ✕
+        <button
+          v-tip="`Detach ${s.name}`"
+          class="xbtn chip-x"
+          :aria-label="`Detach ${s.name}`"
+          @click="detachSnippet(s)"
+        >
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <button class="add" :aria-label="'Add instructions'" @click="toggle">
@@ -456,20 +461,6 @@ function onToggle(item: InstructionCard): void {
 
 .chip-main:hover {
   text-decoration: underline;
-}
-
-.chip-x {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  padding: 0 0.5333rem 0 0.2667rem;
-  font-size: 0.7333rem;
-}
-
-.chip-x:hover {
-  color: var(--text);
 }
 
 .add {

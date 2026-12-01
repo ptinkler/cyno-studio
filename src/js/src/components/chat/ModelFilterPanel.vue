@@ -92,7 +92,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
       </label>
     </template>
 
-    <button v-if="anyFilter" type="button" class="fclear" @click="$emit('clear')">Clear all filters</button>
+    <button v-if="anyFilter" type="button" class="linkbtn fclear" @click="$emit('clear')">Clear all filters</button>
   </div>
 </template>
 
@@ -166,20 +166,9 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
   font-size: 0.8rem;
   color: var(--text2);
 }
+/* Where it sits (its look is the shared .linkbtn) */
 .fclear {
   display: block;
-  width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.4667rem 0.5333rem;
-  background: none;
-  border: none;
-  border-top: 1px solid var(--border);
-  color: var(--text2);
-  font-size: 0.8rem;
-  text-align: left;
-  cursor: pointer;
-}
-.fclear:hover {
-  color: var(--text);
+  margin: 0.5333rem auto 0.2667rem;
 }
 </style>

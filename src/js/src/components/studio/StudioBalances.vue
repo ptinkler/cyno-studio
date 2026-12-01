@@ -86,7 +86,7 @@ const byModel = computed(() => {
         <span class="m">Pollo ({{ spend.credits }} cr)</span><b>{{ fmtCost(creditsToUsd(spend.credits)) }}</b>
       </div>
       <div v-if="!byModel.length && !spend?.credits" class="row"><span class="m">Nothing yet</span></div>
-      <button class="pop-link" @click="((open = false), emit('usage'))">Full usage →</button>
+      <button class="linkbtn pop-link" @click="((open = false), emit('usage'))">Full usage →</button>
     </div>
   </div>
 </template>
@@ -179,13 +179,8 @@ const byModel = computed(() => {
 .m {
   color: var(--smuted);
 }
+/* Where it sits (its look is the shared .linkbtn) */
 .pop-link {
   margin-top: 0.5333rem;
-  background: none;
-  border: 0;
-  color: var(--saccent);
-  cursor: pointer;
-  padding: 0;
-  font: inherit;
 }
 </style>

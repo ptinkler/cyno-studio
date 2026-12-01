@@ -58,7 +58,7 @@ const renameText = defineModel<string>('renameText', { default: '' })
       <template v-if="renaming">
         <button
           v-tip="'Confirm rename'"
-          class="nact"
+          class="iconbtn sm nact"
           aria-label="Confirm rename"
           @mousedown.prevent
           @click="$emit('commit-rename')"
@@ -67,7 +67,7 @@ const renameText = defineModel<string>('renameText', { default: '' })
         </button>
         <button
           v-tip="'Cancel rename'"
-          class="nact"
+          class="iconbtn sm nact"
           aria-label="Cancel rename"
           @mousedown.prevent
           @click="$emit('cancel-rename')"
@@ -76,13 +76,18 @@ const renameText = defineModel<string>('renameText', { default: '' })
         </button>
       </template>
       <template v-else>
-        <button v-tip="'Rename'" class="nact" aria-label="Rename" @click.stop="$emit('start-rename')">
+        <button v-tip="'Rename'" class="iconbtn sm nact" aria-label="Rename" @click.stop="$emit('start-rename')">
           <svg class="ic sm"><use href="#s-pencil" /></svg>
         </button>
-        <button v-tip="'Space defaults'" class="nact" aria-label="Space defaults" @click.stop="$emit('settings')">
+        <button
+          v-tip="'Space defaults'"
+          class="iconbtn sm nact"
+          aria-label="Space defaults"
+          @click.stop="$emit('settings')"
+        >
           <svg class="ic sm"><use href="#s-cog" /></svg>
         </button>
-        <button v-tip="'Delete'" class="nact danger" aria-label="Delete" @click.stop="$emit('delete')">
+        <button v-tip="'Delete'" class="iconbtn sm nact danger" aria-label="Delete" @click.stop="$emit('delete')">
           <svg class="ic sm"><use href="#s-trash" /></svg>
         </button>
       </template>

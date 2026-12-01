@@ -119,7 +119,9 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
         ></video>
         <img v-else :src="a.preview ?? undefined" alt="attachment" />
       </div>
-      <button v-tip="'Remove'" class="attx" aria-label="Remove" @click.stop="$emit('remove', a)">×</button>
+      <button v-tip="'Remove'" class="xbtn onpic attx" aria-label="Remove" @click.stop="$emit('remove', a)">
+        <svg class="ic"><use href="#s-close" /></svg>
+      </button>
       <!-- Hover: a slightly larger still preview (no playback / PiP) -->
       <div class="att-zoom">
         <video
@@ -185,10 +187,10 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
   <div v-if="props.unused.size" class="unused-note">
     {{ props.unused.size }} attachment{{ props.unused.size === 1 ? '' : 's' }} won't be sent — this model can't use
     {{ props.unused.size === 1 ? 'it' : 'them' }}.
-    <button class="clearall" @click="$emit('remove-unused')">Remove</button>
+    <button class="linkbtn clearall" @click="$emit('remove-unused')">Remove</button>
   </div>
   <div v-if="props.attachments.length" class="clearrow">
-    <button v-tip="'Clear all'" class="clearicon" aria-label="Clear all" @click="$emit('clear')">
+    <button v-tip="'Clear all'" class="iconbtn sm clearicon" aria-label="Clear all" @click="$emit('clear')">
       <svg class="ic sm"><use href="#s-trash" /></svg>
     </button>
   </div>
@@ -200,35 +202,6 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
   top: 0.6667rem;
   right: 0.8rem;
   z-index: 2;
-}
-.clearall {
-  border: 1px solid var(--sborder);
-  border-radius: 66.6rem;
-  background: var(--sbg);
-  color: var(--smuted);
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 2px 0.6rem;
-  cursor: pointer;
-}
-.clearall:hover {
-  color: var(--sdanger);
-  border-color: var(--sdanger);
-}
-.clearicon {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border: none;
-  border-radius: 0.4rem;
-  background: none;
-  color: var(--sfaint);
-  cursor: pointer;
-}
-.clearicon:hover {
-  background: var(--shover);
-  color: var(--sdanger);
 }
 .atts {
   display: flex;
@@ -415,22 +388,6 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
 .att.uploading {
   opacity: 0.5;
 }
-.attx {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 1.1333rem;
-  height: 1.1333rem;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: 0.3333rem;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.8667rem;
-  line-height: 1;
-}
 /* Hover: a larger still preview floating above the thumbnail */
 .att-zoom {
   position: absolute;
@@ -444,5 +401,11 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
   border: 1px solid var(--sborder);
   border-radius: var(--r);
   box-shadow: var(--shadow-pop);
+}
+/* The × sits on the thumbnail's corner (its look is the shared .xbtn.onpic) */
+.attx {
+  position: absolute;
+  top: 2px;
+  right: 2px;
 }
 </style>

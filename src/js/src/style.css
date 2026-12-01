@@ -344,20 +344,15 @@ a {
   filter: brightness(0.88);
 }
 
-.btn-danger {
-  background: var(--sdanger-fill);
-  border-color: var(--sdanger-fill);
-  color: #fff;
-  font-weight: 600;
+/* Destructive (Delete…): an ordinary button in red words, tinted red on hover; never a red slab.
+   btn-danger-quiet is the same (an older name). */
+.btn-danger,
+.btn-danger-quiet {
+  color: var(--sdanger);
+  border-color: color-mix(in srgb, var(--sdanger) 40%, var(--sborder));
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: var(--sdanger);
-  border-color: var(--sdanger);
-  filter: brightness(1.08);
-}
-
-/* Outlined, turns red on hover: for destructive actions that sit among others */
+.btn-danger:hover:not(:disabled),
 .btn-danger-quiet:hover:not(:disabled) {
   color: var(--sdanger);
   border-color: var(--sdanger);
@@ -428,6 +423,128 @@ a {
   color: var(--sdanger);
   background: var(--sdanger-soft);
   border-color: color-mix(in srgb, var(--sdanger) 45%, transparent);
+}
+
+/* Smaller, for tight rows (a sidebar row's actions, a queue row) */
+.iconbtn.sm {
+  width: 1.6667rem;
+  height: 1.6667rem;
+}
+
+.iconbtn.sm .ic {
+  width: 0.9333rem;
+  height: 0.9333rem;
+}
+
+.iconbtn.danger:hover:not(:disabled) {
+  color: var(--sdanger);
+  background: var(--sdanger-soft);
+}
+
+.iconbtn.on {
+  color: var(--saccent);
+}
+
+/* Send: the round arrow (the composer, the redo box): light on dark, the one filled control */
+.sendbtn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.2667rem;
+  height: 2.2667rem;
+  padding: 0;
+  border: none;
+  border-radius: 66.6rem;
+  background: var(--sfg);
+  color: var(--sbg);
+  cursor: pointer;
+}
+
+.sendbtn:hover:not(:disabled) {
+  filter: brightness(0.88);
+}
+
+.sendbtn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* A small text action that reads like a link (Clear filters, Full usage →) */
+.linkbtn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--smuted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.linkbtn:hover {
+  color: var(--sfg);
+}
+
+/* The tiny × that takes something away (a chip, a picture, a queued job) */
+.xbtn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: none;
+  border-radius: 66.6rem;
+  background: none;
+  color: var(--smuted);
+  cursor: pointer;
+}
+
+.xbtn:hover {
+  background: var(--shover);
+  color: var(--sfg);
+}
+
+.xbtn .ic {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* On a picture (a thumbnail's corner): dark behind it, so it shows on any picture */
+.xbtn.onpic {
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+
+.xbtn.onpic:hover {
+  background: rgb(0 0 0 / 85%);
+  color: #fff;
+}
+
+/* On a picture: a small dark square (the picture's own buttons) */
+.overlaybtn {
+  display: grid;
+  place-items: center;
+  width: 2.1333rem;
+  height: 2.1333rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.5333rem;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.overlaybtn:hover,
+.overlaybtn.on {
+  background: rgb(0 0 0 / 80%);
+}
+
+.overlaybtn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* Filter pill: a row of exclusive choices (All / Images / Videos…) */

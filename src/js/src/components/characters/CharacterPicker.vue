@@ -144,11 +144,11 @@ function onToggle(item: CharacterCard): void {
         <span class="chip-src">{{ defaultIcon(c.from) }}</span>
         <button
           v-tip="`Hide ${c.name} in this chat`"
-          class="chip-x"
+          class="xbtn chip-x"
           :aria-label="`Hide ${c.name} in this chat`"
           @click="emit('hide', c.id)"
         >
-          ✕
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -163,7 +163,9 @@ function onToggle(item: CharacterCard): void {
           <span v-else class="avatar-blank">👤</span>
           {{ c.name }}
         </button>
-        <button v-tip="`Detach ${c.name}`" class="chip-x" :aria-label="`Detach ${c.name}`" @click="detach(c)">✕</button>
+        <button v-tip="`Detach ${c.name}`" class="xbtn chip-x" :aria-label="`Detach ${c.name}`" @click="detach(c)">
+          <svg class="ic"><use href="#s-close" /></svg>
+        </button>
       </span>
       <button class="add" :aria-label="'Add character'" @click="toggle">
         <svg class="ic sm"><use href="#s-plus" /></svg
@@ -247,19 +249,6 @@ function onToggle(item: CharacterCard): void {
   place-items: center;
   font-size: 0.7333rem;
   background: var(--surface);
-}
-
-.chip-x {
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  padding: 0 0.5333rem 0 2px;
-  font-size: 0.7333rem;
-}
-
-.chip-x:hover {
-  color: var(--text);
 }
 
 .add {

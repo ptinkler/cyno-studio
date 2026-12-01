@@ -67,7 +67,9 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div v-if="item" class="gm-back studio" :data-theme="theme || undefined" @click="emit('close')">
       <div ref="card" class="gm-card" role="dialog" aria-modal="true" aria-label="Generation" @click.stop>
-        <button class="gm-x" aria-label="Close" @click="emit('close')">×</button>
+        <button class="overlaybtn gm-x" aria-label="Close" @click="emit('close')">
+          <svg class="ic"><use href="#s-close" /></svg>
+        </button>
 
         <div class="gm-layout">
           <div class="gm-media" :class="{ 'is-error': isError }">
@@ -117,7 +119,7 @@ onBeforeUnmount(() => {
                 <button
                   v-if="!isError"
                   v-tip="item.favourite ? 'Unfavourite' : 'Favourite'"
-                  class="gm-btn icon"
+                  class="iconbtn boxed gm-btn icon"
                   :class="{ on: item.favourite }"
                   :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
                   @click="emit('favourite', item)"
@@ -127,7 +129,7 @@ onBeforeUnmount(() => {
                 <a
                   v-if="!isError"
                   v-tip="'Download'"
-                  class="gm-btn icon"
+                  class="iconbtn boxed gm-btn icon"
                   :href="item.url"
                   :download="item.file"
                   aria-label="Download"
@@ -137,7 +139,7 @@ onBeforeUnmount(() => {
                 <button
                   v-if="canManage"
                   v-tip="'Delete'"
-                  class="gm-btn icon danger"
+                  class="iconbtn boxed danger gm-btn icon"
                   aria-label="Delete"
                   @click="emit('delete', item)"
                 >
@@ -146,11 +148,11 @@ onBeforeUnmount(() => {
                 <button
                   v-if="item.request"
                   v-tip="'View request'"
-                  class="gm-btn icon req"
+                  class="iconbtn boxed gm-btn icon req"
                   aria-label="View request"
                   @click="requestOpen = true"
                 >
-                  { }
+                  <svg class="ic"><use href="#s-code" /></svg>
                 </button>
               </div>
               <div class="gm-grid">
@@ -158,7 +160,7 @@ onBeforeUnmount(() => {
                 <template v-if="!isError && item.kind === 'image'">
                   <button
                     v-tip="'Use in Image mode'"
-                    class="gm-btn"
+                    class="btn gm-btn"
                     @click="
                       emit('use-image', { file: item.file, mode: 'image', conversation_id: item.conversation_id })
                     "
@@ -167,26 +169,31 @@ onBeforeUnmount(() => {
                   </button>
                   <button
                     v-tip="'Use in Video mode'"
-                    class="gm-btn"
+                    class="btn gm-btn"
                     @click="
                       emit('use-image', { file: item.file, mode: 'video', conversation_id: item.conversation_id })
                     "
                   >
                     <svg class="ic"><use href="#s-film" /></svg>Animate
                   </button>
-                  <button class="gm-btn" @click="emit('make-character', item)">
+                  <button class="btn gm-btn" @click="emit('make-character', item)">
                     <svg class="ic"><use href="#s-user" /></svg>Character
                   </button>
                 </template>
-                <button v-if="canManage" class="gm-btn" @click="emit('use-settings', item)">
+                <button v-if="canManage" class="btn gm-btn" @click="emit('use-settings', item)">
                   <svg class="ic"><use href="#s-cog" /></svg>Settings
                 </button>
-                <button v-if="canManage" class="gm-btn" :class="{ primary: isError }" @click="emit('regenerate', item)">
+                <button
+                  v-if="canManage"
+                  class="btn gm-btn"
+                  :class="{ 'btn-primary': isError }"
+                  @click="emit('regenerate', item)"
+                >
                   <svg class="ic"><use href="#s-refresh" /></svg>{{ isError ? 'Retry' : 'Regenerate' }}
                 </button>
                 <a
                   v-if="!canManage && item.conversation_id"
-                  class="gm-btn"
+                  class="btn gm-btn"
                   :href="`/${item.conversation_id}`"
                   @click.prevent="emit('open-thread', item.conversation_id)"
                 >
@@ -211,14 +218,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-a.gm-btn {
-  text-decoration: none;
-}
-.gm-btn.icon.req {
-  font-family: monospace;
-  font-weight: 700;
-  font-size: 0.8667rem;
-}
 .gm-sent {
   margin-top: 0.6667rem;
   font-size: 0.8333rem;
@@ -262,15 +261,6 @@ a.gm-btn {
   top: 0.6667rem;
   right: 0.8rem;
   z-index: 2;
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  border-radius: 0.5333rem;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  font-size: 1.3333rem;
-  line-height: 1;
-  cursor: pointer;
 }
 .gm-media {
   position: relative;
@@ -311,14 +301,6 @@ a.gm-btn {
   color: var(--smuted);
   white-space: pre-wrap;
   word-break: break-word;
-}
-.gm-btn.primary {
-  background: var(--sfg);
-  border-color: var(--sfg);
-  color: var(--sbg);
-}
-.gm-btn.primary:hover {
-  filter: brightness(0.88);
 }
 .gm-loop {
   position: absolute;
@@ -378,28 +360,6 @@ a.gm-btn {
   padding: 0.8rem;
   border-top: 1px solid var(--sborder);
 }
-.gm-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5333rem;
-  min-height: 2rem;
-  padding: 0.3333rem 0.8rem;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  background: var(--sbg);
-  color: var(--sfg);
-  font: inherit;
-  font-size: 0.8667rem;
-  cursor: pointer;
-  text-decoration: none;
-}
-.gm-btn:hover {
-  background: var(--shover);
-}
-.gm-btn .ic {
-  width: 1.0667rem;
-  height: 1.0667rem;
-}
 .gm-icons {
   display: flex;
   gap: 0.4rem;
@@ -421,12 +381,10 @@ a.gm-btn {
   justify-content: center;
 }
 .gm-btn.on {
-  color: var(--saccent);
-  border-color: var(--saccent);
+  color: var(--sstar);
 }
-.gm-btn.danger:hover {
-  color: var(--sdanger);
-  border-color: var(--sdanger);
+.gm-btn.on .ic {
+  fill: currentColor;
 }
 /* rem here follows Settings → Text size (in an @media it would not): a larger size stacks sooner */
 @container (max-width: 44rem) {

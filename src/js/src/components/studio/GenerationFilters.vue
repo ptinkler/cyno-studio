@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
         </select>
       </FilterRow>
       <slot></slot>
-      <button v-if="active" class="gclear" @click="clear">Clear filters</button>
+      <button v-if="active" class="linkbtn gclear" @click="clear">Clear filters</button>
     </div>
   </div>
 </template>
@@ -167,17 +167,9 @@ onBeforeUnmount(() => {
   height: 1rem;
   accent-color: var(--saccent);
 }
+/* Where it sits (its look is the shared .linkbtn) */
 .gclear {
   align-self: flex-end;
   margin-top: 0.2rem;
-  border: none;
-  background: none;
-  color: var(--smuted);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.gclear:hover {
-  color: var(--sfg);
 }
 </style>

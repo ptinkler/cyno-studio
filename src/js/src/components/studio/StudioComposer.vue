@@ -408,26 +408,6 @@ defineExpose({ focusPrompt })
   font-size: 0.8rem;
   color: var(--sfaint);
 }
-/* Send: a round arrow, light on dark (no coloured pill) */
-.sendbtn {
-  display: grid;
-  place-items: center;
-  width: 2.2667rem;
-  height: 2.2667rem;
-  padding: 0;
-  border: none;
-  border-radius: 66.6rem;
-  background: var(--sfg);
-  color: var(--sbg);
-  cursor: pointer;
-}
-.sendbtn:hover:not(:disabled) {
-  filter: brightness(0.9);
-}
-.sendbtn:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
 .sendbtn.busy {
   animation: pulse 1s ease-in-out infinite;
 }

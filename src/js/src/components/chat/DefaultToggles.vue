@@ -104,11 +104,11 @@ defineExpose({ commit, dirty })
       <button
         v-tip="`Not a default for ${o.name}`"
         type="button"
-        class="pill-x"
+        class="xbtn pill-x"
         :aria-label="`Not a default for ${o.name}`"
         @click="toggle(o.key)"
       >
-        ✕
+        <svg class="ic"><use href="#s-close" /></svg>
       </button>
     </span>
     <div class="picker">
@@ -179,22 +179,6 @@ defineExpose({ commit, dirty })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.pill-x {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  font-size: 0.7333rem;
-  padding: 2px 0.3333rem;
-  border-radius: 66.6rem;
-}
-
-.pill-x:hover {
-  background: var(--border);
-  color: var(--text);
 }
 
 .add {

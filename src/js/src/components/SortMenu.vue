@@ -11,10 +11,8 @@ const props = withDefaults(
   defineProps<{
     options: readonly SortOption[]
     resting?: string | undefined
-    /** Square, like the toolbar buttons beside it (else a round pill, as beside a search box). */
-    boxed?: boolean | undefined
   }>(),
-  { resting: 'default', boxed: false },
+  { resting: 'default' },
 )
 const sort = defineModel<string>({ required: true })
 
@@ -41,8 +39,8 @@ const tip = computed(() => {
     <button
       v-tip="tip"
       type="button"
-      class="sort-btn"
-      :class="{ on: open || sort !== props.resting, 'iconbtn boxed': props.boxed }"
+      class="iconbtn boxed sort-btn"
+      :class="{ on: open || sort !== props.resting }"
       aria-label="Sort"
       aria-haspopup="true"
       :aria-expanded="open"
@@ -76,37 +74,10 @@ const tip = computed(() => {
   position: relative;
   display: flex;
   align-items: center;
-  margin: 0.4rem 0.4rem 0.4rem 0;
 }
-.sort-menu:has(.iconbtn) {
-  margin: 0;
-}
-.sort-btn {
-  display: inline-grid;
-  place-items: center;
-  height: 100%;
-  min-height: 1.8667rem;
-  padding: 0 0.6rem;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  color: var(--text2);
-  cursor: pointer;
-}
-.sort-btn.iconbtn {
-  width: 2.1333rem;
-  height: 2.1333rem;
-  min-height: 0;
-  padding: 0;
-  border-radius: var(--r);
-  border-color: var(--sborder);
-  background: var(--spanel2);
-  color: var(--smuted);
-}
-.sort-btn:hover,
 .sort-btn.on {
-  color: var(--text);
-  border-color: var(--accent);
+  color: var(--sfg);
+  border-color: var(--sfaint);
 }
 .sort-pop {
   position: absolute;

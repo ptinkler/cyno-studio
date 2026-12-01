@@ -234,7 +234,7 @@ const requestItem = ref<MediaCard | null>(null)
         <button
           v-if="canRemake(item)"
           v-tip="`Redo ${NOUN[item.kind]}`"
-          class="media-btn"
+          class="overlaybtn"
           :aria-label="`Redo ${NOUN[item.kind]}`"
           @click.stop="openPrompt(item)"
         >
@@ -243,7 +243,7 @@ const requestItem = ref<MediaCard | null>(null)
         <template v-if="item.kind === 'image'">
           <button
             v-tip="'Use in Image mode'"
-            class="media-btn"
+            class="overlaybtn"
             aria-label="Use in Image mode"
             @click.stop="emit('use-image', { file: item.file, mode: 'image' })"
           >
@@ -251,7 +251,7 @@ const requestItem = ref<MediaCard | null>(null)
           </button>
           <button
             v-tip="'Use in Video mode'"
-            class="media-btn"
+            class="overlaybtn"
             aria-label="Use in Video mode"
             @click.stop="emit('use-image', { file: item.file, mode: 'video' })"
           >
@@ -262,7 +262,7 @@ const requestItem = ref<MediaCard | null>(null)
           v-tip="'Download'"
           :href="mediaUrl(item)"
           :download="item.file"
-          class="media-btn"
+          class="overlaybtn"
           aria-label="Download"
           @click.stop
         >
@@ -468,22 +468,6 @@ const requestItem = ref<MediaCard | null>(null)
   .media-tools {
     opacity: 1;
   }
-}
-.media-item :deep(.media-btn) {
-  border: none;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  width: 2.1333rem;
-  height: 2.1333rem;
-  border-radius: 0.5333rem;
-  background: rgb(0 0 0 / 55%);
-  color: white;
-  text-decoration: none;
-}
-.media-item :deep(.media-btn:hover),
-.media-item :deep(.media-btn.on) {
-  background: rgb(0 0 0 / 80%);
 }
 .media-pending {
   position: relative;

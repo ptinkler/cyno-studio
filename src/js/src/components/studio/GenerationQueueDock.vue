@@ -55,7 +55,7 @@ function label(entry: Generation): string {
         {{ pending ? `${pending} generating` : 'Generations' }}
       </span>
       <span class="qcount">{{ props.entries.length }}</span>
-      <button class="qbtn" @click.stop="toggle">
+      <button class="iconbtn sm qbtn" @click.stop="toggle">
         {{ collapsed ? '▴' : '▾' }}
       </button>
     </div>
@@ -82,16 +82,16 @@ function label(entry: Generation): string {
           <button
             v-tip="'Remove from queue'"
             type="button"
-            class="qx"
+            class="xbtn qx"
             aria-label="Remove from queue"
             @click="emit('clear-one', e.media_id)"
           >
-            ×
+            <svg class="ic"><use href="#s-close" /></svg>
           </button>
         </div>
       </div>
       <div v-if="done" class="qfoot">
-        <button class="qclear" @click="emit('clear')">Clear {{ done }} finished</button>
+        <button class="linkbtn qclear" @click="emit('clear')">Clear {{ done }} finished</button>
       </div>
     </div>
   </div>
@@ -136,15 +136,6 @@ function label(entry: Generation): string {
   background: var(--shover);
   border-radius: 0.6667rem;
   padding: 1px 0.5333rem;
-}
-.qbtn {
-  border: none;
-  background: transparent;
-  color: var(--smuted);
-  cursor: pointer;
-  font-size: 0.8667rem;
-  line-height: 1;
-  padding: 2px 0.2667rem;
 }
 .qpop {
   display: flex;
@@ -240,42 +231,10 @@ function label(entry: Generation): string {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.qx {
-  flex: 0 0 auto;
-  width: 1.3333rem;
-  height: 1.3333rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.3333rem;
-  color: var(--sfaint);
-  font-size: 1.0667rem;
-  line-height: 1;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-.qx:hover {
-  background: var(--sborder);
-  color: var(--sfg);
-}
 .qfoot {
   flex: 0 0 auto;
   padding: 0.2667rem;
   border-top: 1px solid var(--sborder2);
-}
-.qclear {
-  width: 100%;
-  padding: 0.4rem;
-  border: 0;
-  border-radius: var(--r);
-  background: transparent;
-  color: var(--smuted);
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-.qclear:hover {
-  background: var(--shover);
-  color: var(--sfg);
 }
 .qspin {
   width: 0.8667rem;
