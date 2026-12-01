@@ -19,7 +19,6 @@ import { useStudioTheme } from '../composables/useStudioTheme'
 import { useThreadView } from '../composables/useThreadView'
 import { useAttachmentPicker } from '../composables/useAttachmentPicker'
 import { useGalleryModal } from '../composables/useGalleryModal'
-import type { Space } from '../composables/studioTypes'
 import { useStudioRoutes } from '../composables/useStudioRoutes'
 import StudioSidebar from '../components/studio/StudioSidebar.vue'
 import StudioInspector from '../components/studio/StudioInspector.vue'
@@ -47,7 +46,6 @@ import StudioBalances from '../components/studio/StudioBalances.vue'
 import MediaPicker from '../components/media/MediaPicker.vue'
 import CharacterEditor from '../components/characters/CharacterEditor.vue'
 import InstructionEditor from '../components/chat/InstructionEditor.vue'
-import SpaceSettingsDialog from '../components/chat/SpaceSettingsDialog.vue'
 import ImportChatsModal from '../components/chat/ImportChatsModal.vue'
 import '../components/studio/studio.css'
 
@@ -134,13 +132,8 @@ const {
   onInstructionsChanged,
   editingInstruction,
   loadInstructions,
-  inheritedDefaults,
-  hiddenInherited,
   pausedInstructionIds,
-  setDefaultHidden,
   setPaused,
-  loadDefaults,
-  globalSettings,
   // characters
   characters,
   characterIds,
@@ -195,13 +188,10 @@ function collapsePanels(): void {
 }
 if (useNarrowScreen(collapsePanels).value) collapsePanels()
 const search = ref('')
-const spaceSettings = ref<Space | 'new' | 'global' | null>(null) // a space | 'new' | 'global' | null (closed)
 const importOpen = ref(false)
-function onSpacesChanged(): void {
-  void loadDefaults()
+function onImported(): void {
   void loadLists()
 }
-const onImported = onSpacesChanged
 
 const {
   centerView,
@@ -253,7 +243,6 @@ onMounted(() => {
   void loadStatus() // which providers are configured + refresh their balances (Pollo/OpenRouter/Venice)
   void loadInstructions()
   void loadCharacters()
-  void loadDefaults()
   void syncFromRoute()
 })
 </script>
@@ -281,7 +270,6 @@ onMounted(() => {
       @move="moveThread"
       @media="goMedia"
       @tools="goTools"
-      @space-settings="spaceSettings = $event"
     />
 
     <main class="center">
@@ -328,18 +316,10 @@ onMounted(() => {
         @manage-keys="goSettings"
       />
 
-      <StudioCharactersPage
-        v-else-if="centerView === 'characters'"
-        @close="goBack"
-        @defaults="spaceSettings = 'global'"
-      />
+      <StudioCharactersPage v-else-if="centerView === 'characters'" @close="goBack" />
       <StudioPresetsPage v-else-if="centerView === 'presets'" @close="goBack" />
 
-      <StudioInstructionsPage
-        v-else-if="centerView === 'instructions'"
-        @close="goBack"
-        @defaults="spaceSettings = 'global'"
-      />
+      <StudioInstructionsPage v-else-if="centerView === 'instructions'" @close="goBack" />
 
       <StudioRequestLog v-else-if="centerView === 'requests'" @close="goBack" />
 
@@ -460,10 +440,6 @@ onMounted(() => {
         snippetIds: instructionIds,
         groupIds: instructionGroupIds,
         summary: instructionSummary,
-        inheritedSnippets: inheritedDefaults.instruction,
-        inheritedGroups: inheritedDefaults.instruction_group,
-        hiddenSnippets: hiddenInherited.instruction,
-        hiddenGroups: hiddenInherited.instruction_group,
         pausedSnippets: pausedInstructionIds.snippets,
         pausedGroups: pausedInstructionIds.groups,
       }"
@@ -472,22 +448,16 @@ onMounted(() => {
         ids: characterIds,
         names: characterNames,
         support: characterSupport,
-        inherited: inheritedDefaults.character,
-        hidden: hiddenInherited.character,
       }"
       @update:snippet-ids="setInstructions"
       @update:group-ids="setGroups"
       @manage="goInstructions"
       @edit-instruction="editingInstruction = $event"
-      @instr-hide="setDefaultHidden($event, true)"
-      @instr-unhide="setDefaultHidden($event, false)"
       @instr-pause="setPaused($event, true)"
       @instr-resume="setPaused($event, false)"
       @update:character-ids="setCharacters"
       @edit-character="editCharacter"
       @create-character="newCharacter()"
-      @char-hide="setDefaultHidden({ kind: 'character', id: $event }, true)"
-      @char-unhide="setDefaultHidden({ kind: 'character', id: $event }, false)"
     />
 
     <MediaPicker
@@ -530,7 +500,6 @@ onMounted(() => {
       :conversation-id="charEditor.conversationId"
       :seed="charEditor.seed"
       :story="active"
-      show-defaults
       @close="charEditor.open = false"
       @saved="onCharacterSaved"
       @deleted="onCharacterDeleted"
@@ -542,16 +511,6 @@ onMounted(() => {
       :groups="instructionGroups"
       @close="editingInstruction = null"
       @changed="onInstructionsChanged"
-    />
-
-    <SpaceSettingsDialog
-      :target="spaceSettings"
-      :global-settings="globalSettings"
-      :characters="characters"
-      :instructions="instructions"
-      :groups="instructionGroups"
-      @close="spaceSettings = null"
-      @changed="onSpacesChanged"
     />
 
     <ImportChatsModal :visible="importOpen" @close="importOpen = false" @imported="onImported" />

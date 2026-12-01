@@ -2,7 +2,7 @@
 // takes its types from the backend); this file only gathers them, so composables import from one path and
 // tests have one seam to mock.
 
-// Status, balances, defaults, instructions and spaces
+// Status, balances, settings, instructions and spaces
 export {
   fetchChatStatus,
   fetchOpenRouterCredits,
@@ -20,7 +20,6 @@ export {
   updateSpace,
   deleteSpace,
   fetchSettings,
-  updateSettings,
   setTitleModel,
 } from './chatSettingsApi'
 

@@ -20,7 +20,6 @@ defineEmits<{
   'start-rename': []
   'commit-rename': []
   'cancel-rename': []
-  settings: []
   delete: []
   dragover: []
   dragleave: []
@@ -78,14 +77,6 @@ const renameText = defineModel<string>('renameText', { default: '' })
       <template v-else>
         <button v-tip="'Rename'" class="iconbtn sm nact" aria-label="Rename" @click.stop="$emit('start-rename')">
           <svg class="ic sm"><use href="#s-pencil" /></svg>
-        </button>
-        <button
-          v-tip="'Space defaults'"
-          class="iconbtn sm nact"
-          aria-label="Space defaults"
-          @click.stop="$emit('settings')"
-        >
-          <svg class="ic sm"><use href="#s-cog" /></svg>
         </button>
         <button v-tip="'Delete'" class="iconbtn sm nact danger" aria-label="Delete" @click.stop="$emit('delete')">
           <svg class="ic sm"><use href="#s-trash" /></svg>

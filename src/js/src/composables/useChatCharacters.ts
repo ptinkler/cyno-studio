@@ -64,13 +64,11 @@ interface CharacterHooks {
   settings: Pick<ComposerSettings, 'mode' | 'selected' | 'textInfo' | 'imageInfo' | 'videoInfo'>
   ensureConversation: () => Promise<string>
   showToast: ShowToast
-  /** The ids its defaults attach, on top of its own. */
-  inheritedIds?: Ref<readonly number[]> | undefined
 }
 
 // Characters for the open chat: every saved one plus the chat's own (ad
 // hoc) ones, which are attached, and the editor's state.
-export function useChatCharacters({ convId, settings, ensureConversation, showToast, inheritedIds }: CharacterHooks) {
+export function useChatCharacters({ convId, settings, ensureConversation, showToast }: CharacterHooks) {
   const characters = ref<Character[]>([])
   const characterIds = ref<number[]>([]) // attached to this chat itself (or the next new one)
   const charEditor = reactive<{
@@ -80,9 +78,7 @@ export function useChatCharacters({ convId, settings, ensureConversation, showTo
     seed: readonly CharacterSeed[]
   }>({ open: false, character: null, conversationId: null, seed: [] })
   const attachedCharacters = computed(() =>
-    [...new Set([...(inheritedIds?.value ?? []), ...characterIds.value])].flatMap(
-      id => characters.value.find(c => c.id === id) ?? [],
-    ),
+    [...new Set(characterIds.value)].flatMap(id => characters.value.find(c => c.id === id) ?? []),
   )
   const characterNames = computed(() => attachedCharacters.value.map(c => c.name).join(', '))
   // When they can't be used, attached characters stay attached but unused

@@ -22,14 +22,12 @@ import { messageOf } from '../utils/errors'
 
 type Schemas = components['schemas']
 
-/** What an open thread carries that other composables own: its instructions, characters and defaults. */
+/** What an open thread carries that other composables own: its instructions, characters and pauses. */
 export interface ThreadLink {
   instructionIds: Ref<number[]>
   instructionGroupIds: Ref<number[]>
   characterIds: Ref<number[]>
-  hiddenDefaults: Ref<Schemas['HiddenDefaults']>
   paused: Ref<Schemas['PausedInstructions']>
-  NO_HIDDEN: () => Schemas['HiddenDefaults']
   NO_PAUSED: () => Schemas['PausedInstructions']
 }
 
@@ -50,11 +48,11 @@ interface ShownChat {
 
 // Which thread is open and what's in it: the lists, opening / creating / forking a thread, branches, deleting.
 // `state` is the Studio's shared refs; `link` is everything an open thread carries that other composables own
-// (its instructions, characters, defaults) and `polling` follows its pending media.
+// (its instructions, characters, pauses) and `polling` follows its pending media.
 export function useStudioThreads({ state, settings, link, polling, showToast }: ThreadHooks) {
   const { threads, spaces, active, activeThread, messages, loading, spend, newKind, sending } = state
   const { selected, applyChat } = settings
-  const { instructionIds, instructionGroupIds, characterIds, hiddenDefaults, paused, NO_HIDDEN, NO_PAUSED } = link
+  const { instructionIds, instructionGroupIds, characterIds, paused, NO_PAUSED } = link
   let forking = false
 
   async function loadLists(): Promise<void> {
@@ -91,7 +89,6 @@ export function useStudioThreads({ state, settings, link, polling, showToast }: 
     instructionIds.value = []
     instructionGroupIds.value = []
     characterIds.value = []
-    hiddenDefaults.value = NO_HIDDEN()
     paused.value = NO_PAUSED()
     spend.value = null
     newKind.value = kind === 'gallery' ? 'gallery' : 'chat'
@@ -111,7 +108,6 @@ export function useStudioThreads({ state, settings, link, polling, showToast }: 
       instructionIds.value = conv.instruction_ids
       instructionGroupIds.value = conv.instruction_group_ids
       characterIds.value = conv.character_ids
-      hiddenDefaults.value = { ...NO_HIDDEN(), ...conv.hidden_defaults }
       paused.value = { ...NO_PAUSED(), ...conv.paused_instructions }
       void refreshSpend(id)
       polling.ensure()
@@ -147,7 +143,6 @@ export function useStudioThreads({ state, settings, link, polling, showToast }: 
       instruction_ids: instructionIds.value,
       instruction_group_ids: instructionGroupIds.value,
       character_ids: characterIds.value,
-      hidden_defaults: hiddenDefaults.value,
       paused_instructions: paused.value,
     })
     threads.value.unshift(conv)

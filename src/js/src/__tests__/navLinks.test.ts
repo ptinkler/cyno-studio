@@ -62,11 +62,7 @@ describe('sidebar navigation is linkable', () => {
   it('a space row links to that space', () => {
     const w = sidebar()
     expect(w.find('a.fmain').attributes('href')).toBe('/space/3')
-    expect(w.findAll('.folder .nact').map(button => button.attributes('data-tip'))).toEqual([
-      'Rename',
-      'Space defaults',
-      'Delete',
-    ])
+    expect(w.findAll('.folder .nact').map(button => button.attributes('data-tip'))).toEqual(['Rename', 'Delete'])
   })
 
   it('a thread row links to that thread', () => {

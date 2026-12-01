@@ -1,7 +1,7 @@
 import type { components } from '../api/schema'
 import { api } from './useApi'
 
-// The settings side of the chat API: provider status and balances, global defaults, instruction
+// The settings side of the chat API: provider status and balances, settings, instruction
 // snippets and groups, and spaces. Types come from the backend's models (`make gen-api`).
 type Schemas = components['schemas']
 
@@ -41,9 +41,8 @@ export const updateSpace = (spaceId: number, data: Schemas['SpaceIn']) =>
   api.put(`/api/chat/spaces/${id(spaceId)}`, data)
 export const deleteSpace = (spaceId: number) => api.delete(`/api/chat/spaces/${id(spaceId)}`)
 
-// Global defaults bucket (characters + instructions added to every new chat)
+// The user's chat settings (title model, starred models, presets)
 export const fetchSettings = () => api.get('/api/chat/settings')
-export const updateSettings = (data: Schemas['DefaultsIn']) => api.put('/api/chat/settings', data)
 // The text model that names new chats ('' / null = the chat's own model)
 export const setTitleModel = (titleModel: string | null) =>
   api.put('/api/chat/settings/title-model', { title_model: titleModel })

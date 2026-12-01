@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import InspectorSection from './InspectorSection.vue'
 import type { Character } from '../../composables/charactersApi'
-import type { InheritedDefault } from '../../composables/useChatDefaults'
 import CharacterPicker from '../characters/CharacterPicker.vue'
 
 const props = withDefaults(
@@ -11,24 +10,18 @@ const props = withDefaults(
     names?: string | undefined
     /** Whether the picked models can use characters, and if not why. */
     support?: { ok: boolean; reason: string | null } | undefined
-    inherited?: readonly InheritedDefault[] | undefined
-    hidden?: readonly InheritedDefault[] | undefined
   }>(),
   {
     characters: () => [],
     characterIds: () => [],
     names: '',
     support: () => ({ ok: true, reason: null }),
-    inherited: () => [],
-    hidden: () => [],
   },
 )
 defineEmits<{
   'update:characterIds': [ids: number[]]
   edit: [character: Character]
   create: []
-  hide: [id: number]
-  unhide: [id: number]
 }>()
 </script>
 
@@ -39,14 +32,10 @@ defineEmits<{
       v-else
       :model-value="characterIds"
       :characters="characters"
-      :inherited="inherited"
-      :hidden="hidden"
       create-label="New character (this thread)"
       @update:model-value="$emit('update:characterIds', $event)"
       @edit="$emit('edit', $event)"
       @create="$emit('create')"
-      @hide="$emit('hide', $event)"
-      @unhide="$emit('unhide', $event)"
     />
     <div v-if="names" class="attached">{{ names }}</div>
   </InspectorSection>

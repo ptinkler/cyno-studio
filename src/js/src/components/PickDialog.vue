@@ -14,8 +14,6 @@ export interface PickItem {
   section?: string
   /** Currently in use here. */
   on: boolean
-  /** Set for defaults: where they come from. Turning one off hides it in this chat rather than detaching it. */
-  from?: string
 }
 </script>
 
@@ -24,7 +22,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { vTip } from '../directives/tip'
 import BaseDialog from './BaseDialog.vue'
 
-// Pick what a chat (or a space's defaults) uses: a searchable grid of cards,
+// Pick what a chat uses: a searchable grid of cards,
 // each switched on or off with a tap. Shared by the character and the
 // instruction pickers. Names needn't be unique, so a card also shows its
 // picture or a preview of its text and where it lives (`badge`).
@@ -95,14 +93,10 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
         <button
           v-for="item in list"
           :key="item.key"
-          v-tip="
-            item.from
-              ? `${item.name} — ${item.from}. ${item.on ? 'Click to hide it in this chat' : 'Click to use it here again'}`
-              : `${item.name}${item.sub ? `\n${item.sub}` : ''}`
-          "
+          v-tip="`${item.name}${item.sub ? `\n${item.sub}` : ''}`"
           type="button"
           class="card"
-          :class="{ on: item.on, default: !!item.from }"
+          :class="{ on: item.on }"
           :aria-pressed="item.on"
           @click="emit('toggle', item)"
         >
@@ -124,7 +118,7 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
             <span class="name-text">{{ item.name }}</span>
           </span>
           <span v-if="item.sub" class="sub">{{ item.sub }}</span>
-          <span v-if="item.badge || item.from" class="badge">{{ item.from || item.badge }}</span>
+          <span v-if="item.badge" class="badge">{{ item.badge }}</span>
         </button>
       </div>
     </template>
@@ -178,10 +172,6 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 .card.on {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent) inset;
-}
-
-.card.default:not(.on) {
-  opacity: 0.6;
 }
 
 .thumb {

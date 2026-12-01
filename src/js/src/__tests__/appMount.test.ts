@@ -28,9 +28,6 @@ const ANSWERS: readonly (readonly [RegExp, unknown])[] = [
   [
     /\/api\/chat\/settings/,
     {
-      default_character_ids: [],
-      default_instruction_ids: [],
-      default_instruction_group_ids: [],
       title_model: null,
       model_favourites: {},
       presets: null,

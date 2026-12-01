@@ -4,7 +4,6 @@ import type { Conversation, ConversationMessage, ConversationSummary } from './c
 import type { Character } from './charactersApi'
 import type { Instruction, InstructionGroup } from './chatSettingsApi'
 import type { Mode } from './composerPrefs'
-import type { InheritedDefault } from './useChatDefaults'
 
 // The shapes the Studio's composables pass around: its shared state, and a message in the shown chat.
 
@@ -117,10 +116,6 @@ export interface InstructionsPane {
   snippetIds: readonly number[]
   groupIds: readonly number[]
   summary: string
-  inheritedSnippets: readonly InheritedDefault[]
-  inheritedGroups: readonly InheritedDefault[]
-  hiddenSnippets: readonly InheritedDefault[]
-  hiddenGroups: readonly InheritedDefault[]
   pausedSnippets: readonly number[]
   pausedGroups: readonly number[]
 }
@@ -132,8 +127,6 @@ export interface CharactersPane {
   names: string
   /** Whether the picked models can use characters, and if not why. */
   support: { ok: boolean; reason: string | null }
-  inherited: readonly InheritedDefault[]
-  hidden: readonly InheritedDefault[]
 }
 
 /** What is left to spend with each provider: dollars, except Pollo's credits. A provider with no key is null. */

@@ -11,28 +11,23 @@ interface InstructionHooks {
   /** The open chat, kept in step with what is attached. */
   conversation: Ref<Conversation | null>
   showToast: ShowToast
-  /** The snippet and group ids its defaults attach, on top of its own. */
-  inherited?: Ref<{ snippets: readonly number[]; groups: readonly number[] }> | undefined
 }
 
 // Saved instruction snippets and groups, and the ones attached to the open
-// chat (or to the next new one: the defaults, until the user changes them).
+// chat (or to the next new one).
 // A chat holds any number of snippets and groups; both are flattened and
 // de-duped server-side into what the model is sent (see _conversation_instructions).
-export function useChatInstructions({ convId, conversation, showToast, inherited }: InstructionHooks) {
+export function useChatInstructions({ convId, conversation, showToast }: InstructionHooks) {
   const instructions = ref<Instruction[]>([]) // all saved snippets
   const groups = ref<InstructionGroup[]>([]) // all saved groups
   const instructionIds = ref<number[]>([]) // snippets attached to this chat
   const groupIds = ref<number[]>([]) // groups attached to this chat
 
-  const withInherited = (kind: 'snippets' | 'groups', own: readonly number[]): number[] => [
-    ...new Set([...(inherited?.value[kind] ?? []), ...own]),
-  ]
   const attachedInstructions = computed(() =>
-    withInherited('snippets', instructionIds.value).flatMap(id => instructions.value.find(i => i.id === id) ?? []),
+    [...new Set(instructionIds.value)].flatMap(id => instructions.value.find(i => i.id === id) ?? []),
   )
   const attachedGroups = computed(() =>
-    withInherited('groups', groupIds.value).flatMap(id => groups.value.find(g => g.id === id) ?? []),
+    [...new Set(groupIds.value)].flatMap(id => groups.value.find(g => g.id === id) ?? []),
   )
   // Groups first, then individual snippets — what the sidebar summary shows
   const attachmentSummary = computed(() =>
