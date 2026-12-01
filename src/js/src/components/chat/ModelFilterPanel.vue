@@ -2,7 +2,8 @@
 import { vTip } from '../../directives/tip'
 import type { ProviderFacet, TagFacet } from '../../composables/useModelList'
 import type { Provider } from '../../composables/modelTags'
-import type { ModelSort } from '../../utils/modelTraits'
+import { descending, nextSort, sortBy } from '../../utils/modelTraits'
+import type { ModelSort, SortBy } from '../../utils/modelTraits'
 
 const props = withDefaults(
   defineProps<{
@@ -26,14 +27,16 @@ const props = withDefaults(
   },
 )
 defineEmits<{ 'toggle-provider': [id: Provider]; 'toggle-tag': [slug: string]; clear: [] }>()
-// The list's order: as it comes, or by price (models with no known price go last)
+// The list's order: as it comes, by price (unknown prices last) or by name; picking one again reverses it
 const sort = defineModel<ModelSort>('sort', { default: 'default' })
 const showHidden = defineModel<boolean>('showHidden', { default: false })
-const SORTS: readonly { id: ModelSort; label: string }[] = [
-  { id: 'default', label: 'Default' },
-  { id: 'cheap', label: 'Cheapest' },
-  { id: 'dear', label: 'Priciest' },
+const SORTS: readonly { by: SortBy; label: string }[] = [
+  { by: 'default', label: 'Default' },
+  { by: 'price', label: 'Price' },
+  { by: 'name', label: 'Name' },
 ]
+const arrow = (by: SortBy): string =>
+  by === 'default' || sortBy(sort.value) !== by ? '' : descending(sort.value) ? '↓' : '↑'
 </script>
 
 <template>
@@ -42,13 +45,14 @@ const SORTS: readonly { id: ModelSort; label: string }[] = [
     <div class="seg fsort" role="group" aria-label="Sort">
       <button
         v-for="o in SORTS"
-        :key="o.id"
+        :key="o.by"
+        v-tip="o.by === 'default' ? 'As the provider lists them' : 'Click again to reverse'"
         type="button"
-        :class="{ on: sort === o.id }"
-        :aria-pressed="sort === o.id"
-        @click="sort = o.id"
+        :class="{ on: sortBy(sort) === o.by }"
+        :aria-pressed="sortBy(sort) === o.by"
+        @click="sort = nextSort(sort, o.by)"
       >
-        {{ o.label }}
+        {{ o.label }}<span v-if="arrow(o.by)" class="arrow">{{ arrow(o.by) }}</span>
       </button>
     </div>
     <div class="fsep"></div>
@@ -132,6 +136,9 @@ const SORTS: readonly { id: ModelSort; label: string }[] = [
 .fsort button {
   flex: 1;
   justify-content: center;
+}
+.fsort .arrow {
+  margin-left: 0.2rem;
 }
 .fsep {
   height: 1px;

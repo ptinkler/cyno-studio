@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import type { ModelKind } from './chatModelsApi'
 import { PROVIDER_IDS } from './modelTags'
 import type { Provider } from './modelTags'
+import { MODEL_SORTS } from '../utils/modelTraits'
 import type { ModelSort } from '../utils/modelTraits'
 import { asRecord, asStrings, readStored, writeStored } from '../utils/storage'
 
@@ -16,8 +17,7 @@ interface KindFilters {
   sort: ModelSort
 }
 
-const SORTS: readonly ModelSort[] = ['default', 'cheap', 'dear']
-const asSort = (v: unknown): ModelSort => SORTS.find(s => s === v) ?? 'default'
+const asSort = (v: unknown): ModelSort => MODEL_SORTS.find(s => s === v) ?? 'default'
 
 type Filters = Record<ModelKind, KindFilters>
 

@@ -32,16 +32,37 @@ export function priceOf(m: Model): number | null {
   return parts.length ? parts.reduce((a, b) => a + b, 0) : null
 }
 
-export type ModelSort = 'default' | 'cheap' | 'dear'
+/** The list's order: as it comes, or by price or name, each either way. */
+export type SortBy = 'default' | 'price' | 'name'
+export type ModelSort = 'default' | `${'price' | 'name'}-${'asc' | 'desc'}`
+export const MODEL_SORTS: readonly ModelSort[] = ['default', 'price-asc', 'price-desc', 'name-asc', 'name-desc']
 
-/** The models in price order (cheapest or dearest first), those with no known price last; 'default' leaves them. */
-export function sortByPrice<T extends Model>(models: readonly T[], sort: ModelSort): T[] {
+export const sortBy = (sort: ModelSort): SortBy =>
+  sort === 'default' ? 'default' : sort.startsWith('price') ? 'price' : 'name'
+export const descending = (sort: ModelSort): boolean => sort.endsWith('-desc')
+
+/** Picking an order: a new one starts ascending; picking the one in use again flips it. */
+export function nextSort(current: ModelSort, by: SortBy): ModelSort {
+  if (by === 'default') return 'default'
+  if (sortBy(current) !== by) return `${by}-asc`
+  return descending(current) ? `${by}-asc` : `${by}-desc`
+}
+
+// The name people read, without the provider in front ("Venice: GLM" sorts under G)
+const plainName = (m: Model): string => m.name.replace(/^[^:]+:\s*/, '').toLowerCase()
+
+function byPrice(a: Model, b: Model, sign: number): number {
+  const pa = priceOf(a)
+  const pb = priceOf(b)
+  if (pa === null || pb === null) return pa === pb ? 0 : pa === null ? 1 : -1 // unknown prices last, either way
+  return sign * (pa - pb)
+}
+
+/** The models in the given order; 'default' leaves them as they are. */
+export function sortModels<T extends Model>(models: readonly T[], sort: ModelSort): T[] {
   if (sort === 'default') return [...models]
-  const sign = sort === 'cheap' ? 1 : -1
-  return [...models].sort((a, b) => {
-    const pa = priceOf(a)
-    const pb = priceOf(b)
-    if (pa === null || pb === null) return pa === pb ? 0 : pa === null ? 1 : -1
-    return sign * (pa - pb)
-  })
+  const sign = descending(sort) ? -1 : 1
+  return [...models].sort((a, b) =>
+    sortBy(sort) === 'price' ? byPrice(a, b, sign) : sign * plainName(a).localeCompare(plainName(b)),
+  )
 }

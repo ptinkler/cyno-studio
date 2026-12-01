@@ -7,7 +7,7 @@ import { useModelFavourites } from '../composables/useModelFavourites'
 import { useModelFilters } from '../composables/useModelFilters'
 import { useShowHidden } from '../composables/useShowHidden'
 import { imageModel, mediaCard, textModel, videoModel, uiMessage } from './models'
-import { sortByPrice } from '../utils/modelTraits'
+import { nextSort, sortModels } from '../utils/modelTraits'
 import type { MediaCard } from '../composables/chatConversationsApi'
 import { chatModelsKey } from '../injection'
 import { storedJson } from './dom'
@@ -492,28 +492,38 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     w.unmount()
   })
 
-  it('sorts by price, cheapest or priciest first, unknown prices last', async () => {
+  it('sorts by price: click Price for cheapest first, again for priciest; unknown prices last', async () => {
     const w = await open()
-    const sortBy = (label: string) =>
-      w
-        .findAll('.fsort button')
-        .find(b => b.text() === label)
-        ?.trigger('click')
-    await sortBy('Cheapest')
+    const price = () => w.findAll('.fsort button').find(b => b.text().startsWith('Price'))
+    await price()?.trigger('click')
+    expect(price()?.text()).toBe('Price↑')
     expect(listed(w)).toEqual(['Venice: Flux 2 Pro', 'Venice: Lustify', 'OpenRouter Img'])
-    await sortBy('Priciest')
+    await price()?.trigger('click')
+    expect(price()?.text()).toBe('Price↓')
     expect(listed(w)).toEqual(['Venice: Lustify', 'Venice: Flux 2 Pro', 'OpenRouter Img'])
-    // with the menu shut, a chip says the list is in price order; its ✕ puts it back
-    const chip = w.findAll('.picker-active button').find(b => b.text().includes('Priciest first'))
+    // with the menu shut, a chip says the list is sorted; its ✕ puts it back
+    const chip = w.findAll('.picker-active button').find(b => b.text().includes('Price ↓'))
     await chip?.trigger('click')
     expect(useModelFilters().filters.image.sort).toBe('default')
     w.unmount()
   })
 
+  it('sorts by name without the provider in front, A–Z then Z–A', () => {
+    const models = [
+      imageModel({ id: 'venice/b', name: 'Venice: Beta' }),
+      imageModel({ id: 'or/a', name: 'Alpha' }),
+      imageModel({ id: 'venice/c', name: 'Venice: Gamma' }),
+    ]
+    expect(sortModels(models, 'name-asc').map(m => m.name)).toEqual(['Alpha', 'Venice: Beta', 'Venice: Gamma'])
+    expect(sortModels(models, 'name-desc').map(m => m.name)).toEqual(['Venice: Gamma', 'Venice: Beta', 'Alpha'])
+    expect(nextSort('price-desc', 'name')).toBe('name-asc')
+    expect(nextSort('name-asc', 'name')).toBe('name-desc')
+  })
+
   it("puts a router's unknown price (-1) last, not first", () => {
     const router = textModel({ id: 'openrouter/auto', prompt_price: -1, completion_price: -1 })
     const cheap = textModel({ id: 'x/cheap', prompt_price: 1e-7, completion_price: 2e-7 })
-    expect(sortByPrice([router, cheap], 'cheap').map(m => m.id)).toEqual(['x/cheap', 'openrouter/auto'])
+    expect(sortModels([router, cheap], 'price-asc').map(m => m.id)).toEqual(['x/cheap', 'openrouter/auto'])
   })
 
   it('leaves out Uncensored and Privacy when no model has them', async () => {

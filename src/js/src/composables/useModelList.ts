@@ -11,7 +11,7 @@ import {
   facetColor,
   facetLabel,
   isPrivacySlug,
-  sortByPrice,
+  sortModels,
   traitsOf,
 } from '../utils/modelTraits'
 import type { Provider } from './modelTags'
@@ -122,8 +122,10 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
   const filterCount = computed(() => selProviders.value.length + selTags.value.length)
   const SORT_CHIP: Readonly<Record<ModelSort, string>> = {
     default: '',
-    cheap: 'Cheapest first',
-    dear: 'Priciest first',
+    'price-asc': 'Price ↑',
+    'price-desc': 'Price ↓',
+    'name-asc': 'Name A–Z',
+    'name-desc': 'Name Z–A',
   }
   const activeChips = computed<ActiveChip[]>(() => [
     ...(sort.value === 'default'
@@ -170,14 +172,14 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
     const faceted = visibleModels.value.filter(passesFilters)
     const q = query.value.trim().toLowerCase()
     const found = q ? faceted.filter(m => m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)) : faceted
-    return sortByPrice(found, sort.value)
+    return sortModels(found, sort.value)
   })
 
-  // Favourites keep the order they were starred in (unless sorted by price); models that have left the catalogue
+  // Favourites keep the order they were starred in (unless sorted); models that have left the catalogue
   // are skipped rather than shown broken
   const favouriteModels = computed(() => {
     const byId = new Map(searched.value.map(m => [m.id, m]))
-    return sortByPrice(
+    return sortModels(
       favourites[props.kind].flatMap(id => byId.get(id) ?? []),
       sort.value,
     )
