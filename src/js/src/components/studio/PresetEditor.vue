@@ -167,7 +167,7 @@ async function load(): Promise<void> {
 <style scoped>
 .sub {
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
   margin-bottom: 0.5333rem;
   line-height: 1.45;
 }

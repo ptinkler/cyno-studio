@@ -103,7 +103,7 @@ const tip = computed(() => {
   cursor: pointer;
 }
 .sort-row:hover {
-  background: var(--surface);
+  background: var(--sbg);
 }
 .sort-row.on {
   font-weight: 600;

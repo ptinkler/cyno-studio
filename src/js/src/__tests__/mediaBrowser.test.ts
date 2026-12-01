@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-import * as media from '../composables/useMedia'
+import * as media from '../composables/mediaApi'
 import { useMediaBrowser } from '../composables/useMediaBrowser'
 import { libraryEntry } from './models'
 
-vi.mock('../composables/useMedia', async importOriginal => ({
+vi.mock('../composables/mediaApi', async importOriginal => ({
   ...(await importOriginal<typeof media>()),
   fetchMediaPage: vi.fn(),
 }))

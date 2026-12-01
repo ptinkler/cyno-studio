@@ -321,13 +321,13 @@ textarea {
   border: none;
   border-radius: 0.4rem;
   background: none;
-  color: var(--text);
+  color: var(--sfg);
   text-align: left;
   font-size: 0.85rem;
   cursor: pointer;
 }
 
 .item:hover {
-  background: var(--surface2);
+  background: var(--spanel2);
 }
 </style>

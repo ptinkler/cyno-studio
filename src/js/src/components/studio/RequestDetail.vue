@@ -95,7 +95,7 @@ watch([query, tab], async () => {
           <p v-if="view.stats.length" class="stats">{{ view.stats.join(' · ') }}</p>
         </div>
       </div>
-      <p v-else class="sub">Nothing recorded (the connection failed, or the provider sent no body).</p>
+      <p v-else class="empty small">Nothing recorded (the connection failed, or the provider sent no body).</p>
     </template>
   </div>
 </template>

@@ -89,7 +89,7 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
   object-fit: cover;
   border-radius: 0.8rem;
   cursor: zoom-in;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sborder);
 }
 /* Lip-sync audio track attached to a user message */
 .attachment-audio {

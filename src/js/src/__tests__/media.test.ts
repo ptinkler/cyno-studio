@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MediaPicker from '../components/media/MediaPicker.vue'
-import { mediaOrigin } from '../composables/useMedia'
+import { mediaOrigin } from '../utils/mediaOrigin'
 import type { LibraryEntry } from '../composables/mediaApi'
 import { all, one } from './dom'
 import { fakeServer } from './fakeServer'
@@ -192,7 +192,7 @@ describe('MediaPicker', () => {
     source.dispatchEvent(new Event('change'))
     await nextTick()
     expect(all('.tile')).toHaveLength(0)
-    expect(one('.body .muted').textContent).toBe('Loading…')
+    expect(one('.body .empty').textContent).toBe('Loading…')
     await flushPromises()
     expect(all('.tile')).toHaveLength(1)
     w.unmount()

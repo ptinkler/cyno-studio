@@ -57,7 +57,7 @@ onMounted(load)
         <input v-model="query" type="search" placeholder="Search instructions" />
       </div>
 
-      <div v-if="loading" class="muted">Loading…</div>
+      <div v-if="loading" class="empty">Loading…</div>
       <template v-else>
         <div v-if="!snippets.length && !groups.length" class="empty">
           No instructions yet. Make a snippet for a tone, a format or a rule.
@@ -100,7 +100,7 @@ onMounted(load)
           </div>
         </section>
 
-        <p v-if="query && !shownGroups.length && !shownSnippets.length" class="muted">Nothing matches</p>
+        <p v-if="query && !shownGroups.length && !shownSnippets.length" class="empty">Nothing matches</p>
       </template>
     </div>
 

@@ -89,7 +89,7 @@ async function manage(): Promise<void> {
           </button>
         </div>
       </div>
-      <div v-else class="pempty">No presets yet. Name the current models and options below to save one.</div>
+      <div v-else class="empty small">No presets yet. Name the current models and options below to save one.</div>
 
       <form class="psave" @submit.prevent="saveCurrent">
         <input
@@ -232,11 +232,6 @@ async function manage(): Promise<void> {
 }
 .pedit:hover {
   color: var(--saccent);
-}
-.pempty {
-  padding: 0.6667rem 0.8rem;
-  font-size: 0.8rem;
-  color: var(--smuted);
 }
 .psave {
   display: flex;

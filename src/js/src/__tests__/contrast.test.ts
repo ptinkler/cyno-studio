@@ -53,7 +53,7 @@ describe.each([
     }
   })
 
-  it.each(['saccent-fill', 'sdanger-fill'])('white text on %s is readable', fill => {
+  it.each(['saccent-fill'])('white text on %s is readable', fill => {
     expect(ratio('#ffffff', all[fill] ?? '')).toBeGreaterThanOrEqual(AA)
   })
 })

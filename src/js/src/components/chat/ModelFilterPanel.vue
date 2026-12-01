@@ -110,7 +110,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
 .fhead {
   padding: 0.2667rem 0.5333rem;
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
 }
 .fhint {
   margin-left: 0.2667rem;
@@ -120,7 +120,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
 .fsep {
   height: 1px;
   margin: 0.4rem 0.2667rem;
-  background: var(--border);
+  background: var(--sborder);
 }
 .frow {
   display: flex;
@@ -137,18 +137,18 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
   user-select: none;
 }
 .frow:hover {
-  background: var(--surface);
+  background: var(--sbg);
 }
 .frow input {
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--saccent);
 }
 .flabel {
   flex: 1;
 }
 /* The same pill the row badges use, in the tag's own colour */
 .fpill {
-  --b: var(--text2);
+  --b: var(--smuted);
   display: inline-block;
   padding: 1px 0.4667rem;
   border-radius: 0.4rem;
@@ -160,7 +160,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
 }
 .fn {
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
 }
 /* Where it sits (its look is the shared .linkbtn) */
 .fclear {

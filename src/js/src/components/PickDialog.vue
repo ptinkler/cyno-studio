@@ -133,7 +133,7 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 <style scoped>
 .count {
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
 }
 
 .section {
@@ -141,7 +141,7 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text2);
+  color: var(--smuted);
 }
 
 .grid {
@@ -156,9 +156,9 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
   gap: 0.2rem;
   min-width: 0;
   padding: 0.4rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sborder);
   border-radius: 0.6667rem;
-  background: var(--surface2);
+  background: var(--spanel2);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -166,12 +166,12 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 }
 
 .card:hover {
-  border-color: var(--text2);
+  border-color: var(--smuted);
 }
 
 .card.on {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset;
+  border-color: var(--saccent);
+  box-shadow: 0 0 0 1px var(--saccent) inset;
 }
 
 .thumb {
@@ -180,7 +180,7 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
   place-items: center;
   aspect-ratio: 1;
   border-radius: 0.4667rem;
-  background: var(--surface);
+  background: var(--sbg);
   overflow: hidden;
 }
 
@@ -223,13 +223,13 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
   width: 1.0667rem;
   height: 1.0667rem;
   font-size: 0.7333rem;
-  border-color: var(--border);
+  border-color: var(--sborder);
   background: transparent;
 }
 
 .card.on .tick {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--saccent);
+  border-color: var(--saccent);
 }
 
 .name {
@@ -249,7 +249,7 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 
 .sub {
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -263,8 +263,8 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
   padding: 1px 0.4rem;
   border-radius: 66.6rem;
   font-size: 0.7333rem;
-  color: var(--text2);
-  border: 1px solid var(--border);
+  color: var(--smuted);
+  border: 1px solid var(--sborder);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

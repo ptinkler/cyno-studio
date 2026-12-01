@@ -8,8 +8,8 @@ const props = withDefaults(
     shown: number
     count: number
     enabled?: boolean | undefined
-    prevTitle: string
-    nextTitle: string
+    prevLabel: string
+    nextLabel: string
     /** Word before the numbers, e.g. "text". */
     label?: string | undefined
     /** Hover text on the numbers. */
@@ -26,11 +26,11 @@ const position = computed(() =>
 
 <template>
   <span class="stepper">
-    <button :disabled="!enabled || shown <= 0" :title="prevTitle" @click="emit('step', -1)">
+    <button :disabled="!enabled || shown <= 0" :aria-label="prevLabel" @click="emit('step', -1)">
       <svg class="ic sm"><use href="#s-chevL" /></svg>
     </button>
     <span :aria-label="title">{{ position }}</span>
-    <button :disabled="!enabled || shown >= count - 1" :title="nextTitle" @click="emit('step', 1)">
+    <button :disabled="!enabled || shown >= count - 1" :aria-label="nextLabel" @click="emit('step', 1)">
       <svg class="ic sm"><use href="#s-chev" /></svg>
     </button>
   </span>

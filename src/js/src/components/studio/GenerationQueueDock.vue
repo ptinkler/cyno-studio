@@ -51,7 +51,7 @@ function label(entry: Generation): string {
   <div v-if="props.entries.length" ref="root" class="qdock" :class="{ collapsed }">
     <div class="qhead" @click="toggle">
       <span class="qtitle">
-        <span v-if="pending" class="qspin"></span>
+        <span v-if="pending" class="spinner qspin"></span>
         {{ pending ? `${pending} generating` : 'Generations' }}
       </span>
       <span class="npill qcount">{{ props.entries.length }}</span>
@@ -71,7 +71,7 @@ function label(entry: Generation): string {
             <span class="qthumb" :class="e.kind">
               <img v-if="e.status === 'done' && e.file && e.kind === 'image'" :src="thumb(e)" loading="lazy" alt="" />
               <video v-else-if="e.status === 'done' && e.file" :src="thumb(e)" muted preload="metadata"></video>
-              <span v-else-if="e.status === 'pending'" class="qspin sm"></span>
+              <span v-else-if="e.status === 'pending'" class="spinner qspin sm"></span>
               <span v-else class="qfail"
                 ><svg class="ic sm"><use href="#s-warn" /></svg
               ></span>
@@ -230,18 +230,9 @@ function label(entry: Generation): string {
 .qspin {
   width: 0.8667rem;
   height: 0.8667rem;
-  border: 2px solid var(--sborder);
-  border-top-color: var(--saccent);
-  border-radius: 50%;
-  animation: qspin 0.8s linear infinite;
 }
 .qspin.sm {
   width: 1.2rem;
   height: 1.2rem;
-}
-@keyframes qspin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 </style>

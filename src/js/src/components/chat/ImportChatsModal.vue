@@ -299,7 +299,7 @@ async function start(name: string | null = selected.value): Promise<void> {
       <template v-if="!loading && files.length">
         <div class="earlier">Earlier uploads</div>
         <ul class="file-list">
-          <li v-for="f in files" :key="f.name" class="file-item" :title="f.name">
+          <li v-for="f in files" :key="f.name" v-tip="f.name" class="file-item">
             <span class="file-name">{{ f.name }}</span>
             <span class="file-meta">{{ fmtSize(f.size) }} · {{ fmtDate(f.modified) }}</span>
             <button
@@ -367,7 +367,7 @@ async function start(name: string | null = selected.value): Promise<void> {
 
 .file-item.all label {
   font-size: 0.82rem;
-  color: var(--text2);
+  color: var(--smuted);
 }
 
 a.btn {
@@ -375,12 +375,6 @@ a.btn {
 }
 
 .hint,
-.note {
-  color: var(--text2);
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
 .hint code {
   word-break: break-all;
 }
@@ -390,7 +384,7 @@ a.btn {
   padding: 0;
   max-height: 13.3333rem;
   overflow-y: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sborder);
   border-radius: 0.5333rem;
 }
 
@@ -400,7 +394,7 @@ a.btn {
   gap: 2px;
   padding: 0.5333rem 0.8rem;
   cursor: pointer;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sborder);
 }
 
 .file-item:last-child {
@@ -408,11 +402,7 @@ a.btn {
 }
 
 .file-item:hover {
-  background: var(--surface2);
-}
-
-.file-item.active {
-  background: var(--saccent-soft);
+  background: var(--spanel2);
 }
 
 .file-name {
@@ -424,7 +414,7 @@ a.btn {
 
 .file-meta {
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
 }
 
 .progress,
@@ -440,7 +430,7 @@ a.btn {
 .bar {
   height: 0.4rem;
   border-radius: 0.2rem;
-  background: var(--surface2);
+  background: var(--spanel2);
   overflow: hidden;
   margin-bottom: 0.4rem;
 }
@@ -448,13 +438,13 @@ a.btn {
 .bar span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--saccent);
   transition: width 0.3s;
 }
 
 .failed {
   margin: 0.4rem 0 0;
   padding-left: 1.2rem;
-  color: var(--text2);
+  color: var(--smuted);
 }
 </style>

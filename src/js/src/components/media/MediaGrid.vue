@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
+import { vTip } from '../../directives/tip'
 import type { LibraryEntry } from '../../composables/mediaApi'
-import { mediaOrigin } from '../../composables/useMedia'
+import { mediaOrigin } from '../../utils/mediaOrigin'
 import { fmtDuration } from '../../utils/format'
 import { reloadImageLater } from '../../utils/imageRetry'
 
@@ -125,11 +126,11 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       :is="selectable ? 'button' : 'a'"
       v-for="item in visible"
       :key="item.id"
+      v-tip="[item.prompt || item.name, mediaOrigin(item)].filter(Boolean).join(' — ')"
       :type="selectable ? 'button' : undefined"
       :href="selectable ? undefined : item.url"
       class="tile"
       :class="{ selected: props.selected.has(item.id) }"
-      :title="[item.prompt || item.name, mediaOrigin(item)].filter(Boolean).join(' — ')"
       @click="onTileClick(item, $event)"
     >
       <span v-if="failed.has(item.id)" class="no-thumb"
@@ -207,16 +208,16 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   border: 2px solid transparent;
   border-radius: 0.6667rem;
   overflow: hidden;
-  background: var(--surface2);
+  background: var(--spanel2);
   cursor: pointer;
 }
 
 .tile:hover {
-  border-color: var(--border);
+  border-color: var(--sborder);
 }
 
 .tile.selected {
-  border-color: var(--accent);
+  border-color: var(--saccent);
 }
 
 .tile img {
@@ -325,11 +326,11 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 }
 
 .check:hover {
-  border-color: var(--accent2);
+  border-color: var(--saccent);
 }
 
 .tile.selected .check {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--saccent);
+  border-color: var(--saccent);
 }
 </style>

@@ -155,7 +155,7 @@ const threadIcon = (thread: ConversationSummary): string => (thread.kind === 'ga
   padding: 0.4rem 0.5333rem;
   border: 1px solid var(--saccent);
   border-radius: 0.4667rem;
-  background: var(--spanel2, var(--sbg2));
+  background: var(--spanel2);
   color: var(--sfg);
   outline: none;
   font: inherit;

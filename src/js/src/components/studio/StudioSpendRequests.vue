@@ -95,8 +95,8 @@ const detail = (p: SpendPart): string =>
 </script>
 
 <template>
-  <p v-if="!requests" class="none">Couldn't load the requests.</p>
-  <p v-else-if="!shown.length" class="none">
+  <p v-if="!requests" class="empty">Couldn't load the requests.</p>
+  <p v-else-if="!shown.length" class="empty">
     {{ lit.length ? 'Nothing spent in this period.' : 'No provider is switched on above.' }}
   </p>
   <p v-else class="none sum">
@@ -156,10 +156,6 @@ const detail = (p: SpendPart): string =>
 </template>
 
 <style scoped>
-.none {
-  color: var(--smuted);
-  font-size: 0.8667rem;
-}
 .sum {
   margin: 0 0 0.4rem;
 }

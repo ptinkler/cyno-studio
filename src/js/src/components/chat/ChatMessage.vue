@@ -271,8 +271,8 @@ const { copiedKey, copy } = useCopy()
           :shown="branchIndex"
           :count="siblings.length"
           :enabled="canSwitch"
-          prev-title="Previous version"
-          next-title="Next version"
+          prev-label="Previous version"
+          next-label="Next version"
           @step="goBranch"
         />
         <button
@@ -366,8 +366,8 @@ const { copiedKey, copy } = useCopy()
             :shown="textShown"
             :count="textVersions"
             :enabled="canSwitch"
-            prev-title="Previous text"
-            next-title="Next text"
+            prev-label="Previous text"
+            next-label="Next text"
             title="Text versions"
             @step="stepText"
           />

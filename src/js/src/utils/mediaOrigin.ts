@@ -1,18 +1,4 @@
-import type { LibraryEntry } from './mediaApi'
-
-// The media library (see web/media/): the API wrappers are typed in mediaApi.ts and re-exported here.
-export {
-  fetchMedia,
-  fetchMediaPage,
-  uploadMedia,
-  deleteMediaMany,
-  downloadMediaMany,
-  deleteMedia,
-  fetchBlockedCounts,
-  clearBlocked,
-  importMediaToChat,
-  importMediaToCharacter,
-} from './mediaApi'
+import type { LibraryEntry } from '../composables/mediaApi'
 
 const hasTitle = (title: string | null | undefined): title is string =>
   title !== null && title !== undefined && title !== ''

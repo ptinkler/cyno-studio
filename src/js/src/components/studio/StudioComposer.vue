@@ -215,9 +215,10 @@ defineExpose({ focusPrompt })
         <input ref="aud" type="file" accept="audio/*" hidden @change="onVideo" />
         <button
           v-if="mode === 'image' || mode === 'video'"
+          v-tip="'Enhance prompt'"
           class="clip enh"
           :disabled="!props.draft.trim() || enhancing"
-          title="Enhance prompt"
+          aria-label="Enhance prompt"
           @click="emit('enhance')"
         >
           <svg class="ic"><use :href="enhancing ? '#s-refresh' : '#s-spark'" /></svg>

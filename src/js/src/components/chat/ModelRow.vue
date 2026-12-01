@@ -91,7 +91,7 @@ const name = computed(() => {
   border: none;
   border-radius: 0.5333rem;
   padding: 0.3333rem 0.6667rem;
-  color: var(--text);
+  color: var(--sfg);
   cursor: pointer;
   text-align: left;
 }
@@ -170,7 +170,7 @@ const name = computed(() => {
   place-items: center;
   background: none;
   border: none;
-  color: var(--text2);
+  color: var(--smuted);
   padding: 2px 0.2667rem;
   border-radius: 0.4rem;
   cursor: pointer;
@@ -184,10 +184,10 @@ const name = computed(() => {
   opacity: 1;
 }
 .star:hover {
-  color: var(--yellow);
+  color: var(--swarn);
 }
 .star.on {
-  color: var(--yellow);
+  color: var(--swarn);
   opacity: 1;
 }
 .star.on .ic {
