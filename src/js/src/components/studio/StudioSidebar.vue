@@ -132,7 +132,7 @@ const bySpace = computed(() => {
     </button>
     <div class="panel">
       <div class="panelhead brandhead">
-        <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Studio</span>
+        <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Cyno Studio</span>
         <a v-tip="'New chat'" class="headbtn" href="/" aria-label="New chat" @click.prevent="emit('new', 'chat')">
           <svg class="ic"><use href="#s-newchat" /></svg>
         </a>
@@ -347,14 +347,14 @@ const bySpace = computed(() => {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 1.0667rem;
+  gap: 0.5333rem;
+  font-size: 1rem;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
 .brand .logo {
-  width: 1.8667rem;
-  height: 1.8667rem;
+  width: 1.4667rem;
+  height: 1.4667rem;
 }
 .headbtn {
   display: grid;
