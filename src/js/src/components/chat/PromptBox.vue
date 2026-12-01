@@ -18,8 +18,8 @@ const props = withDefaults(
     startRefs?: readonly string[] | undefined
     /** How many pictures the model takes. */
     refLimit?: number | undefined
-    /** It can be sent empty (an empty text box means "just do it again"). */
-    allowEmpty?: boolean | undefined
+    /** It can be sent empty: what an empty send does, which the button then says (↻ and this) instead of ↑. */
+    emptyLabel?: string | undefined
   }>(),
   {
     placeholder: '',
@@ -28,7 +28,7 @@ const props = withDefaults(
     convId: undefined,
     startRefs: () => [],
     refLimit: undefined,
-    allowEmpty: false,
+    emptyLabel: '',
   },
 )
 const emit = defineEmits<{ submit: []; cancel: [] }>()
@@ -58,7 +58,10 @@ const vFocusEnd: Directive<HTMLTextAreaElement> = {
 function onInput(event: Event): void {
   if (event.target instanceof HTMLTextAreaElement) fit(event.target)
 }
-const canSubmit = (): boolean => (props.allowEmpty || !!text.value.trim()) && !uploading.value
+const empty = (): boolean => !text.value.trim()
+const canSubmit = (): boolean => (!!props.emptyLabel || !empty()) && !uploading.value
+// Sent empty, it does it again: the button shows ↻ until something is typed, then ↑
+const again = (): boolean => !!props.emptyLabel && empty()
 
 function submit(): void {
   if (!uploading.value) emit('submit')
@@ -121,13 +124,13 @@ function onDrop(event: DragEvent): void {
         <svg class="ic"><use href="#s-close" /></svg>
       </button>
       <button
-        v-tip="hint || submitLabel"
+        v-tip="again() ? emptyLabel : hint || submitLabel"
         class="pb-send"
-        :aria-label="submitLabel"
+        :aria-label="again() ? emptyLabel : submitLabel"
         :disabled="!canSubmit()"
         @click="submit"
       >
-        <svg class="ic"><use href="#s-send" /></svg>
+        <svg class="ic"><use :href="again() ? '#s-refresh' : '#s-send'" /></svg>
       </button>
     </div>
   </div>

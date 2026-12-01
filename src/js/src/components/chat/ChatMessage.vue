@@ -114,7 +114,7 @@ const canRedoText = computed(
 const showRedoText = computed(() => canRedoText.value && !!displayText.value)
 const showRedoFoot = computed(() => canRedoText.value && !displayText.value)
 const REDO_TEXT_TITLE = 'Redo text'
-const TEXT_BOX_HINT = 'How should it change? e.g. shorter, funnier, in French. Leave empty to just write it again'
+const TEXT_BOX_HINT = 'How should it change? (optional) e.g. shorter, funnier, in French'
 const showWordings = computed(() => textVersions.value > 1 && !streaming.value)
 // The models that made the reply, named once each in its footer: the chat model, then each picture's or video's
 const modelsLine = computed(() => {
@@ -390,8 +390,8 @@ const { copiedKey, copy } = useCopy()
           class="text-box"
           :placeholder="TEXT_BOX_HINT"
           hint="Rewrites the words only: the pictures stay"
-          submit-label="Redo text"
-          allow-empty
+          submit-label="Change the text"
+          empty-label="Write it again"
           @submit="submitTextEdit"
           @cancel="textBox = null"
         />
@@ -450,8 +450,8 @@ const { copiedKey, copy } = useCopy()
           class="text-box"
           :placeholder="TEXT_BOX_HINT"
           hint="Writes words for the pictures: the pictures stay"
-          submit-label="Redo text"
-          allow-empty
+          submit-label="Change the text"
+          empty-label="Write it again"
           @submit="submitTextEdit"
           @cancel="textBox = null"
         />

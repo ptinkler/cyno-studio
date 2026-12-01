@@ -785,6 +785,12 @@ describe('ChatMessage edit and redo the text in place', () => {
   it('Redo text opens a box; sent empty it writes the words again', async () => {
     const w = mount(ChatMessage, rewordable([image]))
     await w.find('button[data-tip^="Redo text"]').trigger('click')
+    // empty, the button says what it will do: ↻ write it again; typed into, it's ↑
+    expect(w.find('.text-box .pb-send').attributes('aria-label')).toBe('Write it again')
+    expect(w.find('.text-box .pb-send use').attributes('href')).toBe('#s-refresh')
+    await w.find('.text-box textarea').setValue('shorter')
+    expect(w.find('.text-box .pb-send use').attributes('href')).toBe('#s-send')
+    await w.find('.text-box textarea').setValue('')
     await w.find('.text-box .pb-send').trigger('click')
     expect(w.emitted('reword')).toEqual([['']])
     expect(w.find('.text-box').exists()).toBe(false)
