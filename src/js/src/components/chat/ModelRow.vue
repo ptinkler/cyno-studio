@@ -60,11 +60,11 @@ const name = computed(() => {
     </span>
     <span v-if="none" class="item-sub">Disable {{ kind }} generation</span>
     <span v-else class="item-sub">
-      <span class="item-caps"><ModelBadge v-for="b in pills" :key="b.t" :badge="b" /></span>
-      <!-- The provider at the right end, under the price, faint in its colour -->
+      <!-- The provider at the left, faint in its colour; what the model can do from the right, under the price -->
       <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
         ALL_PROVIDERS[provider].label
       }}</span>
+      <span class="item-caps"><ModelBadge v-for="b in pills" :key="b.t" :badge="b" /></span>
     </span>
   </div>
 </template>
@@ -115,14 +115,14 @@ const name = computed(() => {
   align-items: flex-start;
   gap: 0.6667rem;
   min-width: 0;
-  /* the provider lines up under the price, clear of the star */
-  padding-right: 1.8667rem;
   color: var(--sfaint);
   font-size: 0.8rem;
 }
 .item-caps {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.1333rem 0.6667rem;
   min-width: 0;
 }
@@ -138,7 +138,6 @@ const name = computed(() => {
 .row-provider {
   --p: var(--smuted);
   flex-shrink: 0;
-  margin-left: auto;
   color: color-mix(in srgb, var(--p) 80%, transparent);
   font-size: 0.7333rem;
 }
