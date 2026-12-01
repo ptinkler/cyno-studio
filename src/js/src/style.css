@@ -749,6 +749,34 @@ label:has(> input[type='radio']) {
   opacity: 0;
 }
 
+/* A chip: a small rounded label, with any buttons inside it (an .xbtn to take it away). .on: picked or attached
+   (the accent tint); .tint: in its own colour, set as --b (a capability's) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3333rem;
+  min-height: 1.6rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--sborder);
+  border-radius: 66.6rem;
+  background: var(--spanel2);
+  color: var(--sfg);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.chip.on {
+  border-color: color-mix(in srgb, var(--saccent) 50%, transparent);
+  background: var(--saccent-soft);
+}
+
+.chip.tint {
+  border-color: color-mix(in srgb, var(--b) 55%, transparent);
+  background: color-mix(in srgb, var(--b) 16%, transparent);
+  color: var(--b);
+  font-weight: 600;
+}
+
 /* Counts. .nbadge: the little number on a button's corner (how many filters are on, pictures attached);
    the button needs position: relative. .npill: a quiet inline count (a tab's, a folder's, the queue's). */
 .nbadge {

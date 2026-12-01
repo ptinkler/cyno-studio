@@ -99,7 +99,7 @@ defineExpose({ commit, dirty })
 <template>
   <div ref="root" class="def-toggles">
     <span class="label">Default for</span>
-    <span v-for="o in pills" :key="o.key" class="pill">
+    <span v-for="o in pills" :key="o.key" class="chip on pill">
       <span class="pill-name">{{ o.icon }} {{ o.name }}</span>
       <button
         v-tip="`Not a default for ${o.name}`"
@@ -169,10 +169,6 @@ defineExpose({ commit, dirty })
   max-width: 14.6667rem;
   gap: 2px;
   padding: 2px 0.2rem 2px 0.6667rem;
-  border: 1px solid color-mix(in srgb, var(--saccent) 50%, transparent);
-  border-radius: 66.6rem;
-  background: var(--saccent-soft);
-  font-size: 0.8rem;
 }
 
 .pill-name {

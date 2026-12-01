@@ -286,10 +286,6 @@ textarea {
   max-width: 16rem;
   gap: 0.4rem;
   padding: 0.2rem 0.2667rem 0.2rem 0.6667rem;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  font-size: 0.8rem;
 }
 
 .chip-name,

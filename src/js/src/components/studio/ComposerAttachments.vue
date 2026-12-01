@@ -144,7 +144,7 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
           ? `${c.name} is in this prompt. Click to leave them out.`
           : `${c.name} is left out. Click to put them back.`
       "
-      class="castchip"
+      class="chip on castchip"
       :class="{ off: !c.on }"
       :aria-pressed="c.on"
       @click="$emit('toggle-character', c.id)"
@@ -329,12 +329,7 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
   gap: 0.4rem;
   height: 2.2rem;
   padding: 0 0.6rem 0 0.3rem;
-  border: 1px solid var(--saccent);
-  border-radius: 66.6rem;
-  background: var(--saccent-soft);
-  color: var(--sfg);
   font: inherit;
-  font-size: 0.8667rem;
   cursor: pointer;
 }
 .castchip img {

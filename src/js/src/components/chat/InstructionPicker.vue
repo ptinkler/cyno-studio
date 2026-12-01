@@ -381,10 +381,6 @@ function onToggle(item: InstructionCard): void {
   display: inline-flex;
   align-items: center;
   max-width: 11.3333rem; /* long names are cut short; the full name is in the tooltip */
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  font-size: 0.8rem;
   overflow: hidden;
 }
 

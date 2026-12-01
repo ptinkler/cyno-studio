@@ -120,11 +120,6 @@ function showRefs(event: Event, shown: CardParams): void {
   align-items: center;
   gap: 0.2667rem;
   padding: 1px 0.4667rem;
-  border: 1px solid var(--sborder);
-  border-radius: 0.4rem;
-  background: var(--shover);
-  color: var(--smuted);
-  font-size: 0.8rem;
   white-space: nowrap;
 }
 .chip.caption-warn {

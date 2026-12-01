@@ -234,7 +234,7 @@ function onKeydown(event: KeyboardEvent): void {
           :key="c.key"
           v-tip="`Remove ${c.label}`"
           type="button"
-          class="achip"
+          class="chip tint achip"
           :style="colorVar(c)"
           @click="c.off()"
         >
@@ -451,12 +451,6 @@ function onKeydown(event: KeyboardEvent): void {
 .achip {
   --b: var(--accent);
   padding: 2px 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--b) 55%, transparent);
-  border-radius: 66.6rem;
-  background: color-mix(in srgb, var(--b) 16%, transparent);
-  color: var(--b);
-  font-weight: 600;
-  font-size: 0.8rem;
   cursor: pointer;
 }
 .achip:hover {

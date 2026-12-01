@@ -203,10 +203,6 @@ function onToggle(item: CharacterCard): void {
 .chip {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  font-size: 0.8rem;
   overflow: hidden;
 }
 
