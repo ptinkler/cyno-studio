@@ -726,8 +726,15 @@ describe('ChatMessage earlier versions of a picture', () => {
   it('offers the previous picture back after a failed redo', async () => {
     const failed: MediaCard = { ...versioned, status: 'error', file: null, error: 'nope' }
     const w = mount(ChatMessage, { props: { ...reply([failed]).props, canSwitch: true } })
-    await w.find('button[data-tip^="Keep previous picture"]').trigger('click')
+    await w.find('button[data-tip^="Show the version before"]').trigger('click')
     expect(w.emitted('media-version')).toEqual([[{ mediaId: failed.id, index: 0 }]])
+  })
+
+  it('a failed attempt can be dismissed, and the one before it shows instead', async () => {
+    const failed: MediaCard = { ...versioned, status: 'error', file: null, error: 'nope' }
+    const w = mount(ChatMessage, { props: { ...reply([failed]).props, canSwitch: true } })
+    await w.find('button[data-tip^="Hide this failed attempt"]').trigger('click')
+    expect(w.emitted('media-hide')).toEqual([[{ mediaId: failed.id, index: 1, hidden: true, then: 0 }]])
   })
 })
 
@@ -914,5 +921,39 @@ describe('ChatMessage "View request" on a text reply', () => {
     expect(calls.map(c => c.url)).toContain('/api/chat/messages/7/request')
     expect(w.find('.req-dialog').exists()).toBe(true)
     expect(w.find('.req-dialog').text()).toContain('m/x')
+  })
+})
+
+describe('ChatMessage prompt history and earlier wordings', () => {
+  it("the 🕓 lists a prompt's wordings and picking one asks to restore it", async () => {
+    const prompt = uiMessage({
+      id: 5,
+      role: 'user',
+      content: 'a red fox',
+      prompt_history: ['a fox', 'a red fox'],
+      text_versions: 2,
+      text_shown: 1,
+    })
+    const w = mount(ChatMessage, { props: { message: prompt, convId: 'c1', canSwitch: true } })
+    await w.find('button[aria-label="Prompt history"]').trigger('click')
+    const items = w.findAll('.history-list button')
+    expect(items.map(b => b.text())).toEqual(['a fox', 'a red fox'])
+    await items[0]?.trigger('click')
+    expect(w.emitted('text-version')).toEqual([[0]])
+  })
+
+  it('words and pictures made from an earlier wording say so', () => {
+    const prompt = uiMessage({
+      id: 5,
+      role: 'user',
+      content: 'a red fox',
+      prompt_history: ['a fox', 'a red fox'],
+      prompt_version: 1,
+    })
+    const old = mediaCard({ id: 'm1', file: 'a.png', prompt: 'fox', prompt_version: 0 })
+    const w = mount(ChatMessage, {
+      props: { ...reply([old], { prompt_version: 0, parent_id: 5 }).props, prompt },
+    })
+    expect(w.findAll('.earlier-tag')).toHaveLength(2)
   })
 })

@@ -11,6 +11,7 @@ import {
   regenerateChatMedia,
   rewordChatMessage,
   showChatMediaVersion,
+  hideChatMediaVersion,
   showChatTextVersion,
 } from './useChat'
 import type { ShowToast } from './useToast'
@@ -112,6 +113,21 @@ export function useStudioMedia({
     }
   }
 
+  // Hide one of a card's versions (or show it again); `then` is the version to show next when the one showing went
+  async function hideMediaVersion(
+    msg: UiMessage,
+    { mediaId, index, hidden, then }: { mediaId: string; index: number; hidden: boolean; then: number | null },
+  ): Promise<void> {
+    const id = savedId(msg)
+    if (sending.value || id === null) return
+    try {
+      replaceMessage(await hideChatMediaVersion(id, mediaId, index, hidden))
+      if (then !== null) replaceMessage(await showChatMediaVersion(id, mediaId, then))
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   // Flip a reply's text to another wording (free: nothing is generated)
   async function showTextVersion(msg: UiMessage, index: number): Promise<void> {
     const id = savedId(msg)
@@ -157,5 +173,13 @@ export function useStudioMedia({
     }
   }
 
-  return { regenerateMedia, reword, showMediaVersion, showTextVersion, favouriteMedia, loadFavourites }
+  return {
+    regenerateMedia,
+    reword,
+    showMediaVersion,
+    hideMediaVersion,
+    showTextVersion,
+    favouriteMedia,
+    loadFavourites,
+  }
 }

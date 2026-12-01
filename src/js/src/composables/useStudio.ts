@@ -146,10 +146,6 @@ export function useStudio({
     { immediate: true },
   )
 
-  const lastAssistantId = computed(() => {
-    const last = messages.value.filter(m => !m.lane).at(-1)
-    return last?.role === 'assistant' ? last.id : null
-  })
   const noPrompt = computed(() => {
     const info = settings.activeInfo.value
     return !!info && 'no_prompt' in info && !!info.no_prompt
@@ -216,21 +212,27 @@ export function useStudio({
     settings,
     attachments: { clearAttachments, addChatMedia, addChatImage },
   })
-  const { regenerateMedia, reword, showMediaVersion, showTextVersion, favouriteMedia, loadFavourites } = useStudioMedia(
-    {
-      messages,
-      messageIndex,
-      replaceMessage,
-      polling,
-      showToast,
-      selected,
-      sending,
-      runTurn,
-      turnSettings,
-      active,
-      favourites,
-    },
-  )
+  const {
+    regenerateMedia,
+    reword,
+    showMediaVersion,
+    hideMediaVersion,
+    showTextVersion,
+    favouriteMedia,
+    loadFavourites,
+  } = useStudioMedia({
+    messages,
+    messageIndex,
+    replaceMessage,
+    polling,
+    showToast,
+    selected,
+    sending,
+    runTurn,
+    turnSettings,
+    active,
+    favourites,
+  })
   const { toggleFav, renameThread, removeThread, moveThread, addSpace, renameSpace, removeSpace } = useStudioSidebar({
     threads,
     spaces,
@@ -292,7 +294,6 @@ export function useStudio({
     enhancing,
     enhanceDraft,
     removeAttachment,
-    lastAssistantId,
     canSend,
     activeTitle,
     activeKind,
@@ -357,6 +358,7 @@ export function useStudio({
     reword,
     showTextVersion,
     showMediaVersion,
+    hideMediaVersion,
     toggleFav,
     renameThread,
     removeThread,
