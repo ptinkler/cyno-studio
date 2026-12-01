@@ -120,25 +120,7 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
       hiddenCount.value > 0,
   )
   const filterCount = computed(() => selProviders.value.length + selTags.value.length)
-  const SORT_CHIP: Readonly<Record<ModelSort, string>> = {
-    default: '',
-    'price-asc': 'Price ↑',
-    'price-desc': 'Price ↓',
-    'name-asc': 'Name A–Z',
-    'name-desc': 'Name Z–A',
-  }
   const activeChips = computed<ActiveChip[]>(() => [
-    ...(sort.value === 'default'
-      ? []
-      : [
-          {
-            key: 'sort',
-            label: SORT_CHIP[sort.value],
-            off: () => {
-              setSort(props.kind, 'default')
-            },
-          },
-        ]),
     ...selProviders.value.map(id => ({
       key: `p-${id}`,
       label: ALL_PROVIDERS[id].label,

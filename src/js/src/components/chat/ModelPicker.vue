@@ -9,6 +9,7 @@ import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
 import { PRIVACY, UNCENSORED } from '../../utils/modelBadges'
 import ModelFilterPanel from './ModelFilterPanel.vue'
 import ModelRow from './ModelRow.vue'
+import ModelSortMenu from './ModelSortMenu.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +38,7 @@ const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
 
 const query = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
-// The filter menu (sort, providers, capabilities, privacy, show-hidden) sits in
+// The filter menu (providers, capabilities, privacy, show-hidden) sits in
 // the pop-up behind the Filters button; the active picks also show as chips
 const filtersOpen = ref(false)
 
@@ -192,6 +193,7 @@ function onKeydown(event: KeyboardEvent): void {
           :placeholder="`Search ${visibleModels.length} ${label.toLowerCase()} models…`"
           @keydown="onKeydown"
         />
+        <ModelSortMenu :model-value="sort" @update:model-value="setSort" />
         <button
           v-if="hasFacets"
           v-tip="'Filters'"
@@ -219,7 +221,6 @@ function onKeydown(event: KeyboardEvent): void {
       <ModelFilterPanel
         v-if="filtersOpen && hasFacets"
         v-model:show-hidden="showHidden"
-        :sort="sort"
         :privacy="privacyPresent"
         :providers="providerFacet"
         :tags="tagsPresent"
@@ -227,7 +228,6 @@ function onKeydown(event: KeyboardEvent): void {
         :sel-tags="selTags"
         :hidden-count="hiddenCount"
         :any-filter="anyFilter"
-        @update:sort="setSort"
         @toggle-provider="id => toggleProvider(props.kind, id)"
         @toggle-tag="slug => toggleTag(props.kind, slug)"
         @clear="clearAll"

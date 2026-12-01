@@ -492,19 +492,20 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     w.unmount()
   })
 
-  it('sorts by price: click Price for cheapest first, again for priciest; unknown prices last', async () => {
+  it('sorts from its own ⇅ menu: Price for cheapest first, again for priciest; unknown prices last', async () => {
     const w = await open()
-    const price = () => w.findAll('.fsort button').find(b => b.text().startsWith('Price'))
+    expect(w.find('.fpanel').text()).not.toContain('Sort') // not part of the filters
+    await w.find('.sort-btn').trigger('click')
+    const price = () => w.findAll('.sort-row').find(b => b.text().startsWith('Price'))
     await price()?.trigger('click')
-    expect(price()?.text()).toBe('Price↑')
+    expect(price()?.text()).toContain('↑')
     expect(listed(w)).toEqual(['Venice: Flux 2 Pro', 'Venice: Lustify', 'OpenRouter Img'])
     await price()?.trigger('click')
-    expect(price()?.text()).toBe('Price↓')
+    expect(price()?.text()).toContain('↓')
     expect(listed(w)).toEqual(['Venice: Lustify', 'Venice: Flux 2 Pro', 'OpenRouter Img'])
-    // with the menu shut, a chip says the list is sorted; its ✕ puts it back
-    const chip = w.findAll('.picker-active button').find(b => b.text().includes('Price ↓'))
-    await chip?.trigger('click')
-    expect(useModelFilters().filters.image.sort).toBe('default')
+    // lit while sorted, saying how
+    expect(w.find('.sort-btn').classes()).toContain('on')
+    expect(w.find('.sort-btn').attributes('data-tip')).toBe('Sorted by price, priciest first')
     w.unmount()
   })
 

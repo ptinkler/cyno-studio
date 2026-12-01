@@ -2,8 +2,6 @@
 import { vTip } from '../../directives/tip'
 import type { ProviderFacet, TagFacet } from '../../composables/useModelList'
 import type { Provider } from '../../composables/modelTags'
-import { descending, nextSort, sortBy } from '../../utils/modelTraits'
-import type { ModelSort, SortBy } from '../../utils/modelTraits'
 
 const props = withDefaults(
   defineProps<{
@@ -27,35 +25,11 @@ const props = withDefaults(
   },
 )
 defineEmits<{ 'toggle-provider': [id: Provider]; 'toggle-tag': [slug: string]; clear: [] }>()
-// The list's order: as it comes, by price (unknown prices last) or by name; picking one again reverses it
-const sort = defineModel<ModelSort>('sort', { default: 'default' })
 const showHidden = defineModel<boolean>('showHidden', { default: false })
-const SORTS: readonly { by: SortBy; label: string }[] = [
-  { by: 'default', label: 'Default' },
-  { by: 'price', label: 'Price' },
-  { by: 'name', label: 'Name' },
-]
-const arrow = (by: SortBy): string =>
-  by === 'default' || sortBy(sort.value) !== by ? '' : descending(sort.value) ? '↓' : '↑'
 </script>
 
 <template>
   <div class="fpanel" role="group" aria-label="Filters" @mousedown.stop>
-    <div class="fhead">Sort</div>
-    <div class="seg fsort" role="group" aria-label="Sort">
-      <button
-        v-for="o in SORTS"
-        :key="o.by"
-        v-tip="o.by === 'default' ? 'As the provider lists them' : 'Click again to reverse'"
-        type="button"
-        :class="{ on: sortBy(sort) === o.by }"
-        :aria-pressed="sortBy(sort) === o.by"
-        @click="sort = nextSort(sort, o.by)"
-      >
-        {{ o.label }}<span v-if="arrow(o.by)" class="arrow">{{ arrow(o.by) }}</span>
-      </button>
-    </div>
-    <div class="fsep"></div>
     <template v-if="props.providers.length">
       <div class="fhead">Provider <span class="fhint">any of</span></div>
       <label v-for="p in props.providers" :key="p.id" v-tip="p.title" class="frow provider">
@@ -128,17 +102,6 @@ const arrow = (by: SortBy): string =>
   margin-left: 0.2667rem;
   color: var(--sfaint);
   font-size: 0.7333rem;
-}
-.fsort {
-  display: flex;
-  margin: 0.1333rem 0.4rem 0.2667rem;
-}
-.fsort button {
-  flex: 1;
-  justify-content: center;
-}
-.fsort .arrow {
-  margin-left: 0.2rem;
 }
 .fsep {
   height: 1px;
