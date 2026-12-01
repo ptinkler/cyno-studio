@@ -28,8 +28,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import InstrumentedAttribute, Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from web.core import config
 from web.core.clock import local_now
-from web.core.config import DB_PATH
 from web.core.fsinfo import filesystem_type, is_network_filesystem
 from web.core.metadata.models import Base
 from web.types import JsonValue
@@ -131,7 +131,8 @@ class DBBase:
     """
 
     def __init__(self, db_path: Path | None = None) -> None:
-        self.db_path = db_path or DB_PATH
+        # Read at call time: tests (and a moved data folder) point config.DB_PATH elsewhere
+        self.db_path = db_path or config.DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if is_network_filesystem(self.db_path.parent):
             log.warning(

@@ -11,6 +11,14 @@ from web.core.metadata.models import ChatLibraryItem, ChatMessage, HostedUpload
 from web.core.metadata.tenant import reset_tenant, set_tenant
 
 _STORED_JSON = ((ChatMessage, ChatMessage.media_json), (ChatLibraryItem, ChatLibraryItem.item_json))
+_MIN_URL = len("https://a.b/c")
+
+
+def is_web_url(url: str) -> bool:
+    """A real http(s) address: only those are scrubbed, so a stray short string can never be replaced in text."""
+    return url.startswith(("http://", "https://")) and len(url) >= _MIN_URL
+
+
 _BATCH = 100  # URLs per query: each adds a LIKE term, and SQLite limits how long an expression can get
 
 
@@ -18,7 +26,9 @@ class UploadMixin(DBBase):
     """Track hosted upload URLs and blank the expired ones out of stored media."""
 
     def record_hosted_upload(self, url: str, expires_at: datetime) -> None:
-        """Remember a URL until `expires_at` (a later upload of the same URL moves it)."""
+        """Remember a URL until `expires_at` (a later upload of the same URL moves it); anything else is ignored."""
+        if not is_web_url(url):
+            return
         with self.write_session() as session:
             row = session.get(HostedUpload, url)
             if row:
@@ -31,7 +41,7 @@ class UploadMixin(DBBase):
         """The remembered URLs whose host has dropped the file by now."""
         with self.read_session() as session:
             rows = session.query(HostedUpload.url).filter(HostedUpload.expires_at <= local_now()).all()
-            return [r[0] for r in rows]
+            return [r[0] for r in rows if is_web_url(r[0])]
 
     def scrub_hosted_uploads(self, urls: list[str], placeholder: str) -> None:
         """Replace each URL in stored messages and library items, then forget it.
