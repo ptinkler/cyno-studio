@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
 
-from web.chat.constants import KINDS
 from web.chat.models import ComposerSettings
 from web.chat.schemas import ShownMessage
 from web.core import config
@@ -23,7 +22,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from web.chat.models import TurnSettings
-    from web.core.metadata.models import ChatConversation, ChatMessage, DefaultsBucket
+    from web.core.metadata.models import ChatConversation, ChatMessage
     from web.types import JsonValue
 
 
@@ -107,33 +106,6 @@ def require_text_provider(mode: str | None = None) -> None:
         raise HTTPException(503, "No chat provider key set — add an OpenRouter or Venice key in Settings → Keys")
 
 
-def inherited_ids(conv: ChatConversation | None) -> dict[str, list[int]]:
-    """Resolve the live defaults inherited by a chat.
-
-    Global and space defaults are deduplicated by kind, excluding defaults
-    hidden by this conversation.
-    """
-    db = get_db()
-    buckets: list[DefaultsBucket] = [db.get_settings()]
-    space = db.get_space(conv.space_id) if conv and conv.space_id is not None else None
-    if space:
-        buckets.append(space)
-    hidden = conv.hidden_defaults if conv else {}
-    return {
-        k: [i for i in dict.fromkeys(i for b in buckets for i in _default_ids(b, k)) if i not in hidden.get(k, [])]
-        for k in KINDS
-    }
-
-
-def _default_ids(bucket: DefaultsBucket, kind: str) -> list[int]:
-    """A defaults bucket's ids of one kind (character / instruction / instruction_group)."""
-    if kind == "character":
-        return bucket.default_character_ids
-    if kind == "instruction":
-        return bucket.default_instruction_ids
-    return bucket.default_instruction_group_ids
-
-
 def _own_ids(conv: ChatConversation, kind: str) -> list[int]:
     """A conversation's own attached ids of one kind."""
     if kind == "character":
@@ -144,9 +116,8 @@ def _own_ids(conv: ChatConversation, kind: str) -> list[int]:
 
 
 def effective_ids(conv: ChatConversation | None, kind: str) -> list[int]:
-    """A chat's `kind` ids in use: inherited from the defaults, then its own."""
-    own = _own_ids(conv, kind) if conv else []
-    return list(dict.fromkeys([*inherited_ids(conv)[kind], *own]))
+    """A chat's `kind` ids in use: what's attached to it."""
+    return list(dict.fromkeys(_own_ids(conv, kind))) if conv else []
 
 
 def spend(conv: ChatConversation) -> dict[str, float | int]:

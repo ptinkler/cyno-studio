@@ -133,29 +133,6 @@ class JsonIds[OwnerT, ItemT]:
         setattr(obj, self.column, json.dumps(list(dict.fromkeys(items)) if self.unique else items))
 
 
-class DefaultsBucket:
-    """Define the default character and instruction lists shared by chat models.
-
-    ``ChatSettings`` holds defaults for every chat, while ``ChatSpace`` holds
-    defaults for conversations in one space.
-    """
-
-    default_character_ids_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    default_instruction_ids_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    default_instruction_group_ids_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    default_character_ids: JsonIds[DefaultsBucket, int] = JsonIds(_JSON_IDS)
-    default_instruction_ids: JsonIds[DefaultsBucket, int] = JsonIds(_JSON_IDS)
-    default_instruction_group_ids: JsonIds[DefaultsBucket, int] = JsonIds(_JSON_IDS)
-
-    def defaults_dict(self) -> dict[str, list[int]]:
-        """Return the default lists keyed by their public field names."""
-        return {
-            "default_character_ids": self.default_character_ids,
-            "default_instruction_ids": self.default_instruction_ids,
-            "default_instruction_group_ids": self.default_instruction_group_ids,
-        }
-
-
 class ChatConversation(Base):
     """Represent a chat conversation and its branch and display settings."""
 
@@ -197,11 +174,8 @@ class ChatConversation(Base):
     kind: Mapped[str] = mapped_column(String(10), default="chat", server_default="chat")
     # The composer settings last used here (mode, sliders, media options; JSON)
     settings_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Defaults (global or its space's) switched off in this chat only. JSON
-    # object keyed by character, instruction or instruction_group, each a list of ids.
-    hidden_defaults_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Instruction snippets/groups paused in this chat: still attached (own or
-    # inherited) but temporarily not sent to the model, until resumed. JSON
+    # Instruction snippets/groups paused in this chat: still attached but
+    # temporarily not sent to the model, until resumed. JSON
     # object keyed by instruction or instruction_group, each a list of ids.
     paused_instructions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Imported from another app (web/transfer/chatgpt/): where from, its id
@@ -240,27 +214,11 @@ class ChatConversation(Base):
             "pinned": bool(self.pinned),
             "kind": self.kind or "chat",
             "settings": self.settings,
-            "hidden_defaults": self.hidden_defaults,
             "paused_instructions": self.paused_instructions,
             "import_source": self.import_source,
             "created_at": iso(self.created_at),
             "updated_at": iso(self.updated_at),
         }
-
-    @property
-    def hidden_defaults(self) -> dict[str, list[int]]:
-        """Return hidden default ids grouped by resource type."""
-        try:
-            raw = _JSON_ID_GROUPS.validate_json(self.hidden_defaults_json or "{}")
-        except ValidationError:
-            raw = {}
-        return {k: raw.get(k) or [] for k in ("character", "instruction", "instruction_group")}
-
-    @hidden_defaults.setter
-    def hidden_defaults(self, value: dict[str, list[int]] | None) -> None:
-        """Store non-empty hidden-default lists without duplicate ids."""
-        kept = {k: list(dict.fromkeys(ids)) for k, ids in (value or {}).items() if ids}
-        self.hidden_defaults_json = json.dumps(kept) if kept else None
 
     @property
     def paused_instructions(self) -> dict[str, list[int]]:
@@ -390,12 +348,8 @@ class ChatInstructionGroup(Base):
         }
 
 
-class ChatSpace(DefaultsBucket, Base):
-    """Represent a chat-only grouping of conversations.
-
-    Each conversation uses the space's character and instruction defaults in
-    addition to global defaults. Spaces are unrelated to generation projects.
-    """
+class ChatSpace(Base):
+    """Represent a chat-only grouping of conversations (a folder in the sidebar)."""
 
     __tablename__ = "chat_spaces"
     # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
@@ -406,22 +360,17 @@ class ChatSpace(DefaultsBucket, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     def to_dict(self) -> dict[str, JsonValue]:
-        """Serialize the space and its default lists."""
+        """Serialize the space."""
         return {
             "id": self.id,
             "name": self.name,
-            **self.defaults_dict(),
             "created_at": iso(self.created_at),
             "updated_at": iso(self.updated_at),
         }
 
 
-class ChatSettings(DefaultsBucket, Base):
-    """Represent the current user's global chat defaults.
-
-    One row stores defaults used by every chat; a space's defaults stack on top
-    and remain a separate bucket.
-    """
+class ChatSettings(Base):
+    """Represent the current user's chat settings (one row): the title model, starred models and presets."""
 
     __tablename__ = "chat_settings"
     # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
@@ -462,11 +411,10 @@ class ChatSettings(DefaultsBucket, Base):
         self.presets_json = json.dumps(value)
 
     def to_dict(self) -> dict[str, JsonValue]:
-        """Serialize the default lists, title model, model favourites and presets."""
+        """Serialize the title model, model favourites and presets."""
         favourites: dict[str, JsonValue] = {kind: list[JsonValue](ids) for kind, ids in self.model_favourites.items()}
         presets = self.presets
         return {
-            **self.defaults_dict(),
             "title_model": self.title_model,
             "model_favourites": favourites,
             "presets": None if presets is None else list[JsonValue](presets),

@@ -15,7 +15,6 @@ import web.transfer.chatgpt as imp_mod
 from tests.chat_fixtures import SETTINGS, png_bytes, text_chunks
 from tests.jsonpath import dig, integer, must, obj, rows, seq, text
 from tests.stubs import stub
-from web.chat import generation as chat_generation
 from web.core.metadata import MetadataDB
 from web.providers import openrouter
 from web.transfer.chatgpt import importer as imp_importer
@@ -327,13 +326,6 @@ class TestSpace:
         client.delete(f"/api/chat/spaces/{integer(must(_space(client)), 'id')}")
         imp_mod.run_import(story_zip)  # nothing new
         assert _space(client) is None
-
-    def test_imported_chats_use_the_defaults(self, imp: None, client: TestClient, chat: None, story_zip: Path) -> None:
-        """Test that imported chats use the defaults."""
-        snippet = obj(client.post("/api/chat/instructions", json={"name": "Style", "content": "Be brief."}))
-        client.put("/api/chat/settings", json={"default_instruction_ids": [snippet["id"]]})
-        imp_mod.run_import(story_zip)
-        assert chat_generation.conversation_instructions(text(_imported(client)[0], "id")) == "Be brief."
 
     def test_a_chat_moved_out_keeps_getting_imports_where_it_is(
         self, imp: None, client: TestClient, story_zip: Path, tmp_path: Path

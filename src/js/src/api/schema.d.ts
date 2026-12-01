@@ -1387,14 +1387,10 @@ export interface paths {
         };
         /**
          * Api Get Settings
-         * @description Return the current user's global chat defaults.
+         * @description Return the current user's chat settings.
          */
         get: operations["api_get_settings_api_chat_settings_get"];
-        /**
-         * Api Update Settings
-         * @description Save validated global chat defaults.
-         */
-        put: operations["api_update_settings_api_chat_settings_put"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1477,7 +1473,7 @@ export interface paths {
         put?: never;
         /**
          * Api Create Space
-         * @description Create a chat space with validated defaults.
+         * @description Create a chat space.
          */
         post: operations["api_create_space_api_chat_spaces_post"];
         delete?: never;
@@ -1496,7 +1492,7 @@ export interface paths {
         get?: never;
         /**
          * Api Update Space
-         * @description Update a chat space and its defaults.
+         * @description Rename a chat space.
          */
         put: operations["api_update_space_api_chat_spaces__space_id__put"];
         post?: never;
@@ -2282,15 +2278,9 @@ export interface components {
         };
         /**
          * ChatSettings
-         * @description The user's global chat defaults.
+         * @description The user's chat settings: the title model, starred models and presets.
          */
         ChatSettings: {
-            /** Default Character Ids */
-            default_character_ids: number[];
-            /** Default Instruction Group Ids */
-            default_instruction_group_ids: number[];
-            /** Default Instruction Ids */
-            default_instruction_ids: number[];
             /** Model Favourites */
             model_favourites: {
                 [key: string]: string[];
@@ -2365,7 +2355,6 @@ export interface components {
             forked_from_id: string | null;
             /** Forked From Message Id */
             forked_from_message_id: number | null;
-            hidden_defaults: components["schemas"]["HiddenDefaults"];
             /** Id */
             id: string;
             /** Image Model */
@@ -2406,13 +2395,6 @@ export interface components {
              * @default []
              */
             character_ids?: number[];
-            /**
-             * Hidden Defaults
-             * @default {}
-             */
-            hidden_defaults?: {
-                [key: string]: number[];
-            };
             /** Image Model */
             image_model?: string | null;
             /**
@@ -2528,7 +2510,6 @@ export interface components {
             forked_from_id: string | null;
             /** Forked From Message Id */
             forked_from_message_id: number | null;
-            hidden_defaults: components["schemas"]["HiddenDefaults"];
             /** Id */
             id: string;
             /** Image Model */
@@ -2578,10 +2559,6 @@ export interface components {
         ConversationUpdate: {
             /** Character Ids */
             character_ids?: number[] | null;
-            /** Hidden Defaults */
-            hidden_defaults?: {
-                [key: string]: number[];
-            } | null;
             /** Image Model */
             image_model?: string | null;
             /** Instruction Group Ids */
@@ -2633,27 +2610,6 @@ export interface components {
             credits: number;
             /** Full Credits */
             full_credits: number;
-        };
-        /**
-         * DefaultsIn
-         * @description Default character, instruction, and group IDs for a settings bucket.
-         */
-        DefaultsIn: {
-            /**
-             * Default Character Ids
-             * @default []
-             */
-            default_character_ids?: number[];
-            /**
-             * Default Instruction Group Ids
-             * @default []
-             */
-            default_instruction_group_ids?: number[];
-            /**
-             * Default Instruction Ids
-             * @default []
-             */
-            default_instruction_ids?: number[];
         };
         /**
          * DeleteInfo
@@ -2995,18 +2951,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /**
-         * HiddenDefaults
-         * @description Defaults switched off in one chat only, by kind.
-         */
-        HiddenDefaults: {
-            /** Character */
-            character: number[];
-            /** Instruction */
-            instruction: number[];
-            /** Instruction Group */
-            instruction_group: number[];
         };
         /**
          * HideMediaVersion
@@ -3641,7 +3585,6 @@ export interface components {
             forked_from_id: string | null;
             /** Forked From Message Id */
             forked_from_message_id: number | null;
-            hidden_defaults: components["schemas"]["HiddenDefaults"];
             /** Id */
             id: string;
             /** Image Model */
@@ -4132,17 +4075,11 @@ export interface components {
         };
         /**
          * Space
-         * @description A chat space and its own defaults.
+         * @description A chat space (a folder of chats).
          */
         Space: {
             /** Created At */
             created_at: string | null;
-            /** Default Character Ids */
-            default_character_ids: number[];
-            /** Default Instruction Group Ids */
-            default_instruction_group_ids: number[];
-            /** Default Instruction Ids */
-            default_instruction_ids: number[];
             /** Id */
             id: number;
             /** Name */
@@ -4152,24 +4089,9 @@ export interface components {
         };
         /**
          * SpaceIn
-         * @description Name and defaults for a chat space.
+         * @description A chat space's name.
          */
         SpaceIn: {
-            /**
-             * Default Character Ids
-             * @default []
-             */
-            default_character_ids?: number[];
-            /**
-             * Default Instruction Group Ids
-             * @default []
-             */
-            default_instruction_group_ids?: number[];
-            /**
-             * Default Instruction Ids
-             * @default []
-             */
-            default_instruction_ids?: number[];
             /** Name */
             name: string;
         };
@@ -7196,41 +7118,6 @@ export interface operations {
             };
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatSettings"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_update_settings_api_chat_settings_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                user_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DefaultsIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

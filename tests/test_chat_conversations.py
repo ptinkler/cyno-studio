@@ -23,7 +23,6 @@ from tests.stubs import stub
 from web.chat import catalogue
 from web.chat import catalogue as chat_catalogue
 from web.chat import generation as chat_generation
-from web.chat import helpers as chat_helpers
 from web.chat import polling as chat_polling
 from web.core.metadata import MetadataDB
 from web.providers import openrouter
@@ -297,43 +296,18 @@ class TestCustomInstructions:
         assert jp.dig(gone, "conversation", "instruction_ids") == []
         assert jp.dig(gone, "conversation", "instruction_group_ids") == [g]
 
-    def test_global_defaults_apply_live_to_every_chat(self, client: TestClient, chat: None) -> None:
-        """Test that global defaults apply live to every chat."""
-        d = new_snippet(client, "D", "x")
-        e = new_snippet(client, "E", "y")
-        g = new_group(client, "G", [d])
-        client.put(
-            "/api/chat/settings",
-            json={"default_instruction_ids": [d, e], "default_instruction_group_ids": [g]},
-        )
-        made = client.post("/api/chat/conversations", json={})
-        # Nothing is copied in: the defaults apply on top of the chat's own (none here)
-        assert jp.dig(made, "instruction_ids") == []
-        assert jp.dig(made, "instruction_group_ids") == []
-        made_id = jp.text(made, "id")
-        assert chat_generation.conversation_instructions(made_id) == "x\n\ny"  # D once, though in G too
-        # Changing the defaults changes the chat
-        client.put("/api/chat/settings", json={"default_instruction_ids": [e]})
-        assert chat_generation.conversation_instructions(made_id) == "y"
+    def test_unknown_instruction_refused_on_create(self, client: TestClient) -> None:
+        """Test that a new chat can't attach a snippet that doesn't exist."""
         assert client.post("/api/chat/conversations", json={"instruction_ids": [999]}).status_code == 400
 
-    def test_global_settings_crud_and_validation(self, client: TestClient) -> None:
-        """Test that global settings crud and validation."""
-        s = new_snippet(client, "S", "x")
+    def test_settings_have_no_defaults(self, client: TestClient) -> None:
+        """Test that the settings hold only the title model, starred models and presets."""
         assert jp.dig(client.get("/api/chat/settings")) == {
-            "default_character_ids": [],
-            "default_instruction_ids": [],
-            "default_instruction_group_ids": [],
             "title_model": None,
             "model_favourites": {},
             "presets": None,
         }
-        updated = client.put("/api/chat/settings", json={"default_instruction_ids": [s]})
-        assert jp.dig(updated, "default_instruction_ids") == [s]
-        assert client.put("/api/chat/settings", json={"default_instruction_ids": [999]}).status_code == 400
-        # Deleting the snippet clears it from the global bucket
-        client.delete(f"/api/chat/instructions/{s}")
-        assert jp.dig(client.get("/api/chat/settings"), "default_instruction_ids") == []
+        assert client.put("/api/chat/settings", json={}).status_code == 405
 
     def test_attach_and_detach_on_existing_chat(self, client: TestClient, conv: ConversationOut) -> None:
         """Test that attach and detach on existing chat."""
@@ -407,76 +381,16 @@ class TestChatSpaces:
 
     def test_crud(self, client: TestClient) -> None:
         """Test that crud."""
-        s = new_snippet(client, "Tone", "Be warm.")
-        g = new_group(client, "G", [s])
-        sp = client.post(
-            "/api/chat/spaces",
-            json={"name": "Novel", "default_instruction_ids": [s], "default_instruction_group_ids": [g]},
-        )
+        sp = client.post("/api/chat/spaces", json={"name": "Novel"})
         assert jp.dig(sp, "name") == "Novel"
-        assert jp.dig(sp, "default_instruction_ids") == [s]
+        assert "default_instruction_ids" not in jp.obj(sp)
         assert [jp.text(x, "name") for x in jp.rows(client.get("/api/chat/spaces"), "spaces")] == ["Novel"]
         space_id = jp.integer(sp, "id")
         upd = client.put(f"/api/chat/spaces/{space_id}", json={"name": "Renamed"})
         assert jp.dig(upd, "name") == "Renamed"
-        assert jp.dig(upd, "default_instruction_ids") == []
         assert client.delete(f"/api/chat/spaces/{space_id}").status_code == 200
         assert jp.dig(client.get("/api/chat/spaces"), "spaces") == []
-        assert (
-            client.post("/api/chat/spaces", json={"name": "Bad", "default_instruction_ids": [999]}).status_code == 400
-        )
-
-    def test_chat_in_space_stacks_global_and_space_defaults_deduped(self, client: TestClient, chat: None) -> None:
-        """Test that chat in space stacks global and space defaults deduped."""
-        shared = new_snippet(client, "Shared", "both.")
-        spaceonly = new_snippet(client, "SpaceOnly", "Be warm.")
-        glob = new_snippet(client, "Glob", "x")
-        # Global defaults: glob + shared. Space defaults: shared + spaceonly.
-        client.put("/api/chat/settings", json={"default_instruction_ids": [glob, shared]})
-        sp = jp.integer(
-            client.post("/api/chat/spaces", json={"name": "Novel", "default_instruction_ids": [shared, spaceonly]}),
-            "id",
-        )
-        made = client.post("/api/chat/conversations", json={"space_id": sp})
-        assert jp.dig(made, "space_id") == sp
-        assert jp.dig(made, "instruction_ids") == []
-        made_id = jp.text(made, "id")
-        # Global first, then the space's own, each snippet once (shared de-duped)
-        assert chat_generation.conversation_instructions(made_id) == "x\n\nboth.\n\nBe warm."
-        # Out of the space, only the global defaults apply
-        client.patch(f"/api/chat/conversations/{made_id}", json={"space_id": None})
-        assert chat_generation.conversation_instructions(made_id) == "x\n\nboth."
-
-    def test_chat_without_space_uses_only_global_defaults(self, client: TestClient, chat: None, db: MetadataDB) -> None:
-        """Test that chat without space uses only global defaults."""
-        glob = new_snippet(client, "Glob", "x")
-        client.put("/api/chat/settings", json={"default_instruction_ids": [glob]})
-        made = client.post("/api/chat/conversations", json={})
-        assert jp.dig(made, "space_id") is None
-        assert chat_helpers.inherited_ids(db.get_conversation(jp.text(made, "id")))["instruction"] == [glob]
-
-    def test_space_character_defaults_apply_to_its_chats(self, client: TestClient, chat: None, db: MetadataDB) -> None:
-        """Test that space character defaults apply to its chats."""
-        c1 = db.create_character("Alice")
-        c2 = db.create_character("Bob")
-        space = client.post("/api/chat/spaces", json={"name": "Novel", "default_character_ids": [c1.id]})
-        made = client.post(
-            "/api/chat/conversations", json={"space_id": jp.integer(space, "id"), "character_ids": [c2.id]}
-        )
-        assert jp.dig(made, "character_ids") == [c2.id]  # its own
-        assert chat_helpers.effective_ids(db.get_conversation(jp.text(made, "id")), "character") == [c1.id, c2.id]
-
-    def test_deleting_a_character_clears_it_from_global_and_space_defaults(
-        self, client: TestClient, db: MetadataDB
-    ) -> None:
-        """Test that deleting a character clears it from global and space defaults."""
-        c1 = db.create_character("Alice")
-        client.put("/api/chat/settings", json={"default_character_ids": [c1.id]})
-        sp = client.post("/api/chat/spaces", json={"name": "Novel", "default_character_ids": [c1.id]})
-        assert jp.dig(sp, "default_character_ids") == [c1.id]
-        db.delete_character(c1.id)  # symmetric with snippet/group deletion
-        assert jp.dig(client.get("/api/chat/settings"), "default_character_ids") == []
-        assert jp.dig(client.get("/api/chat/spaces"), "spaces", 0, "default_character_ids") == []
+        assert client.post("/api/chat/spaces", json={"name": ""}).status_code == 422
 
     def test_move_chat_between_spaces_and_unfiled(self, client: TestClient, conv: ConversationOut) -> None:
         """Test that move chat between spaces and unfiled."""
@@ -493,13 +407,6 @@ class TestChatSpaces:
         made = jp.text(client.post("/api/chat/conversations", json={"space_id": sp}), "id")
         client.delete(f"/api/chat/spaces/{sp}")
         assert jp.dig(client.get(f"/api/chat/conversations/{made}"), "conversation", "space_id") is None
-
-    def test_deleting_a_snippet_clears_it_from_space_defaults(self, client: TestClient) -> None:
-        """Test that deleting a snippet clears it from space defaults."""
-        s = new_snippet(client, "Tone", "x")
-        client.post("/api/chat/spaces", json={"name": "Novel", "default_instruction_ids": [s]})
-        client.delete(f"/api/chat/instructions/{s}")
-        assert jp.dig(client.get("/api/chat/spaces"), "spaces", 0, "default_instruction_ids") == []
 
 
 class TestConversationList:
@@ -680,49 +587,6 @@ class TestTitles:
         assert chat_generation.clean_title("   ") is None
 
 
-class TestHiddenDefaults:
-    """A chat can switch off any of its defaults for itself only."""
-
-    def test_hiding_a_default_in_one_chat_leaves_the_others(self, client: TestClient, chat: None) -> None:
-        """Test that hiding a default in one chat leaves the others."""
-        a_id = integer(client.post("/api/chat/instructions", json={"name": "A", "content": "aa"}), "id")
-        b_id = integer(client.post("/api/chat/instructions", json={"name": "B", "content": "bb"}), "id")
-        client.put("/api/chat/settings", json={"default_instruction_ids": [a_id, b_id]})
-        one_id = text(client.post("/api/chat/conversations", json={}), "id")
-        two_id = text(client.post("/api/chat/conversations", json={}), "id")
-        hidden = client.patch(f"/api/chat/conversations/{one_id}", json={"hidden_defaults": {"instruction": [a_id]}})
-        assert dig(hidden, "hidden_defaults", "instruction") == [a_id]
-        assert chat_generation.conversation_instructions(one_id) == "bb"
-        assert chat_generation.conversation_instructions(two_id) == "aa\n\nbb"
-        # Shown again
-        client.patch(f"/api/chat/conversations/{one_id}", json={"hidden_defaults": {}})
-        assert chat_generation.conversation_instructions(one_id) == "aa\n\nbb"
-
-    def test_a_new_chat_can_start_with_some_hidden(self, client: TestClient, chat: None, db: MetadataDB) -> None:
-        """Test that a new chat can start with some hidden."""
-        c1 = db.create_character("Alice")
-        client.put("/api/chat/settings", json={"default_character_ids": [c1.id]})
-        conv_id = text(client.post("/api/chat/conversations", json={"hidden_defaults": {"character": [c1.id]}}), "id")
-        assert chat_helpers.effective_ids(db.get_conversation(conv_id), "character") == []
-
-    def test_a_branch_keeps_what_was_hidden(
-        self, client: TestClient, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that a branch keeps what was hidden."""
-        a_id = integer(client.post("/api/chat/instructions", json={"name": "A", "content": "aa"}), "id")
-        client.put("/api/chat/settings", json={"default_instruction_ids": [a_id]})
-        conv_id = text(client.post("/api/chat/conversations", json={"hidden_defaults": {"instruction": [a_id]}}), "id")
-        msg = db.add_chat_message(conv_id, "user", "hi")
-        fork = client.post(f"/api/chat/conversations/{conv_id}/fork", json={"message_id": msg.id})
-        assert dig(fork, "hidden_defaults", "instruction") == [a_id]
-
-    def test_unknown_kinds_are_refused(self, client: TestClient) -> None:
-        """Test that unknown kinds are refused."""
-        conv_id = text(client.post("/api/chat/conversations", json={}), "id")
-        resp = client.patch(f"/api/chat/conversations/{conv_id}", json={"hidden_defaults": {"nope": [1]}})
-        assert resp.status_code == 400
-
-
 class TestPausedInstructions:
     """A chat can pause attached snippets/groups: kept attached, not sent."""
 
@@ -756,22 +620,12 @@ class TestPausedInstructions:
         client.patch(f"/api/chat/conversations/{conv['id']}", json={"paused_instructions": {}})
         assert chat_generation.conversation_instructions(conv["id"]) == "Be warm.\n\nUse markdown.\n\nIn French."
 
-    def test_an_inherited_default_can_be_paused(self, client: TestClient, chat: None) -> None:
-        """Test that an inherited default can be paused."""
-        a = integer(client.post("/api/chat/instructions", json={"name": "A", "content": "aa"}), "id")
-        b = integer(client.post("/api/chat/instructions", json={"name": "B", "content": "bb"}), "id")
-        client.put("/api/chat/settings", json={"default_instruction_ids": [a, b]})
-        one = text(client.post("/api/chat/conversations", json={}), "id")
-        two = text(client.post("/api/chat/conversations", json={}), "id")
-        client.patch(f"/api/chat/conversations/{one}", json={"paused_instructions": {"instruction": [a]}})
-        assert chat_generation.conversation_instructions(one) == "bb"  # paused here
-        assert chat_generation.conversation_instructions(two) == "aa\n\nbb"  # unaffected elsewhere
-
     def test_a_new_chat_can_start_with_some_paused(self, client: TestClient, chat: None) -> None:
         """Test that a new chat can start with some paused."""
         a = integer(client.post("/api/chat/instructions", json={"name": "A", "content": "aa"}), "id")
-        client.put("/api/chat/settings", json={"default_instruction_ids": [a]})
-        created = client.post("/api/chat/conversations", json={"paused_instructions": {"instruction": [a]}})
+        created = client.post(
+            "/api/chat/conversations", json={"instruction_ids": [a], "paused_instructions": {"instruction": [a]}}
+        )
         assert dig(created, "paused_instructions", "instruction") == [a]
         assert chat_generation.conversation_instructions(text(created, "id")) is None
 
@@ -881,8 +735,7 @@ class TestTitleModel:
         assert dig(client.get("/api/chat/settings"), "title_model") is None
         r = client.put("/api/chat/settings/title-model", json={"title_model": "x/cheap"})
         assert dig(r, "title_model") == "x/cheap"
-        # saving the default lists doesn't touch it
-        assert dig(client.put("/api/chat/settings", json={}), "title_model") == "x/cheap"
+        assert dig(client.get("/api/chat/settings"), "title_model") == "x/cheap"
         assert dig(client.put("/api/chat/settings/title-model", json={"title_model": ""}), "title_model") is None
 
 
@@ -890,12 +743,12 @@ class TestModelFavourites:
     """Starred models are saved with the user's settings."""
 
     def test_round_trip(self, client: TestClient) -> None:
-        """Unset is {}; a save keeps each kind's list, deduplicated, and other settings don't touch it."""
+        """Unset is {}; a save keeps each kind's list, deduplicated."""
         assert dig(client.get("/api/chat/settings"), "model_favourites") == {}
         body = {"model_favourites": {"image": ["a/x", "a/x", " b/y "], "text": []}}
         r = client.put("/api/chat/settings/model-favourites", json=body)
         assert dig(r, "model_favourites") == {"image": ["a/x", "b/y"], "text": []}
-        assert dig(client.put("/api/chat/settings", json={}), "model_favourites") == {
+        assert dig(client.get("/api/chat/settings"), "model_favourites") == {
             "image": ["a/x", "b/y"],
             "text": [],
         }

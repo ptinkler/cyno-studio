@@ -4,11 +4,9 @@ from collections.abc import Callable
 
 from fastapi import HTTPException
 
-from web import characters
 from web.auth import keyctx
 from web.chat.catalogue import get_models
 from web.chat.constants import (
-    KINDS,
     PAUSE_KINDS,
 )
 from web.chat.deps import router
@@ -17,7 +15,6 @@ from web.chat.helpers import (
 )
 from web.chat.model_schemas import ModelCatalogue, parse_catalogue
 from web.chat.models import (
-    DefaultsIn,
     InstructionGroupIn,
     InstructionIn,
     ModelFavouritesIn,
@@ -93,14 +90,6 @@ def api_chat_models(*, refresh: bool = False) -> ModelCatalogue:
     return parse_catalogue(get_models(refresh=refresh))
 
 
-def require_hidden_defaults(value: dict[str, list[int]] | None) -> dict[str, list[int]]:
-    """The kinds of defaults to hide, without repeats, or 400 for an unknown kind."""
-    unknown = set(value or {}) - set(KINDS)
-    if unknown:
-        raise HTTPException(400, f"Unknown kind of default: {', '.join(sorted(unknown))}")
-    return {k: list(dict.fromkeys(ids)) for k, ids in (value or {}).items()}
-
-
 def require_paused(value: dict[str, list[int]] | None) -> dict[str, list[int]]:
     """The paused instructions per kind, without repeats, or 400 for a kind that can't be paused."""
     unknown = set(value or {}) - set(PAUSE_KINDS)
@@ -135,30 +124,10 @@ def require_space(space_id: int) -> ChatSpace:
     return space
 
 
-def _require_characters(ids: list[int]) -> list[int]:
-    characters.require(ids, get_db())
-    return list(dict.fromkeys(ids))
-
-
-def _defaults_fields(data: DefaultsIn) -> dict[str, list[int]]:
-    """Validated default id-lists for a settings bucket (global or a space)."""
-    return {
-        "default_character_ids": _require_characters(data.default_character_ids),
-        "default_instruction_ids": require_instructions(data.default_instruction_ids),
-        "default_instruction_group_ids": require_instruction_groups(data.default_instruction_group_ids),
-    }
-
-
 @router.get("/settings")
 def api_get_settings() -> ChatSettings:
-    """Return the current user's global chat defaults."""
+    """Return the current user's chat settings."""
     return ChatSettings.model_validate(get_db().get_settings().to_dict())
-
-
-@router.put("/settings")
-def api_update_settings(data: DefaultsIn) -> ChatSettings:
-    """Save validated global chat defaults."""
-    return ChatSettings.model_validate(get_db().save_settings(**_defaults_fields(data)).to_dict())
 
 
 @router.put("/settings/title-model")
@@ -261,8 +230,8 @@ def api_list_spaces() -> SpaceList:
 
 @router.post("/spaces")
 def api_create_space(data: SpaceIn) -> Space:
-    """Create a chat space with validated defaults."""
-    space = get_db().save_space(None, name=data.name.strip(), **_defaults_fields(data))
+    """Create a chat space."""
+    space = get_db().save_space(None, name=data.name.strip())
     if not space:
         raise HTTPException(500, "Could not create space")
     return Space.model_validate(space.to_dict())
@@ -270,8 +239,8 @@ def api_create_space(data: SpaceIn) -> Space:
 
 @router.put("/spaces/{space_id}")
 def api_update_space(space_id: int, data: SpaceIn) -> Space:
-    """Update a chat space and its defaults."""
-    item = get_db().save_space(space_id, name=data.name.strip(), **_defaults_fields(data))
+    """Rename a chat space."""
+    item = get_db().save_space(space_id, name=data.name.strip())
     if not item:
         raise HTTPException(404, "Space not found")
     return Space.model_validate(item.to_dict())

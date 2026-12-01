@@ -25,24 +25,16 @@ class ChatStatus(BaseModel):
     venice: bool
 
 
-class Defaults(BaseModel):
-    """Character and instruction ids attached to every new chat (globally, or in a space)."""
-
-    default_character_ids: list[int]
-    default_instruction_ids: list[int]
-    default_instruction_group_ids: list[int]
-
-
-class ChatSettings(Defaults):
-    """The user's global chat defaults."""
+class ChatSettings(BaseModel):
+    """The user's chat settings: the title model, starred models and presets."""
 
     title_model: str | None
     model_favourites: dict[str, list[str]]
     presets: list[dict[str, JsonValue]] | None  # None = never saved
 
 
-class Space(Defaults):
-    """A chat space and its own defaults."""
+class Space(BaseModel):
+    """A chat space (a folder of chats)."""
 
     id: int
     name: str
@@ -191,14 +183,6 @@ class ConversationMessage(ShownMessage):
     forks: list[ForkRef]
 
 
-class HiddenDefaults(BaseModel):
-    """Defaults switched off in one chat only, by kind."""
-
-    character: list[int]
-    instruction: list[int]
-    instruction_group: list[int]
-
-
 class PausedInstructions(BaseModel):
     """Instructions still attached to a chat but temporarily not sent."""
 
@@ -239,7 +223,6 @@ class Conversation(BaseModel):
     pinned: bool
     kind: Literal["chat", "gallery"]
     settings: Annotated[ComposerSettings | None, BeforeValidator(_composer_settings)]  # last used in this chat
-    hidden_defaults: HiddenDefaults
     paused_instructions: PausedInstructions
     import_source: str | None
     created_at: str | None
