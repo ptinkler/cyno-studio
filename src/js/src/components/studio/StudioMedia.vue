@@ -202,6 +202,8 @@ onMounted(load)
     <GenerationModal
       :item="viewed"
       :theme="props.theme"
+      deletable
+      @delete="viewing && void deleteOne(viewing)"
       @close="viewing = null"
       @favourite="
         viewing && void favourite(viewing).then(() => (viewing = items.find(i => i.id === viewing?.id) ?? null))

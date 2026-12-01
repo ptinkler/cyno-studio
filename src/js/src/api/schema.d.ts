@@ -2277,6 +2277,16 @@ export interface components {
             title: string;
         };
         /**
+         * ChatRef
+         * @description A chat a picture is in: its id and title.
+         */
+        ChatRef: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string | null;
+        };
+        /**
          * ChatSettings
          * @description The user's chat settings: the title model, starred models and presets.
          */
@@ -3287,6 +3297,8 @@ export interface components {
          * @description One row of the media library list: a file from the library, a chat, or an orphan, with where it is.
          */
         LibraryEntry: {
+            /** Chats */
+            chats?: components["schemas"]["ChatRef"][];
             /** Conversation Id */
             conversation_id?: string | null;
             /** Conversation Title */
@@ -3316,6 +3328,10 @@ export interface components {
              * @enum {string}
              */
             origin: "library" | "chat" | "orphan";
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            } | null;
             /** Prompt */
             prompt?: string | null;
             /**

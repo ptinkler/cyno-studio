@@ -4,7 +4,7 @@ import contextvars
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +16,7 @@ from web.jsonutil import as_list, as_number, as_object, as_objects, as_str
 from web.media.digest import file_digest
 from web.media.durations import known_duration
 from web.media.folders import Folders, entry_mtime_iso, stat_of
-from web.media.paths import LibraryEntry, MediaItem, chat_dir, library_dir, library_kind, media_thumb_url
+from web.media.paths import ChatRef, LibraryEntry, MediaItem, chat_dir, library_dir, library_kind, media_thumb_url
 
 if TYPE_CHECKING:
     from web.types import JsonValue
@@ -52,26 +52,42 @@ def library_items(folders: Folders | None = None) -> list[LibraryEntry]:
     return [library_entry(d / name, entry_mtime_iso(e)) for name, e in found.items() if library_kind(name)]
 
 
-def chat_records(
-    msgs: list[ChatMessage], lib_items: list[ChatLibraryItem], titles: dict[str, str], folders: Folders | None = None
-) -> list[LibraryEntry]:
-    """The media each chat message and detached library entry records."""
-    # Keyed by file name alone: a branched chat links its media in under the
-    # same names (web/chat/routes.py api_fork_conversation), so each shows once —
-    # in the oldest chat that still has it
-    items: dict[str, LibraryEntry] = {}
-    folders = folders or Folders()
+class _ChatRecords:
+    """The rows for media that chat messages and detached library entries record, one per file name.
+
+    Keyed by file name alone: a branched chat links its media in under the same names (web/chat/routes.py
+    api_fork_conversation), so each shows once, in the oldest chat that still has it, naming every chat it's in.
+    """
+
+    def __init__(self, titles: dict[str, str], folders: Folders) -> None:
+        self.titles = titles
+        self.folders = folders
+        self.items: dict[str, LibraryEntry] = {}
+        self.seen_in: dict[str, list[str]] = defaultdict(list)  # each file's chats, newest first
 
     def add(
-        conv_id: str, item: MediaItem, created_at: datetime, *, message_id: int | None = None, replace: bool = False
+        self,
+        conv_id: str,
+        item: MediaItem,
+        created_at: datetime,
+        *,
+        message_id: int | None = None,
+        replace: bool = False,
     ) -> None:
+        """Record a file in a chat; with `replace`, this (older) record becomes the row."""
         file = as_str(item.get("file"))
-        if not file or item.get("status", "done") != "done" or (file in items and not replace):
+        if not file or item.get("status", "done") != "done" or not self.folders.file(chat_dir(conv_id) / file):
             return
-        if not folders.file(chat_dir(conv_id) / file):
-            return
+        if conv_id not in self.seen_in[file]:
+            self.seen_in[file].append(conv_id)
+        if file not in self.items or replace:
+            self.items[file] = self._row(conv_id, file, item, created_at, message_id)
+
+    def _row(
+        self, conv_id: str, file: str, item: MediaItem, created_at: datetime, message_id: int | None
+    ) -> LibraryEntry:
         kind = as_str(item.get("kind")) or library_kind(file)
-        items[file] = LibraryEntry(
+        return LibraryEntry(
             id=f"chat:{conv_id}:{file}",
             kind=kind,
             duration=known_duration(chat_dir(conv_id) / file, kind),
@@ -82,21 +98,39 @@ def chat_records(
             thumb_url=media_thumb_url(f"chat:{conv_id}:{file}"),
             created_at=iso(created_at),
             conversation_id=conv_id,
-            conversation_title=titles.get(conv_id),
+            conversation_title=self.titles.get(conv_id),
             prompt=as_str(item.get("prompt")),
             model=as_str(item.get("model")),
             cost=as_number(item.get("cost")),
+            params=as_object(item.get("params")) or None,
             message_id=message_id,
             media_id=as_str(item.get("id")) if message_id is not None else None,
             favourite=item.get("favourite") is True,
         )
 
+    def rows(self) -> list[LibraryEntry]:
+        """The rows, each naming every chat its file is in (oldest first)."""
+        for file, entry in self.items.items():
+            entry["chats"] = chat_refs(reversed(self.seen_in[file]), self.titles)
+        return list(self.items.values())
+
+
+def chat_records(
+    msgs: list[ChatMessage], lib_items: list[ChatLibraryItem], titles: dict[str, str], folders: Folders | None = None
+) -> list[LibraryEntry]:
+    """The media each chat message and detached library entry records."""
+    records = _ChatRecords(titles, folders or Folders())
     for msg in msgs:  # newest first, so older copies win
         for item in msg.media:
-            add(msg.conversation_id, item, msg.created_at, message_id=msg.id, replace=True)
+            records.add(msg.conversation_id, item, msg.created_at, message_id=msg.id, replace=True)
     for lib in lib_items:  # media detached from its message by older edits/retries
-        add(lib.conversation_id, lib.item, lib.created_at)
-    return list(items.values())
+        records.add(lib.conversation_id, lib.item, lib.created_at)
+    return records.rows()
+
+
+def chat_refs(conv_ids: Iterable[str], titles: dict[str, str]) -> list[ChatRef]:
+    """The user's chats among these ids (oldest first, as given), with their titles."""
+    return [ChatRef(id=c, title=titles.get(c)) for c in dict.fromkeys(conv_ids) if c in titles]
 
 
 def referenced_files(item: MediaItem) -> list[str]:
@@ -157,6 +191,7 @@ def _orphan_item(p: Path, created_at: str | None, conv_id: str, kind: str, title
         duration=known_duration(p, kind),
         conversation_id=conv_id if conv_id in titles else None,
         conversation_title=titles.get(conv_id),
+        chats=chat_refs([conv_id], titles),
     )
 
 
@@ -227,6 +262,12 @@ def _same_picture_groups(items: list[LibraryEntry], folders: Folders) -> list[li
     return groups
 
 
+def _all_chats(group: list[LibraryEntry]) -> list[ChatRef]:
+    """Every chat any of these copies is in, oldest copy first, each once."""
+    oldest_first = sorted(group, key=lambda i: as_str(i.get("created_at")) or "")
+    return list({r["id"]: r for i in oldest_first for r in i.get("chats", [])}.values())
+
+
 def without_duplicates(items: list[LibraryEntry], folders: Folders | None = None) -> list[LibraryEntry]:
     """The list with each picture once, however many times it was uploaded or copied into a chat.
 
@@ -238,6 +279,7 @@ def without_duplicates(items: list[LibraryEntry], folders: Folders | None = None
     for group in _same_picture_groups(items, folders or Folders()):
         keep = min(group, key=lambda i: (_ORIGIN_RANK[i["origin"]], as_str(i.get("created_at")) or ""))
         hidden.update(i["id"] for i in group if i is not keep)
+        keep["chats"] = _all_chats(group)  # the one row left names every chat the picture is in
     return [i for i in items if i["id"] not in hidden]
 
 

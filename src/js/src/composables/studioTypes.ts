@@ -72,6 +72,8 @@ export interface GenerationItem {
   request?: unknown
   response?: unknown
   conversation_title?: string | null
+  /** Every chat it's in (its own, branches sharing the file, chats holding a copy), oldest first. */
+  chats?: readonly { id: string; title: string | null }[] | null
 }
 
 /** "Edit this image" / "animate this image": which file to attach, the mode to switch to, and the chat it lives in. */

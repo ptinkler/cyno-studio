@@ -383,6 +383,71 @@ class TestListFreshness:
         assert index_mod.all_items() is first
 
 
+class TestEveryChatItsIn:
+    """A picture's row names every chat it's in, and carries the settings it was made with."""
+
+    def test_a_branch_sharing_the_file_is_named_too(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """Test that a branch linking the same file is listed after the chat it came from."""
+        branch = db.create_conversation(title="Fox branch")
+        d = config.ROOT_DIR / "chat" / branch.id
+        d.mkdir(parents=True)
+        os.link(config.ROOT_DIR / "chat" / conv.id / "img_1.png", d / "img_1.png")
+        db.add_chat_message(
+            branch.id,
+            "assistant",
+            "",
+            media=[{"id": "b", "kind": "image", "source": "generated", "status": "done", "file": "img_1.png"}],
+        )
+        row = _items(client)[f"chat:{conv.id}:img_1.png"]
+        assert [text(c, "title") for c in rows(row, "chats")] == ["Fox chat", "Fox branch"]
+
+    def test_a_copy_hidden_as_a_duplicate_still_names_its_chat(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """Test that the one row left for a picture kept in two chats names both."""
+        other = db.create_conversation(title="Wolf chat")
+        d = config.ROOT_DIR / "chat" / other.id
+        d.mkdir(parents=True)
+        shutil.copy(config.ROOT_DIR / "chat" / conv.id / "img_1.png", d / "up_copy.png")
+        db.add_chat_message(
+            other.id,
+            "user",
+            "",
+            media=[{"id": "c", "kind": "image", "source": "upload", "status": "done", "file": "up_copy.png"}],
+        )
+        listed = [
+            i
+            for i in _items(client).values()
+            if {"Fox chat", "Wolf chat"} & {text(c, "title") for c in rows(i, "chats")}
+        ]
+        same = [i for i in listed if len(rows(i, "chats")) == 2]
+        assert len(same) == 1
+
+    def test_the_settings_it_was_made_with_come_along(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """Test that a generated row carries its params."""
+        (config.ROOT_DIR / "chat" / conv.id / "img_p.png").write_bytes(_png("navy"))
+        db.add_chat_message(
+            conv.id,
+            "assistant",
+            "",
+            media=[
+                {
+                    "id": "p",
+                    "kind": "image",
+                    "source": "generated",
+                    "status": "done",
+                    "file": "img_p.png",
+                    "params": {"aspect_ratio": "1:1", "seed": 7},
+                }
+            ],
+        )
+        assert obj(_items(client)[f"chat:{conv.id}:img_p.png"], "params") == {"aspect_ratio": "1:1", "seed": 7}
+
+
 class TestListWithoutWaiting:
     """A stale list is answered at once while a new one is built; uploads and deletes show straight away."""
 
