@@ -29,7 +29,7 @@ async function chatReply(page: Page): Promise<void> {
   await setMode(page, 'Chat')
   await send(page, 'Describe a lighthouse at dusk.')
   await expect(replies(page).last()).toContainText('You said: Describe a lighthouse at dusk.')
-  await expect(page.locator('.compose .sendbtn')).toHaveText('Send')
+  await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
 }
 
 async function imageReply(page: Page, prompt: string): Promise<void> {
@@ -38,7 +38,7 @@ async function imageReply(page: Page, prompt: string): Promise<void> {
   await setMode(page, 'Image')
   await send(page, prompt)
   await expect(replies(page).last().locator('.media-item.image img')).toBeVisible()
-  await expect(page.locator('.compose .sendbtn')).toHaveText('Send')
+  await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
 }
 
 // Nothing about an account or a key may reach a committed picture, even the throwaway e2e ones: they are covered

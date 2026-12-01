@@ -21,9 +21,20 @@ const props = withDefaults(
     loading?: boolean | undefined
     /** Render the trigger as a small text button (e.g. "Try another model…") instead of the labelled picker box, for one-off picks. */
     triggerText?: string | undefined
+    /** With triggerText: the trigger is this icon (a sprite id), triggerText its tooltip. */
+    triggerIcon?: string | undefined
     allowNone?: boolean | undefined
   }>(),
-  { modelValue: '', models: () => [], icon: '', kind: 'text', loading: false, triggerText: '', allowNone: true },
+  {
+    modelValue: '',
+    models: () => [],
+    icon: '',
+    kind: 'text',
+    loading: false,
+    triggerText: '',
+    triggerIcon: '',
+    allowNone: true,
+  },
 )
 const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
 
@@ -105,7 +116,18 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
   <div ref="root" class="model-picker">
-    <button v-if="triggerText" type="button" class="picker-trigger" :class="{ active: open }" @click="toggle">
+    <button
+      v-if="triggerIcon"
+      v-tip="triggerText"
+      type="button"
+      class="iconbtn"
+      :class="{ active: open }"
+      :aria-label="triggerText"
+      @click="toggle"
+    >
+      <svg class="ic"><use :href="triggerIcon" /></svg>
+    </button>
+    <button v-else-if="triggerText" type="button" class="picker-trigger" :class="{ active: open }" @click="toggle">
       {{ triggerText }}
     </button>
     <button

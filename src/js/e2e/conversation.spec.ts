@@ -16,7 +16,7 @@ async function turn(page: Page, prompt: string, count: number): Promise<void> {
   await send(page, prompt)
   await expect(replies(page)).toHaveCount(count)
   await expect(replies(page).last()).toContainText(`You said: ${prompt}`)
-  await expect(page.locator('.compose .sendbtn')).toHaveText('Send')
+  await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
 }
 
 test('turns stay in order, the composer empties after each, and the history survives a reload', async ({ page }) => {

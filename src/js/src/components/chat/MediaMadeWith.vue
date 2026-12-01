@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import type { MediaCard } from '../../composables/chatConversationsApi'
 import { refUrl, refsLabel, refsTitle } from '../../utils/cardSpecs'
 import type { CardParams } from '../../utils/cardSpecs'
-import { shortModel } from '../../utils/format'
+import { useModelName } from '../../composables/useModelName'
 import InfoTip from '../InfoTip.vue'
 import { isMissing, markMissing, probeRef } from '../../utils/refAvailability'
 
@@ -16,6 +16,7 @@ const props = defineProps<{
   specs: readonly string[]
 }>()
 
+const modelName = useModelName()
 const KIND_ICON: Readonly<Record<string, string>> = { image: '#s-image', video: '#s-film', audio: '#s-audio' }
 
 // Hovering "🔗 4 refs" shows the reference images. Teleported and fixed so
@@ -42,7 +43,7 @@ function showRefs(event: Event, shown: CardParams): void {
 <template>
   <div v-tip="[item.model, ...specs].join(' · ')" class="foot-info">
     <span class="foot-model">
-      <svg class="ic sm"><use :href="KIND_ICON[item.kind] || '#s-film'" /></svg>{{ shortModel(item.model) }}
+      <svg class="ic sm"><use :href="KIND_ICON[item.kind] || '#s-film'" /></svg>{{ modelName(item.model) }}
     </span>
     <span v-if="specs.length" class="foot-specs">{{ specs.join(' · ') }}</span>
     <InfoTip v-if="item.credits" text="Billed to your Pollo account"

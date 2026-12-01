@@ -190,12 +190,12 @@ describe('action buttons use the icon sprite', () => {
         }),
       },
     })
-    const used = w.findAll('.media-overlay use').map(u => u.attributes('href'))
+    const used = w.findAll('.media-tools use').map(u => u.attributes('href'))
     expect(used).toEqual(['#s-image', '#s-film', '#s-download'])
   })
 })
 
-describe('a failed card suggests one action, not three', () => {
+describe('a failed card offers its ways out as icons', () => {
   const failed = {
     props: {
       convId: 'c1',
@@ -209,19 +209,19 @@ describe('a failed card suggests one action, not three', () => {
     },
   }
 
-  it('reads as one set of three ways out', () => {
+  it('try again, with a new prompt, or on another model: icon buttons, no text pills', () => {
     const w = mount(ChatMessage, failed)
-    const labels = w.findAll('.error-actions button').map(b => b.text())
-    expect(labels).toEqual(['Try again', 'Try a new prompt…', 'Try another model…'])
-    // none carries an icon: the picker trigger can't take one, so none does
-    expect(w.findAll('.error-actions svg')).toHaveLength(0)
-  })
-
-  it('only the first is primary; the alternatives are plain', () => {
-    const w = mount(ChatMessage, failed)
-    const primary = w.findAll('.retry-btn.primary')
-    expect(primary).toHaveLength(1)
-    expect(primary[0]?.text()).toBe('Try again')
-    expect(w.find('button[data-tip="Retry with a new prompt"]').classes()).not.toContain('primary')
+    const buttons = w.findAll('.error-actions button')
+    expect(buttons.map(b => b.attributes('aria-label'))).toEqual([
+      'Try again',
+      'Try again with a new prompt',
+      'Try another model',
+    ])
+    expect(buttons.map(b => b.text())).toEqual(['', '', ''])
+    expect(w.findAll('.error-actions use').map(u => u.attributes('href'))).toEqual([
+      '#s-refresh',
+      '#s-pencil',
+      '#s-spark',
+    ])
   })
 })

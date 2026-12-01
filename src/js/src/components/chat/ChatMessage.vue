@@ -7,11 +7,10 @@ import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '..
 import { useCopy } from '../../composables/useClipboard'
 import { earlierWording } from '../../utils/mediaVersions'
 import { fetchMessageRequest } from '../../composables/useChat'
-import { shortModel } from '../../utils/format'
+import { useModelName } from '../../composables/useModelName'
 import ChatAttachments from './ChatAttachments.vue'
 import ChatMediaCard from './ChatMediaCard.vue'
 import CostChip from './CostChip.vue'
-import InfoTip from '../InfoTip.vue'
 import ForkList from './ForkList.vue'
 import PromptBox from './PromptBox.vue'
 import PromptHistoryDialog from './PromptHistoryDialog.vue'
@@ -87,13 +86,10 @@ const markup = computed(() => {
 const errorShownOnMedia = computed(() =>
   props.message.media.some(m => m.status === 'error' && m.error === props.message.error),
 )
-const modelShort = computed(() => shortModel(props.message.model))
+const modelName = useModelName()
+const modelShort = computed(() => modelName(props.message.model))
 // Media-only replies (Image/Video mode) have no text model to name
 const showTextModel = computed(() => !!props.message.content || !props.message.media.length)
-
-// Prompts sent outside Auto mode say so — an edit or retry reruns them in that mode
-const MODE_TAGS: Readonly<Record<string, string>> = { image: '🖼 Image', video: '🎬 Video', text: '💬 Text only' }
-const modeTag = computed(() => MODE_TAGS[props.message.mode ?? ''] ?? '')
 
 // The reply's text on its own: Edit (say how to change it) or Redo (write it
 // again) replaces just the words; the pictures stay. Each wording is kept and
@@ -116,19 +112,18 @@ const showRedoText = computed(() => canRedoText.value && !!displayText.value)
 const showRedoFoot = computed(() => canRedoText.value && !displayText.value)
 const REDO_TEXT_TITLE = 'Redo text'
 const showWordings = computed(() => textVersions.value > 1 && !streaming.value)
-const showModel = computed(() => !!modelShort.value && showTextModel.value)
+// The models that made the reply, named once each in its footer: the chat model, then each picture's or video's
+const modelsLine = computed(() => {
+  const names = showTextModel.value && modelShort.value ? [modelShort.value] : []
+  for (const m of props.message.media) if (m.model) names.push(modelName(m.model))
+  return [...new Set(names)].join(' · ')
+})
 // What the chat model was sent and answered, kept with the reply (older replies have none)
 const showRequest = computed(
   () => !streaming.value && !isUser.value && props.message.has_request && typeof props.message.id === 'number',
 )
 const showTextBar = computed(
-  () =>
-    !hasMedia.value ||
-    showCopy.value ||
-    showRequest.value ||
-    showRedoText.value ||
-    showWordings.value ||
-    showModel.value,
+  () => !hasMedia.value || showCopy.value || showRequest.value || showRedoText.value || showWordings.value,
 )
 const modelRequest = ref<{ request: unknown; response: unknown; error: string } | null>(null)
 async function viewRequest(): Promise<void> {
@@ -183,7 +178,7 @@ const hasReplyControls = computed(
     !!props.message.forks?.length ||
     !!props.message.cost,
 )
-const showFoot = computed(() => hasMedia.value && (streaming.value || hasReplyControls.value))
+const showFoot = computed(() => hasMedia.value && (streaming.value || hasReplyControls.value || !!modelsLine.value))
 
 const editing = ref(false)
 const editText = ref('')
@@ -230,8 +225,6 @@ const { copiedKey, copy } = useCopy()
 
 <template>
   <div class="msg" :class="isUser ? 'msg-user' : 'msg-assistant'">
-    <div v-if="!isUser" class="avatar">✦</div>
-
     <div class="msg-body">
       <!-- User attachments sit above their text, like Gemini -->
       <ChatAttachments
@@ -254,9 +247,7 @@ const { copiedKey, copy } = useCopy()
       </div>
       <div v-else-if="isUser && message.content" class="bubble">{{ message.content }}</div>
       <div
-        v-if="
-          isUser && !editing && (canEdit || message.content || siblings.length > 1 || modeTag || message.forks?.length)
-        "
+        v-if="isUser && !editing && (canEdit || message.content || siblings.length > 1 || message.forks?.length)"
         class="user-actions"
       >
         <ForkList
@@ -265,9 +256,6 @@ const { copiedKey, copy } = useCopy()
           align="right"
           @open="id => emit('open-chat', id)"
         />
-        <InfoTip v-if="modeTag" :text="`Sent in ${modeTag} mode`"
-          ><span class="mode-tag">{{ modeTag }}</span></InfoTip
-        >
         <VersionStepper
           v-if="siblings.length > 1"
           class="branch-nav"
@@ -281,7 +269,7 @@ const { copiedKey, copy } = useCopy()
         <button
           v-if="message.content"
           v-tip="'Copy prompt'"
-          class="iconbtn boxed"
+          class="iconbtn"
           :class="{ on: copiedKey === 'prompt' }"
           aria-label="Copy prompt"
           @click="copy(message.content, 'prompt')"
@@ -291,34 +279,23 @@ const { copiedKey, copy } = useCopy()
         <button
           v-if="history.length > 1"
           v-tip="'Earlier wordings of this prompt'"
-          class="iconbtn boxed"
+          class="iconbtn"
           aria-label="Prompt history"
           @click="historyOpen = true"
         >
           <svg class="ic"><use href="#s-clock" /></svg>
         </button>
         <template v-if="canEdit">
-          <button v-tip="'Edit prompt'" class="iconbtn boxed" aria-label="Edit prompt" @click="startEdit">
+          <button v-tip="'Edit prompt'" class="iconbtn" aria-label="Edit prompt" @click="startEdit">
             <svg class="ic"><use href="#s-pencil" /></svg>
           </button>
-          <button
-            v-if="canResend"
-            v-tip="'Send it again'"
-            class="iconbtn boxed"
-            aria-label="Resend"
-            @click="emit('resend')"
-          >
+          <button v-if="canResend" v-tip="'Send it again'" class="iconbtn" aria-label="Resend" @click="emit('resend')">
             <svg class="ic"><use href="#s-repeat" /></svg>
           </button>
-          <button v-tip="'Branch from here'" class="iconbtn boxed" aria-label="Branch from here" @click="emit('fork')">
+          <button v-tip="'Branch from here'" class="iconbtn" aria-label="Branch from here" @click="emit('fork')">
             <svg class="ic"><use href="#s-branch" /></svg>
           </button>
-          <button
-            v-tip="'Delete prompt'"
-            class="iconbtn boxed danger"
-            aria-label="Delete prompt"
-            @click="emit('delete')"
-          >
+          <button v-tip="'Delete prompt'" class="iconbtn danger" aria-label="Delete prompt" @click="emit('delete')">
             <svg class="ic"><use href="#s-trash" /></svg>
           </button>
         </template>
@@ -336,11 +313,11 @@ const { copiedKey, copy } = useCopy()
         </div>
 
         <!-- Controls for the words sit under the words, not under the pictures -->
-        <div v-if="showTextBar" class="act-row text-bar">
+        <div v-if="showTextBar" class="act-row text-bar" :class="{ fades: hasMedia }">
           <button
             v-if="showCopy"
             v-tip="'Copy reply'"
-            class="iconbtn boxed"
+            class="iconbtn"
             :class="{ on: copiedKey === 'reply' }"
             aria-label="Copy reply"
             @click="copy(displayText, 'reply')"
@@ -350,7 +327,7 @@ const { copiedKey, copy } = useCopy()
           <button
             v-if="showRequest"
             v-tip="'View request'"
-            class="iconbtn boxed"
+            class="iconbtn"
             aria-label="View request"
             @click="viewRequest"
           >
@@ -359,7 +336,7 @@ const { copiedKey, copy } = useCopy()
           <button
             v-if="showEditText"
             v-tip="'Edit text'"
-            class="iconbtn boxed"
+            class="iconbtn"
             aria-label="Edit text"
             @click="textBox = { text: '' }"
           >
@@ -368,15 +345,19 @@ const { copiedKey, copy } = useCopy()
           <button
             v-if="showRedoText"
             v-tip="REDO_TEXT_TITLE"
-            class="iconbtn boxed"
+            class="iconbtn"
             :aria-label="REDO_TEXT_TITLE"
             @click="emit('reword', '')"
           >
             <svg class="ic"><use href="#s-textredo" /></svg>
           </button>
-          <span v-if="earlierText !== null" v-tip="`Written for an earlier wording: ${earlierText}`" class="earlier-tag"
-            >earlier prompt</span
-          >
+          <span
+            v-if="earlierText !== null"
+            v-tip="`Written for an earlier wording: ${earlierText}`"
+            class="earlier-tag"
+            aria-label="Written for an earlier wording of the prompt"
+            ><svg class="ic sm"><use href="#s-clock" /></svg
+          ></span>
           <VersionStepper
             v-if="showWordings"
             class="text-ver"
@@ -402,11 +383,11 @@ const { copiedKey, copy } = useCopy()
             @branch="id => emit('branch', id)"
             @open-chat="id => emit('open-chat', id)"
           />
-          <span class="meta-spacer"></span>
-          <span v-if="showModel" v-tip="message.model ?? undefined" class="meta-info model">
-            <svg class="ic sm"><use href="#s-chat" /></svg>{{ modelShort }}
+          <span v-if="!hasMedia && (modelsLine || message.cost)" class="meta-info">
+            <span v-if="modelsLine" v-tip="message.model ?? undefined" class="model">{{ modelsLine }}</span>
+            <template v-if="modelsLine && message.cost"> · </template>
+            <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
           </span>
-          <CostChip v-if="message.cost && !hasMedia" :total="message.cost" :media="message.media" />
         </div>
         <PromptBox
           v-if="textBox"
@@ -442,7 +423,7 @@ const { copiedKey, copy } = useCopy()
           <button
             v-if="showRedoFoot"
             v-tip="REDO_TEXT_TITLE"
-            class="iconbtn boxed"
+            class="iconbtn"
             :aria-label="REDO_TEXT_TITLE"
             @click="emit('reword', '')"
           >
@@ -460,8 +441,11 @@ const { copiedKey, copy } = useCopy()
             @branch="id => emit('branch', id)"
             @open-chat="id => emit('open-chat', id)"
           />
-          <span class="meta-spacer"></span>
-          <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
+          <span v-if="modelsLine || message.cost" class="meta-info">
+            <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
+            <template v-if="modelsLine && message.cost"> · </template>
+            <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
+          </span>
         </div>
       </template>
     </div>

@@ -232,7 +232,16 @@ defineExpose({ focusPrompt })
           class="est"
           >≈ {{ fmtCost(creditsToUsd(estimate.credits)) }}</span
         >
-        <button class="sendbtn" :disabled="!canSend" @click="emit('send')">{{ sending ? 'Sending…' : 'Send' }}</button>
+        <button
+          v-tip="sending ? 'Sending…' : 'Send'"
+          class="sendbtn"
+          :class="{ busy: sending }"
+          :aria-label="sending ? 'Sending' : 'Send'"
+          :disabled="!canSend"
+          @click="emit('send')"
+        >
+          <svg class="ic"><use href="#s-send" /></svg>
+        </button>
       </div>
     </div>
   </div>
@@ -399,21 +408,27 @@ defineExpose({ focusPrompt })
   font-size: 0.8rem;
   color: var(--sfaint);
 }
+/* Send: a round arrow, light on dark (no coloured pill) */
 .sendbtn {
-  min-height: 2rem;
-  padding: 0.3333rem 0.9333rem;
+  display: grid;
+  place-items: center;
+  width: 2.2667rem;
+  height: 2.2667rem;
+  padding: 0;
   border: none;
-  border-radius: var(--r);
-  background: var(--saccent-fill);
-  color: #fff;
+  border-radius: 66.6rem;
+  background: var(--sfg);
+  color: var(--sbg);
   cursor: pointer;
-  font-weight: 600;
 }
 .sendbtn:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(0.9);
 }
 .sendbtn:disabled {
-  opacity: 0.4;
+  opacity: 0.3;
   cursor: default;
+}
+.sendbtn.busy {
+  animation: pulse 1s ease-in-out infinite;
 }
 </style>
