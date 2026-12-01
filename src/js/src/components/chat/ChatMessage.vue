@@ -5,6 +5,7 @@ import { marked } from 'marked'
 import { vSafeHtml } from '../../directives/safeHtml'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import { useCopy } from '../../composables/useClipboard'
+import { earlierWording } from '../../utils/mediaVersions'
 import { fetchMessageRequest } from '../../composables/useChat'
 import { shortModel } from '../../utils/format'
 import ChatAttachments from './ChatAttachments.vue'
@@ -29,8 +30,20 @@ const props = withDefaults(
     canBranch?: boolean | undefined
     /** Edit / Redo a finished reply's text in place. */
     canReword?: boolean | undefined
+    /** A prompt with no response yet: it can be sent again as it is. */
+    canResend?: boolean | undefined
+    /** A response's prompt (for the "earlier prompt" marks). */
+    prompt?: UiMessage | null | undefined
   }>(),
-  { canRetry: false, canEdit: false, canSwitch: false, canBranch: false, canReword: false },
+  {
+    canRetry: false,
+    canEdit: false,
+    canSwitch: false,
+    canBranch: false,
+    canReword: false,
+    canResend: false,
+    prompt: null,
+  },
 )
 const emit = defineEmits<{
   retry: []
@@ -44,6 +57,7 @@ const emit = defineEmits<{
   reword: [instruction: string]
   'text-version': [index: number]
   'media-version': [pick: { mediaId: string; index: number }]
+  'media-hide': [pick: { mediaId: string; index: number; hidden: boolean; then: number | null }]
   delete: []
   fork: []
   'open-chat': [id: string]
@@ -133,6 +147,18 @@ function submitTextEdit(): void {
   textBox.value = null
   emit('reword', text)
 }
+// Words made from an earlier wording of the prompt than the one it has now say so (hover: that wording)
+const earlierText = computed(() =>
+  earlierWording(props.message.prompt_version, props.prompt?.prompt_version, props.prompt?.prompt_history ?? []),
+)
+// A prompt's earlier wordings (🕓): picking one makes it the wording the next redo answers
+const history = computed(() => (isUser.value ? (props.message.prompt_history ?? []) : []))
+const historyOpen = ref(false)
+function pickWording(index: number): void {
+  historyOpen.value = false
+  if (index !== props.message.text_shown) emit('text-version', index)
+}
+
 function stepText(by: number): void {
   const next = textShown.value + by
   if (next >= 0 && next < textVersions.value) emit('text-version', next)
@@ -218,7 +244,7 @@ const { copiedKey, copy } = useCopy()
       <div v-if="isUser && editing" class="edit-box">
         <textarea ref="editBox" v-model="editText" rows="1" @input="fitEditBox" @keydown="onEditKeydown"></textarea>
         <div class="edit-actions">
-          <span class="edit-note">Sends as a new branch — the original stays available with the ‹ › arrows.</span>
+          <span class="edit-note">Changes the prompt and redoes its response; the earlier wording is kept (🕓).</span>
           <button class="meta-btn" @click="editing = false">Cancel</button>
           <button class="edit-send" :disabled="!editText.trim() && !message.media?.length" @click="submitEdit">
             Send
@@ -261,11 +287,35 @@ const { copiedKey, copy } = useCopy()
         >
           <svg class="ic"><use :href="copiedKey === 'prompt' ? '#s-check' : '#s-copy'" /></svg>
         </button>
+        <span v-if="history.length > 1" class="history">
+          <button
+            v-tip="'Earlier wordings of this prompt'"
+            class="iconbtn boxed"
+            :class="{ on: historyOpen }"
+            aria-label="Prompt history"
+            @click="historyOpen = !historyOpen"
+          >
+            <svg class="ic"><use href="#s-clock" /></svg>
+          </button>
+          <ul v-if="historyOpen" class="history-list">
+            <li v-for="(wording, i) in history" :key="i">
+              <button :class="{ on: i === message.text_shown }" :disabled="!canSwitch" @click="pickWording(i)">
+                {{ wording }}
+              </button>
+            </li>
+          </ul>
+        </span>
         <template v-if="canEdit">
           <button v-tip="'Edit prompt'" class="iconbtn boxed" aria-label="Edit prompt" @click="startEdit">
             <svg class="ic"><use href="#s-pencil" /></svg>
           </button>
-          <button v-tip="'Resend'" class="iconbtn boxed" aria-label="Resend" @click="emit('resend')">
+          <button
+            v-if="canResend"
+            v-tip="'Send it again'"
+            class="iconbtn boxed"
+            aria-label="Resend"
+            @click="emit('resend')"
+          >
             <svg class="ic"><use href="#s-repeat" /></svg>
           </button>
           <button v-tip="'Branch from here'" class="iconbtn boxed" aria-label="Branch from here" @click="emit('fork')">
@@ -332,6 +382,9 @@ const { copiedKey, copy } = useCopy()
           >
             <svg class="ic"><use href="#s-textredo" /></svg>
           </button>
+          <span v-if="earlierText !== null" v-tip="`Written for an earlier wording: ${earlierText}`" class="earlier-tag"
+            >earlier prompt</span
+          >
           <VersionStepper
             v-if="showWordings"
             class="text-ver"
@@ -382,8 +435,11 @@ const { copiedKey, copy } = useCopy()
             :message="message"
             :conv-id="convId"
             :can-switch="canSwitch"
+            :prompt-version="prompt?.prompt_version ?? null"
+            :prompt-history="prompt?.prompt_history ?? []"
             @open-media="emit('open-media', $event)"
             @media-version="emit('media-version', $event)"
+            @media-hide="emit('media-hide', $event)"
             @use-image="emit('use-image', $event)"
             @regenerate="emit('regenerate', $event)"
           />

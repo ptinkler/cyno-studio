@@ -18,6 +18,9 @@ export const showChatTextVersion = (messageId: number, index: number) =>
 // Make one of a card's pictures the real one (0 = first): the chat uses it from then on
 export const showChatMediaVersion = (messageId: number, mediaId: string, index: number) =>
   api.post(`/api/chat/messages/${id(messageId)}/media/${enc(mediaId)}/version`, { index })
+// Hide one of a card's versions (a failed attempt, say), or show it again; nothing is deleted
+export const hideChatMediaVersion = (messageId: number, mediaId: string, index: number, hidden: boolean) =>
+  api.post(`/api/chat/messages/${id(messageId)}/media/${enc(mediaId)}/hide`, { index, hidden })
 // Favourite (★) a generation: a bookmark that surfaces it in the Favourites gallery (images + videos)
 export const favouriteChatMedia = (messageId: number, mediaId: string, favourite: boolean) =>
   api.post(`/api/chat/messages/${id(messageId)}/media/${enc(mediaId)}/favourite`, { favourite })

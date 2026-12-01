@@ -16,9 +16,11 @@ import type {
 import { useCopy } from '../../composables/useClipboard'
 import { videoImageLimit } from '../../composables/useStudioAttachments'
 import { bigView } from '../../utils/chatMedia'
+import { afterHiding, earlierWording, shownIndex, stepFrom } from '../../utils/mediaVersions'
 import { cardParams, cardRefFiles, cardSpecs } from '../../utils/cardSpecs'
 import MediaMadeWith from './MediaMadeWith.vue'
 import ModelPicker from './ModelPicker.vue'
+import MediaVersionNav from './MediaVersionNav.vue'
 import PromptBox from './PromptBox.vue'
 import RedoOptions from './RedoOptions.vue'
 import RequestDialog from './RequestDialog.vue'
@@ -32,12 +34,17 @@ const props = withDefaults(
     convId: string
     /** The ‹ › arrows are usable (not mid-reply). */
     canSwitch?: boolean | undefined
+    /** The wording the prompt has now, and all its wordings (to say when this was made from an earlier one). */
+    promptVersion?: number | null | undefined
+    promptHistory?: readonly string[] | undefined
   }>(),
-  { canSwitch: false },
+  { canSwitch: false, promptVersion: null, promptHistory: () => [] },
 )
 const emit = defineEmits<{
   'open-media': [item: GenerationItem]
   'media-version': [pick: { mediaId: string; index: number }]
+  /** Hide (or show again) one version; `then` is the version to show next, when the one showing went. */
+  'media-hide': [pick: { mediaId: string; index: number; hidden: boolean; then: number | null }]
   'use-image': [pick: ImagePick]
   regenerate: [request: RegenerateRequest]
 }>()
@@ -80,17 +87,15 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
 const canRemake = (item: MediaCard): boolean =>
   item.status === 'done' && item.source === 'generated' && !!item.prompt && props.message.status !== 'streaming'
 
-// A card's pictures, oldest first. The one showing is the real one — what
-// the chat sends as context and references from then on — so the arrows ask
-// the server to swap it in (`version_shown` is its place among them all; a
-// failed redo has no picture, so it isn't one of them).
-const versionsOf = (item: MediaCard) => item.versions ?? []
-const versionCount = (item: MediaCard): number => versionsOf(item).length + (item.file ? 1 : 0)
-const versionAt = (item: MediaCard): number => item.version_shown ?? versionsOf(item).length
-function stepVersion(item: MediaCard, by: number): void {
-  const next = versionAt(item) + by
-  if (next >= 0 && next < versionCount(item)) emit('media-version', { mediaId: item.id, index: next })
+// A card's versions (failed attempts too): the bar on the picture steps through them; the one showing is the real
+// one, what the chat sends as context and references from then on
+const back = (item: MediaCard): number | null => stepFrom(item, -1, false)
+function dismiss(item: MediaCard): void {
+  emit('media-hide', { mediaId: item.id, index: shownIndex(item), hidden: true, then: afterHiding(item) })
 }
+// Made from an earlier wording of the prompt than the one it has now
+const fromEarlier = (item: MediaCard): string | null =>
+  earlierWording(item.prompt_version, props.promptVersion, props.promptHistory)
 
 // The box the pencil and Redo open: one prompt, applied to this picture alone.
 // `edit` sends the picture back as the reference; Redo just re-runs the words.
@@ -198,21 +203,12 @@ const requestItem = ref<MediaCard | null>(null)
       />
       <audio v-else-if="item.kind === 'audio'" :src="mediaUrl(item)" class="media-audio" controls></audio>
       <video v-else :src="mediaUrl(item)" controls loop playsinline preload="metadata"></video>
-      <div v-if="versionsOf(item).length" class="ver-nav" @click.stop>
-        <button :disabled="!canSwitch || versionAt(item) === 0" title="Previous version" @click="stepVersion(item, -1)">
-          ‹
-        </button>
-        <span v-tip="`Version ${versionAt(item) + 1}: ${item.prompt || ''}`">
-          {{ versionAt(item) + 1 }}/{{ versionCount(item) }}
-        </span>
-        <button
-          :disabled="!canSwitch || versionAt(item) >= versionCount(item) - 1"
-          title="Next version"
-          @click="stepVersion(item, 1)"
-        >
-          ›
-        </button>
-      </div>
+      <MediaVersionNav
+        :item="item"
+        :can-switch="canSwitch"
+        @step="index => emit('media-version', { mediaId: item.id, index })"
+        @hide="pick => emit('media-hide', { mediaId: item.id, ...pick, then: null })"
+      />
       <div class="media-overlay">
         <template v-if="item.kind === 'image'">
           <button
@@ -266,12 +262,20 @@ const requestItem = ref<MediaCard | null>(null)
       <!-- Nothing retries automatically — the user picks -->
       <div v-if="item.source === 'generated' && item.prompt && message.status !== 'streaming'" class="error-actions">
         <button
-          v-if="versionsOf(item).length && canSwitch"
-          v-tip="'Keep previous picture'"
+          v-if="back(item) !== null && canSwitch"
+          v-tip="'Show the version before this one'"
           class="retry-btn"
-          @click="emit('media-version', { mediaId: item.id, index: versionsOf(item).length - 1 })"
+          @click="emit('media-version', { mediaId: item.id, index: back(item) ?? 0 })"
         >
-          ‹ Back to the previous picture
+          ‹ Back to the previous one
+        </button>
+        <button
+          v-if="canSwitch"
+          v-tip="'Hide this failed attempt (it is kept: the arrows can show it again)'"
+          class="retry-btn"
+          @click="dismiss(item)"
+        >
+          ✕ Dismiss
         </button>
         <button
           v-tip="'Retry on selected model'"
@@ -298,6 +302,12 @@ const requestItem = ref<MediaCard | null>(null)
     <!-- Which model made this and with what — the footer only names the chat model -->
     <div v-if="item.model || item.prompt" class="media-caption">
       <MediaMadeWith :item="item" :conv-id="convId" :params="params" :specs="specs" />
+      <span
+        v-if="fromEarlier(item) !== null"
+        v-tip="`Made from an earlier wording of the prompt: ${fromEarlier(item)}`"
+        class="earlier-tag"
+        >earlier prompt</span
+      >
       <div class="foot-actions">
         <button
           v-if="canRemake(item) && item.kind === 'image' && item.file"
@@ -412,6 +422,14 @@ const requestItem = ref<MediaCard | null>(null)
 }
 /* Under the picture: what made it (left), what you can do with it (right).
    The two wrap onto separate lines on a narrow card. */
+.earlier-tag {
+  padding: 0 0.4rem;
+  border: 1px solid var(--sborder);
+  border-radius: 66.6rem;
+  color: var(--smuted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
 .media-caption {
   display: flex;
   flex-wrap: wrap;
@@ -534,36 +552,4 @@ const requestItem = ref<MediaCard | null>(null)
   min-width: 17.3333rem;
 }
 /* ‹ 1/2 › over a picture that has earlier versions */
-.ver-nav {
-  position: absolute;
-  bottom: 0.4rem;
-  left: 0.4rem;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 0.2667rem;
-  border-radius: 66.6rem;
-  background: rgb(0 0 0 / 55%);
-  color: #fff;
-  font-size: 0.8rem;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.media-item:hover .ver-nav,
-.ver-nav:focus-within {
-  opacity: 1;
-}
-.ver-nav button {
-  padding: 0 0.2rem;
-  border: none;
-  background: none;
-  color: inherit;
-  font-size: 0.9rem;
-  line-height: 1;
-  cursor: pointer;
-}
-.ver-nav button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
 </style>

@@ -3,6 +3,10 @@
 <template>
   <svg width="0" height="0" class="sprite" aria-hidden="true">
     <symbol id="s-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    <symbol id="s-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </symbol>
     <symbol id="s-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
     <symbol id="s-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
     <symbol id="s-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></symbol>

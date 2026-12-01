@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { vTip } from '../../directives/tip'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import ChatMessage from '../chat/ChatMessage.vue'
@@ -9,9 +9,8 @@ const props = withDefaults(
     messages?: readonly UiMessage[] | undefined
     active?: string | null | undefined
     sending?: boolean | undefined
-    lastAssistantId?: number | string | null | undefined
   }>(),
-  { messages: () => [], active: null, sending: false, lastAssistantId: null },
+  { messages: () => [], active: null, sending: false },
 )
 defineEmits<{
   retry: [message: UiMessage]
@@ -22,6 +21,7 @@ defineEmits<{
   reword: [message: UiMessage, instruction: string]
   'text-version': [message: UiMessage, index: number]
   'media-version': [message: UiMessage, pick: { mediaId: string; index: number }]
+  'media-hide': [message: UiMessage, pick: { mediaId: string; index: number; hidden: boolean; then: number | null }]
   regenerate: [message: UiMessage, request: RegenerateRequest]
   delete: [message: UiMessage]
   fork: [message: UiMessage]
@@ -29,6 +29,12 @@ defineEmits<{
   stop: []
   'open-media': [item: GenerationItem]
 }>()
+
+// Prompts that have a response (the others can be sent again as they are), and each response's prompt
+const answered = computed(() => new Set(props.messages.map(m => m.parent_id)))
+const byId = computed(() => new Map(props.messages.map(m => [m.id, m])))
+const promptOf = (m: UiMessage): UiMessage | null =>
+  m.role === 'assistant' && m.parent_id != null ? (byId.value.get(m.parent_id) ?? null) : null
 
 const NEAR_BOTTOM_PX = 200
 const FAR_PX = 600 // how far from an end before its jump button shows
@@ -87,11 +93,13 @@ watch(
           :key="m.id"
           :message="m"
           :conv-id="active || ''"
-          :can-retry="m.id === lastAssistantId && !sending"
+          :can-retry="m.role === 'assistant' && typeof m.id === 'number' && !sending && m.status !== 'streaming'"
           :can-edit="m.role === 'user' && typeof m.id === 'number' && !sending"
           :can-switch="!sending"
           :can-branch="typeof m.id === 'number' && !sending && m.status !== 'streaming'"
           :can-reword="m.role === 'assistant' && typeof m.id === 'number' && !sending && m.status !== 'streaming'"
+          :can-resend="m.role === 'user' && typeof m.id === 'number' && !answered.has(m.id)"
+          :prompt="promptOf(m)"
           @retry="$emit('retry', m)"
           @edit="content => $emit('edit', m, content)"
           @resend="$emit('resend', m)"
@@ -100,6 +108,7 @@ watch(
           @reword="instruction => $emit('reword', m, instruction)"
           @text-version="index => $emit('text-version', m, index)"
           @media-version="payload => $emit('media-version', m, payload)"
+          @media-hide="payload => $emit('media-hide', m, payload)"
           @regenerate="payload => $emit('regenerate', m, payload)"
           @delete="$emit('delete', m)"
           @fork="$emit('fork', m)"
