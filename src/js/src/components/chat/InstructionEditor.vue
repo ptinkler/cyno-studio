@@ -218,7 +218,7 @@ async function close(): Promise<void> {
             <svg class="ic"><use href="#s-close" /></svg>
           </button>
         </span>
-        <span v-if="!members.length" class="empty">No snippets in it yet</span>
+        <span v-if="!members.length" class="empty small">No snippets in it yet</span>
       </div>
       <div class="adder">
         <div class="sbox">
@@ -236,7 +236,7 @@ async function close(): Promise<void> {
             <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
             <span class="item-name">{{ s.name }}</span>
           </button>
-          <p v-if="!addable.length" class="empty">No other snippets match</p>
+          <p v-if="!addable.length" class="empty small">No other snippets match</p>
         </div>
       </div>
     </template>
@@ -349,11 +349,5 @@ textarea {
 
 .item:hover {
   background: var(--surface2);
-}
-
-.empty {
-  font-size: 0.8rem;
-  color: var(--text2);
-  padding: 0.2667rem 2px;
 }
 </style>

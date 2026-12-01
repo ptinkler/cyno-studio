@@ -147,7 +147,7 @@ defineExpose({ commit, dirty })
           <span class="icon">{{ o.icon }}</span>
           <span class="name">{{ o.name }}</span>
         </button>
-        <p v-if="!shown.length" class="empty">No spaces match</p>
+        <p v-if="!shown.length" class="empty small">No spaces match</p>
       </div>
     </div>
   </div>
@@ -262,11 +262,5 @@ defineExpose({ commit, dirty })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.empty {
-  font-size: 0.8rem;
-  color: var(--text2);
-  padding: 0.4rem 0.5333rem;
 }
 </style>

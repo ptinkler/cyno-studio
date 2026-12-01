@@ -164,14 +164,9 @@
   gap: 0.5333rem;
   flex-shrink: 0;
 }
-.studio .empty,
 .studio .muted {
   color: var(--smuted);
   font-size: 0.8667rem;
-}
-.studio .empty {
-  text-align: center;
-  padding: 3.2rem 0;
 }
 .studio h2.sect {
   font-size: 0.8rem;

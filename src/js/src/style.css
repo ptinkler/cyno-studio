@@ -749,6 +749,21 @@ label:has(> input[type='radio']) {
   opacity: 0;
 }
 
+/* Nothing to show: .empty fills a page's or a list's area (centred); .empty.small is a line in a menu or a row */
+.empty {
+  padding: 3.2rem 1rem;
+  color: var(--smuted);
+  font-size: 0.8667rem;
+  text-align: center;
+}
+
+.empty.small {
+  padding: 0.4rem 0.5333rem;
+  color: var(--sfaint);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
 /* A search box: the field with a magnifier inside it (wrap the input: <div class="sbox"><svg …/><input></div>) */
 .sbox {
   position: relative;

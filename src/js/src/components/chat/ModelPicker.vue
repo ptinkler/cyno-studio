@@ -264,7 +264,7 @@ function onKeydown(event: KeyboardEvent): void {
             @toggle-favourite="toggleFavourite(props.kind, m.id)"
           />
         </template>
-        <div v-if="!filtered.length" class="picker-empty">
+        <div v-if="!filtered.length" class="empty picker-empty">
           <template v-if="query">No models match “{{ query }}”</template>
           <template v-else-if="anyFilter">No models match the current filters</template>
           <template v-else>No models available</template>
@@ -479,12 +479,6 @@ function onKeydown(event: KeyboardEvent): void {
   padding-top: 0.6667rem;
 }
 
-.picker-empty {
-  padding: 1.0667rem;
-  text-align: center;
-  color: var(--text2);
-  font-size: 0.85rem;
-}
 /* Where it sits (its look is the shared .linkbtn) */
 .tab-hint {
   display: block;

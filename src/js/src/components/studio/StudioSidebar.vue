@@ -249,7 +249,7 @@ const bySpace = computed(() => {
               @cancel-rename="cancelRename"
               @delete="emit('delete', t)"
             />
-            <div v-if="!g.items.length" class="fempty">Empty — drag threads here</div>
+            <div v-if="!g.items.length" class="empty small fempty">Empty — drag threads here</div>
           </div>
         </template>
 
@@ -457,12 +457,6 @@ const bySpace = computed(() => {
   padding-left: 0.5333rem;
   margin-left: 1.3333rem;
   border-left: 1px solid var(--sborder2);
-}
-.fempty {
-  padding: 0.4667rem 0.6667rem;
-  color: var(--sfaint);
-  font-size: 0.8rem;
-  font-style: italic;
 }
 .nlabel.row {
   display: flex;

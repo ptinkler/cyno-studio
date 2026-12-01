@@ -87,8 +87,8 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
         :aria-label="searchPlaceholder"
       />
     </div>
-    <p v-if="!items.length" class="note">{{ empty }}</p>
-    <p v-else-if="!sections.length" class="note">Nothing matches</p>
+    <p v-if="!items.length" class="empty small">{{ empty }}</p>
+    <p v-else-if="!sections.length" class="empty small">Nothing matches</p>
     <template v-for="[section, list] in sections" :key="section">
       <p v-if="section" class="section">{{ section }}</p>
       <div class="grid">
@@ -134,11 +134,6 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 .count {
   font-size: 0.8rem;
   color: var(--text2);
-}
-
-.note {
-  color: var(--text2);
-  font-size: 0.8667rem;
 }
 
 .section {

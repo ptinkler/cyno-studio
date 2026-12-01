@@ -254,8 +254,8 @@ async function start(name: string | null = selected.value): Promise<void> {
         <svg class="ic"><use href="#s-search" /></svg>
         <input v-model="exportQuery" type="search" placeholder="Filter chats…" />
       </div>
-      <div v-if="!chats" class="note">Loading chats…</div>
-      <div v-else-if="!chats.length" class="note">No chats yet.</div>
+      <div v-if="!chats" class="empty small">Loading chats…</div>
+      <div v-else-if="!chats.length" class="empty small">No chats yet.</div>
       <ul v-else class="file-list">
         <li class="file-item pick all">
           <label

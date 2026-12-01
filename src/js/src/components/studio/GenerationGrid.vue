@@ -266,12 +266,6 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
   gap: 0.5333rem;
   margin-left: auto;
 }
-.empty {
-  color: var(--smuted);
-  text-align: center;
-  padding: 2.6667rem 0;
-  font-size: 0.8667rem;
-}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--min, 10rem), 1fr));
