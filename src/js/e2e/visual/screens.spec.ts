@@ -121,7 +121,7 @@ for (const choice of THEMES) {
       // A fixed log: the real one fills up with every other test's calls
       const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
       const call = { method: 'POST', flags: null, request: {}, response: {}, error: null }
-      const entries = [
+      const entries: Record<string, unknown>[] = [
         {
           ...call,
           at: at(2),

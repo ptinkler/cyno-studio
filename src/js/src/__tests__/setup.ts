@@ -39,3 +39,6 @@ vi.stubGlobal(
     disconnect = vi.fn()
   },
 )
+
+// jsdom lays nothing out, so it has no scrollIntoView (the request log's find scrolls to each match)
+Element.prototype.scrollIntoView = vi.fn()
