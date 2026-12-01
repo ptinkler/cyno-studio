@@ -84,7 +84,7 @@ test('searching narrows the list to matching threads', async ({ page }) => {
 
 test('New chat opens an empty composer without touching the old thread', async ({ page }) => {
   await chat(page, 'an older thread')
-  await sidebar(page).getByRole('link', { name: 'New chat', exact: true }).click()
+  await sidebar(page).locator('.newbtn', { hasText: 'New chat' }).click()
   await expect(page.locator('.compose .ed')).toBeEmpty()
   await expect(replies(page)).toHaveCount(0)
   await expect(row(page, 'an older thread')).toBeVisible()

@@ -132,19 +132,7 @@ const bySpace = computed(() => {
     </button>
     <div class="panel">
       <div class="panelhead brandhead">
-        <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Studio</span>
-        <a v-tip="'New chat'" class="headbtn" href="/" aria-label="New chat" @click.prevent="emit('new', 'chat')">
-          <svg class="ic"><use href="#s-newchat" /></svg>
-        </a>
-        <a
-          v-tip="'New gallery'"
-          class="headbtn"
-          href="/?new=gallery"
-          aria-label="New gallery"
-          @click.prevent="emit('new', 'gallery')"
-        >
-          <svg class="ic"><use href="#s-newgrid" /></svg>
-        </a>
+        <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Cyno Studio</span>
         <button
           v-tip="'Collapse sidebar'"
           class="headbtn"
@@ -156,6 +144,14 @@ const bySpace = computed(() => {
         </button>
       </div>
       <div class="pbody">
+        <div class="newrow">
+          <a class="newbtn" href="/" @click.prevent="emit('new', 'chat')">
+            <svg class="ic"><use href="#s-newchat" /></svg> New chat
+          </a>
+          <a class="newbtn" href="/?new=gallery" @click.prevent="emit('new', 'gallery')">
+            <svg class="ic"><use href="#s-newgrid" /></svg> New gallery
+          </a>
+        </div>
         <div class="sbox nsearch">
           <svg class="ic"><use href="#s-search" /></svg>
           <input
@@ -332,6 +328,7 @@ const bySpace = computed(() => {
 /* These are <a> so they can be opened in a new tab; they must still look and
    sit exactly like the buttons they replaced. */
 .headbtn,
+.newbtn,
 .footbtn,
 .pillbtn.ficon {
   text-decoration: none;
@@ -347,14 +344,14 @@ const bySpace = computed(() => {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 1.0667rem;
+  gap: 0.5333rem;
+  font-size: 1rem;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
 .brand .logo {
-  width: 1.8667rem;
-  height: 1.8667rem;
+  width: 1.4667rem;
+  height: 1.4667rem;
 }
 .headbtn {
   display: grid;
@@ -375,6 +372,35 @@ const bySpace = computed(() => {
   flex: 1;
   overflow-y: auto;
   padding: 0.4rem 0.6667rem 0.6667rem;
+}
+/* Starting a thread has its own row: two plain outlined buttons, not coloured pills */
+.newrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-bottom: 0.5333rem;
+}
+.newbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.2667rem;
+  min-width: 0;
+  border: 1px solid var(--sborder);
+  border-radius: var(--r);
+  background: var(--spanel2);
+  color: var(--sfg);
+  font-size: 0.8667rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.newbtn:hover {
+  border-color: var(--sfaint);
+  background: var(--shover);
+}
+.newbtn .ic {
+  color: var(--smuted);
 }
 .nsearch {
   margin-bottom: 0.5333rem;
