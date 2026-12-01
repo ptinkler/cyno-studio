@@ -13,6 +13,7 @@ import { useModelName } from '../../composables/useModelName'
 import SortMenu from '../SortMenu.vue'
 import type { SortOption } from '../../utils/sortOptions'
 import { messageOf } from '../../utils/errors'
+import { favouriteChatMedia } from '../../composables/chatMediaApi'
 import { readStored, writeStored } from '../../utils/storage'
 
 defineEmits<{ close: [] }>()
@@ -97,6 +98,7 @@ const provider = ref('all')
 const cost = ref('all')
 const shape = ref('all')
 const length = ref('all')
+const favsOnly = ref(false)
 const sort = ref(NEWEST)
 // The models and chats the menu offers, from the whole library (the server sends them with each page)
 const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }>({ models: [], chats: [] })
@@ -190,6 +192,7 @@ function params(offset: number): MediaFilters & { offset: number; limit: number 
     cost: cost.value,
     shape: shape.value,
     length: tab.value === 'video' ? length.value : 'all',
+    favourites: favsOnly.value || null,
     ...(sort.value === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
   }
 }
@@ -221,13 +224,29 @@ function clearExtra(): void {
   shape.value = 'all'
   length.value = 'all'
 }
+// ☆ on a tile: star or unstar what a chat made (the same favourites the galleries and Favourites page show)
+async function favourite(item: LibraryEntry): Promise<void> {
+  if (item.message_id == null || !item.media_id) return
+  const next = !item.favourite
+  try {
+    await favouriteChatMedia(item.message_id, item.media_id, next)
+    items.value = items.value.map(i => (i.id === item.id ? { ...i, favourite: next } : i))
+    if (favsOnly.value && !next) {
+      items.value = items.value.filter(i => i.id !== item.id)
+      total.value -= 1
+    }
+  } catch (e) {
+    showToast(messageOf(e), 'error')
+  }
+}
+
 // Pictures have no length to sort by: switching to them from a length order goes back to newest first
 watch(tab, t => {
   clearPicked()
   if (t === 'image' && sort.value.startsWith('length')) sort.value = NEWEST
 })
 // Any tab, filter or order change asks the server again (a Clear changes several at once: one reload)
-watch([tab, source, origin, model, chat, when, provider, cost, shape, length, sort], () => void load())
+watch([tab, source, origin, model, chat, when, provider, cost, shape, length, favsOnly, sort], () => void load())
 onMounted(load)
 </script>
 
@@ -258,6 +277,16 @@ onMounted(load)
         <input v-model="q" type="search" placeholder="Search prompts…" @keyup.enter="load" />
       </div>
       <SortMenu v-model="sort" :options="sorts" :resting="NEWEST" boxed />
+      <button
+        v-tip="favsOnly ? 'Show everything' : 'Favourites only'"
+        class="iconbtn boxed favs"
+        :class="{ on: favsOnly }"
+        :aria-label="favsOnly ? 'Show everything' : 'Favourites only'"
+        :aria-pressed="favsOnly"
+        @click="favsOnly = !favsOnly"
+      >
+        <svg class="ic"><use href="#s-star" /></svg>
+      </button>
       <GenerationFilters :type-filter="false" :fav-filter="false" :extra-active="extraActive" @clear="clearExtra">
         <FilterRow label="Source">
           <select v-model="source">
@@ -323,7 +352,12 @@ onMounted(load)
     <div class="mbody">
       <div v-if="loading && !items.length" class="empty">Loading…</div>
       <div v-else-if="!items.length" class="empty">
-        {{ extraActive || q ? 'Nothing matches these filters.' : `No ${tab === 'video' ? 'videos' : 'pictures'} yet.` }}
+        <template v-if="favsOnly"
+          >No favourite {{ tab === 'video' ? 'videos' : 'pictures' }} yet: star one with ☆.</template
+        >
+        <template v-else>{{
+          extraActive || q ? 'Nothing matches these filters.' : `No ${tab === 'video' ? 'videos' : 'pictures'} yet.`
+        }}</template>
       </div>
       <MediaGrid
         v-else
@@ -331,7 +365,9 @@ onMounted(load)
         :selected="picked"
         :selectable="picked.size > 0"
         checkboxes
+        favourites
         :has-more="items.length < total"
+        @favourite="favourite"
         @open="preview = $event"
         @toggle="toggle"
         @more="loadMore"
@@ -373,6 +409,13 @@ onMounted(load)
 h1 {
   font-size: 1rem;
   font-weight: 600;
+}
+.favs.on {
+  color: var(--sstar);
+  border-color: color-mix(in srgb, var(--sstar) 50%, transparent);
+}
+.favs.on .ic {
+  fill: currentColor;
 }
 .tabs {
   margin-left: 0.4rem;

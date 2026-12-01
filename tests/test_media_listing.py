@@ -127,3 +127,9 @@ def test_shape_of_sizes() -> None:
 def test_kind_counts() -> None:
     """Test that the tabs count pictures and videos."""
     assert kind_counts([_item("a"), _item("b", kind="video"), _item("c")]) == {"image": 2, "video": 1}
+
+
+def test_favourites_filter_keeps_starred() -> None:
+    """Test that favourites-only keeps the starred items."""
+    items = [_item("a", favourite=True), _item("b", favourite=False), _item("c")]
+    assert [i["name"] for i in items if passes(i, ExtraFilter(favourites=True), NOW, {})] == ["a"]

@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import StudioMedia from '../components/studio/StudioMedia.vue'
 import { confirmDialog } from '../composables/useDialog'
 import * as media from '../composables/useMedia'
+import * as chatMedia from '../composables/chatMediaApi'
 import { showToastKey } from '../injection'
 import { libraryEntry } from './models'
 
@@ -13,6 +14,10 @@ vi.mock('../composables/useMedia', async importOriginal => ({
   downloadMediaMany: vi.fn(),
 }))
 vi.mock('../composables/useDialog', () => ({ confirmDialog: vi.fn() }))
+vi.mock('../composables/chatMediaApi', async importOriginal => ({
+  ...(await importOriginal<typeof chatMedia>()),
+  favouriteChatMedia: vi.fn(),
+}))
 
 const CHOICES = { models: ['venice/chroma'], chats: [{ id: 'c1', title: 'Fox chat' }] }
 const ITEMS = ['a', 'b', 'c', 'd'].map(n => libraryEntry({ id: `lib:${n}.png`, name: `${n}.png` }))
@@ -145,5 +150,26 @@ describe('StudioMedia selecting', () => {
     await flushPromises()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ sort: 'length', desc: false })
     expect(w.find('.sort-btn').attributes('data-tip')).toBe('Sorted by length, shortest first')
+  })
+
+  it('stars what a chat made from its tile, and shows favourites only from the toolbar', async () => {
+    const starrable = libraryEntry({ id: 'chat:c1:x.png', name: 'x.png', message_id: 7, media_id: 'm1' })
+    vi.mocked(media.fetchMediaPage).mockResolvedValue({
+      items: [starrable, ...ITEMS],
+      total: 5,
+      choices: CHOICES,
+      counts: { image: 5, video: 0 },
+    })
+    const w = mount(StudioMedia)
+    await flushPromises()
+    // only the chat's picture can be starred; uploads have no star
+    expect(w.findAll('.badge.fav')).toHaveLength(1)
+    await w.find('.badge.fav').trigger('click')
+    await flushPromises()
+    expect(chatMedia.favouriteChatMedia).toHaveBeenCalledWith(7, 'm1', true)
+    expect(w.find('.badge.fav').classes()).toContain('on')
+    await w.find('button[aria-label="Favourites only"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ favourites: true })
   })
 })

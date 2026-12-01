@@ -27,6 +27,8 @@ export interface MediaFilters {
   /** The order: date, length, cost or name, and which way (newest / longest / priciest first by default). */
   sort?: string | null | undefined
   desc?: boolean | null | undefined
+  /** Only what's starred. */
+  favourites?: boolean | null | undefined
 }
 
 const enc = encodeURIComponent

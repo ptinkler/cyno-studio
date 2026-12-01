@@ -22,6 +22,8 @@ const props = withDefaults(
     pageSize?: number | undefined
     /** The caller has more rows it can load (server-side paging): once the last loaded tile is revealed, reaching the sentinel asks for them ('more'). */
     hasMore?: boolean | undefined
+    /** Offer ☆ on what a chat made ('favourite'); uploads show ⬆ there instead. */
+    favourites?: boolean | undefined
   }>(),
   {
     items: () => [],
@@ -30,9 +32,15 @@ const props = withDefaults(
     checkboxes: false,
     pageSize: 20,
     hasMore: false,
+    favourites: false,
   },
 )
-const emit = defineEmits<{ toggle: [item: LibraryEntry, event: MouseEvent]; open: [item: LibraryEntry]; more: [] }>()
+const emit = defineEmits<{
+  toggle: [item: LibraryEntry, event: MouseEvent]
+  open: [item: LibraryEntry]
+  more: []
+  favourite: [item: LibraryEntry]
+}>()
 
 const shown = ref(props.pageSize)
 const visible = computed(() => props.items.slice(0, shown.value))
@@ -119,8 +127,19 @@ function onThumbError(item: LibraryEntry, event: Event): void {
         ><svg class="ic"><use :href="item.kind === 'video' ? '#s-film' : '#s-image'" /></svg
       ></span>
       <img v-else :src="item.thumb_url" alt="" loading="lazy" decoding="async" @error="onThumbError(item, $event)" />
-      <span class="badge source" :aria-label="item.source === 'upload' ? 'Uploaded' : 'Made here'"
-        ><svg class="ic sm"><use :href="item.source === 'upload' ? '#s-upload' : '#s-spark'" /></svg
+      <button
+        v-if="favourites && item.message_id != null"
+        type="button"
+        class="badge fav"
+        :class="{ on: item.favourite }"
+        :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
+        :aria-pressed="!!item.favourite"
+        @click.stop.prevent="emit('favourite', item)"
+      >
+        <svg class="ic sm"><use href="#s-star" /></svg>
+      </button>
+      <span v-else-if="item.source === 'upload'" class="badge source" aria-label="Uploaded"
+        ><svg class="ic sm"><use href="#s-upload" /></svg
       ></span>
       <span v-if="item.kind === 'video'" class="duration"
         ><svg class="ic sm"><use href="#s-play" /></svg
@@ -202,8 +221,28 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   color: #fff;
 }
 
-.badge.source {
+.badge.source,
+.badge.fav {
   right: 0.4rem;
+}
+/* ☆ shows on hover (or focus); a favourite's ★ stays, filled and yellow */
+.badge.fav {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tile:hover .badge.fav,
+.badge.fav:focus-visible,
+.badge.fav.on {
+  opacity: 1;
+}
+.badge.fav.on {
+  color: var(--sstar);
+}
+.badge.fav.on .ic {
+  fill: currentColor;
 }
 
 .duration {

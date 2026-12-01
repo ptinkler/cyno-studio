@@ -3353,10 +3353,16 @@ export interface components {
             created_at: string | null;
             /** Duration */
             duration: number | null;
+            /** Favourite */
+            favourite?: boolean;
             /** Id */
             id: string;
             /** Kind */
             kind: string | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Message Id */
+            message_id?: number | null;
             /** Model */
             model?: string | null;
             /** Name */
@@ -7696,6 +7702,7 @@ export interface operations {
                 when?: "all" | "today" | "week" | "month" | "older";
                 shape?: "all" | "portrait" | "square" | "landscape";
                 length?: "all" | "short" | "medium" | "long";
+                favourites?: boolean;
                 sort?: "date" | "length" | "cost" | "name";
                 desc?: boolean;
                 offset?: number;

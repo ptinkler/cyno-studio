@@ -299,7 +299,7 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
 .tick {
   position: absolute;
   top: 0.4rem;
-  right: 0.4rem;
+  left: 0.4rem;
   display: grid;
   place-items: center;
   width: 1.3333rem;
@@ -401,7 +401,7 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
 .fav {
   position: absolute;
   top: 0.4rem;
-  left: 0.4rem;
+  right: 0.4rem;
   width: 1.7333rem;
   height: 1.7333rem;
   display: grid;
@@ -420,6 +420,9 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
 }
 .fav.on {
   color: var(--sstar);
+}
+.fav.on .ic {
+  fill: currentColor;
 }
 .fav .ic {
   width: 1rem;

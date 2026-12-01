@@ -38,12 +38,13 @@ class ExtraFilter:
     when: When = "all"
     shape: Literal["all", "portrait", "square", "landscape"] = "all"
     length: Length = "all"
+    favourites: bool = False  # only what's starred
 
     @property
     def active(self) -> bool:
         """Whether any of these narrows the list."""
         bands = (self.provider, self.cost, self.when, self.shape, self.length)
-        return bool(self.model) or any(b != "all" for b in bands)
+        return bool(self.model) or self.favourites or any(b != "all" for b in bands)
 
 
 def _created(item: LibraryEntry) -> datetime | None:
@@ -99,7 +100,9 @@ def _cost_band(cost: float | None) -> Cost:
 
 
 def _who_and_what(item: LibraryEntry, extra: ExtraFilter) -> bool:
-    """The model, provider and cost filters."""
+    """The favourites, model, provider and cost filters."""
+    if extra.favourites and not item.get("favourite"):
+        return False
     if extra.model and item.get("model") != extra.model:
         return False
     if extra.provider != "all" and provider_of(item.get("model")) != extra.provider:
