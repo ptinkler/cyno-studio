@@ -211,7 +211,7 @@ const {
   composerRef,
   openSpace,
   deleteSpaceView,
-  goThread,
+  goBack,
   goSettings,
   goTools,
   goMedia,
@@ -288,7 +288,7 @@ onMounted(() => {
         v-if="centerView === 'settings'"
         :theme="theme"
         @set-theme="setTheme"
-        @close="goThread"
+        @close="goBack"
         @navigate="onSettingsNavigate"
         @sign-out="onSignOut"
         @keys-saved="onKeysSaved"
@@ -296,7 +296,7 @@ onMounted(() => {
 
       <StudioTools
         v-else-if="centerView === 'tools'"
-        @close="goThread"
+        @close="goBack"
         @navigate="onSettingsNavigate"
         @import="importOpen = true"
       />
@@ -307,33 +307,33 @@ onMounted(() => {
         :threads="spaceThreads"
         @open="openThreadView"
         @new="newThreadView"
-        @close="goThread"
+        @close="goBack"
       />
 
-      <StudioMedia v-else-if="centerView === 'media'" @close="goThread" />
+      <StudioMedia v-else-if="centerView === 'media'" @close="goBack" />
 
       <StudioUsage
         v-else-if="centerView === 'usage'"
         :balances="balances"
-        @close="goThread"
+        @close="goBack"
         @refresh="loadStatus"
         @manage-keys="goSettings"
       />
 
       <StudioCharactersPage
         v-else-if="centerView === 'characters'"
-        @close="goThread"
+        @close="goBack"
         @defaults="spaceSettings = 'global'"
       />
-      <StudioPresetsPage v-else-if="centerView === 'presets'" @close="goThread" />
+      <StudioPresetsPage v-else-if="centerView === 'presets'" @close="goBack" />
 
       <StudioInstructionsPage
         v-else-if="centerView === 'instructions'"
-        @close="goThread"
+        @close="goBack"
         @defaults="spaceSettings = 'global'"
       />
 
-      <StudioRequestLog v-else-if="centerView === 'requests'" @close="goThread" />
+      <StudioRequestLog v-else-if="centerView === 'requests'" @close="goBack" />
 
       <template v-else-if="centerView === 'favourites'">
         <div class="top">

@@ -253,6 +253,9 @@ onMounted(load)
 <template>
   <div class="media">
     <div class="mhead">
+      <button class="iconbtn" aria-label="Back" @click="$emit('close')">
+        <svg class="ic"><use href="#s-chevL" /></svg>
+      </button>
       <h1>Media library</h1>
       <div class="seg tabs" role="tablist" aria-label="Pictures or videos">
         <button
@@ -266,10 +269,6 @@ onMounted(load)
           {{ t.label }} <span class="tabn">{{ counts[t.id] }}</span>
         </button>
       </div>
-      <span class="spacer"></span>
-      <button class="iconbtn" aria-label="Back" @click="$emit('close')">
-        <svg class="ic"><use href="#s-chevL" /></svg>
-      </button>
     </div>
     <div class="mbar">
       <div class="sbox msearch">
@@ -403,7 +402,7 @@ onMounted(load)
   align-items: center;
   gap: 0.6667rem;
   min-height: 3.4667rem;
-  padding: 0.6667rem 1.2rem;
+  padding: 0.6667rem 1.2rem 0.6667rem 0.6667rem;
   border-bottom: 1px solid var(--sborder2);
 }
 h1 {
