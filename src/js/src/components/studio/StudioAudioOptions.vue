@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InspectorSection from './InspectorSection.vue'
+import SliderRow from './SliderRow.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, watch } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
@@ -28,6 +29,12 @@ watch(
   },
   { immediate: true },
 )
+const times = (v: number): string => `${v.toFixed(1)}×`
+const semitones = (v: number): string => (v > 0 ? `+${String(v)}` : String(v))
+const tuned = computed(() => [audioOpts.speed, audioOpts.volume, audioOpts.pitch].some(v => v !== null))
+function resetTuning(): void {
+  Object.assign(audioOpts, { speed: null, volume: null, pitch: null })
+}
 const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, voice.gender].filter(Boolean).join(' · ')
 </script>
 
@@ -46,19 +53,14 @@ const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, v
     </div>
     <div v-if="voicesError" class="aerr">{{ voicesError }}</div>
 
-    <div v-if="has('tuning')" class="orow">
-      <label v-tip="'Speed (0.5–2×)'" class="ifield">
-        <span class="fcap">Speed</span>
-        <input v-model.number="audioOpts.speed" type="number" min="0.5" max="2" step="0.1" placeholder="1×" />
-      </label>
-      <label v-tip="'Volume (0.5–2×)'" class="ifield">
-        <span class="fcap">Volume</span>
-        <input v-model.number="audioOpts.volume" type="number" min="0.5" max="2" step="0.1" placeholder="1×" />
-      </label>
-      <label v-tip="'Pitch (semitones)'" class="ifield">
-        <span class="fcap">Pitch</span>
-        <input v-model.number="audioOpts.pitch" type="number" min="-12" max="12" step="1" placeholder="0" />
-      </label>
+    <div v-if="has('tuning')" class="tune">
+      <div class="thead">
+        <span class="fcap">Tuning</span>
+        <button v-if="tuned" class="linkbtn" @click="resetTuning">Reset</button>
+      </div>
+      <SliderRow v-model="audioOpts.speed" label="Speed" :min="0.5" :max="2" :step="0.1" :rest="1" :format="times" />
+      <SliderRow v-model="audioOpts.volume" label="Volume" :min="0.5" :max="2" :step="0.1" :rest="1" :format="times" />
+      <SliderRow v-model="audioOpts.pitch" label="Pitch" :min="-12" :max="12" :step="1" :rest="0" :format="semitones" />
     </div>
 
     <template v-if="has('instrumental')">
@@ -98,7 +100,21 @@ const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, v
 </template>
 
 <style scoped>
+.tune {
+  padding-bottom: 0.2667rem;
+  border: 1px solid var(--sborder);
+  border-radius: var(--r);
+  background: var(--spanel2);
+}
+.thead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.3333rem 0.6667rem 0;
+}
 .orow + .orow,
+.orow + .tune,
+.tune + .orow,
 .aerr {
   margin-top: 0.5333rem;
 }
