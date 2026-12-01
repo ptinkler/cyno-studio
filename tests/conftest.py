@@ -17,6 +17,7 @@ import pytest
 import web.api
 import web.auth.users
 import web.core.config as config_mod
+import web.core.metadata.manager as metadata_manager
 from web.core import metadata
 
 # Every setting the app reads from the environment. A developer's .env is
@@ -75,6 +76,8 @@ def _guard_real_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(config_mod, "ROOT_DIR", tmp_path)
     monkeypatch.setattr(config_mod, "ASSETS_DIR", tmp_path / "assets")
     monkeypatch.setattr(config_mod, "DB_PATH", tmp_path / "data" / "metadata.db")
+    # Code that calls get_db() opens this test's database, never one an earlier test (or the real app) opened
+    metadata_manager.swap_db_instance(None)
 
 
 # Per-test provider keys, injected without ever touching the environment:

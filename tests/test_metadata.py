@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import web.core.config as config_mod
-from web.core.metadata import ChatConversation, MetadataDB, _base, get_db, manager
+from web.core.metadata import ChatConversation, MetadataDB, get_db, manager
 from web.core.metadata._base import UnknownFieldError, set_fields
 
 
@@ -24,10 +24,11 @@ class TestGlobalDB:
         """Test that get db returns singleton."""
         old = None
         monkeypatch.setattr(config_mod, "DB_PATH", tmp_path / "data" / "singleton.db")
-        monkeypatch.setattr(_base, "DB_PATH", tmp_path / "data" / "singleton.db")
         try:
             old = manager.swap_db_instance(None)
             assert get_db() is get_db()
+            # it opens the configured path, read when it's made (so a test's redirect is honoured)
+            assert get_db().db_path == tmp_path / "data" / "singleton.db"
         finally:
             manager.swap_db_instance(old)
 

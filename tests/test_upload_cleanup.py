@@ -111,3 +111,11 @@ def test_every_users_rows_are_scrubbed_in_one_pass(db: MetadataDB) -> None:
         metadata.reset_tenant(outside)
     assert all(cleanup.PLACEHOLDER in t and "litter.example" not in t for t in texts)
     assert db.expired_hosted_uploads() == []
+
+
+def test_only_real_web_addresses_are_recorded_or_scrubbed(db: MetadataDB) -> None:
+    """A stray value (a letter, a path) is never recorded, so the scrub can't replace it inside text."""
+    db.record_hosted_upload("T", _now() - timedelta(minutes=1))
+    db.record_hosted_upload("uploads/x.png", _now() - timedelta(minutes=1))
+    assert db.expired_hosted_uploads() == []
+    assert cleanup.purge_expired() == 0
