@@ -14,6 +14,7 @@ import CostChip from './CostChip.vue'
 import InfoTip from '../InfoTip.vue'
 import ForkList from './ForkList.vue'
 import PromptBox from './PromptBox.vue'
+import PromptHistoryDialog from './PromptHistoryDialog.vue'
 import RequestDialog from './RequestDialog.vue'
 import ReplyControls from './ReplyControls.vue'
 import VersionStepper from './VersionStepper.vue'
@@ -287,24 +288,15 @@ const { copiedKey, copy } = useCopy()
         >
           <svg class="ic"><use :href="copiedKey === 'prompt' ? '#s-check' : '#s-copy'" /></svg>
         </button>
-        <span v-if="history.length > 1" class="history">
-          <button
-            v-tip="'Earlier wordings of this prompt'"
-            class="iconbtn boxed"
-            :class="{ on: historyOpen }"
-            aria-label="Prompt history"
-            @click="historyOpen = !historyOpen"
-          >
-            <svg class="ic"><use href="#s-clock" /></svg>
-          </button>
-          <ul v-if="historyOpen" class="history-list">
-            <li v-for="(wording, i) in history" :key="i">
-              <button :class="{ on: i === message.text_shown }" :disabled="!canSwitch" @click="pickWording(i)">
-                {{ wording }}
-              </button>
-            </li>
-          </ul>
-        </span>
+        <button
+          v-if="history.length > 1"
+          v-tip="'Earlier wordings of this prompt'"
+          class="iconbtn boxed"
+          aria-label="Prompt history"
+          @click="historyOpen = true"
+        >
+          <svg class="ic"><use href="#s-clock" /></svg>
+        </button>
         <template v-if="canEdit">
           <button v-tip="'Edit prompt'" class="iconbtn boxed" aria-label="Edit prompt" @click="startEdit">
             <svg class="ic"><use href="#s-pencil" /></svg>
@@ -473,6 +465,15 @@ const { copiedKey, copy } = useCopy()
         </div>
       </template>
     </div>
+    <PromptHistoryDialog
+      v-if="history.length > 1"
+      :open="historyOpen"
+      :wordings="history"
+      :shown="message.text_shown"
+      :can-switch="canSwitch"
+      @pick="pickWording"
+      @close="historyOpen = false"
+    />
     <RequestDialog
       v-if="modelRequest"
       :request="modelRequest.request"
