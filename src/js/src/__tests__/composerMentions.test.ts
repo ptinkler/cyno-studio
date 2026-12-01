@@ -62,8 +62,8 @@ describe('StudioComposer mentions', () => {
       props: {
         mode: 'image',
         modes: [
-          { id: 'image', label: 'Image', icon: '🖼' },
-          { id: 'video', label: 'Video', icon: '🎬' },
+          { id: 'image', label: 'Image' },
+          { id: 'video', label: 'Video' },
         ],
       },
     })

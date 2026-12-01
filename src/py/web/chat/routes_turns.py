@@ -81,6 +81,9 @@ def api_describe_character(data: DescribeCharacter) -> Described:
     if info and "image" not in (info.get("input_modalities") or []):
         pictures = []  # a model that can't see pictures writes from the story alone
     story = story_text(require_conv(data.conversation_id).id) if data.conversation_id else ""
+    if not pictures and not story.strip():
+        # With neither pictures it can see nor a story, the model could only make someone up
+        raise HTTPException(400, "Nothing to describe them from: add a picture of them, or describe them from a chat")
     try:
         description, cost = describe_character(data.model, data.name.strip(), story, pictures)
     except (openrouter.OpenRouterError, ValueError) as e:

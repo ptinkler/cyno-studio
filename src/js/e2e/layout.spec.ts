@@ -59,7 +59,7 @@ test('the thread filters fit the sidebar on a small laptop', async ({ page }) =>
   const side = await page.locator('.side:not(.right)').boundingBox()
   const filter = page.locator('.side:not(.right) .nfilter')
   const sideRight = (side?.x ?? 0) + (side?.width ?? 0)
-  for (const pill of await filter.locator('.pillbtn').all()) {
+  for (const pill of await filter.locator('> *').all()) {
     const box = await pill.boundingBox()
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(sideRight)
   }

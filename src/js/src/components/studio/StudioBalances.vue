@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { vTip } from '../../directives/tip'
 import { computed, ref } from 'vue'
 import type { Balances, Spend, UiMessage } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd } from '../../utils/format'
 import { useModelName } from '../../composables/useModelName'
 import { veniceBreakdown, veniceTotal } from '../../utils/veniceBalance'
-import InfoTip from '../InfoTip.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -66,11 +66,17 @@ const byModel = computed(() => {
     <button v-if="label" class="bseg spent" @click="open = !open">
       Spent <b>{{ label }}</b>
     </button>
-    <InfoTip v-for="p in pills" :key="p.id" :text="`${p.tip} — click for usage`" :focusable="false" :toggle="false">
-      <a class="bseg" :class="p.id" href="/usage" @click.prevent="emit('usage')">
-        <i class="plabel">{{ p.label }}</i> <b>{{ p.value }}</b>
-      </a>
-    </InfoTip>
+    <a
+      v-for="p in pills"
+      :key="p.id"
+      v-tip="`${p.tip}: click for usage`"
+      class="bseg"
+      :class="p.id"
+      href="/usage"
+      @click.prevent="emit('usage')"
+    >
+      <i class="plabel">{{ p.label }}</i> <b>{{ p.value }}</b>
+    </a>
 
     <div v-if="open" class="pop-back" @click="open = false"></div>
     <div v-if="open" class="pop">
@@ -86,7 +92,7 @@ const byModel = computed(() => {
         <span class="m">Pollo ({{ spend.credits }} cr)</span><b>{{ fmtCost(creditsToUsd(spend.credits)) }}</b>
       </div>
       <div v-if="!byModel.length && !spend?.credits" class="row"><span class="m">Nothing yet</span></div>
-      <button class="pop-link" @click="((open = false), emit('usage'))">Full usage →</button>
+      <button class="linkbtn pop-link" @click="((open = false), emit('usage'))">Full usage →</button>
     </div>
   </div>
 </template>
@@ -116,13 +122,12 @@ const byModel = computed(() => {
     padding: 0.2rem 0.4rem;
   }
 }
-/* Each pill sits in an InfoTip's span, so the ends are found through it */
-.bals > :first-child.bseg,
-.bals > :first-child > .bseg {
+/* The ends of the bar are round */
+.bals > .bseg:first-child {
   border-left: 0;
   border-radius: 0.4667rem 0 0 0.4667rem;
 }
-.bals > span:last-of-type > .bseg {
+.bals > a.bseg:last-of-type {
   border-radius: 0 0.4667rem 0.4667rem 0;
 }
 .bseg:hover {
@@ -158,17 +163,9 @@ const byModel = computed(() => {
   right: 0;
   z-index: var(--z-overlay-top);
   min-width: 17.3333rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
   padding: 0.6667rem 0.8rem;
-  box-shadow: var(--shadow-pop);
   font-size: 0.8333rem;
   color: var(--sfg);
-}
-.pop-title {
-  font-weight: 600;
-  margin-bottom: 0.4rem;
 }
 .row {
   display: flex;
@@ -179,13 +176,8 @@ const byModel = computed(() => {
 .m {
   color: var(--smuted);
 }
+/* Where it sits (its look is the shared .linkbtn) */
 .pop-link {
   margin-top: 0.5333rem;
-  background: none;
-  border: 0;
-  color: var(--saccent);
-  cursor: pointer;
-  padding: 0;
-  font: inherit;
 }
 </style>

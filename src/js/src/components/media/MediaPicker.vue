@@ -228,7 +228,9 @@ function confirm(): void {
       >
         <div class="head">
           <h3>{{ title }}</h3>
-          <button class="iconbtn x" aria-label="Close" @click="emit('close')">✕</button>
+          <button class="iconbtn x" aria-label="Close" @click="emit('close')">
+            <svg class="ic"><use href="#s-close" /></svg>
+          </button>
         </div>
 
         <div class="toolbar">

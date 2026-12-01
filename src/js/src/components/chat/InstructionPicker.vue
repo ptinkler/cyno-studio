@@ -169,7 +169,7 @@ function manage(): void {
   emit('manage')
 }
 
-const sourceLabel = (from: string): string => `${fromIcon(from)} ${fromTitle(from)}`
+const sourceLabel = (from: string): string => fromTitle(from)
 
 // Every group and snippet as a card: in use (own, or from the defaults) or not
 const preview = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 140)
@@ -178,7 +178,7 @@ const groupCard = (g: InstructionGroup, on: boolean, from?: string): Instruction
   id: g.id,
   type: 'group',
   section: 'Groups',
-  icon: '📦',
+  icon: '#s-box',
   name: g.name,
   sub: groupTitle(g),
   ...(from ? { from: sourceLabel(from) } : {}),
@@ -254,16 +254,20 @@ function onToggle(item: InstructionCard): void {
           {{ isPaused('group', g.id) ? '▶' : '⏸' }}
         </button>
         <button class="chip-main" @click="emit('edit', { kind: 'group', id: g.id })">
-          <span class="chip-name">📦 {{ g.name }}</span>
+          <span class="chip-name"
+            ><svg class="ic sm"><use href="#s-box" /></svg> {{ g.name }}</span
+          >
         </button>
-        <span class="chip-src">{{ fromIcon(g.from) }}</span>
+        <span class="chip-src"
+          ><svg class="ic sm"><use :href="fromIcon(g.from)" /></svg
+        ></span>
         <button
           v-tip="`Hide ${g.name} in this chat`"
-          class="chip-x"
+          class="xbtn chip-x"
           :aria-label="`Hide ${g.name} in this chat`"
           @click="emit('hide', { kind: 'group', id: g.id })"
         >
-          ✕
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -284,14 +288,16 @@ function onToggle(item: InstructionCard): void {
           <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
           <span class="chip-name">{{ s.name }}</span>
         </button>
-        <span class="chip-src">{{ fromIcon(s.from) }}</span>
+        <span class="chip-src"
+          ><svg class="ic sm"><use :href="fromIcon(s.from)" /></svg
+        ></span>
         <button
           v-tip="`Hide ${s.name} in this chat`"
-          class="chip-x"
+          class="xbtn chip-x"
           :aria-label="`Hide ${s.name} in this chat`"
           @click="emit('hide', { kind: 'snippet', id: s.id })"
         >
-          ✕
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -309,10 +315,12 @@ function onToggle(item: InstructionCard): void {
           {{ isPaused('group', g.id) ? '▶' : '⏸' }}
         </button>
         <button class="chip-main" @click="emit('edit', { kind: 'group', id: g.id })">
-          <span class="chip-name">📦 {{ g.name }}</span>
+          <span class="chip-name"
+            ><svg class="ic sm"><use href="#s-box" /></svg> {{ g.name }}</span
+          >
         </button>
-        <button v-tip="`Detach ${g.name}`" class="chip-x" :aria-label="`Detach ${g.name}`" @click="detachGroup(g)">
-          ✕
+        <button v-tip="`Detach ${g.name}`" class="xbtn chip-x" :aria-label="`Detach ${g.name}`" @click="detachGroup(g)">
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -333,9 +341,16 @@ function onToggle(item: InstructionCard): void {
           <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
           <span class="chip-name">{{ s.name }}</span>
         </button>
-        <span v-if="s.chat_only" class="chip-src">💬</span>
-        <button v-tip="`Detach ${s.name}`" class="chip-x" :aria-label="`Detach ${s.name}`" @click="detachSnippet(s)">
-          ✕
+        <span v-if="s.chat_only" class="chip-src"
+          ><svg class="ic sm"><use href="#s-chat" /></svg
+        ></span>
+        <button
+          v-tip="`Detach ${s.name}`"
+          class="xbtn chip-x"
+          :aria-label="`Detach ${s.name}`"
+          @click="detachSnippet(s)"
+        >
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <button class="add" :aria-label="'Add instructions'" @click="toggle">
@@ -376,10 +391,6 @@ function onToggle(item: InstructionCard): void {
   display: inline-flex;
   align-items: center;
   max-width: 11.3333rem; /* long names are cut short; the full name is in the tooltip */
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  font-size: 0.8rem;
   overflow: hidden;
 }
 
@@ -456,20 +467,6 @@ function onToggle(item: InstructionCard): void {
 
 .chip-main:hover {
   text-decoration: underline;
-}
-
-.chip-x {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  padding: 0 0.5333rem 0 0.2667rem;
-  font-size: 0.7333rem;
-}
-
-.chip-x:hover {
-  color: var(--text);
 }
 
 .add {

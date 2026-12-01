@@ -44,7 +44,7 @@ for (const [path, heading] of PAGES) {
   })
 }
 
-test('the sidebar links reach Media, Tools and Settings, and Back returns to the chat', async ({ page }) => {
+test('the sidebar links reach Media, Tools and Settings, and Back retraces the way to the chat', async ({ page }) => {
   await page.goto('/')
   for (const [label, heading] of [
     ['Media', 'Media library'],
@@ -52,6 +52,11 @@ test('the sidebar links reach Media, Tools and Settings, and Back returns to the
     ['Settings', 'Settings'],
   ] as const) {
     await page.locator('.side').getByText(label, { exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+  }
+  // each ‹ goes to the page before: Settings → Tools → Media → the chat
+  for (const heading of ['Tools & library', 'Media library']) {
+    await page.getByRole('button', { name: 'Back' }).click()
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   }
   await page.getByRole('button', { name: 'Back' }).click()

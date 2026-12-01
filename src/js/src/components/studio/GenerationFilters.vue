@@ -83,9 +83,9 @@ onBeforeUnmount(() => {
       @click="open = !open"
     >
       <svg class="ic"><use href="#s-filter" /></svg>
-      <span v-if="active" class="gbadge">{{ active }}</span>
+      <span v-if="active" class="nbadge gbadge">{{ active }}</span>
     </button>
-    <div v-if="open" class="gpop" role="dialog" aria-label="Filters">
+    <div v-if="open" class="pop gpop" role="dialog" aria-label="Filters">
       <FilterRow v-if="typeFilter" label="Type">
         <span class="seg" role="group" aria-label="Type">
           <button
@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
         </select>
       </FilterRow>
       <slot></slot>
-      <button v-if="active" class="gclear" @click="clear">Clear filters</button>
+      <button v-if="active" class="linkbtn gclear" @click="clear">Clear filters</button>
     </div>
   </div>
 </template>
@@ -131,22 +131,6 @@ onBeforeUnmount(() => {
   color: var(--saccent);
   border-color: var(--saccent);
 }
-.gbadge {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.3rem;
-  min-width: 1rem;
-  height: 1rem;
-  padding: 0 0.25rem;
-  display: grid;
-  place-items: center;
-  border-radius: 66.6rem;
-  background: var(--saccent-fill);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 600;
-  line-height: 1;
-}
 .gpop {
   position: absolute;
   top: calc(100% + 0.4rem);
@@ -157,27 +141,15 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.6rem 0.8rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
 }
 .gcheck {
   width: 1rem;
   height: 1rem;
   accent-color: var(--saccent);
 }
+/* Where it sits (its look is the shared .linkbtn) */
 .gclear {
   align-self: flex-end;
   margin-top: 0.2rem;
-  border: none;
-  background: none;
-  color: var(--smuted);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.gclear:hover {
-  color: var(--sfg);
 }
 </style>

@@ -14,7 +14,7 @@ import ComposerAttachments from './ComposerAttachments.vue'
 
 const props = withDefaults(
   defineProps<{
-    modes?: readonly { id: Mode; label: string; icon: string }[] | undefined
+    modes?: readonly { id: Mode; label: string }[] | undefined
     mode?: Mode | undefined
     draft?: string | undefined
     sending?: boolean | undefined
@@ -174,11 +174,11 @@ defineExpose({ focusPrompt })
       ></div>
 
       <div class="cbar">
-        <div class="modes">
+        <div class="seg modes" role="group" aria-label="Mode">
           <button
             v-for="md in modes"
             :key="md.id"
-            class="pillbtn"
+            class="mode"
             :class="{ on: mode === md.id }"
             @click="emit('update:mode', md.id)"
           >
@@ -195,10 +195,11 @@ defineExpose({ focusPrompt })
           >
             @
           </button>
-          <div v-if="atMenu" class="atmenu" @mouseleave="atMenu = false">
+          <div v-if="atMenu" class="pop atmenu" @mouseleave="atMenu = false">
             <button v-for="r in refItems" :key="r.key" @click="insertMention(r)">
               <img v-if="r.type === 'image'" :src="r.preview ?? undefined" alt="" />
-              <span v-else class="pill-ic">{{ r.type === 'audio' ? '🔊' : '🎞' }}</span>{{ r.label }}
+              <svg v-else class="ic sm pill-ic"><use :href="r.type === 'audio' ? '#s-audio' : '#s-film'" /></svg
+              >{{ r.label }}
             </button>
           </div>
         </div>
@@ -219,7 +220,7 @@ defineExpose({ focusPrompt })
           title="Enhance prompt"
           @click="emit('enhance')"
         >
-          {{ enhancing ? '…' : '✨' }}
+          <svg class="ic"><use :href="enhancing ? '#s-refresh' : '#s-spark'" /></svg>
         </button>
         <span class="note">{{ uploading ? 'Uploading…' : '' }}</span>
         <span
@@ -274,9 +275,7 @@ defineExpose({ focusPrompt })
 }
 
 .modes {
-  display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
 }
 @media (max-width: 900px) {
   .compose {
@@ -359,11 +358,7 @@ defineExpose({ focusPrompt })
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
   padding: 0.2667rem;
-  box-shadow: var(--shadow-pop);
 }
 .atmenu button {
   display: inline-flex;
@@ -407,26 +402,6 @@ defineExpose({ focusPrompt })
   flex: 1;
   font-size: 0.8rem;
   color: var(--sfaint);
-}
-/* Send: a round arrow, light on dark (no coloured pill) */
-.sendbtn {
-  display: grid;
-  place-items: center;
-  width: 2.2667rem;
-  height: 2.2667rem;
-  padding: 0;
-  border: none;
-  border-radius: 66.6rem;
-  background: var(--sfg);
-  color: var(--sbg);
-  cursor: pointer;
-}
-.sendbtn:hover:not(:disabled) {
-  filter: brightness(0.9);
-}
-.sendbtn:disabled {
-  opacity: 0.3;
-  cursor: default;
 }
 .sendbtn.busy {
   animation: pulse 1s ease-in-out infinite;

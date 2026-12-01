@@ -145,9 +145,6 @@ watch(
   overflow-y: auto;
   padding: 1.2rem 1.4667rem;
 }
-.empty {
-  color: var(--sfaint);
-}
 .finner {
   max-width: var(--measure);
   margin: 0 auto;

@@ -125,7 +125,7 @@ function onDrop(event: DragEvent): void {
       </button>
       <button
         v-tip="again() ? emptyLabel : hint || submitLabel"
-        class="pb-send"
+        class="sendbtn"
         :aria-label="again() ? emptyLabel : submitLabel"
         :disabled="!canSubmit()"
         @click="submit"
@@ -197,24 +197,5 @@ function onDrop(event: DragEvent): void {
 .pb-note {
   color: var(--sfaint);
   font-size: 0.8rem;
-}
-.pb-send {
-  display: grid;
-  place-items: center;
-  width: 2.1333rem;
-  height: 2.1333rem;
-  padding: 0;
-  border: none;
-  border-radius: 66.6rem;
-  background: var(--sfg);
-  color: var(--sbg);
-  cursor: pointer;
-}
-.pb-send:hover:not(:disabled) {
-  filter: brightness(0.88);
-}
-.pb-send:disabled {
-  opacity: 0.3;
-  cursor: default;
 }
 </style>

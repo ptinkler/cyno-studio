@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { vTip } from '../../directives/tip'
+import PageBar from './PageBar.vue'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { useRouter } from 'vue-router'
@@ -8,7 +10,7 @@ import type { Character, ListedCharacter } from '../../composables/charactersApi
 import { fetchCharacters, promoteCharacter, deleteCharacter, characterAvatar } from '../../composables/useCharacters'
 import { messageOf } from '../../utils/errors'
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; defaults: [] }>()
 const router = useRouter()
 const showToast = inject(showToastKey, noToast)
 
@@ -71,25 +73,20 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageBar @back="emit('close')">
+      <template #title>Characters</template>
+      <button
+        v-tip="'Which characters go with every chat, or every chat in a space'"
+        class="btn"
+        @click="emit('defaults')"
+      >
+        <svg class="ic"><use href="#s-pin" /></svg> Defaults
+      </button>
+      <button class="btn btn-primary" @click="edit(null)">
+        <svg class="ic"><use href="#s-plus" /></svg> New character
+      </button>
+    </PageBar>
     <div class="pwrap">
-      <div class="phead">
-        <div>
-          <h1>Characters</h1>
-          <p class="sub">
-            Reusable characters for chats and generations: their description goes into the prompt and their images are
-            sent as references, so they look the same every time.
-          </p>
-        </div>
-        <div class="hactions">
-          <button class="btn btn-primary" @click="edit(null)">
-            <svg class="ic"><use href="#s-plus" /></svg> New character
-          </button>
-          <button class="btn" @click="emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
-
       <div v-if="loading" class="muted">Loading…</div>
       <template v-else>
         <div v-if="!saved.length" class="empty">No saved characters yet. Create one here, or save one from a chat.</div>
@@ -97,7 +94,9 @@ onMounted(load)
           <button v-for="c in saved" :key="c.id" class="gcard card" @click="edit(c)">
             <div class="thumb">
               <img v-if="characterAvatar(c)" :src="characterAvatar(c) ?? undefined" alt="" loading="lazy" />
-              <span v-else>👤</span>
+              <span v-else
+                ><svg class="ic"><use href="#s-user" /></svg
+              ></span>
             </div>
             <div class="info">
               <h3>{{ c.name }}</h3>
@@ -112,7 +111,9 @@ onMounted(load)
           <p class="sub">Made inside a chat; deleted with it unless you save them.</p>
           <div v-for="c in adhoc" :key="c.id" class="arow">
             <img v-if="characterAvatar(c)" :src="characterAvatar(c) ?? undefined" alt="" class="mini" />
-            <span v-else class="mini blank">👤</span>
+            <span v-else class="mini blank"
+              ><svg class="ic sm"><use href="#s-user" /></svg
+            ></span>
             <button class="link" @click="edit(c)">{{ c.name }}</button>
             <a class="chat-link" :href="`/${c.conversation_id}`" @click.prevent="router.push(`/${c.conversation_id}`)">
               in “{{ c.conversation_title || 'a chat' }}”

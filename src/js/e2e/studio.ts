@@ -22,7 +22,7 @@ export async function pickModel(page: Page, kind: PickerKind, name: string): Pro
 }
 
 export async function setMode(page: Page, mode: Mode): Promise<void> {
-  await page.locator('.compose .pillbtn', { hasText: new RegExp(`^${mode}$`) }).click()
+  await page.locator('.compose .modes button', { hasText: new RegExp(`^${mode}$`) }).click()
 }
 
 /** Open a fresh, empty thread. */

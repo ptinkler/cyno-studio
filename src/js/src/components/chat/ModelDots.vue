@@ -45,7 +45,7 @@ function open(event: Event): void {
     </template>
   </span>
   <Teleport to="body">
-    <div v-if="peek" class="dots-peek" role="tooltip" :style="{ right: `${peek.right}px`, top: `${peek.top}px` }">
+    <div v-if="peek" class="pop dots-peek" role="tooltip" :style="{ right: `${peek.right}px`, top: `${peek.top}px` }">
       <div v-for="(row, i) in rows" :key="i" class="peek-row">
         <ModelBadge v-for="b in row" :key="b.t" :badge="b" />
       </div>
@@ -78,10 +78,6 @@ function open(event: Event): void {
   max-width: 90vw;
   margin-top: 0.2667rem;
   padding: 0.4rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: 0.6667rem;
-  box-shadow: var(--shadow-pop);
   pointer-events: none;
 }
 .peek-row {

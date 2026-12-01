@@ -29,7 +29,7 @@ const props = withDefaults(
     modelValue: () => [],
     characters: () => [],
     allowCreate: true,
-    createLabel: '＋ New character',
+    createLabel: 'New character',
     inherited: () => [],
     hidden: () => [],
   },
@@ -100,7 +100,7 @@ const card = (c: Character, on: boolean, from?: string): CharacterCard => ({
   sub: c.description,
   img: characterAvatar(c),
   badge: c.adhoc ? 'This chat' : 'Library',
-  ...(from ? { from: `${defaultIcon(from)} ${fromTitle(from)}` } : {}),
+  ...(from ? { from: fromTitle(from) } : {}),
   on,
   kind: from ? 'default' : 'own',
 })
@@ -141,14 +141,16 @@ function onToggle(item: CharacterCard): void {
           ></span>
           {{ c.name }}
         </button>
-        <span class="chip-src">{{ defaultIcon(c.from) }}</span>
+        <span class="chip-src"
+          ><svg class="ic sm"><use :href="defaultIcon(c.from)" /></svg
+        ></span>
         <button
           v-tip="`Hide ${c.name} in this chat`"
-          class="chip-x"
+          class="xbtn chip-x"
           :aria-label="`Hide ${c.name} in this chat`"
           @click="emit('hide', c.id)"
         >
-          ✕
+          <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
       <span
@@ -160,10 +162,14 @@ function onToggle(item: CharacterCard): void {
       >
         <button class="chip-main" @click="emit('edit', c)">
           <img v-if="characterAvatar(c)" :src="characterAvatar(c) ?? undefined" alt="" />
-          <span v-else class="avatar-blank">👤</span>
+          <span v-else class="avatar-blank"
+            ><svg class="ic sm"><use href="#s-user" /></svg
+          ></span>
           {{ c.name }}
         </button>
-        <button v-tip="`Detach ${c.name}`" class="chip-x" :aria-label="`Detach ${c.name}`" @click="detach(c)">✕</button>
+        <button v-tip="`Detach ${c.name}`" class="xbtn chip-x" :aria-label="`Detach ${c.name}`" @click="detach(c)">
+          <svg class="ic"><use href="#s-close" /></svg>
+        </button>
       </span>
       <button class="add" :aria-label="'Add character'" @click="toggle">
         <svg class="ic sm"><use href="#s-plus" /></svg
@@ -181,7 +187,9 @@ function onToggle(item: CharacterCard): void {
       @close="close"
     >
       <template v-if="allowCreate" #actions>
-        <button type="button" class="btn btn-secondary" @click="create">{{ createLabel }}</button>
+        <button type="button" class="btn btn-secondary" @click="create">
+          <svg class="ic"><use href="#s-plus" /></svg> {{ createLabel }}
+        </button>
       </template>
     </PickDialog>
   </div>
@@ -201,10 +209,6 @@ function onToggle(item: CharacterCard): void {
 .chip {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  font-size: 0.8rem;
   overflow: hidden;
 }
 
@@ -247,19 +251,6 @@ function onToggle(item: CharacterCard): void {
   place-items: center;
   font-size: 0.7333rem;
   background: var(--surface);
-}
-
-.chip-x {
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  padding: 0 0.5333rem 0 2px;
-  font-size: 0.7333rem;
-}
-
-.chip-x:hover {
-  color: var(--text);
 }
 
 .add {

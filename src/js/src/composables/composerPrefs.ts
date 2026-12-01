@@ -4,12 +4,12 @@ import { asRecord, readStored } from '../utils/storage'
 
 export type Mode = 'auto' | 'text' | 'image' | 'video' | 'audio'
 
-export const MODES: readonly { id: Mode; label: string; icon: string }[] = [
-  { id: 'auto', label: 'Auto', icon: '✦' },
-  { id: 'text', label: 'Chat', icon: '💬' },
-  { id: 'image', label: 'Image', icon: '🖼' },
-  { id: 'video', label: 'Video', icon: '🎬' },
-  { id: 'audio', label: 'Audio', icon: '🔊' },
+export const MODES: readonly { id: Mode; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'text', label: 'Chat' },
+  { id: 'image', label: 'Image' },
+  { id: 'video', label: 'Video' },
+  { id: 'audio', label: 'Audio' },
 ]
 
 export const isMode = (value: unknown): value is Mode => MODES.some(m => m.id === value)

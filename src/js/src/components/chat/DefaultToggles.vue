@@ -99,16 +99,18 @@ defineExpose({ commit, dirty })
 <template>
   <div ref="root" class="def-toggles">
     <span class="label">Default for</span>
-    <span v-for="o in pills" :key="o.key" class="pill">
-      <span class="pill-name">{{ o.icon }} {{ o.name }}</span>
+    <span v-for="o in pills" :key="o.key" class="chip on pill">
+      <span class="pill-name"
+        ><svg class="ic sm"><use :href="o.icon" /></svg> {{ o.name }}</span
+      >
       <button
         v-tip="`Not a default for ${o.name}`"
         type="button"
-        class="pill-x"
+        class="xbtn pill-x"
         :aria-label="`Not a default for ${o.name}`"
         @click="toggle(o.key)"
       >
-        ✕
+        <svg class="ic"><use href="#s-close" /></svg>
       </button>
     </span>
     <div class="picker">
@@ -119,19 +121,21 @@ defineExpose({ commit, dirty })
         :aria-expanded="open"
         @click="openMenu"
       >
-        {{ pills.length ? '＋' : '＋ Add' }}
+        <svg class="ic sm"><use href="#s-plus" /></svg><template v-if="!pills.length">Add</template>
       </button>
-      <div v-if="open" class="menu" role="listbox" aria-multiselectable="true">
-        <input
-          ref="searchInput"
-          v-model="query"
-          type="search"
-          class="search"
-          placeholder="Search spaces"
-          aria-label="Search spaces"
-          @keydown.esc.stop="close"
-          @keydown.enter.prevent="pickFirst"
-        />
+      <div v-if="open" class="pop menu" role="listbox" aria-multiselectable="true">
+        <div class="sbox">
+          <svg class="ic"><use href="#s-search" /></svg>
+          <input
+            ref="searchInput"
+            v-model="query"
+            type="search"
+            placeholder="Search spaces"
+            aria-label="Search spaces"
+            @keydown.esc.stop="close"
+            @keydown.enter.prevent="pickFirst"
+          />
+        </div>
         <button
           v-for="o in shown"
           :key="o.key"
@@ -141,11 +145,15 @@ defineExpose({ commit, dirty })
           :aria-selected="picked.has(o.key)"
           @click="toggle(o.key)"
         >
-          <span class="tick">{{ picked.has(o.key) ? '✓' : '' }}</span>
-          <span class="icon">{{ o.icon }}</span>
+          <span class="tick"
+            ><svg v-if="picked.has(o.key)" class="ic sm"><use href="#s-check" /></svg
+          ></span>
+          <span class="icon"
+            ><svg class="ic sm"><use :href="o.icon" /></svg
+          ></span>
           <span class="name">{{ o.name }}</span>
         </button>
-        <p v-if="!shown.length" class="empty">No spaces match</p>
+        <p v-if="!shown.length" class="empty small">No spaces match</p>
       </div>
     </div>
   </div>
@@ -169,10 +177,6 @@ defineExpose({ commit, dirty })
   max-width: 14.6667rem;
   gap: 2px;
   padding: 2px 0.2rem 2px 0.6667rem;
-  border: 1px solid color-mix(in srgb, var(--saccent) 50%, transparent);
-  border-radius: 66.6rem;
-  background: var(--saccent-soft);
-  font-size: 0.8rem;
 }
 
 .pill-name {
@@ -181,23 +185,10 @@ defineExpose({ commit, dirty })
   white-space: nowrap;
 }
 
-.pill-x {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  font-size: 0.7333rem;
-  padding: 2px 0.3333rem;
-  border-radius: 66.6rem;
-}
-
-.pill-x:hover {
-  background: var(--border);
-  color: var(--text);
-}
-
 .add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2667rem;
   padding: 0.2rem 0.6667rem;
   border: 1px dashed var(--border);
   border-radius: 66.6rem;
@@ -233,19 +224,12 @@ defineExpose({ commit, dirty })
   max-height: 18.6667rem;
   overflow-y: auto;
   padding: 0.2667rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
 }
 
-.search {
+.sbox {
   margin-bottom: 0.2667rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.4667rem;
-  font-size: 0.82rem;
 }
 
 .option {
@@ -287,11 +271,5 @@ defineExpose({ commit, dirty })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.empty {
-  font-size: 0.8rem;
-  color: var(--text2);
-  padding: 0.4rem 0.5333rem;
 }
 </style>

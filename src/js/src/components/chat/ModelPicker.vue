@@ -175,7 +175,7 @@ function onKeydown(event: KeyboardEvent): void {
 
     <div
       v-if="open"
-      class="picker-pop"
+      class="pop picker-pop"
       :class="{ 'filters-open': filtersOpen }"
       :style="popStyle"
       @mousedown="closeFiltersOutside"
@@ -193,7 +193,7 @@ function onKeydown(event: KeyboardEvent): void {
           v-if="hasFacets"
           v-tip="'Filters'"
           type="button"
-          class="filters-btn"
+          class="iconbtn boxed filters-btn"
           :class="{ on: filtersOpen || anyFilter }"
           aria-haspopup="true"
           :aria-expanded="filtersOpen"
@@ -210,7 +210,7 @@ function onKeydown(event: KeyboardEvent): void {
           >
             <path d="M4 7h16M7 12h10M10 17h4" />
           </svg>
-          <span v-if="filterCount" class="filters-n">{{ filterCount }}</span>
+          <span v-if="filterCount" class="nbadge filters-n">{{ filterCount }}</span>
         </button>
       </div>
       <ModelFilterPanel
@@ -234,11 +234,11 @@ function onKeydown(event: KeyboardEvent): void {
           :key="c.key"
           v-tip="`Remove ${c.label}`"
           type="button"
-          class="achip"
+          class="chip tint achip"
           :style="colorVar(c)"
           @click="c.off()"
         >
-          {{ c.label }} ✕
+          {{ c.label }} <svg class="ic sm"><use href="#s-close" /></svg>
         </button>
       </div>
       <div class="picker-list">
@@ -264,11 +264,11 @@ function onKeydown(event: KeyboardEvent): void {
             @toggle-favourite="toggleFavourite(props.kind, m.id)"
           />
         </template>
-        <div v-if="!filtered.length" class="picker-empty">
+        <div v-if="!filtered.length" class="empty picker-empty">
           <template v-if="query">No models match “{{ query }}”</template>
           <template v-else-if="anyFilter">No models match the current filters</template>
           <template v-else>No models available</template>
-          <button v-if="anyFilter" type="button" class="tab-hint" @click="clearAll">Clear filters →</button>
+          <button v-if="anyFilter" type="button" class="linkbtn tab-hint" @click="clearAll">Clear filters →</button>
         </div>
       </div>
     </div>
@@ -374,10 +374,6 @@ function onKeydown(event: KeyboardEvent): void {
   width: min(28rem, 92vw);
   display: flex;
   flex-direction: column;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 
@@ -418,21 +414,13 @@ function onKeydown(event: KeyboardEvent): void {
   color: var(--p-openrouter);
 }
 
-.tab-hint {
-  display: block;
-  margin: 0.5333rem auto 0;
-  background: none;
-  border: none;
-  color: var(--accent2);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
 /* Search + Filters button on one row; the menu itself is ModelFilterPanel */
 .picker-searchrow {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 0.4rem;
   flex-shrink: 0;
+  padding-right: 0.5333rem;
   border-bottom: 1px solid var(--border);
 }
 .picker-searchrow .picker-search {
@@ -442,27 +430,10 @@ function onKeydown(event: KeyboardEvent): void {
 }
 .filters-btn {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2667rem;
-  margin: 0.4rem 0.5333rem 0.4rem 0;
-  padding: 0 0.6667rem;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  color: var(--text2);
-  cursor: pointer;
 }
-.filters-btn:hover,
 .filters-btn.on {
-  color: var(--text);
-  border-color: var(--accent);
-}
-.filters-n {
-  font-size: 0.7333rem;
-  font-weight: 700;
-  color: var(--accent);
+  color: var(--sfg);
+  border-color: var(--sfaint);
 }
 /* Room for the menu even when only a few models are listed */
 .picker-pop.filters-open {
@@ -480,12 +451,6 @@ function onKeydown(event: KeyboardEvent): void {
 .achip {
   --b: var(--accent);
   padding: 2px 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--b) 55%, transparent);
-  border-radius: 66.6rem;
-  background: color-mix(in srgb, var(--b) 16%, transparent);
-  color: var(--b);
-  font-weight: 600;
-  font-size: 0.8rem;
   cursor: pointer;
 }
 .achip:hover {
@@ -514,10 +479,9 @@ function onKeydown(event: KeyboardEvent): void {
   padding-top: 0.6667rem;
 }
 
-.picker-empty {
-  padding: 1.0667rem;
-  text-align: center;
-  color: var(--text2);
-  font-size: 0.85rem;
+/* Where it sits (its look is the shared .linkbtn) */
+.tab-hint {
+  display: block;
+  margin: 0.5333rem auto 0;
 }
 </style>

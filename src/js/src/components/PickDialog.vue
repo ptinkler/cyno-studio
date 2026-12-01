@@ -77,16 +77,18 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
     <template #head>
       <span class="count">{{ onCount }} on</span>
     </template>
-    <input
-      ref="search"
-      v-model="query"
-      type="search"
-      class="search"
-      :placeholder="searchPlaceholder"
-      :aria-label="searchPlaceholder"
-    />
-    <p v-if="!items.length" class="note">{{ empty }}</p>
-    <p v-else-if="!sections.length" class="note">Nothing matches</p>
+    <div class="sbox">
+      <svg class="ic"><use href="#s-search" /></svg>
+      <input
+        ref="search"
+        v-model="query"
+        type="search"
+        :placeholder="searchPlaceholder"
+        :aria-label="searchPlaceholder"
+      />
+    </div>
+    <p v-if="!items.length" class="empty small">{{ empty }}</p>
+    <p v-else-if="!sections.length" class="empty small">Nothing matches</p>
     <template v-for="[section, list] in sections" :key="section">
       <p v-if="section" class="section">{{ section }}</p>
       <div class="grid">
@@ -106,13 +108,19 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
         >
           <span v-if="'img' in item" class="thumb">
             <img v-if="item.img" :src="item.img" alt="" loading="lazy" />
-            <span v-else class="blank">{{ item.icon || '👤' }}</span>
-            <span class="tick" aria-hidden="true">{{ item.on ? '✓' : '' }}</span>
+            <span v-else class="blank"
+              ><svg class="ic"><use :href="item.icon || '#s-user'" /></svg
+            ></span>
+            <span class="tick" aria-hidden="true"
+              ><svg v-if="item.on" class="ic sm"><use href="#s-check" /></svg
+            ></span>
           </span>
           <span class="name">
-            <span v-if="!('img' in item)" class="tick inline" aria-hidden="true">{{ item.on ? '✓' : '' }}</span>
+            <span v-if="!('img' in item)" class="tick inline" aria-hidden="true"
+              ><svg v-if="item.on" class="ic sm"><use href="#s-check" /></svg
+            ></span>
             <span v-if="item.dot" class="dot" :style="{ background: item.dot }"></span>
-            <span v-else-if="item.icon && !('img' in item)">{{ item.icon }}</span>
+            <svg v-else-if="item.icon && !('img' in item)" class="ic sm"><use :href="item.icon" /></svg>
             <span class="name-text">{{ item.name }}</span>
           </span>
           <span v-if="item.sub" class="sub">{{ item.sub }}</span>
@@ -132,21 +140,6 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 .count {
   font-size: 0.8rem;
   color: var(--text2);
-}
-
-.search {
-  width: 100%;
-  padding: 0.4667rem 0.6667rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5333rem;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-}
-
-.note {
-  color: var(--text2);
-  font-size: 0.8667rem;
 }
 
 .section {

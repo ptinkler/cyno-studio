@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBar from './PageBar.vue'
 import { vTip } from '../../directives/tip'
 import { ref } from 'vue'
 import type { ThemeChoice } from '../../composables/useStudioTheme'
@@ -30,16 +31,10 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
 
 <template>
   <div class="page">
+    <PageBar @back="$emit('close')">
+      <template #title>Settings</template>
+    </PageBar>
     <div class="pwrap narrow">
-      <div class="phead">
-        <h1>Settings</h1>
-        <div class="hactions">
-          <button class="btn" @click="$emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
-
       <section class="scard">
         <div class="ctitle">Appearance</div>
         <div class="crow">

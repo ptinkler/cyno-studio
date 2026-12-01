@@ -5,7 +5,6 @@ import type { MediaCard } from '../../composables/chatConversationsApi'
 import { refUrl, refsLabel, refsTitle } from '../../utils/cardSpecs'
 import type { CardParams } from '../../utils/cardSpecs'
 import { useModelName } from '../../composables/useModelName'
-import InfoTip from '../InfoTip.vue'
 import { isMissing, markMissing, probeRef } from '../../utils/refAvailability'
 
 // What made a card's picture: the model, its settings, the cost, and what it was based on.
@@ -46,14 +45,12 @@ function showRefs(event: Event, shown: CardParams): void {
       <svg class="ic sm"><use :href="KIND_ICON[item.kind] || '#s-film'" /></svg>{{ modelName(item.model) }}
     </span>
     <span v-if="specs.length" class="foot-specs">{{ specs.join(' · ') }}</span>
-    <InfoTip v-if="item.credits" text="Billed to your Pollo account"
-      ><span class="chip">{{ item.credits }} credit{{ item.credits === 1 ? '' : 's' }}</span></InfoTip
+    <span v-if="item.credits" v-tip="'Billed to your Pollo account'" class="chip" tabindex="0"
+      >{{ item.credits }} credit{{ item.credits === 1 ? '' : 's' }}</span
     >
-    <InfoTip v-if="params.context" text="Sent with chat context">
-      <span class="chip"
-        ><svg class="ic sm"><use href="#s-chat" /></svg>context</span
-      >
-    </InfoTip>
+    <span v-if="params.context" v-tip="'Sent with chat context'" class="chip" tabindex="0"
+      ><svg class="ic sm"><use href="#s-chat" /></svg>context</span
+    >
     <span
       v-if="params.refs.length"
       class="chip caption-refs"
@@ -67,14 +64,12 @@ function showRefs(event: Event, shown: CardParams): void {
     >
       <svg class="ic sm"><use href="#s-link" /></svg>{{ refsLabel(params, missingRefs) }}
     </span>
-    <InfoTip v-if="params.upload_notice" :text="params.upload_notice">
-      <span class="chip caption-warn"
-        ><svg class="ic sm"><use href="#s-warn" /></svg>backup upload host</span
-      >
-    </InfoTip>
+    <span v-if="params.upload_notice" v-tip="params.upload_notice" class="chip caption-warn" tabindex="0"
+      ><svg class="ic sm"><use href="#s-warn" /></svg>backup upload host</span
+    >
   </div>
   <Teleport to="body">
-    <div v-if="refsPeek" class="refs-peek" :style="{ left: `${refsPeek.x}px`, top: `${refsPeek.y}px` }">
+    <div v-if="refsPeek" class="pop refs-peek" :style="{ left: `${refsPeek.x}px`, top: `${refsPeek.y}px` }">
       <div class="refs-peek-title">
         {{ refsTitle(refsPeek.params, refsPeek.params.refs.filter(refMissing).length) }}
       </div>
@@ -125,11 +120,6 @@ function showRefs(event: Event, shown: CardParams): void {
   align-items: center;
   gap: 0.2667rem;
   padding: 1px 0.4667rem;
-  border: 1px solid var(--sborder);
-  border-radius: 0.4rem;
-  background: var(--shover);
-  color: var(--smuted);
-  font-size: 0.8rem;
   white-space: nowrap;
 }
 .chip.caption-warn {
@@ -146,10 +136,6 @@ function showRefs(event: Event, shown: CardParams): void {
   transform: translateY(calc(-100% - 6px));
   max-width: 22.6667rem;
   padding: 0.5333rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  box-shadow: var(--shadow-pop);
   font-size: 0.8rem;
   color: var(--text2);
   pointer-events: none;

@@ -190,7 +190,9 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
               <video v-else :src="item.url" preload="metadata" muted playsinline></video>
               <span v-if="item.kind === 'video'" class="vtag">▶</span>
             </a>
-            <span v-if="picking" class="tick" :class="{ on: picked.has(item.id) }">✓</span>
+            <span v-if="picking" class="tick" :class="{ on: picked.has(item.id) }"
+              ><svg class="ic sm"><use href="#s-check" /></svg
+            ></span>
             <button
               v-if="!picking"
               v-tip="item.favourite ? 'Unfavourite' : 'Favourite'"
@@ -265,12 +267,6 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
   align-items: center;
   gap: 0.5333rem;
   margin-left: auto;
-}
-.empty {
-  color: var(--smuted);
-  text-align: center;
-  padding: 2.6667rem 0;
-  font-size: 0.8667rem;
 }
 .grid {
   display: grid;

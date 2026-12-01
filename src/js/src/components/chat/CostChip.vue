@@ -72,18 +72,7 @@ const rows = computed<CostRow[]>(() => costRows(props.total, props.media))
   min-width: 14rem;
   max-width: 21.3333rem;
   padding: 0.5333rem 0.8rem 0.6667rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   font-size: 0.8rem;
-}
-.pop-title {
-  margin-bottom: 0.4rem;
-  color: var(--sfaint);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .pop-row {
   display: grid;
