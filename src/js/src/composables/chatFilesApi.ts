@@ -5,7 +5,6 @@ import { api } from './useApi'
 // the queue of running generations, and the provider request log.
 type Schemas = components['schemas']
 
-export type LibraryCard = Schemas['LibraryCard']
 export type Generation = Schemas['Generation']
 export type RequestLogEntry = Schemas['RequestLogEntry']
 
@@ -37,7 +36,6 @@ export const fetchActiveGenerations = (known: readonly number[] = []) =>
   api.post('/api/chat/generations/active', { known: [...known] })
 
 // Every generated image/video across all threads, newest first
-export const fetchChatLibrary = () => api.get('/api/chat/library')
 
 // The latest provider requests, newest first
 export const fetchRequestLog = (limit = 100) => api.get(`/api/chat/request-log?limit=${num(limit)}`)

@@ -34,10 +34,6 @@
 .top .spacer {
   flex: 1;
 }
-.gcount {
-  font-size: 0.8rem;
-  color: var(--smuted);
-}
 .sprite {
   position: absolute;
 }

@@ -78,8 +78,6 @@ const SURFACE = [
   'activeTitle',
   'activeKind',
   'newKind',
-  'favourites',
-  'loadFavourites',
   'favouriteMedia',
   'setThreadKind',
   'instructions',

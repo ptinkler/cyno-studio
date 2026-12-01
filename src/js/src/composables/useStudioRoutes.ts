@@ -62,7 +62,6 @@ interface RouteHooks {
     | 'newThread'
     | 'openThread'
     | 'loadStatus'
-    | 'loadFavourites'
     | 'setThreadKind'
     | 'removeSpace'
   >
@@ -70,18 +69,7 @@ interface RouteHooks {
 }
 
 export function useStudioRoutes({ router, route, studio, threadView }: RouteHooks) {
-  const {
-    threads,
-    spaces,
-    active,
-    activeKind,
-    newThread,
-    openThread,
-    loadStatus,
-    loadFavourites,
-    setThreadKind,
-    removeSpace,
-  } = studio
+  const { threads, spaces, active, activeKind, newThread, openThread, loadStatus, setThreadKind, removeSpace } = studio
   const navFilter = ref<NavFilter>('all') // list filter (Favourites is its own route)
   const centerView = ref<CenterPane>('thread') // derived from the route
   // The sidebar shows Favourites as active when its route is open.
@@ -175,7 +163,6 @@ export function useStudioRoutes({ router, route, studio, threadView }: RouteHook
     centerView.value = pane
     if (pane === 'usage')
       void loadStatus() // refresh balances when opening usage
-    else if (pane === 'favourites') void loadFavourites()
     else if (pane === 'space') ensureSpace(paramOf(route.params['spaceId']))
   }
 

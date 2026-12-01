@@ -1,10 +1,11 @@
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import type { Studio } from './useStudio'
-import { chatMediaUrl, chatMediaPreviewUrl } from './chatFilesApi'
+import { chatMediaPreviewUrl } from './chatFilesApi'
 import type { GenerationItem, ImagePick } from './studioTypes'
 
-// The generation shown in the big-view card modal, opened from a thread's gallery (with manage actions —
-// regenerate, delete) or from Favourites (view only), and what the modal's buttons do.
+// The generation shown in the big-view card modal, opened from a chat reply or the queue (with the chat's actions —
+// regenerate, delete), and what the modal's buttons do. Galleries and Favourites use the media library's own viewer
+// and send its actions here.
 export function useGalleryModal({
   studio,
   genQueue,
@@ -13,7 +14,6 @@ export function useGalleryModal({
   studio: Pick<
     Studio,
     | 'messages'
-    | 'favourites'
     | 'favouriteMedia'
     | 'regenerateMedia'
     | 'applyGenerationSettings'
@@ -27,7 +27,6 @@ export function useGalleryModal({
 }) {
   const {
     messages,
-    favourites,
     favouriteMedia,
     regenerateMedia,
     applyGenerationSettings,
@@ -37,19 +36,22 @@ export function useGalleryModal({
     newCharacter,
   } = studio
   const galleryItem = ref<GenerationItem | null>(null)
-  const galleryManage = ref(false)
 
   const messageOf = (item: GenerationItem) => messages.value.find(m => m.id === item.message_id)
 
   function openGeneration(item: GenerationItem): void {
     galleryItem.value = item
-    galleryManage.value = true
+  }
+
+  /** Star or unstar through the chat, so its messages show it too. */
+  async function setFavourite(item: GenerationItem, favourite: boolean): Promise<void> {
+    if (item.message_id === null) return
+    await favouriteMedia({ message_id: item.message_id }, { mediaId: item.id, favourite })
   }
 
   async function onGalleryFavourite(item: GenerationItem): Promise<void> {
-    if (item.message_id === null) return
     const favourite = !item.favourite
-    await favouriteMedia({ message_id: item.message_id }, { mediaId: item.id, favourite })
+    await setFavourite(item, favourite)
     // The open modal holds a copy of the item, so flip its star too
     if (galleryItem.value?.id === item.id) galleryItem.value = { ...galleryItem.value, favourite }
   }
@@ -88,35 +90,6 @@ export function useGalleryModal({
     if (msg) await deleteExchange(msg)
   }
 
-  // Favourites: the cross-thread gallery of starred generations.
-  const favItems = computed(() =>
-    favourites.value.flatMap(card =>
-      card.file
-        ? [
-            {
-              ...card,
-              url: chatMediaUrl(card.conversation_id, card.file),
-              preview:
-                card.kind === 'image'
-                  ? chatMediaPreviewUrl(card.conversation_id, card.file)
-                  : chatMediaUrl(card.conversation_id, card.file),
-            },
-          ]
-        : [],
-    ),
-  )
-
-  function openFavourite(item: GenerationItem): void {
-    galleryItem.value = item
-    galleryManage.value = false
-  }
-
-  async function onFavUnstar(item: GenerationItem): Promise<void> {
-    if (item.message_id === null) return
-    await favouriteMedia({ message_id: item.message_id }, { mediaId: item.id, favourite: false })
-    if (galleryItem.value?.id === item.id) galleryItem.value = null
-  }
-
   function openThreadFromModal(convId: string): void {
     galleryItem.value = null
     openThreadView(convId)
@@ -138,12 +111,9 @@ export function useGalleryModal({
 
   return {
     galleryItem,
-    galleryManage,
-    favItems,
     openGeneration,
+    setFavourite,
     onGalleryFavourite,
-    openFavourite,
-    onFavUnstar,
     regenerateFromModal,
     useSettingsFromModal,
     useImageFromModal,

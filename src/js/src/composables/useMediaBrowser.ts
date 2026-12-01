@@ -4,7 +4,8 @@ import { fetchMediaPage } from './mediaApi'
 import { favouriteChatMedia } from './chatMediaApi'
 import { readStored, writeStored } from '../utils/storage'
 
-// The media library as a page of tiles: the Media page and the media picker both browse it this way. One tab
+// The media library as a page of tiles: the Media page, thread galleries, Favourites and the media picker all browse
+// it this way. One tab
 // (pictures or videos), the toolbar's search, order and filters, and server-side paging. A change of query empties
 // the grid at once (so it's plain something is happening); the server may answer from a list it is still rebuilding
 // (`fresh: false`), and then the same page is asked for again shortly, quietly, to bring in anything new.
@@ -59,9 +60,11 @@ export const filtersSet = (query: MediaQuery): number =>
 interface BrowserOptions {
   /** localStorage key the open tab is remembered under (none: it opens on the first tab). */
   rememberTab?: string | undefined
+  /** Fixed for this place and not offered in the toolbar: a gallery is one chat, Favourites is starred only. */
+  scope?: Partial<MediaQuery> | undefined
 }
 
-export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
+export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}) {
   const stored = rememberTab ? readStored(rememberTab) : null
   const tab = ref<MediaTab>(stored === 'video' ? 'video' : 'image')
   const query = reactive<MediaQuery>(restingQuery())
@@ -75,23 +78,24 @@ export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
   const filterCount = computed(() => filtersSet(query))
 
   function params(offset: number, limit: number) {
-    const [by = 'date', way = 'desc'] = query.sort.split('-')
+    const q = { ...query, ...scope }
+    const [by = 'date', way = 'desc'] = q.sort.split('-')
     return {
       offset,
       limit,
-      q: query.q.trim(),
+      q: q.q.trim(),
       kind: tab.value,
-      source: query.source,
-      origin: query.origin,
-      model: query.model,
-      conversation: query.chat,
-      when: query.when,
-      provider: query.provider,
-      cost: query.cost,
-      shape: query.shape,
-      length: tab.value === 'video' ? query.length : 'all',
-      favourites: query.favsOnly || null,
-      ...(query.sort === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
+      source: q.source,
+      origin: q.origin,
+      model: q.model,
+      conversation: q.chat,
+      when: q.when,
+      provider: q.provider,
+      cost: q.cost,
+      shape: q.shape,
+      length: tab.value === 'video' ? q.length : 'all',
+      favourites: q.favsOnly || null,
+      ...(q.sort === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
     }
   }
 
@@ -138,6 +142,13 @@ export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
     }
   }
 
+  /** Ask again for what is shown, without emptying the grid (something new was made or removed elsewhere). */
+  async function refresh(): Promise<void> {
+    seq++
+    staleTries = 0
+    await fetchFirst(Math.max(PAGE, items.value.length))
+  }
+
   async function loadMore(): Promise<void> {
     if (!hasMore.value || loading.value) return
     const mine = seq
@@ -180,16 +191,18 @@ export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
     items.value = left
   }
 
+  /** Show a tile starred or not; one that no longer belongs (unstarred while showing favourites) leaves. */
+  function setFavourite(id: string, next: boolean): void {
+    items.value = items.value.map(i => (i.id === id ? { ...i, favourite: next } : i))
+    if ((query.favsOnly || scope.favsOnly) && !next) removeItems(new Set([id]))
+  }
+
   /** ☆ on a tile: star or unstar what a chat made. */
   async function favourite(item: LibraryEntry): Promise<void> {
     if (item.message_id == null || !item.media_id) return
     const next = !item.favourite
     await favouriteChatMedia(item.message_id, item.media_id, next)
-    items.value = items.value.map(i => (i.id === item.id ? { ...i, favourite: next } : i))
-    if (query.favsOnly && !next) {
-      items.value = items.value.filter(i => i.id !== item.id)
-      total.value -= 1
-    }
+    setFavourite(item.id, next)
   }
 
   // Pictures have no length: leaving videos on a length order goes back to newest first (before the query is read)
@@ -224,11 +237,13 @@ export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
     hasMore,
     filterCount,
     load,
+    refresh,
     loadMore,
     clearFilters,
     reset,
     showUploaded,
     removeItems,
+    setFavourite,
     favourite,
   }
 }
