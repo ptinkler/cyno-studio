@@ -101,8 +101,8 @@ describe('ChatMessage user actions', () => {
   const msg = uiMessage({ id: 5, role: 'user', content: 'hello' })
 
   it('Retry emits resend without opening the editor', async () => {
-    const w = mount(ChatMessage, { props: { message: msg, convId: 'c1', canEdit: true } })
-    await w.find('button[data-tip^="Resend"]').trigger('click')
+    const w = mount(ChatMessage, { props: { message: msg, convId: 'c1', canEdit: true, canResend: true } })
+    await w.find('button[data-tip^="Send it again"]').trigger('click')
     expect(w.emitted('resend')).toHaveLength(1)
     expect(w.find('.edit-box').exists()).toBe(false)
   })

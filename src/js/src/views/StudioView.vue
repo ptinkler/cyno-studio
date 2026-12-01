@@ -94,7 +94,6 @@ const {
   uploading,
   addFiles,
   removeAttachment,
-  lastAssistantId,
   canSend,
   loadModels,
   loadLists,
@@ -116,6 +115,7 @@ const {
   reword,
   showTextVersion,
   showMediaVersion,
+  hideMediaVersion,
   toggleFav,
   renameThread,
   removeThread,
@@ -373,7 +373,6 @@ onMounted(() => {
           :messages="chatMessages"
           :active="active"
           :sending="sending"
-          :last-assistant-id="lastAssistantId"
           @retry="retry"
           @edit="editMessage"
           @resend="resendMessage"
@@ -382,6 +381,7 @@ onMounted(() => {
           @reword="reword"
           @text-version="showTextVersion"
           @media-version="showMediaVersion"
+          @media-hide="hideMediaVersion"
           @regenerate="regenerateMedia"
           @delete="deleteExchange"
           @fork="forkFrom"

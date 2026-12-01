@@ -45,7 +45,13 @@ export {
 } from './chatConversationsApi'
 
 // Media-card actions: favourite, regenerate, versions
-export { regenerateChatMedia, showChatTextVersion, showChatMediaVersion, favouriteChatMedia } from './chatMediaApi'
+export {
+  regenerateChatMedia,
+  showChatTextVersion,
+  showChatMediaVersion,
+  hideChatMediaVersion,
+  favouriteChatMedia,
+} from './chatMediaApi'
 
 // The model catalogue is typed in chatModelsApi.ts
 export { fetchChatModels } from './chatModelsApi'

@@ -51,9 +51,9 @@ function goBranch(by: number): void {
     <template v-else>
       <button
         v-if="canRetry"
-        v-tip="'Retry reply'"
+        v-tip="'Redo the whole response: new versions of its words and pictures, the old ones kept'"
         class="iconbtn boxed"
-        aria-label="Retry reply"
+        aria-label="Redo the whole response"
         @click="emit('retry')"
       >
         <svg class="ic"><use href="#s-repeat" /></svg>
