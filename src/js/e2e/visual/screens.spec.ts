@@ -98,7 +98,7 @@ for (const choice of THEMES) {
       await page.goto('/?new=gallery')
       await pickModel(page, 'Image', 'Venice: Mock Image')
       await send(page, 'a gallery picture')
-      await expect(page.locator('.gens .cell').first()).toBeVisible()
+      await expect(page.locator('.media-grid .tile:not(.state) img')).toBeVisible()
       await shoot(page, `gallery-${choice}`)
     })
 

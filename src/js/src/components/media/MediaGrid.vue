@@ -2,6 +2,9 @@
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { vTip } from '../../directives/tip'
 import type { LibraryEntry } from '../../composables/mediaApi'
+import type { GenerationItem } from '../../composables/studioTypes'
+import type { TileSize } from '../../composables/useTileSize'
+import { TILE_PX } from '../../composables/useTileSize'
 import { mediaOrigin } from '../../utils/mediaOrigin'
 import { fmtDuration } from '../../utils/format'
 import { reloadImageLater } from '../../utils/imageRetry'
@@ -14,7 +17,8 @@ import { reloadImageLater } from '../../utils/imageRetry'
 // ('open'). `checkboxes`: each tile's tick box (top left) shows on hover, and
 // clicking it toggles that item even when not `selectable` — so selecting
 // can start from any tile. A selected tile always shows its tick; until
-// something is selected, the empty ones show only on hover.
+// something is selected, the empty ones show only on hover. `live`: generations still running or failed, first,
+// as state tiles (a failed one opens with 'open-live' for its reason). `size`: S/M/L tiles (none: the picker's small).
 const props = withDefaults(
   defineProps<{
     items?: readonly LibraryEntry[] | undefined
@@ -30,6 +34,8 @@ const props = withDefaults(
     previews?: boolean | undefined
     /** Offer 🗑 on hover ('delete'; the caller asks first). */
     deletable?: boolean | undefined
+    live?: readonly GenerationItem[] | undefined
+    size?: TileSize | undefined
   }>(),
   {
     items: () => [],
@@ -41,6 +47,8 @@ const props = withDefaults(
     favourites: false,
     previews: false,
     deletable: false,
+    live: () => [],
+    size: undefined,
   },
 )
 const emit = defineEmits<{
@@ -50,7 +58,9 @@ const emit = defineEmits<{
   favourite: [item: LibraryEntry]
   preview: [item: LibraryEntry]
   delete: [item: LibraryEntry]
+  'open-live': [item: GenerationItem]
 }>()
+const columns = computed(() => (props.size ? { '--tile': `${String(TILE_PX[props.size])}px` } : {}))
 
 const shown = ref(props.pageSize)
 const visible = computed(() => props.items.slice(0, shown.value))
@@ -121,7 +131,19 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 </script>
 
 <template>
-  <div class="media-grid">
+  <div class="media-grid" :style="columns">
+    <template v-for="item in live" :key="item.id">
+      <div v-if="item.status === 'pending'" v-tip="item.prompt || undefined" class="tile state">
+        <span class="spinner"></span>
+        <span class="slabel">{{ item.kind === 'video' ? 'Rendering video…' : 'Creating image…' }}</span>
+        <span v-if="item.prompt" class="sprompt">{{ item.prompt }}</span>
+      </div>
+      <button v-else type="button" class="tile state failed" @click="emit('open-live', item)">
+        <span class="slabel">{{ item.moderated ? 'Blocked' : 'Failed' }}</span>
+        <span v-if="item.prompt" class="sprompt">{{ item.prompt }}</span>
+        <span class="shint">Click for details</span>
+      </button>
+    </template>
     <component
       :is="selectable ? 'button' : 'a'"
       v-for="item in visible"
@@ -194,7 +216,7 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 <style scoped>
 .media-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--tile-xs), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile, var(--tile-xs)), 1fr));
   gap: 0.5333rem;
 }
 
@@ -238,6 +260,48 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 .sentinel {
   grid-column: 1 / -1;
   height: 1px;
+}
+
+/* A generation still running, or one that failed (click for why) */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5333rem;
+  padding: 0.6667rem;
+  border-color: var(--sborder);
+  text-align: center;
+  font: inherit;
+  cursor: default;
+}
+.state.failed {
+  border-color: var(--sdanger);
+  cursor: pointer;
+}
+.state.failed:hover {
+  background: color-mix(in srgb, var(--sdanger) 8%, var(--spanel2));
+}
+.slabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--smuted);
+}
+.failed .slabel {
+  color: var(--sdanger);
+}
+.sprompt {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--sfaint);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.shint {
+  font-size: 0.8rem;
+  color: var(--sfaint);
 }
 
 .corner {

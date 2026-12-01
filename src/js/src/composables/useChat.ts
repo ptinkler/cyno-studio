@@ -64,7 +64,6 @@ export {
   chatMediaUrl,
   chatMediaPreviewUrl,
   fetchActiveGenerations,
-  fetchChatLibrary,
 } from './chatFilesApi'
 
 // Importing and exporting chats are typed in chatTransferApi.ts

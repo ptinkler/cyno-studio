@@ -15,8 +15,11 @@ const props = defineProps<{
   tab: MediaTab
   /** The models and chats the library holds, for the Model and Chat filters. */
   choices: { models: readonly string[]; chats: readonly { id: string; title: string }[] }
+  /** What this place fixes, so it isn't offered: a gallery's chat, Favourites' ☆. */
+  locked?: readonly (keyof MediaQuery)[] | undefined
 }>()
 const query = defineModel<MediaQuery>('query', { required: true })
+const open = (field: keyof MediaQuery): boolean => !props.locked?.includes(field)
 const modelName = useModelName()
 
 interface Choice {
@@ -102,6 +105,7 @@ const rows = computed(() =>
     </div>
     <SortMenu v-model="query.sort" :options="sorts" :resting="NEWEST" />
     <button
+      v-if="open('favsOnly')"
       v-tip="query.favsOnly ? 'Show everything' : 'Favourites only'"
       class="iconbtn boxed favs"
       :class="{ on: query.favsOnly }"
@@ -123,7 +127,7 @@ const rows = computed(() =>
           <option v-for="m in choices.models" :key="m" :value="m">{{ modelName(m) }}</option>
         </select>
       </FilterRow>
-      <FilterRow v-if="choices.chats.length" label="Chat">
+      <FilterRow v-if="open('chat') && choices.chats.length" label="Chat">
         <select v-model="query.chat">
           <option value="">Any</option>
           <option v-for="c in choices.chats" :key="c.id" :value="c.id">{{ c.title }}</option>
