@@ -74,7 +74,7 @@ function showRefs(event: Event, shown: CardParams): void {
     </InfoTip>
   </div>
   <Teleport to="body">
-    <div v-if="refsPeek" class="refs-peek" :style="{ left: `${refsPeek.x}px`, top: `${refsPeek.y}px` }">
+    <div v-if="refsPeek" class="pop refs-peek" :style="{ left: `${refsPeek.x}px`, top: `${refsPeek.y}px` }">
       <div class="refs-peek-title">
         {{ refsTitle(refsPeek.params, refsPeek.params.refs.filter(refMissing).length) }}
       </div>
@@ -146,10 +146,6 @@ function showRefs(event: Event, shown: CardParams): void {
   transform: translateY(calc(-100% - 6px));
   max-width: 22.6667rem;
   padding: 0.5333rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  box-shadow: var(--shadow-pop);
   font-size: 0.8rem;
   color: var(--text2);
   pointer-events: none;

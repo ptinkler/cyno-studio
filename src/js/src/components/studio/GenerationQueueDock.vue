@@ -63,7 +63,7 @@ function label(entry: Generation): string {
     <!-- One popover above the pill: the list, then the clear strip inside it.
          (The dock is column-reverse, so this sits above the head in the DOM
          order it reads on screen.) -->
-    <div v-show="!collapsed" class="qpop">
+    <div v-show="!collapsed" class="pop qpop">
       <div class="qbody">
         <!-- The remove button is the row's sibling, not inside it: a button can't hold another -->
         <div v-for="e in entries" :key="e.media_id" class="qitem">
@@ -142,10 +142,6 @@ function label(entry: Generation): string {
   flex-direction: column;
   margin-bottom: 0.4rem;
   overflow: hidden;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  background: var(--spanel2);
-  box-shadow: var(--shadow-pop);
 }
 .qbody {
   max-height: min(55dvh, 28rem);

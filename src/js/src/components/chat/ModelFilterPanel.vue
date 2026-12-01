@@ -33,7 +33,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
 </script>
 
 <template>
-  <div class="fpanel" role="group" aria-label="Filters" @mousedown.stop>
+  <div class="pop fpanel" role="group" aria-label="Filters" @mousedown.stop>
     <template v-if="props.providers.length">
       <div class="fhead">Provider <span class="fhint">any of</span></div>
       <label v-for="p in props.providers" :key="p.id" class="frow provider">
@@ -106,10 +106,6 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
   max-height: calc(100% - 3.6rem);
   overflow-y: auto;
   padding: 0.5333rem;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 0.8rem;
-  box-shadow: var(--shadow-pop);
 }
 .fhead {
   padding: 0.2667rem 0.5333rem;

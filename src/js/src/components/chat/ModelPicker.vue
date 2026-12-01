@@ -175,7 +175,7 @@ function onKeydown(event: KeyboardEvent): void {
 
     <div
       v-if="open"
-      class="picker-pop"
+      class="pop picker-pop"
       :class="{ 'filters-open': filtersOpen }"
       :style="popStyle"
       @mousedown="closeFiltersOutside"
@@ -374,10 +374,6 @@ function onKeydown(event: KeyboardEvent): void {
   width: min(28rem, 92vw);
   display: flex;
   flex-direction: column;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 

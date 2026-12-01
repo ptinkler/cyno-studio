@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
       <svg class="ic"><use href="#s-filter" /></svg>
       <span v-if="active" class="gbadge">{{ active }}</span>
     </button>
-    <div v-if="open" class="gpop" role="dialog" aria-label="Filters">
+    <div v-if="open" class="pop gpop" role="dialog" aria-label="Filters">
       <FilterRow v-if="typeFilter" label="Type">
         <span class="seg" role="group" aria-label="Type">
           <button
@@ -157,10 +157,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.6rem 0.8rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
 }
 .gcheck {
   width: 1rem;

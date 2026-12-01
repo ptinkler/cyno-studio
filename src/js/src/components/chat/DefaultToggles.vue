@@ -121,7 +121,7 @@ defineExpose({ commit, dirty })
       >
         {{ pills.length ? '＋' : '＋ Add' }}
       </button>
-      <div v-if="open" class="menu" role="listbox" aria-multiselectable="true">
+      <div v-if="open" class="pop menu" role="listbox" aria-multiselectable="true">
         <input
           ref="searchInput"
           v-model="query"
@@ -217,10 +217,6 @@ defineExpose({ commit, dirty })
   max-height: 18.6667rem;
   overflow-y: auto;
   padding: 0.2667rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
 }

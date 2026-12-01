@@ -228,7 +228,7 @@ async function close(): Promise<void> {
           aria-label="Add a snippet"
           @keydown.enter.prevent="addable[0] && addMember(addable[0])"
         />
-        <div v-if="memberQuery.trim()" class="adder-menu">
+        <div v-if="memberQuery.trim()" class="pop adder-menu">
           <button v-for="s in addable" :key="s.id" type="button" class="item" @click="addMember(s)">
             <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
             <span class="item-name">{{ s.name }}</span>
@@ -330,10 +330,6 @@ textarea {
   max-height: 14.6667rem;
   overflow-y: auto;
   padding: 0.2667rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
 }

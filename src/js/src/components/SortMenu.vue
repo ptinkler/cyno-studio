@@ -48,7 +48,7 @@ const tip = computed(() => {
     >
       <svg class="ic"><use href="#s-sort" /></svg>
     </button>
-    <div v-if="open" class="sort-pop" role="menu" aria-label="Sort">
+    <div v-if="open" class="pop sort-pop" role="menu" aria-label="Sort">
       <button
         v-for="o in props.options"
         :key="o.by"
@@ -86,10 +86,6 @@ const tip = computed(() => {
   z-index: 3;
   min-width: 10.6667rem;
   padding: 0.2667rem;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 0.8rem;
-  box-shadow: var(--shadow-pop);
 }
 .sort-row {
   display: flex;

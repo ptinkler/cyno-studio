@@ -749,6 +749,25 @@ label:has(> input[type='radio']) {
   opacity: 0;
 }
 
+/* Every pop-up's shell (menus, filter panels, the ⓘ card, cost breakdowns, previews): placed by its component,
+   which also sets its padding; its title and rows look the same everywhere */
+.pop {
+  background: var(--spanel2);
+  border: 1px solid var(--sborder);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  color: var(--sfg);
+}
+
+.pop-title {
+  margin-bottom: 0.4rem;
+  color: var(--sfaint);
+  font-size: 0.7333rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* The shared bubble behind `v-tip` (see directives/tip.ts) */
 .tip-bubble {
   position: fixed;

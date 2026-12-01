@@ -158,17 +158,9 @@ const byModel = computed(() => {
   right: 0;
   z-index: var(--z-overlay-top);
   min-width: 17.3333rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
   padding: 0.6667rem 0.8rem;
-  box-shadow: var(--shadow-pop);
   font-size: 0.8333rem;
   color: var(--sfg);
-}
-.pop-title {
-  font-weight: 600;
-  margin-bottom: 0.4rem;
 }
 .row {
   display: flex;

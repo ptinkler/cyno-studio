@@ -195,7 +195,7 @@ defineExpose({ focusPrompt })
           >
             @
           </button>
-          <div v-if="atMenu" class="atmenu" @mouseleave="atMenu = false">
+          <div v-if="atMenu" class="pop atmenu" @mouseleave="atMenu = false">
             <button v-for="r in refItems" :key="r.key" @click="insertMention(r)">
               <img v-if="r.type === 'image'" :src="r.preview ?? undefined" alt="" />
               <span v-else class="pill-ic">{{ r.type === 'audio' ? '🔊' : '🎞' }}</span>{{ r.label }}
@@ -357,11 +357,7 @@ defineExpose({ focusPrompt })
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
   padding: 0.2667rem;
-  box-shadow: var(--shadow-pop);
 }
 .atmenu button {
   display: inline-flex;
