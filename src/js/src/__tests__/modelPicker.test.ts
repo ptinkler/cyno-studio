@@ -374,7 +374,7 @@ describe('ModelPicker provider & tag filters', () => {
       w
         .findAll('.picker-item')
         .find(i => i.text().includes(name))
-        ?.findAll('.item-badge.uncensored') ?? []
+        ?.findAll('.mark.uncensored') ?? []
     expect(badgesOf('Lustify')).toHaveLength(1)
     expect(badgesOf('Flux 2 Pro')).toHaveLength(0)
     w.unmount()
@@ -396,10 +396,10 @@ describe('ModelPicker provider & tag filters', () => {
     ]
     const w = await openPicker({ models })
     const item = (name: string) => w.findAll('.picker-item').find(i => i.text().includes(name))
-    expect(item('Lustify')?.find('.item-badge.private').text()).toBe('private')
-    expect(item('Flux 2 Pro')?.find('.item-badge.anonymized').text()).toBe('anonymized')
-    expect(item('Other')?.find('.item-badge.private').exists()).toBe(false)
-    expect(item('Other')?.find('.item-badge.anonymized').exists()).toBe(false)
+    // icons on the row's second line, as on the closed box
+    expect(item('Lustify')?.find('.mark.private use').attributes('href')).toBe('#s-shieldcheck')
+    expect(item('Flux 2 Pro')?.find('.mark.anonymized use').attributes('href')).toBe('#s-shield')
+    expect(item('Other')?.find('.mark').exists()).toBe(false)
     w.unmount()
     const closed = mount(ModelPicker, {
       props: { models, label: 'Image', kind: 'image', modelValue: 'venice/lustify-v8' },
@@ -410,27 +410,14 @@ describe('ModelPicker provider & tag filters', () => {
 })
 
 describe('ModelPicker row badges', () => {
-  it('shows capability tags on the row, folding more than two into coloured dots', async () => {
-    const models = [
-      videoModel({ id: 'pollo/few', name: 'Few', tags: ['img2vid', 'motion'] }),
-      videoModel({ id: 'pollo/many', name: 'Many', tags: ['img2vid', 'text2vid', 'motion', 'audio'] }),
-    ]
+  it('shows every capability tag as a pill on the second line, each in its own colour', async () => {
+    const models = [videoModel({ id: 'pollo/many', name: 'Many', tags: ['img2vid', 'text2vid', 'motion', 'audio'] })]
     const w = await openPicker({ kind: 'video', models })
-    const row = (name: string) => w.findAll('.picker-item').find(i => i.find('.item-name').text() === name)
-    expect(row('Few')?.find('.item-badges.collapsed').exists()).toBe(false)
-    expect(
-      row('Few')
-        ?.findAll('.item-badge')
-        .map(b => b.text()),
-    ).toEqual(['Image→Video', 'Motion / recast'])
-    const many = row('Many')
-    expect(many?.find('.item-badges.collapsed').exists()).toBe(true)
-    expect(many?.findAll('.dot')).toHaveLength(4)
-    // every tag has its own colour, and each dot matches its label
-    const colours = many?.findAll('.badge-list .item-badge').map(b => b.attributes('style'))
-    expect(new Set(colours).size).toBe(4)
-    expect(many?.findAll('.dot').map(d => d.attributes('style'))).toEqual(colours)
-    expect(many?.findAll('.badge-list .item-badge')).toHaveLength(4) // the labels, shown on hover
+    const many = w.findAll('.picker-item').find(i => i.find('.item-name').text() === 'Many')
+    const pills = many?.findAll('.item-sub .item-badge') ?? []
+    expect(pills).toHaveLength(4)
+    expect(new Set(pills.map(b => b.attributes('style'))).size).toBe(4)
+    expect(many?.find('.dot').exists()).toBe(false) // nothing folds into dots
     w.unmount()
   })
 })
@@ -478,7 +465,7 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     expect(first?.text()).toContain('Uncensored')
     expect(first?.find('.fn').text()).toBe('1')
     await first?.find('input').setValue(true)
-    expect(listed(w)).toEqual(['Venice: Lustify'])
+    expect(listed(w)).toEqual(['Lustify'])
     w.unmount()
   })
 
@@ -486,9 +473,9 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     const w = await open()
     expect(w.findAll('.frow.privacy').map(r => r.find('.fpill').text())).toEqual(['Private', 'Anonymized'])
     await w.findAll('.frow.privacy')[1]?.find('input').setValue(true)
-    expect(listed(w)).toEqual(['Venice: Flux 2 Pro'])
+    expect(listed(w)).toEqual(['Flux 2 Pro'])
     await w.findAll('.frow.privacy')[0]?.find('input').setValue(true)
-    expect(listed(w)).toEqual(['Venice: Lustify', 'Venice: Flux 2 Pro'])
+    expect(listed(w)).toEqual(['Lustify', 'Flux 2 Pro'])
     w.unmount()
   })
 
@@ -499,10 +486,10 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     const price = () => w.findAll('.sort-row').find(b => b.text().startsWith('Price'))
     await price()?.trigger('click')
     expect(price()?.text()).toContain('↑')
-    expect(listed(w)).toEqual(['Venice: Flux 2 Pro', 'Venice: Lustify', 'OpenRouter Img'])
+    expect(listed(w)).toEqual(['Flux 2 Pro', 'Lustify', 'OpenRouter Img'])
     await price()?.trigger('click')
     expect(price()?.text()).toContain('↓')
-    expect(listed(w)).toEqual(['Venice: Lustify', 'Venice: Flux 2 Pro', 'OpenRouter Img'])
+    expect(listed(w)).toEqual(['Lustify', 'Flux 2 Pro', 'OpenRouter Img'])
     // lit while sorted, saying how
     expect(w.find('.sort-btn').classes()).toContain('on')
     expect(w.find('.sort-btn').attributes('data-tip')).toBe('Sorted by price, priciest first')
@@ -554,7 +541,7 @@ describe('ModelPicker prices', () => {
       },
     })
     await img.find('.picker-btn').trigger('click')
-    expect(img.findAll('.item-badge').map(b => b.text())).toEqual(['$0.05', '$0.10'])
+    expect(img.findAll('.item-price').map(b => b.text())).toEqual(['$0.05', '$0.10'])
     img.unmount()
     const vid = mount(ModelPicker, {
       attachTo: document.body,
@@ -565,7 +552,7 @@ describe('ModelPicker prices', () => {
       },
     })
     await vid.find('.picker-btn').trigger('click')
-    const badge = vid.findAll('.item-badge').find(b => b.text() === '$0.65')
+    const badge = vid.findAll('.item-price').find(b => b.text() === '$0.65')
     expect(badge?.attributes('data-tip')).toContain('5s · 720p')
     vid.unmount()
   })
@@ -619,10 +606,10 @@ describe('ModelPicker hidden models', () => {
 
   it('hides them until "Show hidden" is ticked, then badges them', async () => {
     const w = await openFilters(await openPicker({ models: WITH_HIDDEN, modelValue: 'pollo/seedream' }))
-    expect(modelNames(w)).toEqual(['Pollo: Seedream 5.0 Lite'])
+    expect(modelNames(w)).toEqual(['Seedream 5.0 Lite'])
     expect(w.find('.show-hidden .fn').text()).toBe('1')
     await w.find('.show-hidden input').setValue(true)
-    expect(modelNames(w)).toEqual(['Pollo: Seedream 5.0 Lite', 'Pollo: Seedream 5.0 Pro'])
+    expect(modelNames(w)).toEqual(['Seedream 5.0 Lite', 'Seedream 5.0 Pro'])
     const badge = w.findAll('.item-badge').find(b => b.text() === 'hidden')
     expect(badge?.attributes('data-tip')).toContain('403')
     w.unmount()
@@ -630,7 +617,7 @@ describe('ModelPicker hidden models', () => {
 
   it('keeps a hidden model that is already selected', async () => {
     const w = await openPicker({ models: WITH_HIDDEN, modelValue: 'pollo/seedreampro' })
-    expect(modelNames(w)).toEqual(['Pollo: Seedream 5.0 Lite', 'Pollo: Seedream 5.0 Pro'])
+    expect(modelNames(w)).toEqual(['Seedream 5.0 Lite', 'Seedream 5.0 Pro'])
     w.unmount()
   })
 

@@ -17,7 +17,6 @@ type MaybeBadge = Badge | false | null | undefined | 0 | ''
 
 const UNCENSORED_TITLE = 'Uncensored: the provider marks this model as having no content filtering'
 export const UNCENSORED: Badge = { t: 'uncensored', title: UNCENSORED_TITLE, cls: 'uncensored' }
-export const MAX_INLINE_BADGES = 2 // more than this and a row's badges fold up
 
 // Venice's privacy levels
 export const PRIVACY: Readonly<Record<'private' | 'anonymized', Badge>> = {

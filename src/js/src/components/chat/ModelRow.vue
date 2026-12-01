@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import ModelBadge from './ModelBadge.vue'
 import type { Model, ModelKind } from '../../composables/chatModelsApi'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { MAX_INLINE_BADGES, modelBadges } from '../../utils/modelBadges'
+import { PRIVACY, UNCENSORED, modelBadges } from '../../utils/modelBadges'
 
 const props = withDefaults(
   defineProps<{
@@ -20,8 +20,19 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ pick: []; 'toggle-favourite': [] }>()
 
+// Price on the first line; uncensored and privacy as icons (as on the closed box); the rest as pills
 const badges = computed(() => (props.model ? modelBadges(props.model, props.kind) : []))
+const price = computed(() => badges.value.find(b => b.cls === 'price') ?? null)
+const pills = computed(() =>
+  badges.value.filter(b => !['price', 'uncensored', 'private', 'anonymized'].includes(b.cls)),
+)
 const provider = computed(() => providerOf(props.model?.id))
+// "Venice: GLM" under Venice reads "GLM"; a maker's name ("Google: Gemma" under OpenRouter) stays
+const name = computed(() => {
+  const full = props.model?.name ?? ''
+  const label = ALL_PROVIDERS[provider.value].label
+  return full.startsWith(`${label}: `) ? full.slice(label.length + 2) : full
+})
 </script>
 
 <template>
@@ -34,20 +45,8 @@ const provider = computed(() => providerOf(props.model?.id))
     @keydown.enter.prevent="emit('pick')"
   >
     <span class="item-row">
-      <span class="item-name">{{ none ? 'None' : model?.name }}</span>
-      <span v-if="showProvider && !none" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
-        ALL_PROVIDERS[provider].label
-      }}</span>
-      <span v-if="!none" class="item-badges" :class="{ collapsed: badges.length > MAX_INLINE_BADGES }">
-        <!-- Long lists fold into coloured dots; hovering unfolds the labels -->
-        <span v-if="badges.length > MAX_INLINE_BADGES" class="badge-dots" aria-hidden="true">
-          <ModelBadge v-for="b in badges" :key="b.t" :badge="b" dot />
-          <span class="dots-n">{{ badges.length }}</span>
-        </span>
-        <span class="badge-list">
-          <ModelBadge v-for="b in badges" :key="b.t" :badge="b" />
-        </span>
-      </span>
+      <span v-tip="none ? undefined : model?.id" class="item-name">{{ none ? 'None' : name }}</span>
+      <span v-if="price" v-tip="price.title" class="item-price">{{ price.t }}</span>
       <button
         v-if="!none"
         v-tip="favourite ? 'Remove from favourites' : 'Add to favourites'"
@@ -58,10 +57,22 @@ const provider = computed(() => providerOf(props.model?.id))
         @click.stop="emit('toggle-favourite')"
         @keydown.enter.stop
       >
-        {{ favourite ? '★' : '☆' }}
+        <svg class="ic sm"><use href="#s-star" /></svg>
       </button>
     </span>
-    <span class="item-id">{{ none ? `Disable ${kind} generation` : model?.id }}</span>
+    <span v-if="none" class="item-sub">Disable {{ kind }} generation</span>
+    <span v-else class="item-sub">
+      <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
+        ALL_PROVIDERS[provider].label
+      }}</span>
+      <svg v-if="model?.uncensored" v-tip="UNCENSORED.title" class="ic sm mark uncensored">
+        <use href="#s-unlock" />
+      </svg>
+      <svg v-if="model?.privacy" v-tip="PRIVACY[model.privacy].title" class="ic sm mark" :class="model.privacy">
+        <use :href="model.privacy === 'private' ? '#s-shieldcheck' : '#s-shield'" />
+      </svg>
+      <ModelBadge v-for="b in pills" :key="b.t" :badge="b" />
+    </span>
   </div>
 </template>
 
@@ -89,99 +100,73 @@ const provider = computed(() => providerOf(props.model?.id))
 .item-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5333rem;
 }
+/* One line each: the name is cut with … (hover: the model's id), never wrapped */
 .item-name {
-  font-size: 0.87rem;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
 }
-.item-id {
+.item-price {
+  flex-shrink: 0;
+  color: var(--smuted);
   font-size: 0.8rem;
-  color: var(--text2);
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
-
+.item-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1333rem 0.5333rem;
+  min-width: 0;
+  color: var(--sfaint);
+  font-size: 0.8rem;
+}
+/* Capabilities as plain words in their colours (pills were too wide to fit) */
+.item-sub :deep(.item-badge) {
+  padding: 0;
+  background: none;
+  font-size: 0.7667rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
 .row-provider {
   flex-shrink: 0;
-  font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--text2);
-  border: 1px solid var(--border);
-  border-radius: 0.3333rem;
-  padding: 0 0.3333rem;
-  line-height: 1.5;
+  color: var(--smuted);
 }
 .row-provider.pollo {
   color: var(--p-pollo);
-  border-color: color-mix(in srgb, var(--p-pollo) 45%, transparent);
 }
 .row-provider.venice {
   color: var(--p-venice);
-  border-color: color-mix(in srgb, var(--p-venice) 45%, transparent);
 }
 .row-provider.openrouter {
   color: var(--p-openrouter);
-  border-color: color-mix(in srgb, var(--p-openrouter) 45%, transparent);
 }
-
-.item-badges {
-  position: relative;
+.mark {
   flex-shrink: 0;
-  margin-left: auto;
 }
-.badge-list {
-  display: flex;
-  gap: 0.2667rem;
+.mark.uncensored {
+  color: #ff8a6e;
 }
-/* Folded: just coloured dots (one per badge) + a count; the labels open on hover */
-.item-badges.collapsed .badge-list {
-  display: none;
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 5;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  width: max-content;
-  max-width: 20rem;
-  margin-top: 2px;
-  padding: 0.4rem;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 0.6667rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+.mark.private {
+  color: #4fd1a5;
 }
-.item-badges.collapsed:hover .badge-list,
-.item-badges.collapsed:focus-within .badge-list {
-  display: flex;
+.mark.anonymized {
+  color: var(--smuted);
 }
-.badge-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 2px 0.4rem;
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  cursor: default;
-}
-.item-badges.collapsed:hover .badge-dots {
-  outline: 1px solid var(--border);
-}
-.dots-n {
-  margin-left: 2px;
-  font-size: 0.7333rem;
-  color: var(--text2);
-}
-
 .star {
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
   background: none;
   border: none;
   color: var(--text2);
-  font-size: 1rem;
-  line-height: 1;
   padding: 2px 0.2667rem;
   border-radius: 0.4rem;
   cursor: pointer;
@@ -200,5 +185,8 @@ const provider = computed(() => providerOf(props.model?.id))
 .star.on {
   color: var(--yellow);
   opacity: 1;
+}
+.star.on .ic {
+  fill: currentColor;
 }
 </style>
