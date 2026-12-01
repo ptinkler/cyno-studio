@@ -160,10 +160,49 @@ for (const choice of THEMES) {
           seconds: 2,
         },
       ]
+      entries[0] = {
+        ...entries[0],
+        request: {
+          model: 'mock-chat',
+          messages: [
+            { role: 'system', content: 'You are an assistant in a chat app.\n\nToday is Tuesday.' },
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: 'Paint a lighthouse at dusk' },
+                { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,… (357 KB)' } },
+              ],
+            },
+            {
+              role: 'assistant',
+              content: 'Here is your lighthouse.',
+              tool_calls: [
+                {
+                  id: 'c1',
+                  type: 'function',
+                  function: {
+                    name: 'generate_image',
+                    arguments: JSON.stringify({
+                      prompt: 'A lighthouse on a rocky point at dusk, warm light',
+                      aspect_ratio: '1:1',
+                    }),
+                  },
+                },
+              ],
+            },
+            { role: 'tool', tool_call_id: 'c1', content: '{"ok": true, "result": "Image generated"}' },
+          ],
+          stream: true,
+        },
+        response: { content: 'Done.', finish_reason: 'stop', usage: { prompt_tokens: 812, completion_tokens: 4 } },
+      }
       await page.route('**/api/chat/request-log*', route => route.fulfill({ json: { entries } }))
       await page.goto('/requests')
       await expect(page.locator('.entry')).toHaveCount(entries.length)
       await shoot(page, `requests-${choice}`)
+      await page.locator('.entry .row').first().click()
+      await page.getByRole('searchbox', { name: 'Find in this request' }).fill('lighthouse')
+      await shoot(page, `requests-open-${choice}`)
     })
 
     test('the delete confirmation', async ({ page }) => {

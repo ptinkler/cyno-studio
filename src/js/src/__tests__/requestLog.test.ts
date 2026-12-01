@@ -17,7 +17,7 @@ const entry = (given: Partial<RequestLogEntry>): RequestLogEntry => ({
   seconds: 1.2,
   error: null,
   flags: null,
-  request: { model: 'x' },
+  request: { model: 'x', prompt: 'a lighthouse at dusk' },
   response: { ok: true },
   ...given,
 })
@@ -76,11 +76,25 @@ describe('StudioRequestLog', () => {
     w.unmount()
   })
 
-  it('opens a call on what was sent and what came back', async () => {
+  it('opens one call at a time, readable, and finds text in it', async () => {
     const w = await page()
-    expect(w.find('.detail').exists()).toBe(false)
-    await w.find('.entry .row').trigger('click')
-    expect(w.find('.detail').text()).toContain('"ok": true')
+    const lines = w.findAll('.entry .row')
+    await lines[0]?.trigger('click')
+    expect(w.findAll('.detail')).toHaveLength(1)
+    expect(w.find('.detail .msg .role').text()).toBe('Request')
+    await lines[1]?.trigger('click')
+    expect(w.findAll('.detail')).toHaveLength(1) // the first closed
+    expect(w.findAll('.entry')[1]?.classes()).toContain('open')
+    await w.find('.detail input[type="search"]').setValue('harbour')
+    await flushPromises()
+    expect(w.find('.detail .count').text()).toBe('none')
+    await w.find('.detail input[type="search"]').setValue('Lighthouse')
+    await flushPromises()
+    expect(w.find('.detail .count').text()).toBe('1/1')
+    expect(w.find('mark.hit.cur').text()).toBe('lighthouse')
+    await w.findAll('.detail .seg button')[1]?.trigger('click')
+    await flushPromises()
+    expect(w.find('.detail pre').text()).toContain('"provider": "openrouter"')
     w.unmount()
   })
 })

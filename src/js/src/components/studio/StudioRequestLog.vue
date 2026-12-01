@@ -24,11 +24,14 @@ const loading = ref(true)
 const failedOnly = ref(false)
 const provider = ref('')
 const model = ref('')
+const openKey = ref<string | null>(null) // the one call opened (opening another closes it)
 
 const ok = (entry: RequestLogEntry): boolean => !entry.error && (entry.status ?? 0) < HTTP_ERROR
 // The log has the provider's own model id; the catalogue knows Pollo and Venice models by "<provider>/<id>"
 const nameOf = (entry: RequestLogEntry): string =>
   entry.model ? modelName(entry.provider === 'openrouter' ? entry.model : `${entry.provider}/${entry.model}`) : ''
+
+const keyOf = (entry: RequestLogEntry, index: number): string => `${entry.at}-${String(index)}`
 
 const providers = computed(() => PROVIDER_IDS.filter(p => entries.value.some(e => e.provider === p)))
 const models = computed(() => [...new Set(entries.value.map(nameOf).filter(Boolean))].sort())
@@ -98,7 +101,15 @@ onMounted(load)
         {{ entries.length ? 'Nothing matches the filters.' : 'No requests yet — send something in a chat.' }}
       </p>
       <div v-else class="list">
-        <RequestLogRow v-for="(e, i) in shown" :key="`${e.at}-${i}`" :entry="e" :ok="ok(e)" :model="nameOf(e)" />
+        <RequestLogRow
+          v-for="(e, i) in shown"
+          :key="keyOf(e, i)"
+          :entry="e"
+          :ok="ok(e)"
+          :model="nameOf(e)"
+          :open="openKey === keyOf(e, i)"
+          @toggle="openKey = openKey === keyOf(e, i) ? null : keyOf(e, i)"
+        />
       </div>
     </div>
   </div>
