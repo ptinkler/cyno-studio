@@ -1,48 +1,65 @@
 <script setup lang="ts">
 import PageBar from './PageBar.vue'
+import FilterPopover from './FilterPopover.vue'
+import FilterRow from './FilterRow.vue'
+import RequestLogRow from './RequestLogRow.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { fetchRequestLog } from '../../composables/chatFilesApi'
-import { useCopy } from '../../composables/useClipboard'
-
-type Entry = Awaited<ReturnType<typeof fetchRequestLog>>['entries'][number]
+import type { RequestLogEntry } from '../../composables/chatFilesApi'
+import { useModelName } from '../../composables/useModelName'
+import { ALL_PROVIDERS, PROVIDER_IDS } from '../../composables/modelTags'
+import { messageOf } from '../../utils/errors'
 
 const emit = defineEmits<{ close: [] }>()
 
 const LOG_SIZE = 200
 const HTTP_ERROR = 400
 const showToast = inject(showToastKey, noToast)
-const { copiedKey, copy } = useCopy()
+const modelName = useModelName()
 
-const entries = ref<Entry[]>([])
+const entries = ref<RequestLogEntry[]>([])
 const loading = ref(true)
 const failedOnly = ref(false)
-const open = ref<ReadonlySet<string>>(new Set())
+const provider = ref('')
+const model = ref('')
+const openKey = ref<string | null>(null) // the one call opened (opening another closes it)
 
-const ok = (entry: Entry): boolean => !entry.error && (entry.status ?? 0) < HTTP_ERROR
-const shown = computed(() => entries.value.filter(e => !failedOnly.value || !ok(e)))
-const key = (entry: Entry, index: number): string => `${entry.at}-${String(index)}`
+const ok = (entry: RequestLogEntry): boolean => !entry.error && (entry.status ?? 0) < HTTP_ERROR
+// The log has the provider's own model id; the catalogue knows Pollo and Venice models by "<provider>/<id>"
+const nameOf = (entry: RequestLogEntry): string =>
+  entry.model ? modelName(entry.provider === 'openrouter' ? entry.model : `${entry.provider}/${entry.model}`) : ''
+
+const keyOf = (entry: RequestLogEntry, index: number): string => `${entry.at}-${String(index)}`
+
+const providers = computed(() => PROVIDER_IDS.filter(p => entries.value.some(e => e.provider === p)))
+const models = computed(() => [...new Set(entries.value.map(nameOf).filter(Boolean))].sort())
+const shown = computed(() =>
+  entries.value.filter(
+    e =>
+      (!failedOnly.value || !ok(e)) &&
+      (!provider.value || e.provider === provider.value) &&
+      (!model.value || nameOf(e) === model.value),
+  ),
+)
+const active = computed(() => (failedOnly.value ? 1 : 0) + (provider.value ? 1 : 0) + (model.value ? 1 : 0))
+function clear(): void {
+  failedOnly.value = false
+  provider.value = ''
+  model.value = ''
+}
 
 async function load(): Promise<void> {
   loading.value = true
   try {
     entries.value = (await fetchRequestLog(LOG_SIZE)).entries
   } catch (e) {
-    showToast(`Couldn't load the request log: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    showToast(`Couldn't load the request log: ${messageOf(e)}`, 'error')
   } finally {
     loading.value = false
   }
 }
-function toggle(k: string): void {
-  const next = new Set(open.value)
-  if (!next.delete(k)) next.add(k)
-  open.value = next
-}
-const flagged = (entry: Entry): boolean => Object.values(entry.flags ?? {}).some(v => v.toLowerCase() === 'true')
-const fmtTime = (iso: string): string =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' })
-const json = (entry: Entry): string => JSON.stringify(entry, null, 2)
 onMounted(load)
 </script>
 
@@ -50,143 +67,58 @@ onMounted(load)
   <div class="page">
     <PageBar @back="emit('close')">
       <template #title>Request log</template>
-      <label class="failed"><input v-model="failedOnly" type="checkbox" /> Failures only</label>
-      <button class="btn" @click="load">
-        <svg class="ic"><use href="#s-refresh" /></svg> Refresh
+      <button v-tip="'Refresh'" class="iconbtn boxed" aria-label="Refresh" @click="load">
+        <svg class="ic"><use href="#s-refresh" /></svg>
       </button>
+      <FilterPopover :active="active" @clear="clear">
+        <FilterRow label="Show">
+          <span class="seg" role="group" aria-label="Show">
+            <button :class="{ on: !failedOnly }" :aria-pressed="!failedOnly" @click.prevent="failedOnly = false">
+              All
+            </button>
+            <button :class="{ on: failedOnly }" :aria-pressed="failedOnly" @click.prevent="failedOnly = true">
+              Failures
+            </button>
+          </span>
+        </FilterRow>
+        <FilterRow v-if="providers.length > 1" label="Provider">
+          <select v-model="provider">
+            <option value="">Any</option>
+            <option v-for="p in providers" :key="p" :value="p">{{ ALL_PROVIDERS[p].label }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow v-if="models.length > 1" label="Model">
+          <select v-model="model">
+            <option value="">Any</option>
+            <option v-for="m in models" :key="m" :value="m">{{ m }}</option>
+          </select>
+        </FilterRow>
+      </FilterPopover>
     </PageBar>
     <div class="pwrap wide">
       <p v-if="loading" class="sub">Loading…</p>
       <p v-else-if="!shown.length" class="sub">
-        {{ entries.length ? 'No failures.' : 'No requests yet — send something in a chat.' }}
+        {{ entries.length ? 'Nothing matches the filters.' : 'No requests yet — send something in a chat.' }}
       </p>
-
-      <div v-for="(e, i) in shown" :key="key(e, i)" class="entry" :class="{ bad: !ok(e) }">
-        <button class="row" @click="toggle(key(e, i))">
-          <span class="status" :class="ok(e) ? 'good' : 'fail'">{{ e.status ?? '—' }}</span>
-          <span class="when">{{ fmtTime(e.at) }}</span>
-          <span class="provider">{{ e.provider }}</span>
-          <span class="path">{{ e.path }}</span>
-          <span class="model">{{ e.model }}</span>
-          <span v-if="flagged(e)" v-tip="JSON.stringify(e.flags)" class="flag"
-            ><svg class="ic sm"><use href="#s-flag" /></svg> flagged</span
-          >
-          <span class="secs">{{ e.seconds != null ? `${e.seconds}s` : '' }}</span>
-        </button>
-        <p v-if="e.error" class="err">{{ e.error }}</p>
-        <div v-if="open.has(key(e, i))" class="detail">
-          <button class="btn btn-sm" @click="copy(json(e), key(e, i))">
-            <svg class="ic sm"><use :href="copiedKey === key(e, i) ? '#s-check' : '#s-copy'" /></svg
-            >{{ copiedKey === key(e, i) ? 'Copied' : 'Copy JSON' }}
-          </button>
-          <h4>Sent</h4>
-          <pre>{{ json(e.request) }}</pre>
-          <h4>Response</h4>
-          <pre v-if="e.response != null">{{ typeof e.response === 'string' ? e.response : json(e.response) }}</pre>
-          <p v-else class="sub">Nothing recorded (the connection failed, or the provider sent no body).</p>
-        </div>
+      <div v-else class="list">
+        <RequestLogRow
+          v-for="(e, i) in shown"
+          :key="keyOf(e, i)"
+          :entry="e"
+          :ok="ok(e)"
+          :model="nameOf(e)"
+          :open="openKey === keyOf(e, i)"
+          @toggle="openKey = openKey === keyOf(e, i) ? null : keyOf(e, i)"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.failed {
-  font-size: 0.8rem;
-  color: var(--smuted);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3333rem;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  cursor: pointer;
-}
-.entry {
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  margin-bottom: 0.4rem;
-  overflow: hidden;
-  background: var(--sbg);
-}
-.entry.bad {
-  border-color: color-mix(in srgb, var(--sdanger) 45%, transparent);
-}
-.row {
+.list {
   display: flex;
-  align-items: center;
-  gap: 0.6667rem;
-  width: 100%;
-  padding: 0.5333rem 0.8rem;
-  background: none;
-  border: none;
-  color: var(--sfg);
-  cursor: pointer;
-  text-align: left;
-  font-size: 0.8333rem;
-  font-variant-numeric: tabular-nums;
-}
-.row:hover {
-  background: var(--shover);
-}
-.status {
-  font-weight: 700;
-  min-width: 2.2667rem;
-}
-.status.good {
-  color: var(--ssuccess);
-}
-.status.fail {
-  color: var(--sdanger);
-}
-.when {
-  color: var(--sfaint);
-}
-.provider {
-  font-weight: 600;
-}
-.path,
-.model {
-  color: var(--smuted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.path {
-  flex: 1;
-  min-width: 0;
-}
-.flag {
-  color: var(--swarn);
-}
-.secs {
-  color: var(--sfaint);
-  margin-left: auto;
-}
-.err {
-  padding: 0.4rem 0.8rem;
-  color: var(--sdanger);
-  font-size: 0.8rem;
-}
-.detail {
-  padding: 0.6667rem 0.8rem;
-  border-top: 1px solid var(--sborder2);
-}
-.detail h4 {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--sfaint);
-  margin: 0.6667rem 0 0.2667rem;
-}
-.detail pre {
-  background: var(--sbg2);
-  border-radius: var(--r);
-  padding: 0.6667rem;
-  overflow-x: auto;
-  font-size: 0.8rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
+  flex-direction: column;
+  gap: 0.2667rem;
 }
 </style>
