@@ -52,9 +52,13 @@ function makePill(refItem: RefItem): HTMLElement {
     image.style.cssText = 'width:18px;height:18px;border-radius:4px;object-fit:cover;flex:none'
     span.appendChild(image)
   } else {
-    const icon = document.createElement('span')
-    icon.textContent = refItem.type === 'audio' ? '🔊' : '🎞'
-    icon.style.fontSize = '13px'
+    // The app's own icon (built here: this pill is made outside Vue's templates)
+    const svgNs = 'http://www.w3.org/2000/svg'
+    const icon = document.createElementNS(svgNs, 'svg')
+    icon.setAttribute('class', 'ic sm')
+    const use = document.createElementNS(svgNs, 'use')
+    use.setAttribute('href', refItem.type === 'audio' ? '#s-audio' : '#s-film')
+    icon.appendChild(use)
     span.appendChild(icon)
   }
   span.appendChild(document.createTextNode(refItem.label))

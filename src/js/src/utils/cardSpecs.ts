@@ -68,7 +68,7 @@ export function cardSpecs(kind: string | null | undefined, p: CardParams): strin
     p.resolution,
     p.aspect_ratio,
     isVideo ? audioSpec(p) : '',
-    p.character_names.length ? `👤 ${p.character_names.join(', ')}` : '',
+    p.character_names.length ? `with ${p.character_names.join(', ')}` : '',
   ].filter(Boolean)
 }
 

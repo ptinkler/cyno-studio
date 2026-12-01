@@ -43,7 +43,7 @@ describe('DefaultToggles', () => {
     await option(w, 'Novel')?.trigger('click')
     await option(w, 'All chats')?.trigger('click')
     expect(option(w, 'Novel')?.attributes('aria-selected')).toBe('true')
-    expect(w.findAll('.pill .pill-name').map(p => p.text())).toEqual(['🌐 All chats', '🗂 Novel'])
+    expect(w.findAll('.pill .pill-name').map(p => p.text())).toEqual(['All chats', 'Novel'])
     expect(w.emitted('update:dirty')?.at(-1)).toEqual([true]) // the editor's Save lights up
     expect(calls.some(c => c.method === 'PUT')).toBe(false) // nothing written yet
 

@@ -368,7 +368,7 @@ onMounted(load)
       <div v-if="loading && !items.length" class="empty">Loading…</div>
       <div v-else-if="!items.length" class="empty">
         <template v-if="favsOnly"
-          >No favourite {{ tab === 'video' ? 'videos' : 'pictures' }} yet: star one with ☆.</template
+          >No favourite {{ tab === 'video' ? 'videos' : 'pictures' }} yet: star one from its tile.</template
         >
         <template v-else>{{
           extraActive || q ? 'Nothing matches these filters.' : `No ${tab === 'video' ? 'videos' : 'pictures'} yet.`

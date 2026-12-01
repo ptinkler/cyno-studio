@@ -68,13 +68,16 @@ onMounted(load)
           <span class="provider">{{ e.provider }}</span>
           <span class="path">{{ e.path }}</span>
           <span class="model">{{ e.model }}</span>
-          <span v-if="flagged(e)" v-tip="JSON.stringify(e.flags)" class="flag">⚑ flagged</span>
+          <span v-if="flagged(e)" v-tip="JSON.stringify(e.flags)" class="flag"
+            ><svg class="ic sm"><use href="#s-flag" /></svg> flagged</span
+          >
           <span class="secs">{{ e.seconds != null ? `${e.seconds}s` : '' }}</span>
         </button>
         <p v-if="e.error" class="err">{{ e.error }}</p>
         <div v-if="open.has(key(e, i))" class="detail">
           <button class="btn btn-sm" @click="copy(json(e), key(e, i))">
-            {{ copiedKey === key(e, i) ? '✓ Copied' : '⧉ Copy JSON' }}
+            <svg class="ic sm"><use :href="copiedKey === key(e, i) ? '#s-check' : '#s-copy'" /></svg
+            >{{ copiedKey === key(e, i) ? 'Copied' : 'Copy JSON' }}
           </button>
           <h4>Sent</h4>
           <pre>{{ json(e.request) }}</pre>

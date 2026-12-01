@@ -169,7 +169,7 @@ function manage(): void {
   emit('manage')
 }
 
-const sourceLabel = (from: string): string => `${fromIcon(from)} ${fromTitle(from)}`
+const sourceLabel = (from: string): string => fromTitle(from)
 
 // Every group and snippet as a card: in use (own, or from the defaults) or not
 const preview = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 140)
@@ -178,7 +178,7 @@ const groupCard = (g: InstructionGroup, on: boolean, from?: string): Instruction
   id: g.id,
   type: 'group',
   section: 'Groups',
-  icon: '📦',
+  icon: '#s-box',
   name: g.name,
   sub: groupTitle(g),
   ...(from ? { from: sourceLabel(from) } : {}),
@@ -254,9 +254,13 @@ function onToggle(item: InstructionCard): void {
           {{ isPaused('group', g.id) ? '▶' : '⏸' }}
         </button>
         <button class="chip-main" @click="emit('edit', { kind: 'group', id: g.id })">
-          <span class="chip-name">📦 {{ g.name }}</span>
+          <span class="chip-name"
+            ><svg class="ic sm"><use href="#s-box" /></svg> {{ g.name }}</span
+          >
         </button>
-        <span class="chip-src">{{ fromIcon(g.from) }}</span>
+        <span class="chip-src"
+          ><svg class="ic sm"><use :href="fromIcon(g.from)" /></svg
+        ></span>
         <button
           v-tip="`Hide ${g.name} in this chat`"
           class="xbtn chip-x"
@@ -284,7 +288,9 @@ function onToggle(item: InstructionCard): void {
           <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
           <span class="chip-name">{{ s.name }}</span>
         </button>
-        <span class="chip-src">{{ fromIcon(s.from) }}</span>
+        <span class="chip-src"
+          ><svg class="ic sm"><use :href="fromIcon(s.from)" /></svg
+        ></span>
         <button
           v-tip="`Hide ${s.name} in this chat`"
           class="xbtn chip-x"
@@ -309,7 +315,9 @@ function onToggle(item: InstructionCard): void {
           {{ isPaused('group', g.id) ? '▶' : '⏸' }}
         </button>
         <button class="chip-main" @click="emit('edit', { kind: 'group', id: g.id })">
-          <span class="chip-name">📦 {{ g.name }}</span>
+          <span class="chip-name"
+            ><svg class="ic sm"><use href="#s-box" /></svg> {{ g.name }}</span
+          >
         </button>
         <button v-tip="`Detach ${g.name}`" class="xbtn chip-x" :aria-label="`Detach ${g.name}`" @click="detachGroup(g)">
           <svg class="ic"><use href="#s-close" /></svg>
@@ -333,7 +341,9 @@ function onToggle(item: InstructionCard): void {
           <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
           <span class="chip-name">{{ s.name }}</span>
         </button>
-        <span v-if="s.chat_only" class="chip-src">💬</span>
+        <span v-if="s.chat_only" class="chip-src"
+          ><svg class="ic sm"><use href="#s-chat" /></svg
+        ></span>
         <button
           v-tip="`Detach ${s.name}`"
           class="xbtn chip-x"

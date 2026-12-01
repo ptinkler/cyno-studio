@@ -241,7 +241,9 @@ const { copiedKey, copy } = useCopy()
       <div v-if="isUser && editing" class="edit-box">
         <textarea ref="editBox" v-model="editText" rows="1" @input="fitEditBox" @keydown="onEditKeydown"></textarea>
         <div class="edit-actions">
-          <span class="edit-note">Changes the prompt and redoes its response; the earlier wording is kept (🕓).</span>
+          <span class="edit-note"
+            >Changes the prompt and redoes its response; the earlier wording is kept (see its history).</span
+          >
           <button class="btn btn-sm" @click="editing = false">Cancel</button>
           <button
             class="btn btn-primary btn-sm"
@@ -316,7 +318,7 @@ const { copiedKey, copy } = useCopy()
         <span v-if="streaming && markup" class="cursor"></span>
 
         <div v-if="message.status === 'error' && message.error && !errorShownOnMedia" class="msg-error">
-          ⚠ {{ message.error }}
+          <svg class="ic sm"><use href="#s-warn" /></svg> {{ message.error }}
         </div>
 
         <!-- Controls for the words sit under the words, not under the pictures -->

@@ -41,7 +41,7 @@ defineEmits<{
       :characters="characters"
       :inherited="inherited"
       :hidden="hidden"
-      create-label="＋ New character (this thread)"
+      create-label="New character (this thread)"
       @update:model-value="$emit('update:characterIds', $event)"
       @edit="$emit('edit', $event)"
       @create="$emit('create')"

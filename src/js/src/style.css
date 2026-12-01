@@ -781,7 +781,8 @@ label:has(> input[type='radio']) {
   pointer-events: none;
 }
 
-.sbox > input {
+/* The doubled class wins over a component's own input padding, so the text never runs under the magnifier */
+.sbox.sbox > input {
   width: 100%;
   padding-left: 2rem;
 }

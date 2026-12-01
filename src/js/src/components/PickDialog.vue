@@ -108,13 +108,19 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
         >
           <span v-if="'img' in item" class="thumb">
             <img v-if="item.img" :src="item.img" alt="" loading="lazy" />
-            <span v-else class="blank">{{ item.icon || '👤' }}</span>
-            <span class="tick" aria-hidden="true">{{ item.on ? '✓' : '' }}</span>
+            <span v-else class="blank"
+              ><svg class="ic"><use :href="item.icon || '#s-user'" /></svg
+            ></span>
+            <span class="tick" aria-hidden="true"
+              ><svg v-if="item.on" class="ic sm"><use href="#s-check" /></svg
+            ></span>
           </span>
           <span class="name">
-            <span v-if="!('img' in item)" class="tick inline" aria-hidden="true">{{ item.on ? '✓' : '' }}</span>
+            <span v-if="!('img' in item)" class="tick inline" aria-hidden="true"
+              ><svg v-if="item.on" class="ic sm"><use href="#s-check" /></svg
+            ></span>
             <span v-if="item.dot" class="dot" :style="{ background: item.dot }"></span>
-            <span v-else-if="item.icon && !('img' in item)">{{ item.icon }}</span>
+            <svg v-else-if="item.icon && !('img' in item)" class="ic sm"><use :href="item.icon" /></svg>
             <span class="name-text">{{ item.name }}</span>
           </span>
           <span v-if="item.sub" class="sub">{{ item.sub }}</span>

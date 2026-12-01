@@ -108,7 +108,9 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
       @click="$emit('insert', a)"
     >
       <div class="att-media">
-        <div v-if="a.audio" v-tip="'Audio reference'" class="att-audio">🔊</div>
+        <div v-if="a.audio" v-tip="'Audio reference'" class="att-audio">
+          <svg class="ic"><use href="#s-audio" /></svg>
+        </div>
         <video
           v-else-if="a.video"
           :src="a.preview ?? undefined"
@@ -132,7 +134,9 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
           disablepictureinpicture
           preload="metadata"
         ></video>
-        <span v-else-if="a.audio" class="zoom-audio">🔊</span>
+        <span v-else-if="a.audio" class="zoom-audio"
+          ><svg class="ic lg"><use href="#s-audio" /></svg
+        ></span>
         <img v-else :src="a.preview ?? undefined" alt="" />
       </div>
     </div>

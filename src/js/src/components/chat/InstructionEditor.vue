@@ -313,13 +313,6 @@ textarea {
   position: relative;
 }
 
-.adder input {
-  width: 100%;
-  padding: 0.4667rem 0.6667rem;
-  border-radius: 0.5333rem;
-  font-size: 0.85rem;
-}
-
 .adder-menu {
   position: absolute;
   z-index: 5;

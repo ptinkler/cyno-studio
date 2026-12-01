@@ -177,7 +177,7 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
   const filtered = computed(() => [...favouriteModels.value, ...otherModels.value])
   const sections = computed<ModelSection[]>(() => {
     const out: ModelSection[] = []
-    if (favouriteModels.value.length) out.push({ id: 'fav', label: '★ Favourites', models: favouriteModels.value })
+    if (favouriteModels.value.length) out.push({ id: 'fav', label: 'Favourites', models: favouriteModels.value })
     // Only label the main list when there's a favourites list to tell it apart from
     out.push({ id: 'all', label: favouriteModels.value.length ? 'All models' : '', models: otherModels.value })
     return out

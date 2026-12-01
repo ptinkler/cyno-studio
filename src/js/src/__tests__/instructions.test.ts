@@ -116,7 +116,7 @@ describe('InstructionEditor', () => {
     option('All chats')?.click()
     option('Novel')?.click()
     await flushPromises()
-    expect(all('.def-toggles .pill-name', dialog).map(p => p.textContent.trim())).toEqual(['🌐 All chats', '🗂 Novel'])
+    expect(all('.def-toggles .pill-name', dialog).map(p => p.textContent.trim())).toEqual(['All chats', 'Novel'])
     expect(save.disabled).toBe(false) // picks alone are a change to save
     expect(calls.some(c => c.method === 'PUT')).toBe(false) // nothing written before Save
     save.click()
@@ -136,7 +136,7 @@ describe('StudioInstructionsPage', () => {
     const w = mount(StudioInstructionsPage, { attachTo: document.body })
     await flushPromises()
     expect(w.findAll('.card h3').map(h => h.text())).toEqual([
-      '📦 House style',
+      'House style',
       'Terse tone',
       'British spelling',
       'No emoji',
@@ -196,7 +196,7 @@ describe('InstructionPicker', () => {
       attachTo: document.body,
     })
     const inherited = w.findAll('.chip.inherited')
-    expect(inherited.map(c => c.find('.chip-name').text())).toEqual(['📦 House style', 'Terse tone'])
+    expect(inherited.map(c => c.find('.chip-name').text())).toEqual(['House style', 'Terse tone'])
     expect(inherited[1]?.attributes('data-tip')).toContain('From the Novel defaults')
     await inherited[1]?.find('.chip-x').trigger('click')
     expect(w.emitted('hide')).toEqual([[{ kind: 'snippet', id: 1 }]])
@@ -224,7 +224,7 @@ describe('InstructionPicker', () => {
     await snippetChip?.find('.chip-pause').trigger('click')
     expect(w.emitted('resume')).toEqual([[{ kind: 'snippet', id: 2 }]])
     // The group isn't paused → its control pauses it, and it stays attached (no detach)
-    const groupChip = chipNamed('📦 House style')
+    const groupChip = chipNamed('House style')
     expect(groupChip?.classes()).not.toContain('paused')
     await groupChip?.find('.chip-pause').trigger('click')
     expect(w.emitted('pause')).toEqual([[{ kind: 'group', id: 7 }]])

@@ -286,7 +286,7 @@ async function remove(): Promise<void> {
         :disabled="describing || !canDescribe"
         @click="describe"
       >
-        {{ describing ? 'Describing…' : '✦ Describe' }}
+        <svg class="ic sm"><use href="#s-spark" /></svg>{{ describing ? 'Describing…' : 'Describe' }}
       </button>
     </div>
     <textarea
@@ -322,7 +322,7 @@ async function remove(): Promise<void> {
           aria-label="Make this the main image"
           @click="moveImage(i, 0)"
         >
-          ★
+          <svg class="ic sm"><use href="#s-star" /></svg>
         </button>
         <button v-tip="'Remove'" class="xbtn onpic img-btn x-btn" aria-label="Remove" @click="removeImage(img)">
           <svg class="ic"><use href="#s-close" /></svg>
@@ -330,7 +330,7 @@ async function remove(): Promise<void> {
       </div>
       <template v-if="total < MAX_IMAGES">
         <label v-tip="'Upload images'" class="img add">
-          ＋
+          <svg class="ic lg"><use href="#s-upload" /></svg>
           <span class="add-label">Upload</span>
           <input
             type="file"
@@ -341,7 +341,7 @@ async function remove(): Promise<void> {
           />
         </label>
         <button v-tip="'Choose from Media'" type="button" class="img add" @click="pickerOpen = true">
-          🗂
+          <svg class="ic lg"><use href="#s-grid" /></svg>
           <span class="add-label">Library</span>
         </button>
       </template>
@@ -360,7 +360,7 @@ async function remove(): Promise<void> {
     <template #actions>
       <button v-if="character" class="btn btn-danger" @click="remove">Delete</button>
       <button v-if="character?.adhoc" v-tip="'Save for every chat'" class="btn btn-secondary" @click="promote">
-        ⭐ Save to characters
+        <svg class="ic"><use href="#s-bookmark" /></svg> Save to characters
       </button>
       <span class="spacer"></span>
       <button class="btn btn-secondary" @click="emit('close')">Cancel</button>

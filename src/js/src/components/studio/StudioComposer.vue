@@ -14,7 +14,7 @@ import ComposerAttachments from './ComposerAttachments.vue'
 
 const props = withDefaults(
   defineProps<{
-    modes?: readonly { id: Mode; label: string; icon: string }[] | undefined
+    modes?: readonly { id: Mode; label: string }[] | undefined
     mode?: Mode | undefined
     draft?: string | undefined
     sending?: boolean | undefined
@@ -198,7 +198,8 @@ defineExpose({ focusPrompt })
           <div v-if="atMenu" class="pop atmenu" @mouseleave="atMenu = false">
             <button v-for="r in refItems" :key="r.key" @click="insertMention(r)">
               <img v-if="r.type === 'image'" :src="r.preview ?? undefined" alt="" />
-              <span v-else class="pill-ic">{{ r.type === 'audio' ? '🔊' : '🎞' }}</span>{{ r.label }}
+              <svg v-else class="ic sm pill-ic"><use :href="r.type === 'audio' ? '#s-audio' : '#s-film'" /></svg
+              >{{ r.label }}
             </button>
           </div>
         </div>
@@ -219,7 +220,7 @@ defineExpose({ focusPrompt })
           title="Enhance prompt"
           @click="emit('enhance')"
         >
-          {{ enhancing ? '…' : '✨' }}
+          <svg class="ic"><use :href="enhancing ? '#s-refresh' : '#s-spark'" /></svg>
         </button>
         <span class="note">{{ uploading ? 'Uploading…' : '' }}</span>
         <span

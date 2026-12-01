@@ -97,7 +97,9 @@ onMounted(() => {
               class="gcard card"
               @click="editing = { kind: 'group', id: g.id }"
             >
-              <h3>📦 {{ g.name }}</h3>
+              <h3>
+                <svg class="ic sm"><use href="#s-box" /></svg> {{ g.name }}
+              </h3>
               <div class="members">
                 <span v-for="s in membersOf(g)" :key="s.id" class="member">
                   <span class="dot" :style="{ background: instructionColor(s.name) }"></span>{{ s.name }}
@@ -106,7 +108,7 @@ onMounted(() => {
               </div>
               <div v-if="defaultFor('instruction_group', g.id).length" class="badges">
                 <span v-for="b in defaultFor('instruction_group', g.id)" :key="b" class="badge">
-                  {{ defaultIcon(b) }} {{ b }}
+                  <svg class="ic sm"><use :href="defaultIcon(b)" /></svg> {{ b }}
                 </span>
               </div>
             </button>
@@ -126,7 +128,7 @@ onMounted(() => {
               <p class="preview">{{ s.content || 'Empty' }}</p>
               <div v-if="defaultFor('instruction', s.id).length" class="badges">
                 <span v-for="b in defaultFor('instruction', s.id)" :key="b" class="badge">
-                  {{ defaultIcon(b) }} {{ b }}
+                  <svg class="ic sm"><use :href="defaultIcon(b)" /></svg> {{ b }}
                 </span>
               </div>
             </button>

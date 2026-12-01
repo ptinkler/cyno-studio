@@ -94,7 +94,9 @@ onMounted(load)
           <button v-for="c in saved" :key="c.id" class="gcard card" @click="edit(c)">
             <div class="thumb">
               <img v-if="characterAvatar(c)" :src="characterAvatar(c) ?? undefined" alt="" loading="lazy" />
-              <span v-else>👤</span>
+              <span v-else
+                ><svg class="ic"><use href="#s-user" /></svg
+              ></span>
             </div>
             <div class="info">
               <h3>{{ c.name }}</h3>
@@ -109,7 +111,9 @@ onMounted(load)
           <p class="sub">Made inside a chat; deleted with it unless you save them.</p>
           <div v-for="c in adhoc" :key="c.id" class="arow">
             <img v-if="characterAvatar(c)" :src="characterAvatar(c) ?? undefined" alt="" class="mini" />
-            <span v-else class="mini blank">👤</span>
+            <span v-else class="mini blank"
+              ><svg class="ic sm"><use href="#s-user" /></svg
+            ></span>
             <button class="link" @click="edit(c)">{{ c.name }}</button>
             <a class="chat-link" :href="`/${c.conversation_id}`" @click.prevent="router.push(`/${c.conversation_id}`)">
               in “{{ c.conversation_title || 'a chat' }}”

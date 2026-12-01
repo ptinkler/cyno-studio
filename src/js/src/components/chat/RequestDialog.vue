@@ -37,7 +37,8 @@ onBeforeUnmount(() => {
         <div class="req-head">
           <h3>Request and response</h3>
           <button class="btn btn-sm" @click="copy(both, 'req')">
-            {{ copiedKey === 'req' ? '✓ Copied' : '⧉ Copy JSON' }}
+            <svg class="ic sm"><use :href="copiedKey === 'req' ? '#s-check' : '#s-copy'" /></svg
+            >{{ copiedKey === 'req' ? 'Copied' : 'Copy JSON' }}
           </button>
           <RouterLink class="btn btn-sm" :to="{ name: 'studio-requests' }" @click="emit('close')"
             >All requests</RouterLink

@@ -72,7 +72,9 @@ function label(entry: Generation): string {
               <img v-if="e.status === 'done' && e.file && e.kind === 'image'" :src="thumb(e)" loading="lazy" alt="" />
               <video v-else-if="e.status === 'done' && e.file" :src="thumb(e)" muted preload="metadata"></video>
               <span v-else-if="e.status === 'pending'" class="qspin sm"></span>
-              <span v-else class="qfail">✕</span>
+              <span v-else class="qfail"
+                ><svg class="ic sm"><use href="#s-warn" /></svg
+              ></span>
             </span>
             <span class="qinfo">
               <span class="qlabel">{{ label(e) }}</span>

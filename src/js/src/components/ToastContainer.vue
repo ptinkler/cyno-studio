@@ -5,8 +5,9 @@ defineProps<{ toasts: readonly Toast[] }>()
 
 defineEmits<{ remove: [id: number] }>()
 
+// Each kind of toast's icon (a sprite id)
 function getIcon(type: ToastType): string {
-  return type === 'success' ? '✓' : type === 'error' ? '✗' : 'ℹ'
+  return type === 'success' ? '#s-check' : type === 'error' ? '#s-warn' : '#s-info'
 }
 </script>
 
@@ -20,7 +21,7 @@ function getIcon(type: ToastType): string {
         :role="toast.type === 'error' ? 'alert' : undefined"
         @click="$emit('remove', toast.id)"
       >
-        <span class="toast-icon">{{ getIcon(toast.type) }}</span>
+        <svg class="ic toast-icon"><use :href="getIcon(toast.type)" /></svg>
         <span class="toast-message">{{ toast.message }}</span>
       </div>
     </TransitionGroup>

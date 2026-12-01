@@ -238,7 +238,7 @@ function onKeydown(event: KeyboardEvent): void {
           :style="colorVar(c)"
           @click="c.off()"
         >
-          {{ c.label }} ✕
+          {{ c.label }} <svg class="ic sm"><use href="#s-close" /></svg>
         </button>
       </div>
       <div class="picker-list">
