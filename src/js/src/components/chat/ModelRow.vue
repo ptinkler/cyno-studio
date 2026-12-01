@@ -126,13 +126,18 @@ const name = computed(() => {
   gap: 0.1333rem 0.6667rem;
   min-width: 0;
 }
-/* Short plain words, told apart by their colours (pills were too wide to fit; dots led wrapped lines) */
+/* Short plain words, all one quiet grey: a row of colours read as clutter. Only Uncensored keeps its colour, as
+   the one warning worth spotting at a glance (the filter menu still shows each in its colour). */
 .item-caps :deep(.item-badge) {
   padding: 0;
   background: none;
+  color: var(--sfaint);
   font-size: 0.7667rem;
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
+}
+.item-caps :deep(.item-badge.uncensored) {
+  color: #ff8a6e;
 }
 
 .row-provider {
