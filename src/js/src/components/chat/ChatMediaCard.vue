@@ -97,36 +97,49 @@ function dismiss(item: MediaCard): void {
 const fromEarlier = (item: MediaCard): string | null =>
   earlierWording(item.prompt_version, props.promptVersion, props.promptHistory)
 
-// The box the pencil and Redo open: one prompt, applied to this picture alone.
-// `edit` sends the picture back as the reference; Redo just re-runs the words.
-// Either can take reference pictures too: Redo starts with the ones the card
-// was made from (take any away or add more); an edit starts with none, since
-// the picture itself is the reference.
-interface PromptState {
-  mediaId: string
-  edit: boolean
+// The box ↻ opens: one prompt, applied to this picture alone, two ways (a switch at its top, pictures only).
+// New version re-runs the words (pre-filled) with the pictures the card was made from (take any away or add
+// more) at a shape, size and length you can change. Change this one sends the picture itself back as the
+// reference with a description of the change, so it starts with no other pictures and keeps its shape.
+interface PromptSide {
   text: string
   /** Pictures it began with, to tell whether they were changed. */
   start: string[]
   refs: string[]
+}
+interface PromptState extends PromptSide {
+  mediaId: string
+  edit: boolean
   /** The shape, size and length to remake it at, and what the card was made with. */
   opts: RedoChoice
   startOpts: RedoChoice
+  /** What the other side of the switch held, so flipping back loses nothing. */
+  stash: PromptSide | null
 }
 const promptBox = ref<PromptState | null>(null)
-function openPrompt(item: MediaCard, edit: boolean): void {
+function sideFor(item: MediaCard, edit: boolean): PromptSide {
   const start = edit ? [] : cardRefFiles(item.params)
+  return { text: edit ? '' : (item.prompt ?? ''), start, refs: [...start] }
+}
+function openPrompt(item: MediaCard): void {
   const opts = madeWith(item)
   promptBox.value = {
     mediaId: item.id,
-    edit,
-    text: edit ? '' : (item.prompt ?? ''),
-    start,
-    refs: [...start],
+    edit: false,
+    ...sideFor(item, false),
     opts: { ...opts },
     startOpts: opts,
+    stash: null,
   }
 }
+function switchSide(item: MediaCard, edit: boolean): void {
+  const box = promptBox.value
+  if (!box || box.edit === edit) return
+  const here: PromptSide = { text: box.text, start: box.start, refs: box.refs }
+  Object.assign(box, { edit, ...(box.stash ?? sideFor(item, edit)), stash: here })
+}
+// Only a finished picture can be changed (a video or audio is only made again)
+const canChange = (item: MediaCard): boolean => item.kind === 'image' && !!item.file
 // What the card was made with ('' where the model's default was used)
 function madeWith(item: MediaCard): RedoChoice {
   const p = item.params ?? {}
@@ -219,20 +232,11 @@ const requestItem = ref<MediaCard | null>(null)
       </div>
       <div class="media-tools">
         <button
-          v-if="canRemake(item) && item.kind === 'image'"
-          v-tip="'Edit picture'"
-          class="media-btn"
-          aria-label="Edit picture"
-          @click.stop="openPrompt(item, true)"
-        >
-          <svg class="ic"><use href="#s-pencil" /></svg>
-        </button>
-        <button
           v-if="canRemake(item)"
           v-tip="`Redo ${NOUN[item.kind]}`"
           class="media-btn"
           :aria-label="`Redo ${NOUN[item.kind]}`"
-          @click.stop="openPrompt(item, false)"
+          @click.stop="openPrompt(item)"
         >
           <svg class="ic"><use href="#s-refresh" /></svg>
         </button>
@@ -317,7 +321,7 @@ const requestItem = ref<MediaCard | null>(null)
           v-tip="'Try again with a new prompt'"
           class="iconbtn"
           aria-label="Try again with a new prompt"
-          @click="openPrompt(item, false)"
+          @click="openPrompt(item)"
         >
           <svg class="ic"><use href="#s-pencil" /></svg>
         </button>
@@ -362,17 +366,28 @@ const requestItem = ref<MediaCard | null>(null)
 
     <PromptBox
       v-if="promptBox?.mediaId === item.id"
+      :key="promptBox.edit ? 'change' : 'new'"
       v-model="promptBox.text"
       v-model:refs="promptBox.refs"
       :conv-id="convId"
       :start-refs="promptBox.start"
       :ref-limit="refLimit(item)"
       :placeholder="promptBox.edit ? 'Describe the change…' : 'Prompt for the new version…'"
-      :hint="promptBox.edit ? 'Edits this picture' : 'Makes a new one from the prompt alone'"
+      :hint="promptBox.edit ? 'Starts from this picture' : 'Makes a new one from the prompt'"
       :submit-label="promptBox.edit ? 'Edit' : 'Redo'"
       @submit="submitPrompt(item)"
       @cancel="promptBox = null"
     >
+      <template v-if="canChange(item)" #top>
+        <div class="seg redo-mode" role="group" aria-label="New version or change this one">
+          <button :class="{ on: !promptBox.edit }" :aria-pressed="!promptBox.edit" @click="switchSide(item, false)">
+            <svg class="ic sm"><use href="#s-refresh" /></svg>New version
+          </button>
+          <button :class="{ on: promptBox.edit }" :aria-pressed="promptBox.edit" @click="switchSide(item, true)">
+            <svg class="ic sm"><use href="#s-pencil" /></svg>Change this one
+          </button>
+        </div>
+      </template>
       <RedoOptions v-if="!promptBox.edit" v-model="promptBox.opts" v-bind="choicesFor(item)" />
     </PromptBox>
   </div>
@@ -552,6 +567,9 @@ const requestItem = ref<MediaCard | null>(null)
   position: absolute;
   top: 0.5333rem;
   right: 0.5333rem;
+}
+.redo-mode {
+  align-self: flex-start;
 }
 .media-item .media-audio {
   display: block;

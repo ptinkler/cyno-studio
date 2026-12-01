@@ -459,19 +459,37 @@ const reply = (media: MediaCard[], extra: Partial<UiMessage> = {}) => ({
   },
 })
 
+// ↻ opens the one box; on a picture its switch turns it to "Change this one" (the picture is sent back to edit)
+async function openChange(w: { find: (selector: string) => DOMWrapper<Element> }): Promise<void> {
+  await w.find('button[data-tip^="Redo picture"]').trigger('click')
+  await w.find('.redo-mode button:last-child').trigger('click')
+}
+
 describe('ChatMessage edit and redo a picture in place', () => {
-  it('offers Edit only on a picture, Redo on anything it can make again', () => {
+  it('one ↻ per card; only a picture box can switch to changing it', async () => {
     const img = mount(ChatMessage, reply([image]))
-    expect(img.find('button[data-tip^="Edit picture"]').exists()).toBe(true)
-    expect(img.find('button[data-tip^="Redo picture"]').exists()).toBe(true)
+    expect(img.find('button[data-tip^="Edit picture"]').exists()).toBe(false)
+    await img.find('button[data-tip^="Redo picture"]').trigger('click')
+    expect(img.findAll('.redo-mode button').map(b => b.text())).toEqual(['New version', 'Change this one'])
     const vid = mount(ChatMessage, reply([{ ...video, prompt: 'waves' }]))
-    expect(vid.find('button[data-tip^="Edit picture"]').exists()).toBe(false)
-    expect(vid.find('button[data-tip^="Redo video"]').exists()).toBe(true)
+    await vid.find('button[data-tip^="Redo video"]').trigger('click')
+    expect(vid.find('.redo-mode').exists()).toBe(false)
   })
 
-  it('Edit opens an empty box and asks to edit this picture', async () => {
+  it('flipping the switch keeps what was typed on each side', async () => {
     const w = mount(ChatMessage, reply([image]))
-    await w.find('button[data-tip^="Edit picture"]').trigger('click')
+    await openChange(w)
+    const box = () => w.find<HTMLTextAreaElement>('.prompt-box textarea')
+    await box().setValue('give it a hat')
+    await w.find('.redo-mode button:first-child').trigger('click')
+    expect(box().element.value).toBe('a fox')
+    await w.find('.redo-mode button:last-child').trigger('click')
+    expect(box().element.value).toBe('give it a hat')
+  })
+
+  it('Change this one empties the box and asks to edit this picture', async () => {
+    const w = mount(ChatMessage, reply([image]))
+    await openChange(w)
     const box = w.find<HTMLTextAreaElement>('.prompt-box textarea')
     expect(box.element.value).toBe('')
     expect(box.attributes('placeholder')).toBe('Describe the change…')
@@ -522,7 +540,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
 
   it('will not send an empty prompt', async () => {
     const w = mount(ChatMessage, reply([image]))
-    await w.find('button[data-tip^="Edit picture"]').trigger('click')
+    await openChange(w)
     expect(w.find('.prompt-box .edit-send').attributes('disabled')).toBeDefined()
     await w.find('.prompt-box .edit-send').trigger('click')
     expect(w.emitted('regenerate')).toBeUndefined()
@@ -536,9 +554,8 @@ describe('ChatMessage edit and redo a picture in place', () => {
     expect(w.emitted('regenerate')).toBeUndefined()
   })
 
-  it('neither is offered while the reply is still streaming', () => {
+  it('is not offered while the reply is still streaming', () => {
     const w = mount(ChatMessage, reply([image], { status: 'streaming' }))
-    expect(w.find('button[data-tip^="Edit picture"]').exists()).toBe(false)
     expect(w.find('button[data-tip^="Redo picture"]').exists()).toBe(false)
   })
 })
@@ -627,7 +644,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
 
   it('Edit starts with none: the picture itself is the reference', async () => {
     const w = mount(ChatMessage, reply([withRefs]))
-    await w.find('button[data-tip^="Edit picture"]').trigger('click')
+    await openChange(w)
     expect(thumbs(w)).toEqual([])
     expect(w.find('.prompt-box .addtile').exists()).toBe(true)
   })
@@ -650,7 +667,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
 
   it('an edit sends what was added', async () => {
     const w = mount(ChatMessage, reply([image]))
-    await w.find('button[data-tip^="Edit picture"]').trigger('click')
+    await openChange(w)
     // Pasting a picture uploads it to the chat first, then it is a reference
     fakeServer(() => ({ file: 'up_new.png' }))
     const png = new File(['x'], 'p.png', { type: 'image/png' })
@@ -663,7 +680,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
 
   it('waits for an upload to finish before sending', async () => {
     const w = mount(ChatMessage, reply([image]))
-    await w.find('button[data-tip^="Edit picture"]').trigger('click')
+    await openChange(w)
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise(() => undefined)),
@@ -678,7 +695,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
   it('cancelling throws away what was uploaded for it', async () => {
     const calls = fakeServer(() => ({ file: 'up_new.png', deleted: true }))
     const w = mount(ChatMessage, reply([image]))
-    await w.find('button[data-tip^="Edit picture"]').trigger('click')
+    await openChange(w)
     const png = new File(['x'], 'p.png', { type: 'image/png' })
     await w.find('.prompt-box textarea').trigger('paste', { clipboardData: { files: [png] } })
     await flushPromises()

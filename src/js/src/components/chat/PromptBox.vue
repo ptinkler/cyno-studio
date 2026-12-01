@@ -63,6 +63,7 @@ function onDrop(event: DragEvent): void {
     @dragleave.prevent="dragging = false"
     @drop.prevent="onDrop"
   >
+    <slot name="top" />
     <RefStrip
       v-if="props.convId"
       ref="strip"

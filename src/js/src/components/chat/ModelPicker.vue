@@ -330,8 +330,9 @@ function onKeydown(event: KeyboardEvent): void {
 
 .picker-value {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.2rem 0.4rem;
   min-width: 0;
   font-size: 0.9rem;
   white-space: nowrap;
@@ -339,7 +340,8 @@ function onKeydown(event: KeyboardEvent): void {
   text-overflow: ellipsis;
 }
 
-/* A long name gives way to its badges, which stay whole */
+/* Badges that don't fit beside the name drop to a line of their own, whole; the name is cut only when it alone
+   is too long */
 .picker-name {
   min-width: 0;
   overflow: hidden;
