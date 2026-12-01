@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { vTip } from '../../directives/tip'
 import { computed, ref } from 'vue'
 import type { Balances, Spend, UiMessage } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd } from '../../utils/format'
 import { useModelName } from '../../composables/useModelName'
 import { veniceBreakdown, veniceTotal } from '../../utils/veniceBalance'
-import InfoTip from '../InfoTip.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -66,11 +66,17 @@ const byModel = computed(() => {
     <button v-if="label" class="bseg spent" @click="open = !open">
       Spent <b>{{ label }}</b>
     </button>
-    <InfoTip v-for="p in pills" :key="p.id" :text="`${p.tip} — click for usage`" :focusable="false" :toggle="false">
-      <a class="bseg" :class="p.id" href="/usage" @click.prevent="emit('usage')">
-        <i class="plabel">{{ p.label }}</i> <b>{{ p.value }}</b>
-      </a>
-    </InfoTip>
+    <a
+      v-for="p in pills"
+      :key="p.id"
+      v-tip="`${p.tip}: click for usage`"
+      class="bseg"
+      :class="p.id"
+      href="/usage"
+      @click.prevent="emit('usage')"
+    >
+      <i class="plabel">{{ p.label }}</i> <b>{{ p.value }}</b>
+    </a>
 
     <div v-if="open" class="pop-back" @click="open = false"></div>
     <div v-if="open" class="pop">
@@ -116,13 +122,12 @@ const byModel = computed(() => {
     padding: 0.2rem 0.4rem;
   }
 }
-/* Each pill sits in an InfoTip's span, so the ends are found through it */
-.bals > :first-child.bseg,
-.bals > :first-child > .bseg {
+/* The ends of the bar are round */
+.bals > .bseg:first-child {
   border-left: 0;
   border-radius: 0.4667rem 0 0 0.4667rem;
 }
-.bals > span:last-of-type > .bseg {
+.bals > a.bseg:last-of-type {
   border-radius: 0 0.4667rem 0.4667rem 0;
 }
 .bseg:hover {
