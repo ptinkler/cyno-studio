@@ -14,8 +14,10 @@ withDefaults(
     draggable?: boolean | undefined
     /** The pinned list: always shows "Unpin". */
     alwaysPinned?: boolean | undefined
+    /** Its newest picture (a preview URL). */
+    thumb?: string | undefined
   }>(),
-  { active: false, renaming: false, small: false, draggable: false, alwaysPinned: false },
+  { active: false, renaming: false, small: false, draggable: false, alwaysPinned: false, thumb: '' },
 )
 defineEmits<{
   open: []
@@ -37,6 +39,7 @@ const renameText = defineModel<string>('renameText', { default: '' })
       :renaming="renaming"
       :pinned="thread.pinned"
       :always-pinned="alwaysPinned"
+      :thumb="thumb"
       @open="$emit('open')"
       @pin="$emit('pin')"
       @start-rename="$emit('start-rename')"

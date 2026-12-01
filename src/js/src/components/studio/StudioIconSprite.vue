@@ -17,6 +17,22 @@
       <rect x="3" y="3" width="14" height="14" rx="2" />
       <path d="m7 10 2.5 2.5L14 7.5M21 8v11a2 2 0 0 1-2 2H8" />
     </symbol>
+    <symbol id="s-grid" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="8" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      <rect x="13" y="13" width="8" height="8" rx="1.5" />
+    </symbol>
+    <symbol id="s-newchat" viewBox="0 0 24 24">
+      <path d="M4 20h4L18.5 9.5l-4-4L4 16z" />
+      <path d="M12 20h8" />
+    </symbol>
+    <symbol id="s-newgrid" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="8" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      <path d="M17 14v6M14 17h6" />
+    </symbol>
     <symbol id="s-info" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" />

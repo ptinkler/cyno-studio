@@ -347,7 +347,8 @@ describe('ModelPicker provider & tag filters', () => {
     const w = mount(ModelPicker, {
       props: { models: MIXED, label: 'Video', kind: 'video', modelValue: 'pollo/a' },
     })
-    expect(w.find('.picker-label').text()).toBe('Video · Pollo')
+    expect(w.find('.picker-label').text()).toBe('VideoPollo') // the kind, and the provider at the right in its colour
+    expect(w.find('.picker-label .provider-tag').classes()).toContain('pollo')
     w.unmount()
   })
 

@@ -2,7 +2,8 @@
 import { vTip } from '../../directives/tip'
 import { computed, ref } from 'vue'
 import type { Balances, Spend, UiMessage } from '../../composables/studioTypes'
-import { shortModel, fmtCost, creditsToUsd } from '../../utils/format'
+import { fmtCost, creditsToUsd } from '../../utils/format'
+import { useModelName } from '../../composables/useModelName'
 import { veniceBreakdown, veniceTotal } from '../../utils/veniceBalance'
 import InfoTip from '../InfoTip.vue'
 
@@ -20,6 +21,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ usage: [] }>()
 
+const modelName = useModelName()
 const open = ref(false)
 const fmtCredits = (value: number | null): string => (value === null ? '—' : Math.round(value).toLocaleString())
 const fmtBal = (value: number | null): string => (value === null ? '—' : `$${value.toFixed(2)}`)
@@ -67,7 +69,7 @@ const byModel = computed(() => {
     </button>
     <InfoTip v-for="p in pills" :key="p.id" :text="`${p.tip} — click for usage`" :focusable="false" :toggle="false">
       <a class="bseg" :class="p.id" href="/usage" @click.prevent="emit('usage')">
-        {{ p.label }} <b>{{ p.value }}</b>
+        <i class="plabel">{{ p.label }}</i> <b>{{ p.value }}</b>
       </a>
     </InfoTip>
 
@@ -75,7 +77,7 @@ const byModel = computed(() => {
     <div v-if="open" class="pop">
       <div class="pop-title">Spent in this thread</div>
       <div v-for="r in byModel" :key="r.model" class="row">
-        <span class="m">{{ shortModel(r.model) }}</span><b>{{ fmtCost(r.usd) }}</b>
+        <span class="m">{{ modelName(r.model) }}</span><b>{{ fmtCost(r.usd) }}</b>
       </div>
       <div v-if="spend?.inherited_usd || spend?.inherited_credits" class="row">
         <span class="m">Inherited from the branched chat</span>
@@ -106,7 +108,7 @@ const byModel = computed(() => {
   background: none;
   border: 0;
   border-left: 1px solid var(--sborder);
-  padding: 0.2rem 0.6rem;
+  padding: 0.3333rem 0.7333rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -127,6 +129,20 @@ const byModel = computed(() => {
 .bseg:hover {
   background: var(--saccent-soft);
   color: var(--sfg);
+}
+/* Each provider in its own colour, as in the model picker and the usage page */
+.plabel {
+  font-style: normal;
+  font-weight: 500;
+}
+.bseg.pollo .plabel {
+  color: var(--p-pollo);
+}
+.bseg.openrouter .plabel {
+  color: var(--p-openrouter);
+}
+.bseg.venice .plabel {
+  color: var(--p-venice);
 }
 .bseg b {
   color: var(--sfg);
