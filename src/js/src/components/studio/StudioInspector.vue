@@ -30,15 +30,11 @@ defineEmits<{
   'update:groupIds': [ids: number[]]
   manage: []
   'edit-instruction': [target: InstructionEditEvent]
-  'instr-hide': [target: InstructionTarget]
-  'instr-unhide': [target: InstructionTarget]
   'instr-pause': [target: InstructionTarget]
   'instr-resume': [target: InstructionTarget]
   'update:characterIds': [ids: number[]]
   'edit-character': [character: Character]
   'create-character': []
-  'char-hide': [id: number]
-  'char-unhide': [id: number]
 }>()
 </script>
 
@@ -64,18 +60,12 @@ defineEmits<{
           :snippet-ids="instructions.snippetIds"
           :group-ids="instructions.groupIds"
           :summary="instructions.summary"
-          :inherited-snippets="instructions.inheritedSnippets"
-          :inherited-groups="instructions.inheritedGroups"
-          :hidden-snippets="instructions.hiddenSnippets"
-          :hidden-groups="instructions.hiddenGroups"
           :paused-snippets="instructions.pausedSnippets"
           :paused-groups="instructions.pausedGroups"
           @update:snippet-ids="$emit('update:snippetIds', $event)"
           @update:group-ids="$emit('update:groupIds', $event)"
           @manage="$emit('manage')"
           @edit="$emit('edit-instruction', $event)"
-          @hide="$emit('instr-hide', $event)"
-          @unhide="$emit('instr-unhide', $event)"
           @pause="$emit('instr-pause', $event)"
           @resume="$emit('instr-resume', $event)"
         />
@@ -84,13 +74,9 @@ defineEmits<{
           :character-ids="characters.ids"
           :names="characters.names"
           :support="characters.support"
-          :inherited="characters.inherited"
-          :hidden="characters.hidden"
           @update:character-ids="$emit('update:characterIds', $event)"
           @edit="$emit('edit-character', $event)"
           @create="$emit('create-character')"
-          @hide="$emit('char-hide', $event)"
-          @unhide="$emit('char-unhide', $event)"
         />
       </div>
     </div>

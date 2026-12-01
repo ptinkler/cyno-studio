@@ -18,9 +18,8 @@ Each ChatGPT turn (a prompt and the replies to it) becomes a prompt and one
 reply here. Uploaded images are on their prompt; generated ones go on the
 reply to the latest prompt sent before they were made.
 
-New chats go in the "ChatGPT" space (made on the first import), seeded with
-the defaults of any chat started there; they can be moved out like any
-other. Importing again (a newer export) only adds what's new: chats, messages
+New chats go in the "ChatGPT" space (made on the first import); they can be
+moved out like any other. Importing again (a newer export) only adds what's new: chats, messages
 and images remember their ids there, chats unchanged since are skipped, and
 chats the user deleted here stay deleted. A chat carried on in ChatGPT gets
 the new turns; if it was carried on here too, they're a separate branch.

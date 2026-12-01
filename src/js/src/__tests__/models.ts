@@ -78,7 +78,6 @@ export const conversation = (given: Partial<Conversation> = {}): Conversation =>
   pinned: false,
   kind: 'chat',
   settings: null,
-  hidden_defaults: { character: [], instruction: [], instruction_group: [] },
   paused_instructions: { instruction: [], instruction_group: [] },
   import_source: null,
   created_at: null,
@@ -122,13 +121,10 @@ export const attachment = (given: Partial<Attachment> = {}): Attachment => ({
 /** A thread in the sidebar list (a chat's summary is a chat without its messages). */
 export const thread = conversation
 
-/** A space (folder of threads) with no defaults attached. */
+/** A space (folder of threads). */
 export const space = (given: Partial<Space> = {}): Space => ({
   id: 1,
   name: 'Novel',
-  default_character_ids: [],
-  default_instruction_ids: [],
-  default_instruction_group_ids: [],
   created_at: null,
   updated_at: null,
   ...given,

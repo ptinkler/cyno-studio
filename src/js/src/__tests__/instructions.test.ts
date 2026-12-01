@@ -4,7 +4,6 @@ import type { VueWrapper } from '@vue/test-utils'
 import InstructionEditor from '../components/chat/InstructionEditor.vue'
 import InstructionPicker from '../components/chat/InstructionPicker.vue'
 import StudioInstructionsPage from '../components/studio/StudioInstructionsPage.vue'
-import { useChatDefaults } from '../composables/useChatDefaults'
 import * as dialogs from '../composables/useDialog'
 import { asRecord } from '../utils/storage'
 import { all, one } from './dom'
@@ -103,32 +102,6 @@ describe('InstructionEditor', () => {
     expect(put?.body).toEqual({ name: 'House style', snippet_ids: [1, 3] })
     expect(w?.emitted('close')).toHaveLength(1)
   })
-
-  it('saves "Default for" picks with the Save button, for any space', async () => {
-    useChatDefaults().setCurrentSpace(null)
-    await useChatDefaults().loadDefaults()
-    const dialog = await open({ kind: 'snippet', id: 1 })
-    const save = one(HTMLButtonElement, '.btn-primary', dialog)
-    expect(save.disabled).toBe(true) // nothing changed yet
-    one('.def-toggles .add', dialog).click()
-    await flushPromises()
-    const option = (name: string) => all('.option', dialog).find(o => o.textContent.includes(name))
-    option('All chats')?.click()
-    option('Novel')?.click()
-    await flushPromises()
-    expect(all('.def-toggles .pill-name', dialog).map(p => p.textContent.trim())).toEqual(['All chats', 'Novel'])
-    expect(save.disabled).toBe(false) // picks alone are a change to save
-    expect(calls.some(c => c.method === 'PUT')).toBe(false) // nothing written before Save
-    save.click()
-    await flushPromises()
-    const saved = (match: (call: Call) => boolean): unknown => calls.find(match)?.body
-    expect(saved(c => c.method === 'PUT' && c.url.includes('/settings'))).toMatchObject({
-      default_instruction_ids: [1],
-    })
-    expect(saved(c => c.method === 'PUT' && c.url.endsWith('/spaces/4'))).toMatchObject({
-      default_instruction_ids: [1],
-    })
-  })
 })
 
 describe('StudioInstructionsPage', () => {
@@ -180,36 +153,6 @@ describe('InstructionPicker', () => {
     await chips[0]?.trigger('click')
     await chips[1]?.trigger('click')
     expect(w.emitted('edit')).toEqual([[{ kind: 'group', id: 7 }], [{ kind: 'snippet', id: 2 }]])
-  })
-
-  it('shows what the defaults attach, which can be hidden in this chat and brought back', async () => {
-    const w = mount(InstructionPicker, {
-      props: {
-        instructions: snippets,
-        groups,
-        snippetIds: [2],
-        groupIds: [],
-        inheritedSnippets: [{ id: 1, from: 'Novel' }],
-        inheritedGroups: [{ id: 7, from: 'All chats' }],
-        hiddenSnippets: [{ id: 3, from: 'All chats' }],
-      },
-      attachTo: document.body,
-    })
-    const inherited = w.findAll('.chip.inherited')
-    expect(inherited.map(c => c.find('.chip-name').text())).toEqual(['House style', 'Terse tone'])
-    expect(inherited[1]?.attributes('data-tip')).toContain('From the Novel defaults')
-    await inherited[1]?.find('.chip-x').trigger('click')
-    expect(w.emitted('hide')).toEqual([[{ kind: 'snippet', id: 1 }]])
-    // The hidden one is offered to switch back on, not to attach as the chat's own
-    await w.find('.add').trigger('click')
-    const hidden = pickCards().find(c => one('.name-text', c).textContent.trim() === 'No emoji')
-    expect(hidden?.classList).toContain('default')
-    expect(hidden?.getAttribute('aria-pressed')).toBe('false')
-    hidden?.click()
-    await flushPromises()
-    expect(w.emitted('unhide')).toEqual([[{ kind: 'snippet', id: 3 }]])
-    expect(w.emitted('update:snippetIds')).toBeUndefined()
-    w.unmount()
   })
 
   it('pauses and resumes an attached snippet or group, keeping it attached', async () => {

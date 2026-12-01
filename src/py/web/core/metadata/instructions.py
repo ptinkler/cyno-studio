@@ -1,4 +1,4 @@
-"""Instruction snippets and groups, the per-user defaults bucket, and spaces."""
+"""Instruction snippets and groups, the per-user settings row, and spaces."""
 
 from typing import overload
 
@@ -9,7 +9,7 @@ from web.types import JsonValue
 
 
 class InstructionMixin(DBBase):
-    """Manage instruction snippets, groups, defaults, and chat spaces."""
+    """Manage instruction snippets, groups, chat settings, and chat spaces."""
 
     def list_instructions(self) -> list[ChatInstruction]:
         """Return instruction snippets ordered by name."""
@@ -41,7 +41,7 @@ class InstructionMixin(DBBase):
         return self._save(ChatInstruction, instruction_id, **fields)
 
     def delete_instruction(self, instruction_id: int) -> bool:
-        """Delete a snippet and detach it from chats, groups, and defaults."""
+        """Delete a snippet and detach it from chats and groups."""
         with self.write_session() as session:
             item = session.get(ChatInstruction, instruction_id)
             if not item:
@@ -51,16 +51,6 @@ class InstructionMixin(DBBase):
             )
             self._detach_id(
                 session, ChatInstructionGroup, ChatInstructionGroup.snippet_ids_json, "snippet_ids", instruction_id
-            )
-            self._detach_id(
-                session, ChatSpace, ChatSpace.default_instruction_ids_json, "default_instruction_ids", instruction_id
-            )
-            self._detach_id(
-                session,
-                ChatSettings,
-                ChatSettings.default_instruction_ids_json,
-                "default_instruction_ids",
-                instruction_id,
             )
             session.delete(item)
             session.commit()
@@ -94,7 +84,7 @@ class InstructionMixin(DBBase):
         return self._save(ChatInstructionGroup, group_id, **fields)
 
     def delete_instruction_group(self, group_id: int) -> bool:
-        """Delete a group and detach it from chats and defaults.
+        """Delete a group and detach it from chats.
 
         The group's snippets are not deleted.
         """
@@ -109,30 +99,16 @@ class InstructionMixin(DBBase):
                 "instruction_group_ids",
                 group_id,
             )
-            self._detach_id(
-                session,
-                ChatSpace,
-                ChatSpace.default_instruction_group_ids_json,
-                "default_instruction_group_ids",
-                group_id,
-            )
-            self._detach_id(
-                session,
-                ChatSettings,
-                ChatSettings.default_instruction_group_ids_json,
-                "default_instruction_group_ids",
-                group_id,
-            )
             session.delete(item)
             session.commit()
             return True
 
     # One ChatSettings row per user. The ORM tenant filter scopes the query to
-    # the current user, so each person has their own defaults (the admin keeps
+    # the current user, so each person has their own settings (the admin keeps
     # the pre-login global row, backfilled to them in 0020).
 
     def get_settings(self) -> ChatSettings:
-        """The current user's defaults row, created empty on first access."""
+        """The current user's settings row, created empty on first access."""
         with self.write_session() as session:
             item = session.query(ChatSettings).first()
             if not item:
@@ -144,7 +120,7 @@ class InstructionMixin(DBBase):
             return item
 
     def save_settings(self, **fields: JsonValue) -> ChatSettings:
-        """Update the current user's defaults row and return it."""
+        """Update the current user's settings row and return it."""
         with self.write_session() as session:
             item = session.query(ChatSettings).first() or ChatSettings()
             session.add(item)

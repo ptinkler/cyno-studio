@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vTip } from '../../directives/tip'
 import PageBar from './PageBar.vue'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
@@ -10,7 +9,7 @@ import type { Character, ListedCharacter } from '../../composables/charactersApi
 import { fetchCharacters, promoteCharacter, deleteCharacter, characterAvatar } from '../../composables/useCharacters'
 import { messageOf } from '../../utils/errors'
 
-const emit = defineEmits<{ close: []; defaults: [] }>()
+const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
 const showToast = inject(showToastKey, noToast)
 
@@ -75,13 +74,6 @@ onMounted(load)
   <div class="page">
     <PageBar @back="emit('close')">
       <template #title>Characters</template>
-      <button
-        v-tip="'Which characters go with every chat, or every chat in a space'"
-        class="btn"
-        @click="emit('defaults')"
-      >
-        <svg class="ic"><use href="#s-pin" /></svg> Defaults
-      </button>
       <button class="btn btn-primary" @click="edit(null)">
         <svg class="ic"><use href="#s-plus" /></svg> New character
       </button>

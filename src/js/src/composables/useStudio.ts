@@ -1,4 +1,4 @@
-import { ref, reactive, computed, watch, onScopeDispose } from 'vue'
+import { ref, reactive, computed, onScopeDispose } from 'vue'
 import type { ShownMessage } from './chatConversationsApi'
 import type { LibraryCard } from './chatFilesApi'
 import type { Catalogues, ComposerSettings } from './useComposerSettings'
@@ -10,7 +10,7 @@ import { useChatCharacters } from './useChatCharacters'
 import { useChatInstructions } from './useChatInstructions'
 import { useMessagePolling } from './useMessagePolling'
 import { useStudioAttachments } from './useStudioAttachments'
-import { useStudioDefaults } from './useStudioDefaults'
+import { useStudioPauses } from './useStudioPauses'
 import { useStudioMedia } from './useStudioMedia'
 import { useStudioEnhance, useStudioEstimate } from './useStudioPrompt'
 import { useStudioReuse } from './useStudioReuse'
@@ -81,34 +81,10 @@ export function useStudio({
     imageLimit,
   } = att
 
-  const defaults = useStudioDefaults({ active, showToast })
-  const {
-    globalSettings,
-    loadDefaults,
-    hiddenDefaults,
-    paused,
-    NO_HIDDEN,
-    NO_PAUSED,
-    inheritedDefaults,
-    hiddenInherited,
-    pausedInstructionIds,
-    setDefaultHidden,
-    setPaused,
-  } = defaults
-  // Instructions + characters attached to the thread (plus the inherited defaults)
-  const instr = useChatInstructions({
-    convId: active,
-    conversation: activeThread,
-    showToast,
-    inherited: defaults.inheritedInstructionIds,
-  })
-  const chars = useChatCharacters({
-    convId: active,
-    settings,
-    ensureConversation: ensureThread,
-    showToast,
-    inheritedIds: defaults.inheritedCharacterIds,
-  })
+  const { paused, NO_PAUSED, pausedInstructionIds, setPaused } = useStudioPauses({ active, showToast })
+  // Instructions + characters attached to the thread
+  const instr = useChatInstructions({ convId: active, conversation: activeThread, showToast })
+  const chars = useChatCharacters({ convId: active, settings, ensureConversation: ensureThread, showToast })
   const {
     instructions,
     groups: instructionGroups,
@@ -137,14 +113,6 @@ export function useStudio({
     onCharacterDeleted,
   } = chars
   const editingInstruction = ref<InstructionEditEvent | null>(null)
-  // Tell the defaults singleton which space is in context (for editors' add-to toggles)
-  watch(
-    () => activeThread.value?.space_id ?? null,
-    id => {
-      defaults.setCurrentSpace(id)
-    },
-    { immediate: true },
-  )
 
   const noPrompt = computed(() => {
     const info = settings.activeInfo.value
@@ -190,7 +158,7 @@ export function useStudio({
   const threadApi = useStudioThreads({
     state,
     settings,
-    link: { instructionIds, instructionGroupIds, characterIds, hiddenDefaults, paused, NO_HIDDEN, NO_PAUSED },
+    link: { instructionIds, instructionGroupIds, characterIds, paused, NO_PAUSED },
     polling,
     showToast,
   })
@@ -315,14 +283,9 @@ export function useStudio({
     setGroups,
     onInstructionsChanged,
     editingInstruction,
-    // defaults (inherited / hidden / paused)
-    inheritedDefaults,
-    hiddenInherited,
+    // paused instructions
     pausedInstructionIds,
-    setDefaultHidden,
     setPaused,
-    loadDefaults,
-    globalSettings,
     // characters
     characters,
     characterIds,

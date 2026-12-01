@@ -37,6 +37,8 @@ def upgrade() -> None:
     """Apply default instructions to existing conversations."""
     bind = op.get_bind()
     default_cols = [f"default_{k}_ids_json" for k in KINDS]
+    if not set(default_cols) <= {c["name"] for c in sa.inspect(bind).get_columns("chat_settings")}:
+        return  # a database made after 0041 dropped the defaults
     own_cols = [f"{k}_ids_json" for k in KINDS]
     settings = sa.table("chat_settings", sa.column("id", sa.Integer), *(sa.column(c, sa.Text()) for c in default_cols))
     spaces_t = sa.table("chat_spaces", sa.column("id", sa.Integer), *(sa.column(c, sa.Text()) for c in default_cols))

@@ -104,8 +104,7 @@ describe('CharacterEditor', () => {
     one('.btn-primary', dialog).click()
     await flushPromises()
 
-    // The editor's "add to defaults" toggles fetch settings/spaces on open, so
-    // assert on the character-creation POSTs specifically.
+    // Assert on the character-creation POSTs specifically.
     const posts = requests.filter(call => call.method === 'POST')
     expect(posts[0]).toEqual({
       method: 'POST',

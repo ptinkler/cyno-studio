@@ -16,11 +16,10 @@ class ConversationCreate(BaseModel):
     image_model: str | None = None
     video_model: str | None = None
     space_id: int | None = None  # the chat's space (null = unfiled)
-    # Attached to this chat itself; the global and space defaults apply on top
+    # Attached to this chat
     instruction_ids: list[int] = []
     instruction_group_ids: list[int] = []
     character_ids: list[int] = []
-    hidden_defaults: dict[str, list[int]] = {}  # defaults switched off in this chat only
     paused_instructions: dict[str, list[int]] = {}  # snippets/groups paused in this chat
 
 
@@ -35,8 +34,6 @@ class ConversationUpdate(BaseModel):
     instruction_ids: list[int] | None = None  # explicit [] detaches all snippets
     instruction_group_ids: list[int] | None = None  # explicit [] detaches all groups
     character_ids: list[int] | None = None
-    # Defaults switched off in this chat only: {kind: [ids]} (kinds as in KINDS)
-    hidden_defaults: dict[str, list[int]] | None = None
     # Instruction snippets/groups paused in this chat: {"instruction" |
     # "instruction_group": [ids]} — attached but not sent until resumed
     paused_instructions: dict[str, list[int]] | None = None
@@ -59,14 +56,6 @@ class InstructionGroupIn(BaseModel):
 
 
 # Global defaults and a space's defaults share this shape (three id-lists)
-class DefaultsIn(BaseModel):
-    """Default character, instruction, and group IDs for a settings bucket."""
-
-    default_character_ids: list[int] = []
-    default_instruction_ids: list[int] = []
-    default_instruction_group_ids: list[int] = []
-
-
 class ModelFavouritesIn(BaseModel):
     """Starred model ids per picker kind."""
 
@@ -88,8 +77,8 @@ class TitleModelIn(BaseModel):
     title_model: str | None = None  # None / empty = use the chat's own model
 
 
-class SpaceIn(DefaultsIn):
-    """Name and defaults for a chat space."""
+class SpaceIn(BaseModel):
+    """A chat space's name."""
 
     name: str = Field(min_length=1, max_length=255)
 

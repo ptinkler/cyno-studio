@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import { vTip } from '../../directives/tip'
 import PageBar from './PageBar.vue'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import InstructionEditor from '../chat/InstructionEditor.vue'
 import type { Instruction, InstructionGroup } from '../../composables/chatSettingsApi'
 import { fetchInstructions } from '../../composables/useChat'
-import { useChatDefaults } from '../../composables/useChatDefaults'
-import type { DefaultKind } from '../../composables/useChatDefaults'
 import { instructionColor } from '../../utils/format'
-import { ALL_CHATS, defaultIcon } from '../../utils/defaults'
 import { messageOf } from '../../utils/errors'
 
-const emit = defineEmits<{ close: []; defaults: [] }>()
+const emit = defineEmits<{ close: [] }>()
 const showToast = inject(showToastKey, noToast)
-const { globalSettings, spaces, loadDefaults, setCurrentSpace } = useChatDefaults()
 
 const snippets = ref<Instruction[]>([])
 const groups = ref<InstructionGroup[]>([])
@@ -30,13 +25,6 @@ const snippetById = computed(() => new Map(snippets.value.map(s => [s.id, s])))
 const membersOf = (group: InstructionGroup): Instruction[] =>
   group.snippet_ids.flatMap(id => snippetById.value.get(id) ?? [])
 
-function defaultFor(kind: Extract<DefaultKind, 'instruction' | 'instruction_group'>, id: number): string[] {
-  const field = `default_${kind}_ids` as const
-  return [
-    ...(globalSettings.value[field].includes(id) ? [ALL_CHATS] : []),
-    ...spaces.value.filter(s => s[field].includes(id)).map(s => s.name),
-  ]
-}
 async function load(): Promise<void> {
   try {
     const data = await fetchInstructions()
@@ -48,27 +36,14 @@ async function load(): Promise<void> {
     loading.value = false
   }
 }
-function onChanged(): void {
-  void load()
-  void loadDefaults()
-}
-onMounted(() => {
-  setCurrentSpace(null)
-  onChanged()
-})
+const onChanged = load
+onMounted(load)
 </script>
 
 <template>
   <div class="page">
     <PageBar @back="emit('close')">
       <template #title>Instructions</template>
-      <button
-        v-tip="'Which instructions go with every chat, or every chat in a space'"
-        class="btn"
-        @click="emit('defaults')"
-      >
-        <svg class="ic"><use href="#s-pin" /></svg> Defaults
-      </button>
       <button class="btn" @click="editing = { kind: 'group', id: null }">
         <svg class="ic"><use href="#s-plus" /></svg> Group
       </button>
@@ -106,11 +81,6 @@ onMounted(() => {
                 </span>
                 <span v-if="!g.snippet_ids.length" class="muted">No snippets</span>
               </div>
-              <div v-if="defaultFor('instruction_group', g.id).length" class="badges">
-                <span v-for="b in defaultFor('instruction_group', g.id)" :key="b" class="badge">
-                  <svg class="ic sm"><use :href="defaultIcon(b)" /></svg> {{ b }}
-                </span>
-              </div>
             </button>
           </div>
         </section>
@@ -126,11 +96,6 @@ onMounted(() => {
             >
               <h3><span class="dot" :style="{ background: instructionColor(s.name) }"></span>{{ s.name }}</h3>
               <p class="preview">{{ s.content || 'Empty' }}</p>
-              <div v-if="defaultFor('instruction', s.id).length" class="badges">
-                <span v-for="b in defaultFor('instruction', s.id)" :key="b" class="badge">
-                  <svg class="ic sm"><use :href="defaultIcon(b)" /></svg> {{ b }}
-                </span>
-              </div>
             </button>
           </div>
         </section>
@@ -195,17 +160,5 @@ onMounted(() => {
   gap: 0.3333rem;
   font-size: 0.8rem;
   color: var(--smuted);
-}
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3333rem;
-  margin-top: 0.5333rem;
-}
-.badge {
-  background: var(--saccent-soft);
-  color: var(--saccent);
-  border-radius: 66.6rem;
-  padding: 1px 0.4667rem;
 }
 </style>

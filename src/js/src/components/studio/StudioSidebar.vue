@@ -34,7 +34,6 @@ const emit = defineEmits<{
   'add-space': []
   'rename-space': [space: Space, name: string]
   'delete-space': [space: Space]
-  'space-settings': [space: Space]
   move: [thread: ConversationSummary, spaceId: number | null]
   media: []
   tools: []
@@ -224,7 +223,6 @@ const bySpace = computed(() => {
             @start-rename="startRenameSpace(g.space)"
             @commit-rename="commitRenameSpace(g.space)"
             @cancel-rename="cancelRename"
-            @settings="emit('space-settings', g.space)"
             @delete="emit('delete-space', g.space)"
             @dragover="dropOn = g.space.id"
             @dragleave="dropOn = null"

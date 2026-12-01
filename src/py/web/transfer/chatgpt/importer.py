@@ -113,7 +113,6 @@ def _import_space_id() -> int:
 def _new_imported_conversation(data: Mapping[str, JsonValue], stats: ImportStats) -> ChatConversation:
     """Create a chat for a new ChatGPT import."""
     db = get_db()
-    # Made like a chat started in the space, so it gets the same defaults.
     space_id = stats.get("space_id")
     if space_id is None:
         space_id = stats["space_id"] = _import_space_id()

@@ -4,7 +4,6 @@ import { ref, computed, watch, nextTick, inject } from 'vue'
 import { composerSettingsKey, showToastKey, noToast } from '../../injection'
 import MediaPicker from '../media/MediaPicker.vue'
 import BaseDialog from '../BaseDialog.vue'
-import DefaultToggles from '../chat/DefaultToggles.vue'
 import type { Character } from '../../composables/charactersApi'
 import type { CharacterSeed } from '../../composables/useChatCharacters'
 import { confirmDialog } from '../../composables/useDialog'
@@ -34,12 +33,10 @@ const props = withDefaults(
     conversationId?: string | null | undefined
     /** Images to start a new character with. */
     seed?: readonly CharacterSeed[] | undefined
-    /** Show the "add to chat defaults" toggles (chat view only). */
-    showDefaults?: boolean | undefined
     /** The chat whose story Describe reads (none: it writes from the pictures alone). */
     story?: string | null | undefined
   }>(),
-  { open: false, character: null, conversationId: null, seed: () => [], showDefaults: false, story: null },
+  { open: false, character: null, conversationId: null, seed: () => [], story: null },
 )
 const emit = defineEmits<{ close: []; saved: [character: Character]; deleted: [id: number] }>()
 
@@ -61,7 +58,6 @@ const dragFrom = ref<number | null>(null) // index of the image being dragged
 const saving = ref(false)
 const pickerOpen = ref(false)
 const nameInput = ref<HTMLInputElement | null>(null)
-const toggles = ref<{ commit: (id: number) => Promise<void> } | null>(null) // the "Default for" pills, saved along with the rest
 let keySeq = 0
 
 // Describe: the chat model writes the description from the story and the pictures; the user changes or keeps it
@@ -213,7 +209,6 @@ async function save(): Promise<void> {
       ? await updateCharacter(existing.id, { ...fields, images: kept })
       : await createCharacter({ ...fields, conversation_id: props.conversationId })
     const saved = await saveImages(first)
-    await toggles.value?.commit(saved.id)
     emit('saved', saved)
     emit('close')
   } catch (e) {
@@ -354,8 +349,6 @@ async function remove(): Promise<void> {
       @pick="addFromLibrary"
       @close="pickerOpen = false"
     />
-
-    <DefaultToggles v-if="showDefaults" ref="toggles" kind="character" :item-id="character?.id ?? null" />
 
     <template #actions>
       <button v-if="character" class="btn btn-danger" @click="remove">Delete</button>

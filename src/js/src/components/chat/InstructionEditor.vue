@@ -3,7 +3,6 @@ import { vTip } from '../../directives/tip'
 import { ref, computed, watch, nextTick, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import BaseDialog from '../BaseDialog.vue'
-import DefaultToggles from './DefaultToggles.vue'
 import type { Instruction, InstructionGroup } from '../../composables/chatSettingsApi'
 import {
   createInstruction,
@@ -16,7 +15,7 @@ import {
 } from '../../composables/useChat'
 import { confirmDialog } from '../../composables/useDialog'
 import { instructionColor } from '../../utils/format'
-import { sameIds } from '../../utils/defaults'
+import { sameIds } from '../../utils/sameIds'
 import { messageOf } from '../../utils/errors'
 
 type Kind = 'snippet' | 'group'
@@ -46,8 +45,6 @@ const memberIds = ref<number[]>([]) // group
 const memberQuery = ref('')
 const saving = ref(false)
 const nameInput = ref<HTMLInputElement | null>(null)
-const toggles = ref<{ commit: (id: number) => Promise<void> } | null>(null) // the "Default for" pills, saved along with the rest
-const defaultsDirty = ref(false)
 
 const isGroup = computed(() => props.target?.kind === 'group')
 const editingId = computed(() => props.target?.id ?? null)
@@ -81,12 +78,11 @@ const groupChanged = (group: InstructionGroup): boolean =>
   group.name !== name.value || !sameIds(memberIds.value, group.snippet_ids)
 const snippetChanged = (snippet: Instruction): boolean =>
   snippet.name !== name.value || snippet.content !== content.value
-const fieldsDirty = computed(() => {
+const dirty = computed(() => {
   if (currentGroup.value) return groupChanged(currentGroup.value)
   if (currentSnippet.value) return snippetChanged(currentSnippet.value)
   return newItemStarted()
 })
-const dirty = computed(() => fieldsDirty.value || defaultsDirty.value)
 
 // The form starts from what is being edited (or empty for a new one)
 function loadFields(): void {
@@ -124,7 +120,6 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     const saved = await persist(target.kind, editingId.value)
-    await toggles.value?.commit(saved.id)
     emit('changed', { kind: target.kind, item: saved })
     emit('close')
   } catch (e) {
@@ -137,7 +132,7 @@ async function save(): Promise<void> {
 const deleteQuestion = (kind: Kind, itemName: string): string =>
   kind === 'group'
     ? `the group “${itemName}”? Its snippets are kept.`
-    : `“${itemName}”? It's also taken out of chats, groups and defaults.`
+    : `“${itemName}”? It's also taken out of chats and groups.`
 
 async function remove(): Promise<void> {
   const target = props.target
@@ -240,14 +235,6 @@ async function close(): Promise<void> {
         </div>
       </div>
     </template>
-
-    <DefaultToggles
-      v-if="!currentSnippet?.chat_only"
-      ref="toggles"
-      v-model:dirty="defaultsDirty"
-      :kind="isGroup ? 'instruction_group' : 'instruction'"
-      :item-id="editingId"
-    />
 
     <template #actions>
       <button v-if="current" type="button" class="btn btn-danger" @click="remove">Delete</button>

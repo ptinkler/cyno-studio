@@ -39,7 +39,6 @@ from web.chat.models import (
     SwitchBranch,
 )
 from web.chat.routes_settings import (
-    require_hidden_defaults,
     require_instruction_groups,
     require_instructions,
     require_paused,
@@ -141,13 +140,10 @@ def api_create_conversation(data: ConversationCreate) -> Conversation:
     """Create a conversation with validated model and settings references."""
     db = get_db()
     space = require_space(data.space_id) if data.space_id is not None else None
-    # Only what's attached to this chat itself: the global and space defaults
-    # apply live on top (see inherited_ids), so they aren't copied in
     instruction_ids = require_instructions(data.instruction_ids)
     instruction_group_ids = require_instruction_groups(data.instruction_group_ids)
     characters.require(data.character_ids, db)
     character_ids = list(dict.fromkeys(data.character_ids))
-    hidden_defaults = require_hidden_defaults(data.hidden_defaults)
     paused_instructions = require_paused(data.paused_instructions)
 
     conv = db.create_conversation(
@@ -160,7 +156,6 @@ def api_create_conversation(data: ConversationCreate) -> Conversation:
         instruction_ids=instruction_ids,
         instruction_group_ids=instruction_group_ids,
         character_ids=character_ids,
-        hidden_defaults=hidden_defaults,
         paused_instructions=paused_instructions,
     )
     return Conversation.model_validate(conv.to_dict())
@@ -312,7 +307,6 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
         video_model=conv.video_model,
         space_id=conv.space_id,
         instruction_group_ids=conv.instruction_group_ids,
-        hidden_defaults=conv.hidden_defaults,
         settings=conv.settings,
         forked_from_id=conv_id,
         forked_from_message_id=at.id,
@@ -491,8 +485,6 @@ def _clean_conv_update(data: ConversationUpdate, fields: dict[str, JsonValue]) -
         fields["title"] = (data.title or "").strip()[:255] or DEFAULT_TITLE
     if "kind" in fields:
         fields["kind"] = _clean_kind(data.kind)
-    if "hidden_defaults" in fields:
-        fields["hidden_defaults"] = require_hidden_defaults(data.hidden_defaults)
     if "paused_instructions" in fields:
         fields["paused_instructions"] = require_paused(data.paused_instructions)
 

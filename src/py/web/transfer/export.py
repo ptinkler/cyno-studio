@@ -15,8 +15,7 @@ The character images a card was made from do travel, as plain files of the chat 
 character_refs.py).
 
 What doesn't travel: attached characters and instructions (their ids belong to
-the exporting server; the importing server's space/global defaults apply
-instead) and forks' links to the chat they came from. A chat's space goes by
+the exporting server) and forks' links to the chat they came from. A chat's space goes by
 name, made if the importing server hasn't one by that name.
 
 Importing again only adds what's new, like the ChatGPT import: chats remember
