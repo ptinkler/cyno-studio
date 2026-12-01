@@ -925,7 +925,7 @@ describe('ChatMessage "View request" on a text reply', () => {
 })
 
 describe('ChatMessage prompt history and earlier wordings', () => {
-  it("the 🕓 lists a prompt's wordings and picking one asks to restore it", async () => {
+  it("the 🕓 opens the prompt's wordings, newest first, and one can be put back in use", async () => {
     const prompt = uiMessage({
       id: 5,
       role: 'user',
@@ -934,12 +934,14 @@ describe('ChatMessage prompt history and earlier wordings', () => {
       text_versions: 2,
       text_shown: 1,
     })
-    const w = mount(ChatMessage, { props: { message: prompt, convId: 'c1', canSwitch: true } })
+    const w = mount(ChatMessage, { props: { message: prompt, convId: 'c1', canSwitch: true }, attachTo: document.body })
     await w.find('button[aria-label="Prompt history"]').trigger('click')
-    const items = w.findAll('.history-list button')
-    expect(items.map(b => b.text())).toEqual(['a fox', 'a red fox'])
-    await items[0]?.trigger('click')
+    const items = [...document.querySelectorAll('.wordings li')]
+    expect(items.map(li => li.querySelector('.text')?.textContent)).toEqual(['a red fox', 'a fox'])
+    expect(one('.wordings li.now .added').textContent).toBe('red ')
+    one('.wordings li:not(.now) .btn').click()
     expect(w.emitted('text-version')).toEqual([[0]])
+    w.unmount()
   })
 
   it('words and pictures made from an earlier wording say so', () => {
