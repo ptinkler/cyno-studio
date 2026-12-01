@@ -313,13 +313,12 @@ a.gm-btn {
   word-break: break-word;
 }
 .gm-btn.primary {
-  background: var(--saccent-fill);
-  border-color: var(--saccent-fill);
-  color: #fff;
+  background: var(--sfg);
+  border-color: var(--sfg);
+  color: var(--sbg);
 }
 .gm-btn.primary:hover {
-  filter: brightness(1.08);
-  background: var(--saccent);
+  filter: brightness(0.88);
 }
 .gm-loop {
   position: absolute;

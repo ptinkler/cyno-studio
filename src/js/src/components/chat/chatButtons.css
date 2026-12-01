@@ -2,8 +2,8 @@
   padding: 0.2667rem 0.8rem;
   border-radius: var(--r);
   border: none;
-  background: var(--saccent-fill);
-  color: white;
+  background: var(--sfg);
+  color: var(--sbg);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
