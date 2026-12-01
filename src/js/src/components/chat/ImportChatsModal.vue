@@ -39,7 +39,6 @@ interface Upload {
   sent: number
 }
 
-const folder = ref('')
 const files = ref<Schemas['ImportFile'][]>([])
 const selected = ref<string | null>(null)
 const job = ref<Schemas['ImportJob'] | null>(null)
@@ -109,7 +108,6 @@ function fmtDate(iso: string): string {
 }
 
 function applyStatus(data: Awaited<ReturnType<typeof fetchChatGptImport>>): void {
-  folder.value = data.folder
   files.value = data.files
   const was = job.value?.state
   job.value = data.job
@@ -204,6 +202,14 @@ async function uploadFile(file: File): Promise<void> {
   }
 }
 
+// The drop zone: a dropped zip uploads and imports like a chosen one
+const dragging = ref(false)
+function onDrop(event: DragEvent): void {
+  dragging.value = false
+  const file = event.dataTransfer?.files[0]
+  if (file && !busy.value) void uploadFile(file)
+}
+
 function onPick(event: Event): void {
   const input = event.target
   if (!(input instanceof HTMLInputElement)) return
@@ -219,10 +225,11 @@ function cancelUpload(): void {
   if (id) discardUpload(id)
 }
 
-async function start(): Promise<void> {
-  if (!selected.value) return
+async function start(name: string | null = selected.value): Promise<void> {
+  if (!name) return
+  selected.value = name
   try {
-    job.value = await startChatGptImport(selected.value)
+    job.value = await startChatGptImport(name)
     error.value = ''
   } catch (e) {
     error.value = messageOf(e)
@@ -240,8 +247,8 @@ async function start(): Promise<void> {
 
     <template v-if="tab === 'export'">
       <p class="hint">
-        Downloads the chats as one zip — every branch, picture and video. Import it here or on another server with
-        <strong>Import</strong>. Attached characters and instructions don't travel; spaces go by name.
+        One zip with every picture and video, to import here or on another server. Characters and instructions stay
+        behind.
       </p>
       <input v-model="exportQuery" class="filter" type="search" placeholder="Filter chats…" />
       <div v-if="!chats" class="note">Loading chats…</div>
@@ -267,29 +274,19 @@ async function start(): Promise<void> {
     </template>
 
     <template v-else>
-      <p class="hint">
-        Upload a chat export from this app (Export, here or on another server), or a ChatGPT one (Settings → Data
-        controls → Export data, then the zip it emails you) — or copy it into
-        <code>{{ folder || 'the imports folder' }}</code> on the server. ChatGPT chats go in a
-        <strong>ChatGPT</strong> space. Importing a newer export later only adds what's new; chats you delete here
-        aren't imported again.
-      </p>
-      <input ref="picker" type="file" accept=".zip,application/zip" hidden @change="onPick" />
-
-      <div v-if="loading" class="note">Looking for exports…</div>
-      <div v-else-if="!files.length" class="note">No exports yet: upload one below.</div>
-      <ul v-else class="file-list">
-        <li
-          v-for="f in files"
-          :key="f.name"
-          :class="['file-item', { active: selected === f.name }]"
-          :title="f.name"
-          @click="!busy && (selected = f.name)"
-        >
-          <span class="file-name">{{ f.name }}</span>
-          <span class="file-meta">{{ fmtSize(f.size) }} · {{ fmtDate(f.modified) }}</span>
-        </li>
-      </ul>
+      <p class="hint">Chats exported from Cyno Studio (here or on another server), or a ChatGPT export zip.</p>
+      <label
+        class="drop"
+        :class="{ drag: dragging, busy }"
+        @dragover.prevent="dragging = true"
+        @dragleave="dragging = false"
+        @drop.prevent="onDrop"
+      >
+        <input ref="picker" type="file" accept=".zip,application/zip" hidden :disabled="busy" @change="onPick" />
+        <svg class="ic lg"><use href="#s-upload" /></svg>
+        <span>Drop a <strong>.zip</strong> here, or <u>choose one</u></span>
+        <small>Importing again only adds what's new. ChatGPT chats go in a ChatGPT space.</small>
+      </label>
 
       <div v-if="upload" class="progress">
         <div class="bar"><span :style="{ width: `${(100 * upload.sent) / upload.size}%` }"></span></div>
@@ -314,6 +311,25 @@ async function start(): Promise<void> {
         </ul>
       </div>
       <p v-if="error" class="result error">{{ error }}</p>
+
+      <template v-if="!loading && files.length">
+        <div class="earlier">Earlier uploads</div>
+        <ul class="file-list">
+          <li v-for="f in files" :key="f.name" class="file-item" :title="f.name">
+            <span class="file-name">{{ f.name }}</span>
+            <span class="file-meta">{{ fmtSize(f.size) }} · {{ fmtDate(f.modified) }}</span>
+            <button
+              v-tip="'Import again'"
+              class="iconbtn"
+              aria-label="Import again"
+              :disabled="busy"
+              @click="start(f.name)"
+            >
+              <svg class="ic"><use href="#s-refresh" /></svg>
+            </button>
+          </li>
+        </ul>
+      </template>
     </template>
 
     <template v-if="tab === 'export'" #actions>
@@ -329,19 +345,55 @@ async function start(): Promise<void> {
       >
       <button v-else class="btn btn-primary" disabled>Pick chats to export</button>
     </template>
-    <template v-else #actions>
-      <button v-if="upload" class="btn btn-secondary" @click="cancelUpload">Cancel upload</button>
-      <button v-else class="btn btn-secondary" :disabled="busy" @click="picker?.click()">Upload export…</button>
+    <template v-else-if="upload" #actions>
       <span class="spacer"></span>
-      <button class="btn btn-secondary" @click="emit('close')">Close</button>
-      <button class="btn btn-primary" :disabled="!selected || busy" @click="start">
-        {{ running ? 'Importing…' : 'Import' }}
-      </button>
+      <button class="btn btn-secondary" @click="cancelUpload">Cancel upload</button>
     </template>
   </BaseDialog>
 </template>
 
 <style scoped>
+/* Drop a zip here (or click to choose one) */
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.6rem 1rem;
+  border: 1.5px dashed var(--sborder);
+  border-radius: var(--r-lg);
+  color: var(--sfg);
+  font-size: 0.9rem;
+  font-weight: 400;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.drop:hover,
+.drop.drag {
+  border-color: var(--saccent);
+  background: var(--saccent-soft);
+}
+.drop.busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.drop .ic {
+  color: var(--smuted);
+}
+.drop small {
+  color: var(--sfaint);
+  font-size: 0.8rem;
+}
+.earlier {
+  margin-top: 0.4rem;
+  color: var(--sfaint);
+  font-size: 0.8rem;
+}
 .tabs {
   align-self: flex-start;
   margin-bottom: 0.2667rem;
