@@ -18,7 +18,7 @@ test('a generated image is in the Media library, and its filters narrow it down'
   const tiles = page.locator('.media-grid .tile')
   await expect(tiles).toHaveCount(1)
   // Pictures and videos are separate tabs, each with its count
-  const tabs = page.locator('.pbar .tabs')
+  const tabs = page.locator('.lbar .tabs')
   await expect(tabs.getByRole('tab', { name: /Pictures/ })).toHaveText('Pictures 1')
   await tabs.getByRole('tab', { name: /Videos/ }).click()
   await expect(tiles).toHaveCount(0)
@@ -55,9 +55,10 @@ test('a tile opens the full image, and its thumbnail loads', async ({ page }) =>
 test('a gallery thread collects what is generated in it, and keeps it after a reload', async ({ page }) => {
   await page.goto('/?new=gallery')
   await pickModel(page, 'Image', 'Venice: Mock Image')
-  await expect(page.getByText('No generations in this thread yet.')).toBeVisible()
+  await expect(page.getByText('Nothing made in this thread yet.')).toBeVisible()
   await send(page, 'a gallery picture')
-  await expect(page.locator('.gens .cell.done, .gens .cell').first()).toBeVisible()
+  await expect(page.locator('.media-grid .tile:not(.state) img')).toBeVisible()
   await page.reload()
-  await expect(page.getByText('No generations in this thread yet.')).toHaveCount(0)
+  await expect(page.locator('.media-grid .tile:not(.state) img')).toBeVisible()
+  await expect(page.getByText('Nothing made in this thread yet.')).toHaveCount(0)
 })

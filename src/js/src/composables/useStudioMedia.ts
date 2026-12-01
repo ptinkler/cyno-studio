@@ -1,12 +1,10 @@
 import type { Ref } from 'vue'
 import type { components } from '../api/schema'
 import type { ShownMessage, MediaCard } from './chatConversationsApi'
-import type { LibraryCard } from './chatFilesApi'
 import type { TurnSettingsBody } from './useComposerSettings'
 import type { UiMessage } from './studioTypes'
 import type { TurnStarter } from './useStudioTurns'
 import {
-  fetchChatLibrary,
   favouriteChatMedia,
   regenerateChatMedia,
   rewordChatMessage,
@@ -39,7 +37,6 @@ interface MediaHooks {
   turnSettings: () => TurnSettingsBody
   active: Ref<string | null>
   /** The cross-thread gallery of favourited generations. */
-  favourites: Ref<LibraryCard[]>
 }
 
 // Actions on a reply's media cards and wordings: regenerate, reword, switch version, favourite.
@@ -54,7 +51,6 @@ export function useStudioMedia({
   runTurn,
   turnSettings,
   active,
-  favourites,
 }: MediaHooks) {
   const fail = (e: unknown): void => {
     showToast(messageOf(e), 'error')
@@ -155,21 +151,8 @@ export function useStudioMedia({
     if (messageId === null) return
     try {
       withMedia(messageId, (await favouriteChatMedia(messageId, mediaId, favourite)).media)
-      // Reflect it in the open favourites gallery without a full reload
-      const card = favourites.value.find(i => i.id === mediaId)
-      if (card) card.favourite = favourite
-      if (!favourite) favourites.value = favourites.value.filter(i => i.id !== mediaId)
     } catch (e) {
       fail(e)
-    }
-  }
-
-  async function loadFavourites(): Promise<void> {
-    try {
-      const { items } = await fetchChatLibrary()
-      favourites.value = items.filter(i => i.favourite && i.file)
-    } catch {
-      favourites.value = []
     }
   }
 
@@ -180,6 +163,5 @@ export function useStudioMedia({
     hideMediaVersion,
     showTextVersion,
     favouriteMedia,
-    loadFavourites,
   }
 }

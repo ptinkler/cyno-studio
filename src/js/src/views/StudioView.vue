@@ -27,7 +27,7 @@ import StudioComposer from '../components/studio/StudioComposer.vue'
 import { useRefPlan } from '../composables/useRefPlan'
 import StudioFeed from '../components/studio/StudioFeed.vue'
 import StudioGenerations from '../components/studio/StudioGenerations.vue'
-import GenerationGrid from '../components/studio/GenerationGrid.vue'
+import MediaLibrary from '../components/media/MediaLibrary.vue'
 import GenerationModal from '../components/studio/GenerationModal.vue'
 import PageBar from '../components/studio/PageBar.vue'
 import GenerationQueueDock from '../components/studio/GenerationQueueDock.vue'
@@ -224,12 +224,9 @@ const {
 // After the routes: the modal's actions navigate with openThreadView
 const {
   galleryItem,
-  galleryManage,
-  favItems,
   openGeneration,
+  setFavourite,
   onGalleryFavourite,
-  onFavUnstar,
-  openFavourite,
   regenerateFromModal,
   useSettingsFromModal,
   useImageFromModal,
@@ -333,16 +330,14 @@ onMounted(() => {
       <template v-else-if="centerView === 'favourites'">
         <PageBar @back="goBack">
           <template #title>Favourites</template>
-          <template #info
-            ><span class="gcount">{{ favItems.length }} starred</span></template
-          >
         </PageBar>
-        <GenerationGrid
-          :items="favItems"
-          :fav-filter="false"
-          empty="No favourites yet — star a generation to add it here."
-          @open="openFavourite"
-          @favourite="onFavUnstar"
+        <MediaLibrary
+          :scope="{ favsOnly: true }"
+          remember-tab="favourites.tab"
+          :theme="dataTheme"
+          @use-image="useImageFromModal"
+          @open-thread="openThreadFromModal"
+          @make-character="makeCharacterFromModal"
         />
       </template>
 
@@ -396,9 +391,15 @@ onMounted(() => {
           v-else
           :messages="messages"
           :conv-id="active ?? undefined"
-          @open="openGeneration"
-          @favourite="onGalleryFavourite"
-          @deleted="active && openThread(active)"
+          :favourite-with="setFavourite"
+          :theme="dataTheme"
+          @use-image="useImageFromModal"
+          @use-settings="useSettingsFromModal"
+          @regenerate="regenerateFromModal"
+          @delete="deleteFromModal"
+          @open-thread="openThreadFromModal"
+          @make-character="makeCharacterFromModal"
+          @changed="active && openThread(active)"
         />
 
         <StudioComposer
@@ -480,10 +481,10 @@ onMounted(() => {
 
     <GenerationModal
       :item="galleryItem"
-      :can-manage="galleryManage"
+      can-manage
       :theme="dataTheme"
       @close="galleryItem = null"
-      @favourite="galleryManage ? onGalleryFavourite($event) : onFavUnstar($event)"
+      @favourite="onGalleryFavourite"
       @use-image="useImageFromModal"
       @use-settings="useSettingsFromModal"
       @regenerate="regenerateFromModal"

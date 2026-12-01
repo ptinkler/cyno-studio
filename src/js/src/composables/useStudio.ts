@@ -1,6 +1,5 @@
 import { ref, reactive, computed, onScopeDispose } from 'vue'
 import type { ShownMessage } from './chatConversationsApi'
-import type { LibraryCard } from './chatFilesApi'
 import type { Catalogues, ComposerSettings } from './useComposerSettings'
 import type { Conversation, ConversationSummary } from './chatConversationsApi'
 import type { ImagePick, InstructionEditEvent, Space, Spend, ThreadKind, UiMessage } from './studioTypes'
@@ -55,7 +54,6 @@ export function useStudio({
   const streamingId = ref<number | string | null>(null)
   const draft = ref('')
   const spend = ref<Spend | null>(null)
-  const favourites = ref<LibraryCard[]>([]) // cross-thread gallery of favourited generations
   // The thread being created from scratch opens on this view ('chat' | 'gallery')
   const newKind = ref<ThreadKind>('chat')
 
@@ -180,27 +178,19 @@ export function useStudio({
     settings,
     attachments: { clearAttachments, addChatMedia, addChatImage },
   })
-  const {
-    regenerateMedia,
-    reword,
-    showMediaVersion,
-    hideMediaVersion,
-    showTextVersion,
-    favouriteMedia,
-    loadFavourites,
-  } = useStudioMedia({
-    messages,
-    messageIndex,
-    replaceMessage,
-    polling,
-    showToast,
-    selected,
-    sending,
-    runTurn,
-    turnSettings,
-    active,
-    favourites,
-  })
+  const { regenerateMedia, reword, showMediaVersion, hideMediaVersion, showTextVersion, favouriteMedia } =
+    useStudioMedia({
+      messages,
+      messageIndex,
+      replaceMessage,
+      polling,
+      showToast,
+      selected,
+      sending,
+      runTurn,
+      turnSettings,
+      active,
+    })
   const { toggleFav, renameThread, removeThread, moveThread, addSpace, renameSpace, removeSpace } = useStudioSidebar({
     threads,
     spaces,
@@ -266,8 +256,6 @@ export function useStudio({
     activeTitle,
     activeKind,
     newKind,
-    favourites,
-    loadFavourites,
     favouriteMedia,
     setThreadKind,
     // instructions
