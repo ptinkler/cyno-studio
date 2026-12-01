@@ -44,28 +44,28 @@ withDefaults(
   background: var(--b, var(--smuted));
 }
 :is(.item-badge, .dot).uncensored {
-  --b: #ff8a6e;
+  --b: var(--badge-uncensored);
 }
 :is(.item-badge, .dot).private {
-  --b: #4fd1a5;
+  --b: var(--badge-private);
 }
 :is(.item-badge, .dot).anonymized {
   --b: var(--smuted);
 }
 :is(.item-badge, .dot).characters {
-  --b: #e68fd0; /* pastel magenta */
+  --b: var(--badge-characters);
 }
 :is(.item-badge, .dot).context {
-  --b: #5fb0f0; /* pastel sky blue */
+  --b: var(--badge-context);
 }
 :is(.item-badge, .dot).duration {
-  --b: #3fcabf; /* pastel teal */
+  --b: var(--badge-duration);
 }
 :is(.item-badge, .dot).price {
-  --b: #e8a33d;
+  --b: var(--badge-price);
 }
 :is(.item-badge, .dot).hidden {
-  --b: #c9a227;
+  --b: var(--badge-hidden);
 }
 .item-badge.picked {
   margin-left: 0.4rem;

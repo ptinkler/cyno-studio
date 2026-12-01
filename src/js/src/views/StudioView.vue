@@ -76,6 +76,12 @@ const activeVideo = computed(() => {
   return info && isVideoModel(info) ? info : undefined
 })
 
+// The picked model takes an audio clip: a lip-sync video model, or a voice-clone audio model
+const takesAudio = computed(() => {
+  const info = settings.activeInfo.value
+  return !!info && 'audio_input' in info && !!info.audio_input
+})
+
 const studio = useStudio({ models, settings, showToast })
 const {
   modelsLoading,
@@ -412,7 +418,7 @@ onMounted(() => {
           :estimate="estimate"
           :unused="unusedAttachments"
           :video-input="!!activeVideo?.video_input"
-          :audio-input="!!activeVideo?.audio_input"
+          :audio-input="takesAudio"
           :ref-mode="activeVideo?.ref_mode ?? null"
           @send="onGenerate"
           @files="addFiles"

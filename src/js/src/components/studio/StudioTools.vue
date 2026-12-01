@@ -1,6 +1,12 @@
 <script setup lang="ts">
+import { computed, inject, onMounted, ref } from 'vue'
 import PageBar from './PageBar.vue'
+import { messageOf } from '../../utils/errors'
+import { clearBlocked, fetchBlockedCounts } from '../../composables/mediaApi'
+import { confirmDialog } from '../../composables/useDialog'
+import { noToast, showToastKey } from '../../injection'
 defineEmits<{ close: []; navigate: [route: string]; import: [] }>()
+const showToast = inject(showToastKey, noToast)
 
 // `path` so each row is a real link (right-click, new tab); `route` is what the
 // click emits for in-app navigation. They must agree — see STUDIO_PANE_PATH.
@@ -29,6 +35,44 @@ const TOOLS: readonly { route: string; path: string; label: string; note: string
     icon: '#s-list',
   },
 ]
+
+// Generations a content filter refused (and black images saved before the app spotted them): a row to clear them,
+// shown only while there are some
+const blocked = ref({ moderated: 0, black: 0 })
+const blockedTotal = computed(() => blocked.value.moderated + blocked.value.black)
+const blockedNote = computed(() =>
+  [
+    blocked.value.moderated && `${String(blocked.value.moderated)} blocked by a content filter`,
+    blocked.value.black && `${String(blocked.value.black)} all-black picture${blocked.value.black === 1 ? '' : 's'}`,
+  ]
+    .filter(Boolean)
+    .join(' · '),
+)
+async function loadBlocked(): Promise<void> {
+  try {
+    blocked.value = await fetchBlockedCounts()
+  } catch {
+    blocked.value = { moderated: 0, black: 0 }
+  }
+}
+async function clearAll(): Promise<void> {
+  const n = blockedTotal.value
+  const ok = await confirmDialog({
+    title: `Clear ${String(n)} blocked generation${n === 1 ? '' : 's'}?`,
+    message: `${blockedNote.value}. Their cards leave the chats and galleries, and black pictures are deleted.`,
+    confirmLabel: 'Clear',
+    danger: true,
+  })
+  if (!ok) return
+  try {
+    const { cleared } = await clearBlocked()
+    showToast(`Cleared ${String(cleared)} blocked generation${cleared === 1 ? '' : 's'}`, 'success')
+  } catch (e) {
+    showToast(messageOf(e), 'error')
+  }
+  await loadBlocked()
+}
+onMounted(loadBlocked)
 </script>
 
 <template>
@@ -57,6 +101,15 @@ const TOOLS: readonly { route: string; path: string; label: string; note: string
             ><span class="lnote">Move chats between instances, or bring in a ChatGPT export</span></span
           >
           <svg class="ic"><use href="#s-chev" /></svg>
+        </button>
+        <button v-if="blockedTotal" class="link" @click="clearAll">
+          <span class="licon"
+            ><svg class="ic"><use href="#s-trash" /></svg
+          ></span>
+          <span class="lmain"
+            ><span class="llabel">Clear blocked generations ({{ blockedTotal }})</span
+            ><span class="lnote">{{ blockedNote }}</span></span
+          >
         </button>
       </div>
     </div>

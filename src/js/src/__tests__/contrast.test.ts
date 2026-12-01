@@ -38,6 +38,13 @@ const textColours = [
   'p-pollo',
   'p-venice',
   'p-openrouter',
+  'badge-uncensored',
+  'badge-private',
+  'badge-characters',
+  'badge-context',
+  'badge-duration',
+  'badge-price',
+  'badge-hidden',
 ]
 
 describe.each([

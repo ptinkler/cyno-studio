@@ -5,12 +5,12 @@ import type { CreditEstimate } from '../../composables/useStudioPrompt'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { Mode } from '../../composables/composerPrefs'
 import { fmtCost, creditsToUsd } from '../../utils/format'
-import { takeFiles } from '../../utils/files'
 import type { CastChip, PlannedRef } from '../../composables/useRefPlan'
 import { buildRefItems } from '../../utils/refItems'
 import type { RefItem, RefMode } from '../../utils/refItems'
 import { useMentionEditor } from '../../composables/useMentionEditor'
 import ComposerAttachments from './ComposerAttachments.vue'
+import DropZone from '../DropZone.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -28,7 +28,7 @@ const props = withDefaults(
     unused?: ReadonlySet<string> | undefined
     /** The selected video model takes a source video (Recast / motion models). */
     videoInput?: boolean | undefined
-    /** The selected video model takes an audio track (lip-sync models). */
+    /** The selected model takes an audio clip (lip-sync video models, voice-clone audio models). */
     audioInput?: boolean | undefined
     /** The selected video model's reference-to-video config (image/video/audio refs the prompt mentions as [@name]), or null. */
     refMode?: RefMode | null | undefined
@@ -78,9 +78,9 @@ const emit = defineEmits<{
 }>()
 
 const drag = ref(false)
-const aud = ref<HTMLInputElement | null>(null) // hidden audio-clip file input (audio mode)
 // Audio mode with a voice-clone model: the only attachment is the reference clip
-const audioClip = computed(() => props.mode === 'audio' && props.audioInput)
+// Audio mode on a voice-clone model: a drop zone for the voice to copy, until a clip is attached
+const clipZone = computed(() => props.mode === 'audio' && props.audioInput && !props.attachments.some(a => a.audio))
 const mediaMode = computed(() => props.mode === 'image' || props.mode === 'video')
 // Where references can be added with the + tile (Auto can make images too)
 const canAdd = computed(() => mediaMode.value || props.mode === 'auto')
@@ -123,9 +123,6 @@ function insertAtt(attachment: Attachment): void {
   if (item) insertMention(item)
 }
 
-function onVideo(event: Event): void {
-  emit('files', takeFiles(event))
-}
 function onDrop(event: DragEvent): void {
   drag.value = false
   emit('files', [...(event.dataTransfer?.files ?? [])])
@@ -136,6 +133,18 @@ defineExpose({ focusPrompt })
 <template>
   <div class="compose" @dragover.prevent="drag = true" @dragleave.prevent="drag = false" @drop.prevent="onDrop">
     <div class="cbox" :class="{ drag }" @click.self="ed?.focus()">
+      <DropZone
+        v-if="clipZone"
+        class="clipzone"
+        accept="audio/*"
+        :multiple="false"
+        icon="#s-audio"
+        compact
+        @files="files => emit('files', files)"
+      >
+        Drag & drop the voice to copy here
+        <template #hint>An audio clip of the voice; without one, the newest audio in this chat is used</template>
+      </DropZone>
       <ComposerAttachments
         :attachments="attachments"
         :unused="unused"
@@ -145,8 +154,6 @@ defineExpose({ focusPrompt })
         :cast="cast"
         :picked="picked"
         :refs-hidden="refsHidden"
-        :audio-clip="audioClip"
-        @add-clip="aud?.click()"
         @library="emit('library')"
         @insert="insertAtt"
         @remove="a => emit('remove', a)"
@@ -212,7 +219,6 @@ defineExpose({ focusPrompt })
         >
           <svg class="ic"><use href="#s-clip" /></svg>
         </button>
-        <input ref="aud" type="file" accept="audio/*" hidden @change="onVideo" />
         <button
           v-if="mode === 'image' || mode === 'video'"
           v-tip="'Enhance prompt'"
@@ -266,6 +272,9 @@ defineExpose({ focusPrompt })
   background: var(--sbg);
   border-radius: var(--r-lg);
   padding: 0.6667rem 0.8rem 0.5333rem;
+}
+.clipzone {
+  margin-bottom: 0.5333rem;
 }
 .cbox:focus-within {
   border-color: var(--sfaint);

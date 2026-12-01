@@ -27,6 +27,14 @@
   --p-pollo: #8fa6ff;
   --p-venice: #f0a868;
   --p-openrouter: #74cfc0;
+  /* Model badges (ModelBadge.vue) */
+  --badge-uncensored: #ff8a6e;
+  --badge-private: #4fd1a5;
+  --badge-characters: #e68fd0;
+  --badge-context: #5fb0f0;
+  --badge-duration: #3fcabf;
+  --badge-price: #e8a33d;
+  --badge-hidden: #c9a227;
 
   /* Semantic colours (status, destructive actions, favourites) */
   --sdanger: #f0595e;
@@ -92,6 +100,13 @@
   --p-pollo: #4560d0;
   --p-venice: #9c560b;
   --p-openrouter: #187266;
+  --badge-uncensored: #b5391c;
+  --badge-private: #0d7a55;
+  --badge-characters: #a3358a;
+  --badge-context: #1d6fb0;
+  --badge-duration: #0b766e;
+  --badge-price: #8f5a00;
+  --badge-hidden: #7a6000;
 
   --sdanger: #c42f38;
   --ssuccess: #137a3b;
