@@ -49,6 +49,7 @@ const {
   visibleModels,
   hiddenCount,
   privacyPresent,
+  freeCount,
   sort,
   setSort,
   showProviders,
@@ -222,6 +223,7 @@ function onKeydown(event: KeyboardEvent): void {
         v-if="filtersOpen && hasFacets"
         v-model:show-hidden="showHidden"
         :privacy="privacyPresent"
+        :free-count="freeCount"
         :providers="providerFacet"
         :tags="tagsPresent"
         :sel-providers="selProviders"

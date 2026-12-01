@@ -294,12 +294,7 @@ describe('ModelPicker provider & tag filters', () => {
     const w = await openVid()
     expect(providerChips(w)).toEqual(['Pollo 2', 'OpenRouter 2'])
     expect(modelNames(w)).toEqual(['Pollo A', 'Pollo B', 'Gemini', 'Qwen OR'])
-    expect(w.findAll('.row-provider').map(r => r.attributes('aria-label'))).toEqual([
-      'Pollo',
-      'Pollo',
-      'OpenRouter',
-      'OpenRouter',
-    ])
+    expect(w.findAll('.row-provider').map(r => r.text())).toEqual(['Pollo', 'Pollo', 'OpenRouter', 'OpenRouter'])
     w.unmount()
   })
 
@@ -518,6 +513,21 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     const router = textModel({ id: 'openrouter/auto', prompt_price: -1, completion_price: -1 })
     const cheap = textModel({ id: 'x/cheap', prompt_price: 1e-7, completion_price: 2e-7 })
     expect(sortModels([router, cheap], 'price-asc').map(m => m.id)).toEqual(['x/cheap', 'openrouter/auto'])
+  })
+
+  it('can hide the free models, counting them', async () => {
+    const models = [
+      textModel({ id: 'or/free', name: 'Free one', prompt_price: 0, completion_price: 0 }),
+      textModel({ id: 'or/paid', name: 'Paid one', prompt_price: 1e-7, completion_price: 2e-7 }),
+    ]
+    const w = mount(ModelPicker, { attachTo: document.body, props: { models, label: 'Chat', kind: 'text' } })
+    await w.find('.picker-btn').trigger('click')
+    await openFilters(w)
+    expect(w.find('.hide-free .fn').text()).toBe('1')
+    await w.find('.hide-free input').setValue(true)
+    expect(listed(w)).toEqual(['Paid one'])
+    useModelFilters().clear('text')
+    w.unmount()
   })
 
   it('leaves out Uncensored and Privacy when no model has them', async () => {

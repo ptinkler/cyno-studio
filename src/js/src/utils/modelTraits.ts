@@ -6,11 +6,14 @@ import { tagColor, tagLabel } from '../composables/modelTags'
 // and Venice's privacy levels (a group of their own). They're filtered like tags, by these slugs.
 export const UNCENSORED_SLUG = 'uncensored'
 export const PRIVACY_SLUGS = ['private', 'anonymized'] as const
+/** "Hide free models": kept with the ticked tags, but it takes models out rather than asking for a trait. */
+export const HIDE_FREE_SLUG = 'hide_free'
 
 const TRAITS: Readonly<Record<string, { label: string; color: string }>> = {
   [UNCENSORED_SLUG]: { label: 'Uncensored', color: '#ff8a6e' },
   private: { label: 'Private', color: '#4fd1a5' },
   anonymized: { label: 'Anonymized', color: '#9aa3b2' },
+  [HIDE_FREE_SLUG]: { label: 'No free', color: '#9aa3b2' },
 }
 
 export const isPrivacySlug = (slug: string): boolean => (PRIVACY_SLUGS as readonly string[]).includes(slug)
@@ -33,6 +36,9 @@ export function priceOf(m: Model): number | null {
 }
 
 /** The list's order: as it comes, or by price or name, each either way. */
+/** Costs nothing: a price of 0 (OpenRouter's ":free" models). */
+export const isFree = (m: Model): boolean => priceOf(m) === 0
+
 export type SortBy = 'default' | 'price' | 'name'
 export type ModelSort = 'default' | `${'price' | 'name'}-${'asc' | 'desc'}`
 export const MODEL_SORTS: readonly ModelSort[] = ['default', 'price-asc', 'price-desc', 'name-asc', 'name-desc']

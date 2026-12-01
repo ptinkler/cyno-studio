@@ -42,15 +42,6 @@ const name = computed(() => {
     @click="emit('pick')"
     @keydown.enter.prevent="emit('pick')"
   >
-    <!-- The provider: a stripe down the left edge in its colour (its name on hover, and to screen readers) -->
-    <span
-      v-if="showProvider && !none"
-      v-tip="ALL_PROVIDERS[provider].label"
-      class="row-provider"
-      :class="provider"
-      role="img"
-      :aria-label="ALL_PROVIDERS[provider].label"
-    ></span>
     <span class="item-row">
       <span v-tip="none ? undefined : model?.id" class="item-name">{{ none ? 'None' : name }}</span>
       <span v-if="price" v-tip="price.title" class="item-price">{{ price.t }}</span>
@@ -69,7 +60,11 @@ const name = computed(() => {
     </span>
     <span v-if="none" class="item-sub">Disable {{ kind }} generation</span>
     <span v-else class="item-sub">
-      <ModelBadge v-for="b in pills" :key="b.t" :badge="b" />
+      <span class="item-caps"><ModelBadge v-for="b in pills" :key="b.t" :badge="b" /></span>
+      <!-- The provider at the right end, under the price, faint in its colour -->
+      <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
+        ALL_PROVIDERS[provider].label
+      }}</span>
     </span>
   </div>
 </template>
@@ -117,15 +112,22 @@ const name = computed(() => {
 }
 .item-sub {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.1333rem 0.6667rem;
+  align-items: flex-start;
+  gap: 0.6667rem;
   min-width: 0;
+  /* the provider lines up under the price, clear of the star */
+  padding-right: 1.8667rem;
   color: var(--sfaint);
   font-size: 0.8rem;
 }
+.item-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1333rem 0.6667rem;
+  min-width: 0;
+}
 /* Short plain words, told apart by their colours (pills were too wide to fit; dots led wrapped lines) */
-.item-sub :deep(.item-badge) {
+.item-caps :deep(.item-badge) {
   padding: 0;
   background: none;
   font-size: 0.7667rem;
@@ -133,16 +135,12 @@ const name = computed(() => {
   white-space: nowrap;
 }
 
-/* A stripe down the row's left edge in the provider's colour */
 .row-provider {
   --p: var(--smuted);
-  position: absolute;
-  top: 0.4667rem;
-  bottom: 0.4667rem;
-  left: 0.2rem;
-  width: 3px;
-  border-radius: 66.6rem;
-  background: var(--p);
+  flex-shrink: 0;
+  margin-left: auto;
+  color: color-mix(in srgb, var(--p) 80%, transparent);
+  font-size: 0.7333rem;
 }
 .row-provider.pollo {
   --p: var(--p-pollo);

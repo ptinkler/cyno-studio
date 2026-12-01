@@ -2,6 +2,7 @@
 import { vTip } from '../../directives/tip'
 import type { ProviderFacet, TagFacet } from '../../composables/useModelList'
 import type { Provider } from '../../composables/modelTags'
+import { HIDE_FREE_SLUG } from '../../utils/modelTraits'
 
 const props = withDefaults(
   defineProps<{
@@ -11,6 +12,8 @@ const props = withDefaults(
     selTags?: readonly string[] | undefined
     /** Venice's privacy levels present (private, anonymized). */
     privacy?: readonly TagFacet[] | undefined
+    /** How many of the models are free (0 hides "Hide free models"). */
+    freeCount?: number | undefined
     hiddenCount?: number | undefined
     anyFilter?: boolean | undefined
   }>(),
@@ -20,6 +23,7 @@ const props = withDefaults(
     selProviders: () => [],
     selTags: () => [],
     privacy: () => [],
+    freeCount: 0,
     hiddenCount: 0,
     anyFilter: false,
   },
@@ -62,6 +66,20 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
           ><span class="fpill" :style="{ '--b': t.color }">{{ t.label }}</span></span
         >
         <span class="fn">{{ t.n }}</span>
+      </label>
+    </template>
+
+    <template v-if="props.freeCount">
+      <div class="fsep"></div>
+      <div class="fhead">Price</div>
+      <label class="frow hide-free">
+        <input
+          type="checkbox"
+          :checked="props.selTags.includes(HIDE_FREE_SLUG)"
+          @change="$emit('toggle-tag', HIDE_FREE_SLUG)"
+        />
+        <span class="flabel">Hide free models</span>
+        <span class="fn">{{ props.freeCount }}</span>
       </label>
     </template>
 

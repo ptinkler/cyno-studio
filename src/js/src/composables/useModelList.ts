@@ -6,7 +6,9 @@ import { useModelFilters } from './useModelFilters'
 import { useShowHidden } from './useShowHidden'
 import { ALL_PROVIDERS, PROVIDER_COLOR, PROVIDER_IDS, TAG_LABELS, providerOf } from './modelTags'
 import {
+  HIDE_FREE_SLUG,
   PRIVACY_SLUGS,
+  isFree,
   UNCENSORED_SLUG,
   facetColor,
   facetLabel,
@@ -106,6 +108,7 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
       .map(slug => ({ slug, label: facetLabel(slug), n: tagCounts.value.get(slug) ?? 0, color: facetColor(slug) }))
   const tagsPresent = computed(() => facetOf([UNCENSORED_SLUG, ...Object.keys(TAG_LABELS)]))
   const privacyPresent = computed(() => facetOf(PRIVACY_SLUGS))
+  const freeCount = computed(() => visibleModels.value.filter(isFree).length)
   const sort = computed(() => filters[props.kind].sort)
 
   const selProviders = computed(() => filters[props.kind].providers)
@@ -117,6 +120,7 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
       providerFacet.value.length > 0 ||
       tagsPresent.value.length > 0 ||
       privacyPresent.value.length > 0 ||
+      freeCount.value > 0 ||
       hiddenCount.value > 0,
   )
   const filterCount = computed(() => selProviders.value.length + selTags.value.length)
@@ -139,17 +143,20 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
     })),
   ])
 
-  // Facets AND together (provider ∧ capability ∧ privacy). A model needs every capability ticked (Vision and
-  // Tools means both), one of the providers ticked, and one of the privacy levels ticked.
-  const selCaps = computed(() => selTags.value.filter(t => !isPrivacySlug(t)))
+  // Facets AND together (provider ∧ capability ∧ privacy ∧ price). A model needs every capability ticked (Vision and
+  // Tools means both), one of the providers ticked, one of the privacy levels ticked, and not to be free when
+  // free ones are hidden. The current pick always passes.
+  const selCaps = computed(() => selTags.value.filter(t => !isPrivacySlug(t) && t !== HIDE_FREE_SLUG))
+  const hideFree = computed(() => selTags.value.includes(HIDE_FREE_SLUG))
   const selPrivacy = computed(() => selTags.value.filter(isPrivacySlug))
-  function passesFilters(m: Model): boolean {
-    if (m.id === props.modelValue) return true
-    if (selProviders.value.length && !selProviders.value.includes(providerOf(m.id))) return false
+  const providerOk = (m: Model): boolean => !selProviders.value.length || selProviders.value.includes(providerOf(m.id))
+  function traitsOk(m: Model): boolean {
     const traits = traitsOf(m)
     if (!selCaps.value.every(t => traits.includes(t))) return false
     return !selPrivacy.value.length || selPrivacy.value.some(t => traits.includes(t))
   }
+  const passesFilters = (m: Model): boolean =>
+    m.id === props.modelValue || (providerOk(m) && !(hideFree.value && isFree(m)) && traitsOk(m))
   const searched = computed(() => {
     const faceted = visibleModels.value.filter(passesFilters)
     const q = query.value.trim().toLowerCase()
@@ -185,6 +192,7 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
     visibleModels,
     hiddenCount,
     privacyPresent,
+    freeCount,
     sort,
     setSort: (to: ModelSort) => {
       setSort(props.kind, to)
