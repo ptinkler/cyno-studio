@@ -281,7 +281,7 @@ onMounted(load)
             :aria-selected="tab === t.id"
             @click="tab = t.id"
           >
-            {{ t.label }} <span class="tabn">{{ counts[t.id] }}</span>
+            {{ t.label }} <span class="npill tabn">{{ counts[t.id] }}</span>
           </button>
         </div>
       </template>
@@ -429,12 +429,6 @@ onMounted(load)
 }
 .tabs {
   margin-left: 0.4rem;
-}
-.tabn {
-  margin-left: 0.2667rem;
-  color: var(--sfaint);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 .gcount {
   font-size: 0.8rem;

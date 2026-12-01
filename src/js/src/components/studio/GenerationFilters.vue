@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
       @click="open = !open"
     >
       <svg class="ic"><use href="#s-filter" /></svg>
-      <span v-if="active" class="gbadge">{{ active }}</span>
+      <span v-if="active" class="nbadge gbadge">{{ active }}</span>
     </button>
     <div v-if="open" class="pop gpop" role="dialog" aria-label="Filters">
       <FilterRow v-if="typeFilter" label="Type">
@@ -130,22 +130,6 @@ onBeforeUnmount(() => {
 .gfilters .iconbtn.active {
   color: var(--saccent);
   border-color: var(--saccent);
-}
-.gbadge {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.3rem;
-  min-width: 1rem;
-  height: 1rem;
-  padding: 0 0.25rem;
-  display: grid;
-  place-items: center;
-  border-radius: 66.6rem;
-  background: var(--saccent-fill);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 600;
-  line-height: 1;
 }
 .gpop {
   position: absolute;

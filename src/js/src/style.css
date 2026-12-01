@@ -749,6 +749,40 @@ label:has(> input[type='radio']) {
   opacity: 0;
 }
 
+/* Counts. .nbadge: the little number on a button's corner (how many filters are on, pictures attached);
+   the button needs position: relative. .npill: a quiet inline count (a tab's, a folder's, the queue's). */
+.nbadge {
+  position: absolute;
+  top: -0.3333rem;
+  right: -0.3333rem;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  border-radius: 66.6rem;
+  background: var(--saccent-fill);
+  color: #fff;
+  font-size: 0.6667rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.npill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.2rem;
+  margin-left: 0.2667rem;
+  padding: 0 0.3333rem;
+  border-radius: 66.6rem;
+  background: var(--shover);
+  color: var(--smuted);
+  font-size: 0.7333rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Every pop-up's shell (menus, filter panels, the ⓘ card, cost breakdowns, previews): placed by its component,
    which also sets its padding; its title and rows look the same everywhere */
 .pop {

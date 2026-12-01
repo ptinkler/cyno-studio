@@ -52,7 +52,7 @@ const renameText = defineModel<string>('renameText', { default: '' })
     />
     <a v-else class="fmain" :href="`/space/${space.id}`" @click.prevent="$emit('open')">
       <svg class="ic"><use href="#s-folder" /></svg><span class="lbl">{{ space.name }}</span
-      ><span class="count">{{ count }}</span>
+      ><span class="npill count">{{ count }}</span>
     </a>
     <div class="nactions">
       <template v-if="renaming">
@@ -145,10 +145,6 @@ const renameText = defineModel<string>('renameText', { default: '' })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.fmain .count {
-  font-size: 0.8rem;
-  color: var(--sfaint);
 }
 .folder.drop {
   background: var(--saccent-soft);

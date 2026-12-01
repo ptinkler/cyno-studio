@@ -91,7 +91,7 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
       @click="$emit('toggle-refs')"
     >
       <svg class="ic"><use href="#s-image" /></svg>
-      <span class="badge">{{ sentCount }}</span>
+      <span class="nbadge">{{ sentCount }}</span>
     </button>
     <div
       v-for="a in props.attachments"
@@ -368,22 +368,6 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
 .refact:hover {
   border-color: var(--saccent);
   color: var(--sfg);
-}
-.badge {
-  position: absolute;
-  top: -0.3rem;
-  right: -0.3rem;
-  min-width: 1rem;
-  height: 1rem;
-  padding: 0 0.25rem;
-  display: grid;
-  place-items: center;
-  border-radius: 66.6rem;
-  background: var(--saccent-fill);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 600;
-  line-height: 1;
 }
 .att.uploading {
   opacity: 0.5;

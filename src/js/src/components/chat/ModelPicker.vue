@@ -210,7 +210,7 @@ function onKeydown(event: KeyboardEvent): void {
           >
             <path d="M4 7h16M7 12h10M10 17h4" />
           </svg>
-          <span v-if="filterCount" class="filters-n">{{ filterCount }}</span>
+          <span v-if="filterCount" class="nbadge filters-n">{{ filterCount }}</span>
         </button>
       </div>
       <ModelFilterPanel
@@ -434,21 +434,6 @@ function onKeydown(event: KeyboardEvent): void {
 .filters-btn.on {
   color: var(--sfg);
   border-color: var(--sfaint);
-}
-.filters-n {
-  position: absolute;
-  top: -0.3333rem;
-  right: -0.3333rem;
-  display: grid;
-  place-items: center;
-  min-width: 1rem;
-  height: 1rem;
-  padding: 0 0.2rem;
-  border-radius: 66.6rem;
-  background: var(--saccent-fill);
-  color: #fff;
-  font-size: 0.6667rem;
-  font-weight: 700;
 }
 /* Room for the menu even when only a few models are listed */
 .picker-pop.filters-open {

@@ -54,7 +54,7 @@ function label(entry: Generation): string {
         <span v-if="pending" class="qspin"></span>
         {{ pending ? `${pending} generating` : 'Generations' }}
       </span>
-      <span class="qcount">{{ props.entries.length }}</span>
+      <span class="npill qcount">{{ props.entries.length }}</span>
       <button class="iconbtn sm qbtn" @click.stop="toggle">
         {{ collapsed ? '▴' : '▾' }}
       </button>
@@ -129,13 +129,6 @@ function label(entry: Generation): string {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--sfg);
-}
-.qcount {
-  font-size: 0.8rem;
-  color: var(--smuted);
-  background: var(--shover);
-  border-radius: 0.6667rem;
-  padding: 1px 0.5333rem;
 }
 .qpop {
   display: flex;
