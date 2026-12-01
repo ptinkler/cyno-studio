@@ -121,6 +121,16 @@
   width: 100%;
   max-width: none;
 }
+/* A page with the shared top bar: the bar spans the page and stays at the top as it scrolls */
+.studio .page:has(> .pbar) {
+  padding-top: 0;
+}
+.studio .page > .pbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -1.4667rem 1.2rem;
+}
 .studio .phead {
   display: flex;
   align-items: flex-start;

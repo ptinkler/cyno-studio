@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { vTip } from '../../directives/tip'
+import PageBar from './PageBar.vue'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import InstructionEditor from '../chat/InstructionEditor.vue'
@@ -10,7 +12,7 @@ import { instructionColor } from '../../utils/format'
 import { ALL_CHATS, defaultIcon } from '../../utils/defaults'
 import { messageOf } from '../../utils/errors'
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; defaults: [] }>()
 const showToast = inject(showToastKey, noToast)
 const { globalSettings, spaces, loadDefaults, setCurrentSpace } = useChatDefaults()
 
@@ -58,24 +60,24 @@ onMounted(() => {
 
 <template>
   <div class="page">
+    <PageBar @back="emit('close')">
+      <template #title>Instructions</template>
+      <button
+        v-tip="'Which instructions go with every chat, or every chat in a space'"
+        class="btn"
+        @click="emit('defaults')"
+      >
+        <svg class="ic"><use href="#s-pin" /></svg> Defaults
+      </button>
+      <button class="btn" @click="editing = { kind: 'group', id: null }">
+        <svg class="ic"><use href="#s-plus" /></svg> Group
+      </button>
+      <button class="btn btn-primary" @click="editing = { kind: 'snippet', id: null }">
+        <svg class="ic"><use href="#s-plus" /></svg> Snippet
+      </button>
+    </PageBar>
     <div class="pwrap">
-      <div class="phead">
-        <div>
-          <h1>Instructions</h1>
-          <p class="sub">Sent to the chat model word for word. A group bundles snippets that go together.</p>
-        </div>
-        <div class="hactions">
-          <button class="btn" @click="editing = { kind: 'group', id: null }">
-            <svg class="ic"><use href="#s-plus" /></svg> Group
-          </button>
-          <button class="btn btn-primary" @click="editing = { kind: 'snippet', id: null }">
-            <svg class="ic"><use href="#s-plus" /></svg> Snippet
-          </button>
-          <button class="btn" @click="emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
+      <p class="sub">Sent to the chat model word for word. A group bundles snippets that go together.</p>
 
       <input
         v-if="snippets.length || groups.length"

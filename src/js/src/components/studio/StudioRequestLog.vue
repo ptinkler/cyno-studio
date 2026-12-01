@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBar from './PageBar.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
@@ -47,24 +48,17 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageBar @back="emit('close')">
+      <template #title>Request log</template>
+      <label class="failed"><input v-model="failedOnly" type="checkbox" /> Failures only</label>
+      <button class="btn" @click="load">
+        <svg class="ic"><use href="#s-refresh" /></svg> Refresh
+      </button>
+    </PageBar>
     <div class="pwrap wide">
-      <div class="phead">
-        <div>
-          <h1>Request log</h1>
-          <p class="sub">
-            What was sent to Venice, OpenRouter and Pollo and what came back, newest first. Click one to see both.
-          </p>
-        </div>
-        <div class="hactions">
-          <label class="failed"><input v-model="failedOnly" type="checkbox" /> Failures only</label>
-          <button class="btn" @click="load">
-            <svg class="ic"><use href="#s-refresh" /></svg> Refresh
-          </button>
-          <button class="btn" @click="emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
+      <p class="sub">
+        What was sent to Venice, OpenRouter and Pollo and what came back, newest first. Click one to see both.
+      </p>
 
       <p v-if="loading" class="sub">Loading…</p>
       <p v-else-if="!shown.length" class="sub">

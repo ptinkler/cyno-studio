@@ -298,7 +298,6 @@ onMounted(() => {
         v-else-if="centerView === 'tools'"
         @close="goThread"
         @navigate="onSettingsNavigate"
-        @defaults="spaceSettings = 'global'"
         @import="importOpen = true"
       />
 
@@ -321,10 +320,18 @@ onMounted(() => {
         @manage-keys="goSettings"
       />
 
-      <StudioCharactersPage v-else-if="centerView === 'characters'" @close="goThread" />
+      <StudioCharactersPage
+        v-else-if="centerView === 'characters'"
+        @close="goThread"
+        @defaults="spaceSettings = 'global'"
+      />
       <StudioPresetsPage v-else-if="centerView === 'presets'" @close="goThread" />
 
-      <StudioInstructionsPage v-else-if="centerView === 'instructions'" @close="goThread" />
+      <StudioInstructionsPage
+        v-else-if="centerView === 'instructions'"
+        @close="goThread"
+        @defaults="spaceSettings = 'global'"
+      />
 
       <StudioRequestLog v-else-if="centerView === 'requests'" @close="goThread" />
 
@@ -432,7 +439,9 @@ onMounted(() => {
       </template>
     </main>
 
+    <!-- The inspector sets up what a chat sends, so it's only there where there's a chat (or a new one) -->
     <StudioInspector
+      v-if="centerView === 'thread'"
       v-model:collapsed="rightCollapsed"
       :models="models"
       :models-loading="modelsLoading"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBar from './PageBar.vue'
 import type { ConversationSummary } from '../../composables/chatConversationsApi'
 import { useThreadThumbs } from '../../composables/useThreadThumbs'
 import type { Space } from '../../composables/studioTypes'
@@ -15,20 +16,15 @@ const thumbs = useThreadThumbs(() => props.threads.map(t => t.id))
 
 <template>
   <div class="page">
+    <PageBar @back="$emit('close')">
+      <template #title
+        ><svg class="ic lg"><use href="#s-folder" /></svg> {{ space.name }}</template
+      >
+      <button class="btn btn-primary" @click="$emit('new')">
+        <svg class="ic"><use href="#s-plus" /></svg> New thread
+      </button>
+    </PageBar>
     <div class="pwrap full">
-      <div class="phead">
-        <h1>
-          <svg class="ic lg"><use href="#s-folder" /></svg> {{ space.name }}
-        </h1>
-        <div class="hactions">
-          <button class="btn btn-primary" @click="$emit('new')">
-            <svg class="ic"><use href="#s-plus" /></svg> New thread
-          </button>
-          <button class="btn" @click="$emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
       <div v-if="!props.threads.length" class="empty">No threads in this space yet.</div>
       <div v-else class="grid">
         <button v-for="t in threads" :key="t.id" class="gcard card" @click="$emit('open', t.id)">

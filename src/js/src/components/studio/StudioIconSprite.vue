@@ -45,6 +45,19 @@
     <symbol id="s-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></symbol>
     <symbol id="s-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></symbol>
     <symbol id="s-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none" /></symbol>
+    <symbol id="s-scroll" viewBox="0 0 24 24">
+      <path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a3 3 0 0 1-3-3V6" />
+      <path d="M5 6a2 2 0 1 1 4 0v11M12 9h5M12 13h5" />
+    </symbol>
+    <symbol id="s-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" /></symbol>
+    <symbol id="s-coin" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path
+        d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"
+      />
+    </symbol>
+    <symbol id="s-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></symbol>
+    <symbol id="s-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" /></symbol>
     <symbol id="s-info" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" />

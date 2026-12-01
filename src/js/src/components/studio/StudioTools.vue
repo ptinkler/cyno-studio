@@ -1,48 +1,47 @@
 <script setup lang="ts">
-defineEmits<{ close: []; navigate: [route: string]; defaults: []; import: [] }>()
+import PageBar from './PageBar.vue'
+defineEmits<{ close: []; navigate: [route: string]; import: [] }>()
 
 // `path` so each row is a real link (right-click, new tab); `route` is what the
 // click emits for in-app navigation. They must agree — see STUDIO_PANE_PATH.
-const TOOLS: readonly { route: string; path: string; label: string; note: string }[] = [
+const TOOLS: readonly { route: string; path: string; label: string; note: string; icon: string }[] = [
   {
     route: 'characters',
     path: '/characters',
     label: 'Characters',
-    note: 'Reusable characters for chats and generations',
+    note: 'Reusable characters for chats and generations, and which go with every chat',
+    icon: '#s-user',
   },
   {
     route: 'instructions',
     path: '/instructions',
     label: 'Instructions',
-    note: 'Snippets and groups sent to the chat model',
+    note: 'Snippets and groups sent to the chat model, and which go with every chat',
+    icon: '#s-scroll',
   },
-  { route: 'presets', path: '/presets', label: 'Presets', note: 'Saved model and option sets' },
-  { route: 'usage', path: '/usage', label: 'Credit usage', note: 'Balances for every provider' },
-  { route: 'request-log', path: '/requests', label: 'Request log', note: 'What was sent to each provider' },
+  { route: 'presets', path: '/presets', label: 'Presets', note: 'Saved model and option sets', icon: '#s-bookmark' },
+  { route: 'usage', path: '/usage', label: 'Credit usage', note: 'Balances for every provider', icon: '#s-coin' },
+  {
+    route: 'request-log',
+    path: '/requests',
+    label: 'Request log',
+    note: 'What was sent to each provider',
+    icon: '#s-list',
+  },
 ]
 </script>
 
 <template>
   <div class="page">
+    <PageBar @back="$emit('close')">
+      <template #title>Tools &amp; library</template>
+    </PageBar>
     <div class="pwrap narrow">
-      <div class="phead">
-        <h1>Tools &amp; library</h1>
-        <div class="hactions">
-          <button class="btn" @click="$emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
-
       <div class="links">
-        <button class="link" @click="$emit('defaults')">
-          <span class="lmain"
-            ><span class="llabel">Default instructions &amp; characters</span
-            ><span class="lnote">Attached to every chat, or to every chat in a space</span></span
-          >
-          <svg class="ic"><use href="#s-chev" /></svg>
-        </button>
         <a v-for="t in TOOLS" :key="t.route" class="link" :href="t.path" @click.prevent="$emit('navigate', t.route)">
+          <span class="licon"
+            ><svg class="ic"><use :href="t.icon" /></svg
+          ></span>
           <span class="lmain"
             ><span class="llabel">{{ t.label }}</span
             ><span class="lnote">{{ t.note }}</span></span
@@ -50,6 +49,9 @@ const TOOLS: readonly { route: string; path: string; label: string; note: string
           <svg class="ic"><use href="#s-chev" /></svg>
         </a>
         <button class="link" @click="$emit('import')">
+          <span class="licon"
+            ><svg class="ic"><use href="#s-swap" /></svg
+          ></span>
           <span class="lmain"
             ><span class="llabel">Import / Export</span
             ><span class="lnote">Move chats between instances, or bring in a ChatGPT export</span></span
@@ -75,7 +77,6 @@ const TOOLS: readonly { route: string; path: string; label: string; note: string
   text-decoration: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.8rem;
   padding: 0.6667rem 0.8rem;
   border: none;
@@ -88,8 +89,20 @@ const TOOLS: readonly { route: string; path: string; label: string; note: string
 .link:hover {
   background: var(--shover);
 }
+/* Each row's icon on a soft tile */
+.licon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.2667rem;
+  height: 2.2667rem;
+  border-radius: var(--r);
+  background: var(--saccent-soft);
+  color: var(--saccent);
+}
 .lmain {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
@@ -102,7 +115,7 @@ const TOOLS: readonly { route: string; path: string; label: string; note: string
   font-size: 0.8rem;
   color: var(--smuted);
 }
-.link .ic {
+.link > .ic {
   color: var(--sfaint);
   flex-shrink: 0;
 }

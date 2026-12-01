@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { vTip } from '../../directives/tip'
+import PageBar from './PageBar.vue'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { useRouter } from 'vue-router'
@@ -8,7 +10,7 @@ import type { Character, ListedCharacter } from '../../composables/charactersApi
 import { fetchCharacters, promoteCharacter, deleteCharacter, characterAvatar } from '../../composables/useCharacters'
 import { messageOf } from '../../utils/errors'
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; defaults: [] }>()
 const router = useRouter()
 const showToast = inject(showToastKey, noToast)
 
@@ -71,24 +73,24 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageBar @back="emit('close')">
+      <template #title>Characters</template>
+      <button
+        v-tip="'Which characters go with every chat, or every chat in a space'"
+        class="btn"
+        @click="emit('defaults')"
+      >
+        <svg class="ic"><use href="#s-pin" /></svg> Defaults
+      </button>
+      <button class="btn btn-primary" @click="edit(null)">
+        <svg class="ic"><use href="#s-plus" /></svg> New character
+      </button>
+    </PageBar>
     <div class="pwrap">
-      <div class="phead">
-        <div>
-          <h1>Characters</h1>
-          <p class="sub">
-            Reusable characters for chats and generations: their description goes into the prompt and their images are
-            sent as references, so they look the same every time.
-          </p>
-        </div>
-        <div class="hactions">
-          <button class="btn btn-primary" @click="edit(null)">
-            <svg class="ic"><use href="#s-plus" /></svg> New character
-          </button>
-          <button class="btn" @click="emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
+      <p class="sub">
+        Reusable characters for chats and generations: their description goes into the prompt and their images are sent
+        as references, so they look the same every time.
+      </p>
 
       <div v-if="loading" class="muted">Loading…</div>
       <template v-else>
