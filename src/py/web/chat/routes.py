@@ -66,7 +66,7 @@ from web.chat.schemas import (
 from web.core import config
 from web.core.clock import local_now
 from web.core.metadata import MetadataDB, get_db
-from web.jsonutil import as_list, as_object, as_str
+from web.jsonutil import as_list, as_object, as_objects, as_str
 from web.media.index import remove_unused_file
 from web.media.paths import chat_dir, chat_file
 from web.safepath import inside
@@ -368,6 +368,8 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
                 "error": msg.error,
                 "cost": msg.cost,
                 "transcript_json": msg.transcript_json,
+                # Every wording too: a reply's other text versions, a prompt's earlier wordings
+                "text_versions_json": msg.text_versions_json,
             }
             for msg in path
         ],
@@ -413,14 +415,24 @@ class _Fork:
                 "status": "error",
                 "error": "Still rendering in the original chat when this one was branched",
             }
-        file = as_str(item.get("file"))
-        if file:
-            self._link(file)
-        params = as_object(item.get("params"))
-        if params:
-            item["params"] = params
-            self._remap_params(params)
+        self._carry(item)
+        if versions := as_objects(item.get("versions")):
+            for version in versions:
+                self._carry(version)
+            item["versions"] = list[JsonValue](versions)
         return item
+
+    def _carry(self, version: dict[str, JsonValue]) -> None:
+        """Link one version's file into the branch and point its settings at the branch (in place).
+
+        Every version comes along, not only the one showing, so the branch's arrows reach them all and deleting the
+        original chat loses none of them (the files are links: the bytes stay while any chat still has them).
+        """
+        if file := as_str(version.get("file")):
+            self._link(file)
+        if params := as_object(version.get("params")):
+            version["params"] = params
+            self._remap_params(params)
 
     def _remap_params(self, params: dict[str, JsonValue]) -> None:
         """Point a copied item's characters, references and param files at the new chat (in place)."""

@@ -985,6 +985,51 @@ class TestFork:
         ]
         assert (characters_mod.char_dir(copy_id) / "img_bob.png").is_file()
 
+    def test_a_branch_keeps_every_version_and_survives_the_original(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
+    ) -> None:
+        """Test that a branch copies every version (pictures, words, wordings), kept after the original goes."""
+        folder = chat_pkg.conversation_dir(conv["id"])
+        for name in ("old.png", "new.png"):
+            (folder / name).write_bytes(png_bytes(color="red" if name == "old.png" else "blue"))
+        u = db.add_chat_message(conv["id"], "user", "a red fox")
+        db.update_chat_message(
+            u.id, text_versions_json='{"items": [{"content": "a fox"}, {"content": "a red fox"}], "shown": 1}'
+        )
+        a = db.add_chat_message(
+            conv["id"],
+            "assistant",
+            "New words.",
+            media=[
+                {
+                    "id": "m1",
+                    "kind": "image",
+                    "source": "generated",
+                    "status": "done",
+                    "file": "new.png",
+                    "versions": [{"file": "old.png", "prompt": "fox"}],
+                    "version_shown": 1,
+                }
+            ],
+        )
+        db.update_chat_message(
+            a.id, text_versions_json='{"items": [{"content": "Old words."}, {"content": "New words."}], "shown": 1}'
+        )
+        new_id = text(self._fork(client, conv, a.id), "id")
+        client.delete(f"/api/chat/conversations/{conv['id']}")
+
+        prompt, reply = rows(client.get(f"/api/chat/conversations/{new_id}"), "messages")
+        assert prompt["prompt_history"] == ["a fox", "a red fox"]
+        assert reply["text_versions"] == 2
+        assert dig(reply, "media", 0, "versions", 0, "file") == "old.png"
+        branch = chat_pkg.conversation_dir(new_id)
+        assert (branch / "old.png").read_bytes() == png_bytes(color="red")  # the older picture came along
+        assert (branch / "new.png").is_file()
+        stepped = client.post(
+            f"/api/chat/messages/{reply['id']}/media/{dig(reply, 'media', 0, 'id')}/version", json={"index": 0}
+        )
+        assert dig(stepped, "media", 0, "file") == "old.png"
+
     def test_branching_from_a_reply_ends_with_that_reply(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
     ) -> None:
