@@ -154,17 +154,13 @@ const bySpace = computed(() => {
             @input="emit('update:search', typedValue($event))"
           />
         </div>
-        <div class="nfilter">
-          <button class="pillbtn" :class="{ on: filter === 'all' }" @click="emit('update:filter', 'all')">All</button>
-          <button class="pillbtn" :class="{ on: filter === 'chat' }" @click="emit('update:filter', 'chat')">
-            Chat
-          </button>
-          <button class="pillbtn" :class="{ on: filter === 'gallery' }" @click="emit('update:filter', 'gallery')">
-            Gallery
-          </button>
+        <div class="seg nfilter" role="group" aria-label="Show">
+          <button :class="{ on: filter === 'all' }" @click="emit('update:filter', 'all')">All</button>
+          <button :class="{ on: filter === 'chat' }" @click="emit('update:filter', 'chat')">Chat</button>
+          <button :class="{ on: filter === 'gallery' }" @click="emit('update:filter', 'gallery')">Gallery</button>
           <a
             v-tip="'Favourites'"
-            class="pillbtn ficon"
+            class="ficon"
             :class="{ on: filter === 'favourites' }"
             href="/favourites"
             aria-label="Favourites"
@@ -172,14 +168,6 @@ const bySpace = computed(() => {
           >
             <svg class="ic"><use href="#s-star" /></svg>
           </a>
-          <button
-            class="pillbtn ficon"
-            title="More filters — coming soon"
-            aria-label="More filters — coming soon"
-            disabled
-          >
-            <svg class="ic"><use href="#s-filter" /></svg>
-          </button>
         </div>
 
         <template v-if="pinned.length">
@@ -322,8 +310,7 @@ const bySpace = computed(() => {
    sit exactly like the buttons they replaced. */
 .headbtn,
 .newbtn,
-.footbtn,
-.pillbtn.ficon {
+.footbtn {
   text-decoration: none;
   box-sizing: border-box;
 }
@@ -370,16 +357,13 @@ const bySpace = computed(() => {
 }
 .nfilter {
   display: flex;
-  gap: 0.2667rem;
-  padding-bottom: 0.4rem;
+  margin-bottom: 0.4rem;
 }
-/* Favourites + the filter placeholder are icon-only (text overflowed the rail) */
-.nfilter .ficon {
-  padding: 0.2667rem 0.4667rem;
-  margin-left: auto;
+.nfilter > * {
+  flex: 1;
 }
-.nfilter .ficon + .ficon {
-  margin-left: 0;
+.nfilter > .ficon {
+  flex: 0 0 auto;
 }
 .nlabel {
   font-size: 0.7333rem;

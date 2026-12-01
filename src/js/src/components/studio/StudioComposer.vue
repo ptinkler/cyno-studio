@@ -174,11 +174,11 @@ defineExpose({ focusPrompt })
       ></div>
 
       <div class="cbar">
-        <div class="modes">
+        <div class="seg modes" role="group" aria-label="Mode">
           <button
             v-for="md in modes"
             :key="md.id"
-            class="pillbtn"
+            class="mode"
             :class="{ on: mode === md.id }"
             @click="emit('update:mode', md.id)"
           >
@@ -274,9 +274,7 @@ defineExpose({ focusPrompt })
 }
 
 .modes {
-  display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
 }
 @media (max-width: 900px) {
   .compose {

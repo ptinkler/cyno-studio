@@ -198,8 +198,7 @@ a {
     min-width: 2.6667rem;
     min-height: 2.6667rem;
   }
-  .btn,
-  .pillbtn {
+  .btn {
     min-height: 2.6667rem;
   }
 }
@@ -547,46 +546,8 @@ a {
   cursor: default;
 }
 
-/* Filter pill: a row of exclusive choices (All / Images / Videos…) */
-.pillbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3333rem;
-  padding: 0.2667rem 0.6667rem;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  background: none;
-  color: var(--smuted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: normal;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pillbtn:hover {
-  color: var(--sfg);
-  border-color: var(--sfaint);
-}
-
-.pillbtn.on {
-  background: var(--saccent-soft);
-  color: var(--saccent);
-  border-color: transparent;
-}
-
-.pillbtn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.pillbtn .ic {
-  width: 0.8667rem;
-  height: 0.8667rem;
-}
-
-/* Segmented control: a joined group where one segment is on */
+/* The one switch style: a row of exclusive choices in one box, the pick raised (All / Chat / Gallery,
+   Auto / Chat / Image…, Pictures / Videos, S / M / L) */
 .seg {
   display: inline-flex;
   gap: 2px;
@@ -596,12 +557,16 @@ a {
   background: var(--sbg2);
 }
 
-.seg > button {
+.seg > button,
+.seg > a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3333rem;
   min-width: 1.7333rem;
+  min-height: 1.6rem;
   padding: 0.2rem 0.6rem;
+  text-decoration: none;
   border: 0;
   border-radius: 0.3333rem;
   background: transparent;
@@ -611,19 +576,22 @@ a {
   cursor: pointer;
 }
 
-.seg > button:hover {
+.seg > button:hover,
+.seg > a:hover {
   color: var(--sfg);
 }
 
 /* The pick is raised (its own tile, edge and full-strength text), not a coloured fill */
-.seg > button.on {
+.seg > button.on,
+.seg > a.on {
   background: var(--shover);
   box-shadow: inset 0 0 0 1px var(--sborder);
   color: var(--sfg);
   font-weight: 600;
 }
 
-.seg > button.on:hover {
+.seg > button.on:hover,
+.seg > a.on:hover {
   color: var(--sfg);
   filter: brightness(1.08);
 }
