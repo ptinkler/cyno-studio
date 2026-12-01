@@ -294,7 +294,12 @@ describe('ModelPicker provider & tag filters', () => {
     const w = await openVid()
     expect(providerChips(w)).toEqual(['Pollo 2', 'OpenRouter 2'])
     expect(modelNames(w)).toEqual(['Pollo A', 'Pollo B', 'Gemini', 'Qwen OR'])
-    expect(w.findAll('.row-provider').map(r => r.text())).toEqual(['Pollo', 'Pollo', 'OpenRouter', 'OpenRouter'])
+    expect(w.findAll('.row-provider').map(r => r.attributes('aria-label'))).toEqual([
+      'Pollo',
+      'Pollo',
+      'OpenRouter',
+      'OpenRouter',
+    ])
     w.unmount()
   })
 

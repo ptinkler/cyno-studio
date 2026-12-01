@@ -42,6 +42,15 @@ const name = computed(() => {
     @click="emit('pick')"
     @keydown.enter.prevent="emit('pick')"
   >
+    <!-- The provider: a stripe down the left edge in its colour (its name on hover, and to screen readers) -->
+    <span
+      v-if="showProvider && !none"
+      v-tip="ALL_PROVIDERS[provider].label"
+      class="row-provider"
+      :class="provider"
+      role="img"
+      :aria-label="ALL_PROVIDERS[provider].label"
+    ></span>
     <span class="item-row">
       <span v-tip="none ? undefined : model?.id" class="item-name">{{ none ? 'None' : name }}</span>
       <span v-if="price" v-tip="price.title" class="item-price">{{ price.t }}</span>
@@ -60,9 +69,6 @@ const name = computed(() => {
     </span>
     <span v-if="none" class="item-sub">Disable {{ kind }} generation</span>
     <span v-else class="item-sub">
-      <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
-        ALL_PROVIDERS[provider].label
-      }}</span>
       <ModelBadge v-for="b in pills" :key="b.t" :badge="b" />
     </span>
   </div>
@@ -127,17 +133,16 @@ const name = computed(() => {
   white-space: nowrap;
 }
 
-/* The provider is a small outlined tag, so it doesn't read as one more capability */
+/* A stripe down the row's left edge in the provider's colour */
 .row-provider {
   --p: var(--smuted);
-  flex-shrink: 0;
-  padding: 0 0.3333rem;
-  border: 1px solid color-mix(in srgb, var(--p) 50%, transparent);
-  border-radius: 0.3333rem;
-  color: var(--p);
-  font-size: 0.7333rem;
-  font-weight: 600;
-  line-height: 1.4;
+  position: absolute;
+  top: 0.4667rem;
+  bottom: 0.4667rem;
+  left: 0.2rem;
+  width: 3px;
+  border-radius: 66.6rem;
+  background: var(--p);
 }
 .row-provider.pollo {
   --p: var(--p-pollo);
