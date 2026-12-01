@@ -117,6 +117,55 @@ for (const choice of THEMES) {
       }
     })
 
+    test('the request log', async ({ page }) => {
+      // A fixed log: the real one fills up with every other test's calls
+      const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
+      const call = { method: 'POST', flags: null, request: {}, response: {}, error: null }
+      const entries = [
+        {
+          ...call,
+          at: at(2),
+          provider: 'venice',
+          path: '/chat/completions',
+          model: 'mock-chat',
+          status: 200,
+          seconds: 1.4,
+        },
+        {
+          ...call,
+          at: at(9),
+          provider: 'venice',
+          path: '/image/generate',
+          model: 'mock-image',
+          status: 200,
+          seconds: 6.2,
+        },
+        {
+          ...call,
+          at: at(75),
+          provider: 'openrouter',
+          path: '/images',
+          model: 'mock/picture',
+          status: 502,
+          seconds: 30,
+          error: 'Bad gateway',
+        },
+        {
+          ...call,
+          at: at(60 * 26),
+          provider: 'pollo',
+          path: '/generation/kling',
+          model: 'kling',
+          status: 200,
+          seconds: 2,
+        },
+      ]
+      await page.route('**/api/chat/request-log*', route => route.fulfill({ json: { entries } }))
+      await page.goto('/requests')
+      await expect(page.locator('.entry')).toHaveCount(entries.length)
+      await shoot(page, `requests-${choice}`)
+    })
+
     test('the delete confirmation', async ({ page }) => {
       await chatReply(page)
       const row = page.locator('.side .nrow', { hasText: 'Describe a lighthouse' })

@@ -9,7 +9,7 @@ import { asRecord } from '../utils/storage'
 import { all, one } from './dom'
 import { fakeServer } from './fakeServer'
 import type { Call } from './fakeServer'
-import { instruction, instructionGroup, space } from './models'
+import { instruction, instructionGroup } from './models'
 
 // The confirm dialog is a promise only an app-level dialog host answers, so it is a spy here
 vi.mock('../composables/useDialog', async importOriginal => ({
@@ -24,16 +24,11 @@ const snippets = [
   instruction({ id: 3, name: 'No emoji', content: 'Never use emoji.' }),
 ]
 const groups = [instructionGroup({ id: 7, name: 'House style', snippet_ids: [1] })]
-const EMPTY = { default_character_ids: [], default_instruction_ids: [], default_instruction_group_ids: [] }
-const spaces = [space({ id: 4, name: 'Novel' })]
 
 let calls: Call[]
 beforeEach(() => {
   vi.clearAllMocks()
   calls = fakeServer(({ method, url, body }) => {
-    if (url.includes('/settings')) return method === 'PUT' ? body : { ...EMPTY }
-    if (url.includes('/spaces/')) return { id: 4, ...asRecord(body) }
-    if (url.includes('/spaces')) return { spaces }
     if (url.endsWith('/instructions')) return { instructions: snippets, groups }
     if (method === 'PUT') return { id: Number(url.split('/').pop()), ...asRecord(body) }
     if (method === 'POST') return { id: 99, ...asRecord(body) }
