@@ -74,12 +74,12 @@ const name = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   width: 100%;
   background: none;
   border: none;
   border-radius: 0.5333rem;
-  padding: 0.4667rem 0.6667rem;
+  padding: 0.3333rem 0.6667rem;
   color: var(--text);
   cursor: pointer;
   text-align: left;
@@ -103,6 +103,7 @@ const name = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.9rem;
+  line-height: 1.35;
 }
 .item-price {
   flex-shrink: 0;
@@ -112,32 +113,28 @@ const name = computed(() => {
 }
 .item-sub {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: 0.6667rem;
   min-width: 0;
   color: var(--sfaint);
   font-size: 0.8rem;
+  line-height: 1.3;
 }
 .item-caps {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.1333rem 0.6667rem;
+  gap: 0 0.4rem;
   min-width: 0;
 }
-/* Short plain words, all one quiet grey: a row of colours read as clutter. Only Uncensored keeps its colour, as
-   the one warning worth spotting at a glance (the filter menu still shows each in its colour). */
+/* Short plain words in their colours, close together */
 .item-caps :deep(.item-badge) {
   padding: 0;
   background: none;
-  color: var(--sfaint);
   font-size: 0.7667rem;
-  font-weight: 400;
+  font-weight: 500;
   white-space: nowrap;
-}
-.item-caps :deep(.item-badge.uncensored) {
-  color: #ff8a6e;
 }
 
 .row-provider {
