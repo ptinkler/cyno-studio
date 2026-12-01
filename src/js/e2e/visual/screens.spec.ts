@@ -102,6 +102,13 @@ for (const choice of THEMES) {
       await shoot(page, `media-picker-${choice}`)
     })
 
+    test('a new character', async ({ page }) => {
+      await page.goto('/characters')
+      await page.getByRole('button', { name: 'New character' }).click()
+      await expect(page.getByText('Drag & drop pictures here')).toBeVisible()
+      await shoot(page, `character-editor-${choice}`)
+    })
+
     test('settings', async ({ page }) => {
       await page.goto('/settings')
       await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()

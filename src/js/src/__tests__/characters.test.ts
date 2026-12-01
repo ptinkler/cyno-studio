@@ -141,7 +141,7 @@ describe('CharacterEditor Describe', () => {
     name.value = 'Charlotte'
     name.dispatchEvent(new Event('input'))
     await flushPromises()
-    one('.desc-head button', dialog).click()
+    one('.fhead button', dialog).click()
     await flushPromises()
     expect(one(HTMLTextAreaElement, '#char-desc', dialog).value).toBe('Long red hair, green eyes')
     const asked = requests.find(r => r.url === '/api/chat/describe-character')
@@ -163,7 +163,7 @@ describe('CharacterEditor Describe', () => {
       attachTo: document.body,
     })
     await w.setProps({ open: true })
-    const button = one(HTMLButtonElement, '.desc-head button', one('.dialog'))
+    const button = one(HTMLButtonElement, '.fhead button', one('.dialog'))
     expect(button.disabled).toBe(true)
     expect(button.dataset['tip']).toContain('Add a picture first')
     w.unmount()

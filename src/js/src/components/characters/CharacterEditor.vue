@@ -18,7 +18,7 @@ import {
   copyChatImageToCharacter,
   characterImageUrl,
 } from '../../composables/useCharacters'
-import { takeFiles } from '../../utils/files'
+import DropZone from '../DropZone.vue'
 import { describeCharacter } from '../../composables/chatToolsApi'
 import { useModelName } from '../../composables/useModelName'
 import { shrinkPicture } from '../../utils/shrinkPicture'
@@ -271,7 +271,7 @@ async function remove(): Promise<void> {
 
     <label for="char-name">Name</label>
     <input id="char-name" ref="nameInput" v-model="name" maxlength="100" placeholder="e.g. Linh" />
-    <div class="desc-head">
+    <div class="fhead">
       <label for="char-desc">Description</label>
       <button
         v-if="describeModel"
@@ -291,9 +291,14 @@ async function remove(): Promise<void> {
       placeholder="Appearance and anything that should stay the same: age, hair, build, clothing, style…"
     ></textarea>
 
-    <label
-      >Images <span class="count">{{ total }}/{{ MAX_IMAGES }}</span></label
-    >
+    <div class="fhead">
+      <label
+        >Images <span class="count">{{ total }}/{{ MAX_IMAGES }}</span></label
+      >
+      <button v-if="total < MAX_IMAGES" class="btn btn-secondary btn-sm" type="button" @click="pickerOpen = true">
+        <svg class="ic sm"><use href="#s-grid" /></svg>From Media
+      </button>
+    </div>
     <div class="images" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer?.files ?? [])">
       <div
         v-for="(img, i) in images"
@@ -323,24 +328,18 @@ async function remove(): Promise<void> {
           <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </div>
-      <template v-if="total < MAX_IMAGES">
-        <label v-tip="'Upload images'" class="img add">
-          <svg class="ic lg"><use href="#s-upload" /></svg>
-          <span class="add-label">Upload</span>
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            multiple
-            hidden
-            @change="addFiles(takeFiles($event))"
-          />
-        </label>
-        <button v-tip="'Choose from Media'" type="button" class="img add" @click="pickerOpen = true">
-          <svg class="ic lg"><use href="#s-grid" /></svg>
-          <span class="add-label">Library</span>
-        </button>
-      </template>
     </div>
+    <DropZone
+      v-if="total < MAX_IMAGES"
+      class="zone"
+      :class="{ compact: total > 0 }"
+      :compact="total > 0"
+      accept="image/png,image/jpeg,image/webp,image/gif"
+      @files="addFiles"
+    >
+      Drag & drop pictures here
+      <template #hint>PNG, JPG, WebP or GIF · {{ MAX_IMAGES - total }} more allowed</template>
+    </DropZone>
 
     <MediaPicker
       :open="pickerOpen"
@@ -365,7 +364,8 @@ async function remove(): Promise<void> {
 </template>
 
 <style scoped>
-.desc-head {
+/* A field's name, with a small action for it on the right (Describe, From Media) */
+.fhead {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -437,27 +437,8 @@ textarea {
   display: block;
 }
 
-.img.add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: 1.6rem;
-  color: var(--text2);
-  cursor: pointer;
-  border-style: dashed;
-  margin: 0;
-  text-transform: none;
-}
-
-.add-label {
-  font-size: 0.8rem;
-}
-
-.img.add:hover {
-  color: var(--text);
-  border-color: var(--accent);
+.zone.compact {
+  margin-top: 0.5333rem;
 }
 
 .main-tag {

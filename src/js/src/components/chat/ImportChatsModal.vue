@@ -13,6 +13,7 @@ import {
 } from '../../composables/useChat'
 import { messageOf } from '../../utils/errors'
 import BaseDialog from '../BaseDialog.vue'
+import DropZone from '../DropZone.vue'
 
 type Schemas = components['schemas']
 
@@ -45,7 +46,6 @@ const job = ref<Schemas['ImportJob'] | null>(null)
 const loading = ref(false)
 const error = ref('')
 const upload = ref<Upload | null>(null)
-const picker = ref<HTMLInputElement | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 // Set when the user cancels an upload, read by the chunk loop that is still running
 const uploadState = { cancelled: false }
@@ -202,19 +202,8 @@ async function uploadFile(file: File): Promise<void> {
   }
 }
 
-// The drop zone: a dropped zip uploads and imports like a chosen one
-const dragging = ref(false)
-function onDrop(event: DragEvent): void {
-  dragging.value = false
-  const file = event.dataTransfer?.files[0]
-  if (file && !busy.value) void uploadFile(file)
-}
-
-function onPick(event: Event): void {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  const [file] = input.files ?? []
-  input.value = ''
+// The drop zone: a zip dropped, pasted or chosen uploads, then imports
+function onFiles([file]: File[]): void {
   if (file) void uploadFile(file)
 }
 
@@ -278,18 +267,10 @@ async function start(name: string | null = selected.value): Promise<void> {
 
     <template v-else>
       <p class="hint">Chats exported from Cyno Studio (here or on another server), or a ChatGPT export zip.</p>
-      <label
-        class="drop"
-        :class="{ drag: dragging, busy }"
-        @dragover.prevent="dragging = true"
-        @dragleave="dragging = false"
-        @drop.prevent="onDrop"
-      >
-        <input ref="picker" type="file" accept=".zip,application/zip" hidden :disabled="busy" @change="onPick" />
-        <svg class="ic lg"><use href="#s-upload" /></svg>
-        <span>Drop a <strong>.zip</strong> here, or <u>choose one</u></span>
-        <small>Importing again only adds what's new. ChatGPT chats go in a ChatGPT space.</small>
-      </label>
+      <DropZone accept=".zip,application/zip" :multiple="false" :disabled="busy" icon="#s-box" @files="onFiles">
+        Drag & drop an export <strong>.zip</strong> here
+        <template #hint>Importing again only adds what's new. ChatGPT chats go in a ChatGPT space.</template>
+      </DropZone>
 
       <div v-if="upload" class="progress">
         <div class="bar"><span :style="{ width: `${(100 * upload.sent) / upload.size}%` }"></span></div>
@@ -357,41 +338,6 @@ async function start(name: string | null = selected.value): Promise<void> {
 
 <style scoped>
 /* Drop a zip here (or click to choose one) */
-.drop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 1.6rem 1rem;
-  border: 1.5px dashed var(--sborder);
-  border-radius: var(--r-lg);
-  color: var(--sfg);
-  font-size: 0.9rem;
-  font-weight: 400;
-  text-align: center;
-  text-transform: none;
-  letter-spacing: normal;
-  cursor: pointer;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
-}
-.drop:hover,
-.drop.drag {
-  border-color: var(--saccent);
-  background: var(--saccent-soft);
-}
-.drop.busy {
-  opacity: 0.5;
-  pointer-events: none;
-}
-.drop .ic {
-  color: var(--smuted);
-}
-.drop small {
-  color: var(--sfaint);
-  font-size: 0.8rem;
-}
 .earlier {
   margin-top: 0.4rem;
   color: var(--sfaint);

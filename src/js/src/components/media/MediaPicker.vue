@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
-import { vTip } from '../../directives/tip'
 import { useFocusTrap } from '../../composables/useFocusTrap'
 import MediaGrid from './MediaGrid.vue'
 import MediaTabs from './MediaTabs.vue'
@@ -10,11 +9,11 @@ import type { LibraryEntry } from '../../composables/mediaApi'
 import { uploadMedia } from '../../composables/useMedia'
 import { useMediaBrowser } from '../../composables/useMediaBrowser'
 import type { MediaTab } from '../../composables/useMediaBrowser'
-import { takeFiles } from '../../utils/files'
+import DropZone from '../DropZone.vue'
 import { messageOf } from '../../utils/errors'
 
 // Pick pictures (and videos, for references to video) from the media library, browsed as on the Media page, or
-// upload new ones from this computer (the button, or a drop anywhere on the dialog): they show and are picked at
+// upload new ones (drop them anywhere on the dialog, paste them, or click the drop zone): they show, picked, at
 // once. Per-kind caps for references. Emits 'pick' with the chosen items; the caller brings them in where needed.
 const props = withDefaults(
   defineProps<{
@@ -182,7 +181,6 @@ function confirm(): void {
       <div
         ref="card"
         class="dialog"
-        :class="{ dragging }"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
@@ -199,17 +197,11 @@ function confirm(): void {
           </button>
         </div>
 
-        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices">
-          <label
-            v-tip="'Upload from this computer (or drop files here)'"
-            class="iconbtn boxed upload"
-            aria-label="Upload from this computer"
-          >
-            <svg class="ic"><use href="#s-upload" /></svg>
-            <input type="file" :accept="accept" :multiple="multiple" hidden @change="upload(takeFiles($event))" />
-          </label>
-          <span v-if="uploading" class="muted">Uploading {{ uploading }}…</span>
-        </MediaToolbar>
+        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices"> </MediaToolbar>
+        <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
+          <template v-if="uploading">Uploading {{ uploading }}…</template>
+          <template v-else>Drag & drop {{ kinds.length > 1 ? 'pictures or videos' : 'pictures' }} here</template>
+        </DropZone>
 
         <div class="body">
           <p v-if="loading && !items.length" class="muted">Loading…</p>
@@ -231,9 +223,6 @@ function confirm(): void {
             @favourite="favourite"
             @more="loadMore"
           />
-        </div>
-        <div v-if="dragging" class="drop" aria-hidden="true">
-          <svg class="ic"><use href="#s-upload" /></svg> Drop to upload
         </div>
 
         <div class="actions">
@@ -291,10 +280,6 @@ function confirm(): void {
   margin-right: -6px;
 }
 
-.upload {
-  cursor: pointer;
-}
-
 .body {
   flex: 1;
   overflow-y: auto;
@@ -304,23 +289,6 @@ function confirm(): void {
 .muted {
   font-size: 0.8333rem;
   color: var(--smuted);
-}
-
-/* Files dragged over the dialog: say a drop uploads them */
-.drop {
-  position: absolute;
-  inset: 0.5333rem;
-  display: grid;
-  place-content: center;
-  grid-auto-flow: column;
-  gap: 0.5333rem;
-  align-items: center;
-  border: 2px dashed var(--saccent);
-  border-radius: var(--r-xl);
-  background: color-mix(in srgb, var(--sbg) 85%, transparent);
-  color: var(--saccent);
-  font-weight: 600;
-  pointer-events: none;
 }
 
 .actions {
