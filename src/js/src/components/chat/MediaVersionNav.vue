@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import type { MediaCard } from '../../composables/chatConversationsApi'
 import { hiddenCount, shownIndex, stepFrom, steps } from '../../utils/mediaVersions'
 
-// ‹ 2/3 › on a picture or video: its versions, oldest first (failed attempts too). Hidden ones are skipped
+// ‹ 2/3 › on a picture or video (always shown, top-left): its versions, oldest first (failed attempts too). Hidden ones are skipped
 // unless "n hidden" is switched on; the one showing is the real one, so stepping asks the server to swap it in.
 const props = defineProps<{ item: MediaCard; canSwitch: boolean }>()
 const emit = defineEmits<{ step: [index: number]; hide: [pick: { index: number; hidden: boolean }] }>()
@@ -53,29 +53,24 @@ const next = computed(() => stepFrom(props.item, 1, showHidden.value))
 <style scoped>
 .ver-nav {
   position: absolute;
-  bottom: 0.4rem;
+  top: 0.4rem;
   left: 0.4rem;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 1px 0.2667rem;
+  padding: 0.1rem 0.3rem;
   border-radius: 66.6rem;
-  background: rgb(0 0 0 / 55%);
+  background: rgb(0 0 0 / 60%);
   color: #fff;
-  font-size: 0.8rem;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-:global(.media-item:hover) .ver-nav,
-.ver-nav:focus-within {
-  opacity: 1;
+  font-size: 0.85rem;
 }
 .ver-nav button {
-  padding: 0 0.2rem;
+  padding: 0.05rem 0.35rem;
   border: none;
   background: none;
   color: inherit;
-  font-size: 0.9rem;
+  font-size: 1.05rem;
   line-height: 1;
   cursor: pointer;
 }
