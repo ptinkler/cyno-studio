@@ -7,7 +7,6 @@ import { useModelList } from '../../composables/useModelList'
 import { usePopPlacement } from '../../composables/usePopPlacement'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
 import { PRIVACY, UNCENSORED } from '../../utils/modelBadges'
-import ModelBadge from './ModelBadge.vue'
 import ModelFilterPanel from './ModelFilterPanel.vue'
 import ModelRow from './ModelRow.vue'
 
@@ -147,21 +146,31 @@ function onKeydown(event: KeyboardEvent): void {
     >
       <span class="picker-text">
         <span class="picker-label"
-          ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label
-          }}<span
-            v-if="modelValue"
-            v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
-            class="provider-tag"
-            :class="providerOf(modelValue)"
-          >
-            {{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
-          ></span
+          ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label }}
+          <span class="picker-marks">
+            <svg v-if="!loading && current?.uncensored" v-tip="UNCENSORED.title" class="ic sm mark uncensored">
+              <use href="#s-unlock" />
+            </svg>
+            <svg
+              v-if="!loading && current?.privacy"
+              v-tip="PRIVACY[current.privacy].title"
+              class="ic sm mark"
+              :class="current.privacy"
+            >
+              <use :href="current.privacy === 'private' ? '#s-shieldcheck' : '#s-shield'" />
+            </svg>
+            <span
+              v-if="modelValue"
+              v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
+              class="provider-tag"
+              :class="providerOf(modelValue)"
+              >{{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
+            >
+          </span></span
         >
         <span class="picker-value">
           <template v-if="loading">Loading…</template>
           <span v-else class="picker-name">{{ currentName || 'None' }}</span>
-          <ModelBadge v-if="!loading && current?.uncensored" :badge="UNCENSORED" picked />
-          <ModelBadge v-if="!loading && current?.privacy" :badge="PRIVACY[current.privacy]" picked />
         </span>
       </span>
       <svg class="ic sm chev"><use href="#s-down" /></svg>
@@ -324,15 +333,31 @@ function onKeydown(event: KeyboardEvent): void {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-.picker-label .provider-tag {
+/* Uncensored and privacy as small coloured icons beside the provider (hover: what they mean) */
+.picker-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3333rem;
   margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.mark {
+  cursor: help;
+}
+.mark.uncensored {
+  color: #ff8a6e;
+}
+.mark.private {
+  color: #4fd1a5;
+}
+.mark.anonymized {
+  color: var(--smuted);
 }
 
 .picker-value {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem 0.4rem;
   min-width: 0;
   font-size: 0.9rem;
   white-space: nowrap;
@@ -340,15 +365,10 @@ function onKeydown(event: KeyboardEvent): void {
   text-overflow: ellipsis;
 }
 
-/* Badges that don't fit beside the name drop to a line of their own, whole; the name is cut only when it alone
-   is too long */
 .picker-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.picker-value > :not(.picker-name) {
-  flex-shrink: 0;
 }
 .chev {
   flex-shrink: 0;

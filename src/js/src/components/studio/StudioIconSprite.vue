@@ -33,6 +33,15 @@
       <rect x="3" y="13" width="8" height="8" rx="1.5" />
       <path d="M17 14v6M14 17h6" />
     </symbol>
+    <symbol id="s-unlock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
+    </symbol>
+    <symbol id="s-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" /></symbol>
+    <symbol id="s-shieldcheck" viewBox="0 0 24 24">
+      <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </symbol>
     <symbol id="s-info" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" />

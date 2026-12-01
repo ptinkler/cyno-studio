@@ -347,7 +347,7 @@ describe('ModelPicker provider & tag filters', () => {
     const w = mount(ModelPicker, {
       props: { models: MIXED, label: 'Video', kind: 'video', modelValue: 'pollo/a' },
     })
-    expect(w.find('.picker-label').text()).toBe('VideoPollo') // the kind, and the provider at the right in its colour
+    expect(w.find('.picker-label').text().replace(/\s+/g, ' ')).toBe('Video Pollo') // the kind, and the provider at the right
     expect(w.find('.picker-label .provider-tag').classes()).toContain('pollo')
     w.unmount()
   })
@@ -379,7 +379,10 @@ describe('ModelPicker provider & tag filters', () => {
     const closed = mount(ModelPicker, {
       props: { models, label: 'Image', kind: 'image', modelValue: 'venice/lustify-v8' },
     })
-    expect(closed.find('.picker-value .uncensored').text()).toContain('uncensored')
+    // closed, it's a small icon beside the provider, explained on hover
+    const mark = closed.find('.picker-label .mark.uncensored')
+    expect(mark.find('use').attributes('href')).toBe('#s-unlock')
+    expect(mark.attributes('data-tip')).toContain('Uncensored')
     closed.unmount()
   })
 
@@ -399,7 +402,7 @@ describe('ModelPicker provider & tag filters', () => {
     const closed = mount(ModelPicker, {
       props: { models, label: 'Image', kind: 'image', modelValue: 'venice/lustify-v8' },
     })
-    expect(closed.find('.picker-value .private').text()).toContain('private')
+    expect(closed.find('.picker-label .mark.private use').attributes('href')).toBe('#s-shieldcheck')
     closed.unmount()
   })
 })
