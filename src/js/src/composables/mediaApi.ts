@@ -14,6 +14,15 @@ export interface MediaFilters {
   q?: string | null | undefined
   /** A chat's id: only that chat's media. */
   conversation?: string | null | undefined
+  /** The model that made it (its id). */
+  model?: string | null | undefined
+  /** How long ago: today, week, month, older. */
+  when?: string | null | undefined
+  /** A video's length: short, medium, long. */
+  length?: string | null | undefined
+  /** The order: date, length, cost or name, and which way (newest / longest / priciest first by default). */
+  sort?: string | null | undefined
+  desc?: boolean | null | undefined
 }
 
 const enc = encodeURIComponent
@@ -39,8 +48,8 @@ export async function fetchMediaPage({
       .filter(([, value]) => value != null && value !== '' && value !== 'all')
       .map(([key, value]) => [key, String(value)]),
   ).toString()
-  const { items, total } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
-  return { items, total }
+  const { items, total, choices } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
+  return { items, total, choices }
 }
 
 export const uploadMedia = (file: Blob) => api.upload('/api/media/upload', file)

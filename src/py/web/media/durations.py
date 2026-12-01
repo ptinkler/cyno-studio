@@ -107,13 +107,13 @@ def _remember_durations(read: list[tuple[str, int, float | None]]) -> None:
     media_cache.remember(read)
 
 
-def fill_durations(items: list[LibraryEntry]) -> None:
+def fill_durations(items: list[LibraryEntry], *, everything: bool = False) -> None:
     """Fill missing video durations in items, subject to a read budget.
 
     The budget keeps a page of previously unseen videos from making one
-    request slow.
+    request slow; ``everything`` lifts it (a list filtered or sorted by length needs them all).
     """
-    budget = DURATION_FILL_BUDGET
+    budget = len(items) if everything else DURATION_FILL_BUDGET
     read: list[tuple[str, int, float | None]] = []
     for item in items:
         if budget <= 0:

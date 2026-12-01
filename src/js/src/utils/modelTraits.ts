@@ -47,13 +47,6 @@ export const sortBy = (sort: ModelSort): SortBy =>
   sort === 'default' ? 'default' : sort.startsWith('price') ? 'price' : 'name'
 export const descending = (sort: ModelSort): boolean => sort.endsWith('-desc')
 
-/** Picking an order: a new one starts ascending; picking the one in use again flips it. */
-export function nextSort(current: ModelSort, by: SortBy): ModelSort {
-  if (by === 'default') return 'default'
-  if (sortBy(current) !== by) return `${by}-asc`
-  return descending(current) ? `${by}-asc` : `${by}-desc`
-}
-
 // The name people read, without the provider in front ("Venice: GLM" sorts under G)
 const plainName = (m: Model): string => m.name.replace(/^[^:]+:\s*/, '').toLowerCase()
 

@@ -1,0 +1,88 @@
+"""The media list's model / date / length filters, its orders, and the choices its filter menu offers."""
+
+from datetime import datetime, timedelta
+from typing import cast
+
+from web.media.listing import ExtraFilter, Length, When, choices, passes, sort_items
+from web.media.paths import LibraryEntry
+
+NOW = datetime(2026, 12, 1, 12, 0).astimezone()
+
+
+def _item(name: str, **extra: object) -> LibraryEntry:
+    base: dict[str, object] = {
+        "id": f"lib:{name}",
+        "kind": "image",
+        "source": "generated",
+        "origin": "chat",
+        "name": name,
+        "url": "",
+        "thumb_url": "",
+        "created_at": NOW.isoformat(),
+        "duration": None,
+    }
+    base.update(extra)
+    return cast("LibraryEntry", base)
+
+
+def _ago(days: float) -> str:
+    return (NOW - timedelta(days=days)).isoformat()
+
+
+def test_model_filter_keeps_that_models_items() -> None:
+    """Test that a model filter keeps only what that model made."""
+    a = _item("a", model="venice/chroma")
+    b = _item("b", model="pollo/veo")
+    assert [i["name"] for i in (a, b) if passes(i, ExtraFilter(model="venice/chroma"), NOW)] == ["a"]
+
+
+def test_date_filter_bands() -> None:
+    """Test that today / past week / past month / older pick the right ages."""
+    today, days3, days20, days90 = (_item(n, created_at=_ago(d)) for n, d in (("t", 0), ("w", 3), ("m", 20), ("o", 90)))
+    items = [today, days3, days20, days90]
+
+    def kept(when: When) -> list[str]:
+        return [i["name"] for i in items if passes(i, ExtraFilter(when=when), NOW)]
+
+    assert kept("today") == ["t"]
+    assert kept("week") == ["t", "w"]
+    assert kept("month") == ["t", "w", "m"]
+    assert kept("older") == ["o"]
+
+
+def test_length_filter_keeps_videos_of_that_length() -> None:
+    """Test that short / medium / long keep videos in that band, and never pictures."""
+    clips = [_item(n, kind="video", duration=d) for n, d in (("s", 5.04), ("m", 8), ("l", 15))]
+    picture = _item("p")
+
+    def kept(length: Length) -> list[str]:
+        return [i["name"] for i in [*clips, picture] if passes(i, ExtraFilter(length=length), NOW)]
+
+    assert kept("short") == ["s"]
+    assert kept("medium") == ["m"]
+    assert kept("long") == ["l"]
+
+
+def test_sorting_either_way_with_unknowns_last() -> None:
+    """Test that length and cost sort both ways, keeping items without the value at the end."""
+    items = [
+        _item("short", kind="video", duration=4, cost=0.3),
+        _item("none"),
+        _item("long", kind="video", duration=12, cost=0.1),
+    ]
+    assert [i["name"] for i in sort_items(items, "length", descending=True)] == ["long", "short", "none"]
+    assert [i["name"] for i in sort_items(items, "length", descending=False)] == ["short", "long", "none"]
+    assert [i["name"] for i in sort_items(items, "cost", descending=False)] == ["long", "short", "none"]
+    assert [i["name"] for i in sort_items(items, "name", descending=False)] == ["long", "none", "short"]
+
+
+def test_choices_list_models_and_chats_once_each() -> None:
+    """Test that the filter menu offers each model and chat once, sorted."""
+    items = [
+        _item("a", model="venice/z", conversation_id="c2", conversation_title="Zebra"),
+        _item("b", model="pollo/a", conversation_id="c1", conversation_title="Apple"),
+        _item("c", model="venice/z", conversation_id="c2", conversation_title="Zebra"),
+    ]
+    got = choices(items)
+    assert got["models"] == ["pollo/a", "venice/z"]
+    assert got["chats"] == [{"id": "c1", "title": "Apple"}, {"id": "c2", "title": "Zebra"}]

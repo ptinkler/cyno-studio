@@ -1628,7 +1628,7 @@ export interface paths {
         };
         /**
          * Api List Media
-         * @description Return a filtered page of media, newest first.
+         * @description Return a filtered page of media, newest first unless sorted otherwise.
          *
          *     ``total`` is the number of matching items before paging.
          */
@@ -2269,6 +2269,16 @@ export interface components {
             images?: string[] | null;
             /** Name */
             name?: string | null;
+        };
+        /**
+         * ChatChoice
+         * @description A chat the filter menu offers: its id and title.
+         */
+        ChatChoice: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * ChatSettings
@@ -3467,6 +3477,16 @@ export interface components {
             versions?: components["schemas"]["MediaVersion"][] | null;
         };
         /**
+         * MediaChoices
+         * @description What the filter menu can offer, from the whole library: the models used and the chats with media.
+         */
+        MediaChoices: {
+            /** Chats */
+            chats: components["schemas"]["ChatChoice"][];
+            /** Models */
+            models: string[];
+        };
+        /**
          * MediaEvent
          * @description A card was added to the reply, or its state changed.
          */
@@ -3493,6 +3513,7 @@ export interface components {
          * @description One page of the media list, with the count of matching items before paging.
          */
         MediaPage: {
+            choices: components["schemas"]["MediaChoices"];
             /** Items */
             items: components["schemas"]["LibraryEntry"][];
             /** Offset */
@@ -7653,13 +7674,18 @@ export interface operations {
     api_list_media_api_media_get: {
         parameters: {
             query?: {
-                offset?: number;
-                limit?: number;
                 kind?: string;
                 source?: string;
                 origin?: string;
                 q?: string;
                 conversation?: string;
+                model?: string;
+                when?: "all" | "today" | "week" | "month" | "older";
+                length?: "all" | "short" | "medium" | "long";
+                sort?: "date" | "length" | "cost" | "name";
+                desc?: boolean;
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;

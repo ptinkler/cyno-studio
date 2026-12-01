@@ -10,9 +10,9 @@ import { reloadImageLater } from '../../utils/imageRetry'
 // server-made thumbnail loads only when the tile is near the screen.
 // With `selectable`, clicking toggles an item's selection ('toggle', with
 // the click event, e.g. for shift-click ranges); otherwise it opens it
-// ('open'). `checkboxes`: each tile's tick circle shows on hover, and
+// ('open'). `checkboxes`: each tile's tick circle (top-left) shows on hover, and
 // clicking it toggles that item even when not `selectable` — so selecting
-// can start from any tile.
+// can start from any tile. A selected tile always shows its tick.
 const props = withDefaults(
   defineProps<{
     items?: readonly LibraryEntry[] | undefined
@@ -115,21 +115,27 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       :title="[item.prompt || item.name, mediaOrigin(item)].filter(Boolean).join(' — ')"
       @click="onTileClick(item, $event)"
     >
-      <span v-if="failed.has(item.id)" class="no-thumb">{{ item.kind === 'video' ? '🎬' : '🖼' }}</span>
+      <span v-if="failed.has(item.id)" class="no-thumb"
+        ><svg class="ic"><use :href="item.kind === 'video' ? '#s-film' : '#s-image'" /></svg
+      ></span>
       <img v-else :src="item.thumb_url" alt="" loading="lazy" decoding="async" @error="onThumbError(item, $event)" />
-      <span v-if="item.kind === 'video'" class="badge video">▶</span>
-      <span class="badge source">{{ item.source === 'upload' ? '⬆' : '✨' }}</span>
-      <span v-if="item.kind === 'video' && item.duration" class="duration">{{ fmtDuration(item.duration) }}</span>
+      <span class="badge source" :aria-label="item.source === 'upload' ? 'Uploaded' : 'Made here'"
+        ><svg class="ic sm"><use :href="item.source === 'upload' ? '#s-upload' : '#s-spark'" /></svg
+      ></span>
+      <span v-if="item.kind === 'video'" class="duration"
+        ><svg class="ic sm"><use href="#s-play" /></svg
+        ><template v-if="item.duration">{{ fmtDuration(item.duration) }}</template></span
+      >
       <span
         v-if="selectable || checkboxes"
         class="check"
-        :class="{ hover: !selectable }"
+        :class="{ hover: !selectable && !props.selected.has(item.id) }"
         role="checkbox"
         :aria-checked="props.selected.has(item.id)"
         :aria-label="`Select ${item.name}`"
         @click.stop.prevent="emit('toggle', item, $event)"
-        >{{ props.selected.has(item.id) ? '✓' : '' }}</span
-      >
+        ><svg v-if="props.selected.has(item.id)" class="ic sm"><use href="#s-check" /></svg
+      ></span>
     </component>
     <div v-if="visible.length < props.items.length || hasMore" ref="sentinel" class="sentinel" aria-hidden="true"></div>
   </div>
@@ -176,7 +182,6 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   display: grid;
   place-items: center;
   height: 100%;
-  font-size: 1.6rem;
   opacity: 0.5;
 }
 
@@ -187,26 +192,27 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 
 .badge {
   position: absolute;
-  top: 0.3333rem;
-  font-size: 0.7333rem;
-  padding: 1px 0.4rem;
+  top: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 1.4667rem;
+  height: 1.4667rem;
   border-radius: 0.4rem;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.6);
   color: #fff;
 }
 
-.badge.video {
-  left: 0.3333rem;
-}
-
 .badge.source {
-  right: 0.3333rem;
+  right: 0.4rem;
 }
 
 .duration {
   position: absolute;
-  right: 0.3333rem;
-  bottom: 0.3333rem;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
   font-size: 0.7333rem;
   padding: 1px 0.4rem;
   border-radius: 0.4rem;
@@ -217,17 +223,16 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 
 .check {
   position: absolute;
-  top: 0.3333rem;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 0.4rem;
+  left: 0.4rem;
+  display: grid;
+  place-items: center;
   width: 1.4667rem;
   height: 1.4667rem;
   border-radius: 50%;
   border: 2px solid #fff;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
-  font-size: 0.8rem;
-  line-height: 1.2rem;
 }
 
 /* Until something is selected, the circle only shows on hover (or keyboard focus) */

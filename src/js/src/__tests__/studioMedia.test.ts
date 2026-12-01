@@ -14,10 +14,11 @@ vi.mock('../composables/useMedia', async importOriginal => ({
 }))
 vi.mock('../composables/useDialog', () => ({ confirmDialog: vi.fn() }))
 
+const CHOICES = { models: ['venice/chroma'], chats: [{ id: 'c1', title: 'Fox chat' }] }
 const ITEMS = ['a', 'b', 'c', 'd'].map(n => libraryEntry({ id: `lib:${n}.png`, name: `${n}.png` }))
 
 async function mountMedia() {
-  vi.mocked(media.fetchMediaPage).mockResolvedValue({ items: ITEMS, total: ITEMS.length })
+  vi.mocked(media.fetchMediaPage).mockResolvedValue({ items: ITEMS, total: ITEMS.length, choices: CHOICES })
   const w = mount(StudioMedia)
   await flushPromises()
   return w
@@ -59,7 +60,7 @@ describe('StudioMedia selecting', () => {
     vi.mocked(media.deleteMediaMany).mockResolvedValue({ deleted: ['lib:b.png'], failed: [], kept: 1 })
     const toast = vi.fn()
     const w = mount(StudioMedia, { global: { provide: { [showToastKey as symbol]: toast } } })
-    vi.mocked(media.fetchMediaPage).mockResolvedValue({ items: ITEMS, total: ITEMS.length })
+    vi.mocked(media.fetchMediaPage).mockResolvedValue({ items: ITEMS, total: ITEMS.length, choices: CHOICES })
     await flushPromises()
     await w.findAll('.check')[1]?.trigger('click')
     await w.find('.selbar button[aria-label="Delete"]').trigger('click')
@@ -82,5 +83,41 @@ describe('StudioMedia selecting', () => {
     await flushPromises()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'all', origin: 'all' })
     expect(w.find('.gbadge').exists()).toBe(false)
+  })
+
+  it('narrows by length, model, chat and date, all asked of the server', async () => {
+    const w = await mountMedia()
+    await w.find('button[aria-label="Filter"]').trigger('click')
+    const row = (label: string) =>
+      w
+        .findAll('.frow')
+        .find(r => r.text().startsWith(label))
+        ?.find('select')
+    await row('Length')?.setValue('short')
+    await row('Model')?.setValue('venice/chroma')
+    await row('Chat')?.setValue('c1')
+    await row('Date')?.setValue('week')
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({
+      length: 'short',
+      model: 'venice/chroma',
+      conversation: 'c1',
+      when: 'week',
+    })
+    expect(w.find('.gbadge').text()).toBe('4')
+  })
+
+  it('sorts from its ⇅ menu: newest first until picked, then that order, again to reverse', async () => {
+    const w = await mountMedia()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).not.toHaveProperty('sort')
+    await w.find('.sort-btn').trigger('click')
+    const length = () => w.findAll('.sort-row').find(r => r.text().startsWith('Length'))
+    await length()?.trigger('click')
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ sort: 'length', desc: true })
+    await length()?.trigger('click')
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ sort: 'length', desc: false })
+    expect(w.find('.sort-btn').attributes('data-tip')).toBe('Sorted by length, shortest first')
   })
 })

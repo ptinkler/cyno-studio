@@ -9,6 +9,9 @@ import GenerationFilters from './GenerationFilters.vue'
 import FilterRow from './FilterRow.vue'
 import type { LibraryEntry, MediaFilters } from '../../composables/mediaApi'
 import { fetchMediaPage, deleteMediaMany, downloadMediaMany } from '../../composables/useMedia'
+import { useModelName } from '../../composables/useModelName'
+import SortMenu from '../SortMenu.vue'
+import type { SortOption } from '../SortMenu.vue'
 import { messageOf } from '../../utils/errors'
 
 defineEmits<{ close: [] }>()
@@ -32,12 +35,47 @@ const ORIGINS: readonly Choice[] = [
   { id: 'orphan', label: 'Orphaned' },
 ]
 
+const WHEN: readonly Choice[] = [
+  { id: 'all', label: 'Any time' },
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'Past week' },
+  { id: 'month', label: 'Past month' },
+  { id: 'older', label: 'Older' },
+]
+const LENGTHS: readonly Choice[] = [
+  { id: 'all', label: 'Any' },
+  { id: 'short', label: 'Up to 5s' },
+  { id: 'medium', label: '6–10s' },
+  { id: 'long', label: 'Over 10s' },
+]
+// ⇅: newest first until picked otherwise; each order starts the way most wanted (longest, priciest, A–Z)
+const SORTS: readonly SortOption[] = [
+  { by: 'date', label: 'Date', first: 'desc', words: ['oldest first', 'newest first'] },
+  { by: 'length', label: 'Length', first: 'desc', words: ['shortest first', 'longest first'] },
+  { by: 'cost', label: 'Cost', first: 'desc', words: ['cheapest first', 'priciest first'] },
+  { by: 'name', label: 'Name', words: ['A–Z', 'Z–A'] },
+]
+const NEWEST = 'date-desc'
+
 const items = ref<LibraryEntry[]>([])
 const total = ref(0)
 const kind = ref('all')
 const source = ref('all')
 const origin = ref('all')
-const extraActive = computed(() => (source.value !== 'all' ? 1 : 0) + (origin.value !== 'all' ? 1 : 0))
+const model = ref('')
+const chat = ref('')
+const when = ref('all')
+const length = ref('all')
+const sort = ref(NEWEST)
+// The models and chats the menu offers, from the whole library (the server sends them with each page)
+const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }>({ models: [], chats: [] })
+const modelName = useModelName()
+const extraActive = computed(
+  () =>
+    [source.value !== 'all', origin.value !== 'all', !!model.value, !!chat.value, when.value !== 'all']
+      .concat(length.value !== 'all')
+      .filter(Boolean).length,
+)
 const q = ref('')
 const loading = ref(false)
 const preview = ref<LibraryEntry | null>(null)
@@ -100,14 +138,29 @@ async function bulkDelete(): Promise<void> {
 }
 
 function params(offset: number): MediaFilters & { offset: number; limit: number } {
-  return { offset, limit: PAGE, q: q.value, kind: kind.value, source: source.value, origin: origin.value }
+  const [by = 'date', way = 'desc'] = sort.value.split('-')
+  return {
+    offset,
+    limit: PAGE,
+    q: q.value,
+    kind: kind.value,
+    source: source.value,
+    origin: origin.value,
+    model: model.value,
+    conversation: chat.value,
+    when: when.value,
+    // a length only applies to videos
+    length: kind.value === 'image' ? 'all' : length.value,
+    ...(sort.value === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
+  }
 }
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const { items: page, total: count } = await fetchMediaPage(params(0))
+    const { items: page, total: count, choices: offered } = await fetchMediaPage(params(0))
     items.value = page
     total.value = count
+    choices.value = offered
   } finally {
     loading.value = false
   }
@@ -120,9 +173,13 @@ async function loadMore(): Promise<void> {
 function clearExtra(): void {
   source.value = 'all'
   origin.value = 'all'
+  model.value = ''
+  chat.value = ''
+  when.value = 'all'
+  length.value = 'all'
 }
-// Any filter change asks the server again (a Clear changes several at once: one reload)
-watch([kind, source, origin], () => void load())
+// Any filter or order change asks the server again (a Clear changes several at once: one reload)
+watch([kind, source, origin, model, chat, when, length, sort], () => void load())
 onMounted(load)
 </script>
 
@@ -132,8 +189,8 @@ onMounted(load)
       <h1>Media library</h1>
       <span v-if="total" class="gcount">{{ total }} item{{ total === 1 ? '' : 's' }}</span>
       <span class="spacer"></span>
-      <button class="btn" @click="$emit('close')">
-        <svg class="ic"><use href="#s-chevL" /></svg> Back
+      <button class="iconbtn" aria-label="Back" @click="$emit('close')">
+        <svg class="ic"><use href="#s-chevL" /></svg>
       </button>
     </div>
     <div class="mbar">
@@ -141,6 +198,7 @@ onMounted(load)
         <svg class="ic"><use href="#s-search" /></svg>
         <input v-model="q" type="search" placeholder="Search prompts…" @keyup.enter="load" />
       </div>
+      <SortMenu v-model="sort" :options="SORTS" :resting="NEWEST" boxed />
       <GenerationFilters v-model:kind="kind" :fav-filter="false" :extra-active="extraActive" @clear="clearExtra">
         <FilterRow label="Source">
           <select v-model="source">
@@ -150,6 +208,28 @@ onMounted(load)
         <FilterRow label="From">
           <select v-model="origin">
             <option v-for="o in ORIGINS" :key="o.id" :value="o.id">{{ o.label }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow v-if="kind !== 'image'" label="Length">
+          <select v-model="length">
+            <option v-for="o in LENGTHS" :key="o.id" :value="o.id">{{ o.label }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow v-if="choices.models.length" label="Model">
+          <select v-model="model">
+            <option value="">Any</option>
+            <option v-for="m in choices.models" :key="m" :value="m">{{ modelName(m) }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow v-if="choices.chats.length" label="Chat">
+          <select v-model="chat">
+            <option value="">Any</option>
+            <option v-for="c in choices.chats" :key="c.id" :value="c.id">{{ c.title }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow label="Date">
+          <select v-model="when">
+            <option v-for="o in WHEN" :key="o.id" :value="o.id">{{ o.label }}</option>
           </select>
         </FilterRow>
       </GenerationFilters>
@@ -165,6 +245,7 @@ onMounted(load)
         v-else
         :items="items"
         :selected="picked"
+        :selectable="picked.size > 0"
         checkboxes
         :has-more="items.length < total"
         @open="preview = $event"
@@ -216,6 +297,10 @@ h1 {
 .spacer {
   flex: 1;
 }
+.mbar :deep(.iconbtn) {
+  width: 2.1333rem;
+  height: 2.1333rem;
+}
 .mbar {
   display: flex;
   align-items: center;
@@ -227,6 +312,12 @@ h1 {
   flex: 1;
   min-width: 12rem;
   max-width: 21.3333rem;
+}
+/* Same height as the buttons beside it (they're made the same in .mbar below) */
+.msearch :deep(input) {
+  height: 2.1333rem;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .mbody {
   flex: 1;
