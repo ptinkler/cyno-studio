@@ -101,18 +101,20 @@ const canRewordNow = computed(() => props.canReword && !hasPendingMedia.value)
 const textBox = ref<{ text: string } | null>(null) // while the Edit text box is open
 const hasMedia = computed(() => props.message.media.length > 0)
 
-// The bar under the words: Copy, Edit text, Redo text, the wordings' ‹ ›, and
-// which model wrote them. A reply with no pictures also keeps its whole-reply
-// controls here (one row); otherwise those go under the pictures.
+// The bar under the words: Copy, Redo text, the wordings' ‹ ›. A reply with no pictures also keeps its
+// whole-reply controls and the models · cost here (one row); otherwise those go under the pictures.
 const showCopy = computed(() => !streaming.value && !!displayText.value)
-const showEditText = computed(() => !streaming.value && canRewordNow.value && !!displayText.value)
 // Image and Video mode replies had no chat model, so they have no words to redo
 const madeInMediaMode = computed(() => props.message.mode === 'image' || props.message.mode === 'video')
-const canRedoText = computed(() => !streaming.value && canRewordNow.value && hasMedia.value && !madeInMediaMode.value)
+// ↻ on the words opens one box: say how they should change, or leave it empty to write them again. It sits
+// under the words; a reply that is only pictures has none, so there it goes under the pictures.
+const canRedoText = computed(
+  () => !streaming.value && canRewordNow.value && !madeInMediaMode.value && (!!displayText.value || hasMedia.value),
+)
 const showRedoText = computed(() => canRedoText.value && !!displayText.value)
-// A reply that is only pictures has no words to sit under, so Redo text goes under the pictures instead
 const showRedoFoot = computed(() => canRedoText.value && !displayText.value)
 const REDO_TEXT_TITLE = 'Redo text'
+const TEXT_BOX_HINT = 'How should it change? e.g. shorter, funnier, in French. Leave empty to just write it again'
 const showWordings = computed(() => textVersions.value > 1 && !streaming.value)
 // The models that made the reply, named once each in its footer: the chat model, then each picture's or video's
 const modelsLine = computed(() => {
@@ -140,8 +142,7 @@ async function viewRequest(): Promise<void> {
 }
 
 function submitTextEdit(): void {
-  const text = textBox.value?.text.trim()
-  if (!text) return
+  const text = textBox.value?.text.trim() ?? ''
   textBox.value = null
   emit('reword', text)
 }
@@ -336,20 +337,12 @@ const { copiedKey, copy } = useCopy()
             <svg class="ic"><use href="#s-code" /></svg>
           </button>
           <button
-            v-if="showEditText"
-            v-tip="'Edit text'"
-            class="iconbtn"
-            aria-label="Edit text"
-            @click="textBox = { text: '' }"
-          >
-            <svg class="ic"><use href="#s-textedit" /></svg>
-          </button>
-          <button
             v-if="showRedoText"
             v-tip="REDO_TEXT_TITLE"
             class="iconbtn"
+            :class="{ on: !!textBox }"
             :aria-label="REDO_TEXT_TITLE"
-            @click="emit('reword', '')"
+            @click="textBox = textBox ? null : { text: '' }"
           >
             <svg class="ic"><use href="#s-textredo" /></svg>
           </button>
@@ -392,12 +385,13 @@ const { copiedKey, copy } = useCopy()
           </span>
         </div>
         <PromptBox
-          v-if="textBox"
+          v-if="textBox && displayText"
           v-model="textBox.text"
           class="text-box"
-          placeholder="How should the text change? e.g. shorter, funnier, in French…"
-          hint="Rewrites the text only — the pictures stay"
-          submit-label="Edit"
+          :placeholder="TEXT_BOX_HINT"
+          hint="Rewrites the words only: the pictures stay"
+          submit-label="Redo text"
+          allow-empty
           @submit="submitTextEdit"
           @cancel="textBox = null"
         />
@@ -426,8 +420,9 @@ const { copiedKey, copy } = useCopy()
             v-if="showRedoFoot"
             v-tip="REDO_TEXT_TITLE"
             class="iconbtn"
+            :class="{ on: !!textBox }"
             :aria-label="REDO_TEXT_TITLE"
-            @click="emit('reword', '')"
+            @click="textBox = textBox ? null : { text: '' }"
           >
             <svg class="ic"><use href="#s-textredo" /></svg>
           </button>
@@ -449,6 +444,17 @@ const { copiedKey, copy } = useCopy()
             <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
           </span>
         </div>
+        <PromptBox
+          v-if="textBox && !displayText"
+          v-model="textBox.text"
+          class="text-box"
+          :placeholder="TEXT_BOX_HINT"
+          hint="Writes words for the pictures: the pictures stay"
+          submit-label="Redo text"
+          allow-empty
+          @submit="submitTextEdit"
+          @cancel="textBox = null"
+        />
       </template>
     </div>
     <PromptHistoryDialog

@@ -505,7 +505,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
     expect(box.element.value).toBe('')
     expect(box.attributes('placeholder')).toBe('Describe the change…')
     await box.setValue('give it a hat')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).toEqual({
       mediaId: 'm1',
       model: null,
@@ -518,7 +518,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
     const w = mount(ChatMessage, reply([image]))
     await w.find('button[data-tip^="Redo picture"]').trigger('click')
     expect(w.find<HTMLTextAreaElement>('.prompt-box textarea').element.value).toBe('a fox')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({ prompt: 'a fox', edit: false })
   })
 
@@ -543,7 +543,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
     expect(w.find('.redo-opts .length .value').text()).toBe('5s') // what it was made with
     await length.setValue('2') // the slider's third stop: 15s
     expect(w.find('.redo-opts .length .value').text()).toBe('15s')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     const sent = w.emitted('regenerate')?.[0]?.[0]
     expect(sent).toMatchObject({ prompt: 'waves', duration: 15 })
     expect(sent).not.toHaveProperty('aspect_ratio')
@@ -552,15 +552,15 @@ describe('ChatMessage edit and redo a picture in place', () => {
   it('will not send an empty prompt', async () => {
     const w = mount(ChatMessage, reply([image]))
     await openChange(w)
-    expect(w.find('.prompt-box .edit-send').attributes('disabled')).toBeDefined()
-    await w.find('.prompt-box .edit-send').trigger('click')
+    expect(w.find('.prompt-box .pb-send').attributes('disabled')).toBeDefined()
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')).toBeUndefined()
   })
 
   it('Cancel closes the box without regenerating', async () => {
     const w = mount(ChatMessage, reply([image]))
     await w.find('button[data-tip^="Redo picture"]').trigger('click')
-    await w.find('.prompt-box .meta-btn').trigger('click')
+    await w.find('.prompt-box .pb-close').trigger('click')
     expect(w.find('.prompt-box').exists()).toBe(false)
     expect(w.emitted('regenerate')).toBeUndefined()
   })
@@ -663,7 +663,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
   it('sends no references when they are left as they were', async () => {
     const w = mount(ChatMessage, reply([withRefs]))
     await w.find('button[data-tip^="Redo picture"]').trigger('click')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).not.toHaveProperty('refs')
   })
 
@@ -672,7 +672,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
     const w = mount(ChatMessage, reply([withRefs]))
     await w.find('button[data-tip^="Redo picture"]').trigger('click')
     await w.find('.prompt-box .attx').trigger('click')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({ refs: ['up_2.png'], edit: false })
   })
 
@@ -685,7 +685,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
     await w.find('.prompt-box textarea').trigger('paste', { clipboardData: { files: [png] } })
     await flushPromises()
     await w.find('.prompt-box textarea').setValue('as a cat')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({ edit: true, prompt: 'as a cat', refs: ['up_new.png'] })
   })
 
@@ -700,7 +700,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
     await w.find('.prompt-box textarea').trigger('paste', { clipboardData: { files: [png] } })
     await flushPromises()
     await w.find('.prompt-box textarea').setValue('as a cat')
-    expect(w.find('.prompt-box .edit-send').attributes('disabled')).toBeDefined()
+    expect(w.find('.prompt-box .pb-send').attributes('disabled')).toBeDefined()
   })
 
   it('cancelling throws away what was uploaded for it', async () => {
@@ -710,7 +710,7 @@ describe('ChatMessage references on an Edit or Redo', () => {
     const png = new File(['x'], 'p.png', { type: 'image/png' })
     await w.find('.prompt-box textarea').trigger('paste', { clipboardData: { files: [png] } })
     await flushPromises()
-    await w.find('.prompt-box .meta-btn').trigger('click')
+    await w.find('.prompt-box .pb-close').trigger('click')
     await flushPromises()
     expect(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/attachments/up_new.png'))).toBe(true)
   })
@@ -782,30 +782,35 @@ describe('ChatMessage edit and redo the text in place', () => {
     return { props: { ...r.props, canReword: true, canSwitch: true } }
   }
 
-  it('Redo text is offered on a reply that made media, and emits reword with no instruction', async () => {
+  it('Redo text opens a box; sent empty it writes the words again', async () => {
     const w = mount(ChatMessage, rewordable([image]))
     await w.find('button[data-tip^="Redo text"]').trigger('click')
+    await w.find('.text-box .pb-send').trigger('click')
     expect(w.emitted('reword')).toEqual([['']])
+    expect(w.find('.text-box').exists()).toBe(false)
   })
 
-  it('a picture-only reply keeps Redo text under the picture, not in a bar above it', async () => {
+  it('with words in the box, it sends them as how to change the text', async () => {
+    const w = mount(ChatMessage, rewordable([]))
+    await w.find('button[data-tip^="Redo text"]').trigger('click')
+    await w.find('.text-box textarea').setValue('make it shorter')
+    await w.find('.text-box .pb-send').trigger('click')
+    expect(w.emitted('reword')).toEqual([['make it shorter']])
+  })
+
+  it('a picture-only reply keeps Redo text under the picture, with its box there too', async () => {
     const w = mount(ChatMessage, rewordable([image], { content: '' }))
     expect(w.find('.text-bar').exists()).toBe(false)
     await w.find('.msg-meta button[data-tip^="Redo text"]').trigger('click')
+    expect(w.find('.msg-meta + .text-box').exists()).toBe(true)
+    await w.find('.text-box .pb-send').trigger('click')
     expect(w.emitted('reword')).toEqual([['']])
   })
 
-  it('Redo text is not offered on a reply with no media to keep (Retry covers it)', () => {
-    expect(mount(ChatMessage, rewordable([])).find('button[data-tip^="Redo text"]').exists()).toBe(false)
-  })
-
-  it('Edit text sends the instruction', async () => {
+  it('there is one button for the words, not an Edit and a Redo', () => {
     const w = mount(ChatMessage, rewordable([image]))
-    await w.find('button[data-tip^="Edit text"]').trigger('click')
-    await w.find('.text-box textarea').setValue('make it shorter')
-    await w.find('.text-box .edit-send').trigger('click')
-    expect(w.emitted('reword')).toEqual([['make it shorter']])
-    expect(w.find('.text-box').exists()).toBe(false)
+    expect(w.findAll('button[data-tip^="Redo text"]')).toHaveLength(1)
+    expect(w.find('button[data-tip^="Edit text"]').exists()).toBe(false)
   })
 
   it('is not offered while the reply cannot be reworded', () => {
@@ -927,7 +932,7 @@ describe('ChatMessage a failed picture can be changed and retried', () => {
     const box = w.find<HTMLTextAreaElement>('.prompt-box textarea')
     expect(box.element.value).toBe('a fox') // pre-filled with what failed
     await box.setValue('a fox, softer lighting')
-    await w.find('.prompt-box .edit-send').trigger('click')
+    await w.find('.prompt-box .pb-send').trigger('click')
     expect(w.emitted('regenerate')?.[0]?.[0]).toMatchObject({
       mediaId: 'm1',
       prompt: 'a fox, softer lighting',
