@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// One labelled slider in an inspector card: name, slider, value. The value always shows; unset (null) sits at the
-// model's default and is marked so.
+// One labelled slider in an inspector card: name, slider, value. A notch under the track marks the model's default,
+// where an unset (null) value rests.
 const props = defineProps<{
   label: string
   min: number
@@ -16,7 +16,8 @@ const props = defineProps<{
 const value = defineModel<number | null>({ required: true })
 
 const shown = computed(() => value.value ?? props.rest)
-const fill = computed(() => `${String(((shown.value - props.min) / (props.max - props.min)) * 100)}%`)
+const pct = (v: number): string => `${String(((v - props.min) / (props.max - props.min)) * 100)}%`
+const fill = computed(() => pct(shown.value))
 function onInput(event: Event): void {
   if (event.target instanceof HTMLInputElement) value.value = Number(event.target.value)
 }
@@ -25,28 +26,29 @@ function onInput(event: Event): void {
 <template>
   <div class="srow">
     <span class="slabel">{{ label }}</span>
-    <input
-      type="range"
-      class="srange"
-      :min="min"
-      :max="max"
-      :step="step"
-      :value="shown"
-      :style="{ '--fill': fill }"
-      :aria-label="label"
-      :aria-valuetext="value === null ? `${format(shown)} (default)` : format(value)"
-      @input="onInput"
-    />
-    <span class="sval" :class="{ unset: value === null }"
-      >{{ format(shown) }}<span v-if="value === null" class="sdef">default</span></span
-    >
+    <span class="strack">
+      <span class="notch" :style="{ '--at': pct(rest) }" aria-hidden="true"></span>
+      <input
+        type="range"
+        class="srange"
+        :min="min"
+        :max="max"
+        :step="step"
+        :value="shown"
+        :style="{ '--fill': fill }"
+        :aria-label="label"
+        :aria-valuetext="value === null ? `${format(shown)} (default)` : format(value)"
+        @input="onInput"
+      />
+    </span>
+    <span class="sval" :class="{ unset: value === null }">{{ format(shown) }}</span>
   </div>
 </template>
 
 <style scoped>
 .srow {
   display: grid;
-  grid-template-columns: 3.6rem 1fr 5.6rem;
+  grid-template-columns: 3.6rem 1fr 3.2rem;
   align-items: center;
   gap: 0.6667rem;
   min-height: 2.1333rem;
@@ -66,9 +68,21 @@ function onInput(event: Event): void {
 .sval.unset {
   color: var(--smuted);
 }
-.sdef {
-  margin-left: 0.3333rem;
-  font-weight: 400;
-  color: var(--sfaint);
+/* The default's notch: under the thumb's centre at that value (the thumb travels inside the track's width) */
+.strack {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.notch {
+  position: absolute;
+  top: calc(50% + 0.5333rem);
+  left: calc(0.4667rem + (100% - 0.9333rem) * var(--at) / 100%);
+  width: 2px;
+  height: 0.4rem;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--sfaint);
+  pointer-events: none;
 }
 </style>

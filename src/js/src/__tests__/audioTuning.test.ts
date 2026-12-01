@@ -1,5 +1,5 @@
 /**
- * Audio tuning (speed, volume, pitch) as sliders: the value always shows; unset rests at the model's default, marked so; moving one sets
+ * Audio tuning (speed, volume, pitch) as sliders: the value always shows; a notch marks the model's default, where unset rests; moving one sets
  * it; Reset clears all three.
  */
 import { describe, it, expect } from 'vitest'
@@ -25,7 +25,12 @@ describe('audio tuning sliders', () => {
     const { w } = make()
     const sliders = w.findAll('input[type="range"]')
     expect(sliders.map(s => (s.element as HTMLInputElement).value)).toEqual(['1', '1', '0'])
-    expect(w.findAll('.sval').map(s => s.text())).toEqual(['1.0×default', '1.0×default', '0default'])
+    expect(w.findAll('.sval').map(s => s.text())).toEqual(['1.0×', '1.0×', '0'])
+    expect(w.findAll('.notch').map(n => n.attributes('style'))).toEqual([
+      '--at: 33.33333333333333%;',
+      '--at: 33.33333333333333%;',
+      '--at: 50%;',
+    ])
     expect(w.find('.linkbtn').exists()).toBe(false)
   })
 
