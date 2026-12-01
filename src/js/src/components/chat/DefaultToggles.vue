@@ -99,7 +99,7 @@ defineExpose({ commit, dirty })
 <template>
   <div ref="root" class="def-toggles">
     <span class="label">Default for</span>
-    <span v-for="o in pills" :key="o.key" v-tip="o.name" class="pill">
+    <span v-for="o in pills" :key="o.key" class="pill">
       <span class="pill-name">{{ o.icon }} {{ o.name }}</span>
       <button
         v-tip="`Not a default for ${o.name}`"

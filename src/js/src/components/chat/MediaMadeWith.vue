@@ -41,7 +41,7 @@ function showRefs(event: Event, shown: CardParams): void {
 </script>
 
 <template>
-  <div v-tip="[item.model, ...specs].join(' · ')" class="foot-info">
+  <div class="foot-info">
     <span class="foot-model">
       <svg class="ic sm"><use :href="KIND_ICON[item.kind] || '#s-film'" /></svg>{{ modelName(item.model) }}
     </span>

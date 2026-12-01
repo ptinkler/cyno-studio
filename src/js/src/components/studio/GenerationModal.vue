@@ -67,7 +67,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div v-if="item" class="gm-back studio" :data-theme="theme || undefined" @click="emit('close')">
       <div ref="card" class="gm-card" role="dialog" aria-modal="true" aria-label="Generation" @click.stop>
-        <button v-tip="'Close'" class="gm-x" aria-label="Close" @click="emit('close')">×</button>
+        <button class="gm-x" aria-label="Close" @click="emit('close')">×</button>
 
         <div class="gm-layout">
           <div class="gm-media" :class="{ 'is-error': isError }">
@@ -174,11 +174,11 @@ onBeforeUnmount(() => {
                   >
                     <svg class="ic"><use href="#s-film" /></svg>Animate
                   </button>
-                  <button v-tip="'Make character'" class="gm-btn" @click="emit('make-character', item)">
+                  <button class="gm-btn" @click="emit('make-character', item)">
                     <svg class="ic"><use href="#s-user" /></svg>Character
                   </button>
                 </template>
-                <button v-if="canManage" v-tip="'Reuse settings'" class="gm-btn" @click="emit('use-settings', item)">
+                <button v-if="canManage" class="gm-btn" @click="emit('use-settings', item)">
                   <svg class="ic"><use href="#s-cog" /></svg>Settings
                 </button>
                 <button v-if="canManage" class="gm-btn" :class="{ primary: isError }" @click="emit('regenerate', item)">

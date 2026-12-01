@@ -55,7 +55,7 @@ function label(entry: Generation): string {
         {{ pending ? `${pending} generating` : 'Generations' }}
       </span>
       <span class="qcount">{{ props.entries.length }}</span>
-      <button v-tip="collapsed ? 'Expand' : 'Collapse'" class="qbtn" @click.stop="toggle">
+      <button class="qbtn" @click.stop="toggle">
         {{ collapsed ? '▴' : '▾' }}
       </button>
     </div>

@@ -71,9 +71,7 @@ const name = computed(() => {
     <span v-if="none" class="item-sub">Disable {{ kind }} generation</span>
     <span v-else class="item-sub">
       <!-- The provider at the left, faint in its colour; what the model can do from the right, under the price -->
-      <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
-        ALL_PROVIDERS[provider].label
-      }}</span>
+      <span v-if="showProvider" class="row-provider" :class="provider">{{ ALL_PROVIDERS[provider].label }}</span>
       <span class="item-caps">
         <ModelBadge v-for="b in texts" :key="b.t" :badge="b" />
         <ModelDots :cells="cells" />

@@ -22,11 +22,6 @@ const { open, root, toggle } = useDropdown()
 
 const arrow = (by: SortBy): string =>
   by === 'default' || sortBy(sort.value) !== by ? '' : descending(sort.value) ? '↓' : '↑'
-const how = (by: SortBy): string => {
-  if (by === 'default') return 'As the provider lists them'
-  const [up, down] = DIRECTION[by]
-  return sortBy(sort.value) === by ? `Now ${descending(sort.value) ? down : up}: click to reverse` : up
-}
 const tip = computed(() => {
   const by = sortBy(sort.value)
   if (by === 'default') return 'Sort'
@@ -52,7 +47,6 @@ const tip = computed(() => {
       <button
         v-for="o in OPTIONS"
         :key="o.by"
-        v-tip="how(o.by)"
         type="button"
         role="menuitemradio"
         class="sort-row"

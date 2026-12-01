@@ -45,7 +45,7 @@ function goBranch(by: number): void {
       next-title="Next version"
       @step="goBranch"
     />
-    <button v-if="streaming" v-tip="'Stop generating'" class="btn btn-sm" @click="emit('stop')">
+    <button v-if="streaming" class="btn btn-sm" @click="emit('stop')">
       <svg class="ic sm"><use href="#s-stop" /></svg> Stop
     </button>
     <template v-else>
