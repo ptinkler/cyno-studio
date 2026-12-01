@@ -36,9 +36,19 @@ from web.jsonutil import as_str
 from web.media.blank import blocked_generations
 from web.media.durations import fill_durations
 from web.media.index import all_items, invalidate_list, item_matches, library_items, remove_unused_file
-from web.media.listing import ExtraFilter, MediaChoices, SortBy, choices, passes, sort_items
+from web.media.listing import (
+    ExtraFilter,
+    KindCounts,
+    MediaChoices,
+    SortBy,
+    choices,
+    kind_counts,
+    passes,
+    sort_items,
+)
 from web.media.paths import LibraryEntry, chat_dir, library_dir, library_file, library_kind, resolve
 from web.media.places import media_dirs
+from web.media.sizes import shapes
 from web.media.thumbs import forget_file, thumb_response
 from web.uploads.files import (
     adopt_deduped,
@@ -64,6 +74,7 @@ class MediaPage(TypedDict):
     total: int
     offset: int
     choices: MediaChoices  # the models and chats the filter menu can offer (from the whole library)
+    counts: KindCounts  # pictures and videos in the whole library (the tabs)
 
 
 @router.get("/thumb/{media_id:path}")
@@ -119,7 +130,13 @@ def api_list_media(
     total = len(items)
     page = items[order.offset : order.offset + order.limit] if order.limit else items[order.offset :]
     fill_durations(page)
-    return {"items": page, "total": total, "offset": order.offset, "choices": choices(everything)}
+    return {
+        "items": page,
+        "total": total,
+        "offset": order.offset,
+        "choices": choices(everything),
+        "counts": kind_counts(everything),
+    }
 
 
 def _filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilter) -> list[LibraryEntry]:
@@ -132,8 +149,9 @@ def _filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilte
     if extra.active:
         if extra.length != "all":
             fill_durations(items, everything=True)
+        known_shapes = shapes(items) if extra.shape != "all" else {}
         now = datetime.now().astimezone()
-        items = [i for i in items if passes(i, extra, now)]
+        items = [i for i in items if passes(i, extra, now, known_shapes)]
     return items
 
 

@@ -11,8 +11,9 @@ import type { LibraryEntry, MediaFilters } from '../../composables/mediaApi'
 import { fetchMediaPage, deleteMediaMany, downloadMediaMany } from '../../composables/useMedia'
 import { useModelName } from '../../composables/useModelName'
 import SortMenu from '../SortMenu.vue'
-import type { SortOption } from '../SortMenu.vue'
+import type { SortOption } from '../../utils/sortOptions'
 import { messageOf } from '../../utils/errors'
+import { readStored, writeStored } from '../../utils/storage'
 
 defineEmits<{ close: [] }>()
 const showToast = inject(showToastKey, noToast)
@@ -42,29 +43,59 @@ const WHEN: readonly Choice[] = [
   { id: 'month', label: 'Past month' },
   { id: 'older', label: 'Older' },
 ]
+const PROVIDERS: readonly Choice[] = [
+  { id: 'all', label: 'Any' },
+  { id: 'venice', label: 'Venice' },
+  { id: 'openrouter', label: 'OpenRouter' },
+  { id: 'pollo', label: 'Pollo' },
+]
+const COSTS: readonly Choice[] = [
+  { id: 'all', label: 'Any' },
+  { id: 'free', label: 'Free / unknown' },
+  { id: 'low', label: 'Under $0.05' },
+  { id: 'mid', label: '$0.05 – $0.50' },
+  { id: 'high', label: 'Over $0.50' },
+]
+const SHAPES: readonly Choice[] = [
+  { id: 'all', label: 'Any' },
+  { id: 'portrait', label: 'Portrait' },
+  { id: 'square', label: 'Square' },
+  { id: 'landscape', label: 'Landscape' },
+]
 const LENGTHS: readonly Choice[] = [
   { id: 'all', label: 'Any' },
   { id: 'short', label: 'Up to 5s' },
   { id: 'medium', label: '6–10s' },
   { id: 'long', label: 'Over 10s' },
 ]
-// ⇅: newest first until picked otherwise; each order starts the way most wanted (longest, priciest, A–Z)
-const SORTS: readonly SortOption[] = [
-  { by: 'date', label: 'Date', first: 'desc', words: ['oldest first', 'newest first'] },
-  { by: 'length', label: 'Length', first: 'desc', words: ['shortest first', 'longest first'] },
-  { by: 'cost', label: 'Cost', first: 'desc', words: ['cheapest first', 'priciest first'] },
-  { by: 'name', label: 'Name', words: ['A–Z', 'Z–A'] },
-]
+// ⇅: newest first until picked otherwise; each order starts the way most wanted (longest, priciest, A–Z).
+// Length is a video's only.
+const DATE: SortOption = { by: 'date', label: 'Date', first: 'desc', words: ['oldest first', 'newest first'] }
+const LENGTH: SortOption = { by: 'length', label: 'Length', first: 'desc', words: ['shortest first', 'longest first'] }
+const COST: SortOption = { by: 'cost', label: 'Cost', first: 'desc', words: ['cheapest first', 'priciest first'] }
+const NAME: SortOption = { by: 'name', label: 'Name', words: ['A–Z', 'Z–A'] }
 const NEWEST = 'date-desc'
+
+// Pictures and videos are separate tabs (the one last open is remembered)
+type Tab = 'image' | 'video'
+const TAB_KEY = 'media.tab'
+const tab = ref<Tab>(readStored(TAB_KEY) === 'video' ? 'video' : 'image')
+watch(tab, t => {
+  writeStored(TAB_KEY, t)
+})
+const sorts = computed<SortOption[]>(() => (tab.value === 'video' ? [DATE, LENGTH, COST, NAME] : [DATE, COST, NAME]))
+const counts = ref({ image: 0, video: 0 })
 
 const items = ref<LibraryEntry[]>([])
 const total = ref(0)
-const kind = ref('all')
 const source = ref('all')
 const origin = ref('all')
 const model = ref('')
 const chat = ref('')
 const when = ref('all')
+const provider = ref('all')
+const cost = ref('all')
+const shape = ref('all')
 const length = ref('all')
 const sort = ref(NEWEST)
 // The models and chats the menu offers, from the whole library (the server sends them with each page)
@@ -72,9 +103,9 @@ const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }
 const modelName = useModelName()
 const extraActive = computed(
   () =>
-    [source.value !== 'all', origin.value !== 'all', !!model.value, !!chat.value, when.value !== 'all']
-      .concat(length.value !== 'all')
-      .filter(Boolean).length,
+    [source, origin, when, provider, cost, shape, length].filter(f => f.value !== 'all').length +
+    (model.value ? 1 : 0) +
+    (chat.value ? 1 : 0),
 )
 const q = ref('')
 const loading = ref(false)
@@ -96,6 +127,12 @@ function toggle(item: LibraryEntry, event?: MouseEvent): void {
 }
 const selectAll = (): void => {
   picked.value = new Set(items.value.map(i => i.id))
+}
+// The toolbar's select-all toggles: everything shown is picked → nothing is
+const allPicked = computed(() => items.value.length > 0 && items.value.every(i => picked.value.has(i.id)))
+function toggleAll(): void {
+  if (allPicked.value) clearPicked()
+  else selectAll()
 }
 const clearPicked = (): void => {
   picked.value = new Set()
@@ -143,24 +180,27 @@ function params(offset: number): MediaFilters & { offset: number; limit: number 
     offset,
     limit: PAGE,
     q: q.value,
-    kind: kind.value,
+    kind: tab.value,
     source: source.value,
     origin: origin.value,
     model: model.value,
     conversation: chat.value,
     when: when.value,
-    // a length only applies to videos
-    length: kind.value === 'image' ? 'all' : length.value,
+    provider: provider.value,
+    cost: cost.value,
+    shape: shape.value,
+    length: tab.value === 'video' ? length.value : 'all',
     ...(sort.value === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
   }
 }
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const { items: page, total: count, choices: offered } = await fetchMediaPage(params(0))
+    const { items: page, total: count, choices: offered, counts: tabs } = await fetchMediaPage(params(0))
     items.value = page
     total.value = count
     choices.value = offered
+    counts.value = tabs
   } finally {
     loading.value = false
   }
@@ -176,10 +216,18 @@ function clearExtra(): void {
   model.value = ''
   chat.value = ''
   when.value = 'all'
+  provider.value = 'all'
+  cost.value = 'all'
+  shape.value = 'all'
   length.value = 'all'
 }
-// Any filter or order change asks the server again (a Clear changes several at once: one reload)
-watch([kind, source, origin, model, chat, when, length, sort], () => void load())
+// Pictures have no length to sort by: switching to them from a length order goes back to newest first
+watch(tab, t => {
+  clearPicked()
+  if (t === 'image' && sort.value.startsWith('length')) sort.value = NEWEST
+})
+// Any tab, filter or order change asks the server again (a Clear changes several at once: one reload)
+watch([tab, source, origin, model, chat, when, provider, cost, shape, length, sort], () => void load())
 onMounted(load)
 </script>
 
@@ -187,7 +235,18 @@ onMounted(load)
   <div class="media">
     <div class="mhead">
       <h1>Media library</h1>
-      <span v-if="total" class="gcount">{{ total }} item{{ total === 1 ? '' : 's' }}</span>
+      <div class="seg tabs" role="tablist" aria-label="Pictures or videos">
+        <button
+          v-for="t in [{ id: 'image', label: 'Pictures' } as const, { id: 'video', label: 'Videos' } as const]"
+          :key="t.id"
+          role="tab"
+          :class="{ on: tab === t.id }"
+          :aria-selected="tab === t.id"
+          @click="tab = t.id"
+        >
+          {{ t.label }} <span class="tabn">{{ counts[t.id] }}</span>
+        </button>
+      </div>
       <span class="spacer"></span>
       <button class="iconbtn" aria-label="Back" @click="$emit('close')">
         <svg class="ic"><use href="#s-chevL" /></svg>
@@ -198,8 +257,8 @@ onMounted(load)
         <svg class="ic"><use href="#s-search" /></svg>
         <input v-model="q" type="search" placeholder="Search prompts…" @keyup.enter="load" />
       </div>
-      <SortMenu v-model="sort" :options="SORTS" :resting="NEWEST" boxed />
-      <GenerationFilters v-model:kind="kind" :fav-filter="false" :extra-active="extraActive" @clear="clearExtra">
+      <SortMenu v-model="sort" :options="sorts" :resting="NEWEST" boxed />
+      <GenerationFilters :type-filter="false" :fav-filter="false" :extra-active="extraActive" @clear="clearExtra">
         <FilterRow label="Source">
           <select v-model="source">
             <option v-for="o in SOURCES" :key="o.id" :value="o.id">{{ o.label }}</option>
@@ -210,7 +269,22 @@ onMounted(load)
             <option v-for="o in ORIGINS" :key="o.id" :value="o.id">{{ o.label }}</option>
           </select>
         </FilterRow>
-        <FilterRow v-if="kind !== 'image'" label="Length">
+        <FilterRow label="Provider">
+          <select v-model="provider">
+            <option v-for="o in PROVIDERS" :key="o.id" :value="o.id">{{ o.label }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow label="Cost">
+          <select v-model="cost">
+            <option v-for="o in COSTS" :key="o.id" :value="o.id">{{ o.label }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow label="Shape">
+          <select v-model="shape">
+            <option v-for="o in SHAPES" :key="o.id" :value="o.id">{{ o.label }}</option>
+          </select>
+        </FilterRow>
+        <FilterRow v-if="tab === 'video'" label="Length">
           <select v-model="length">
             <option v-for="o in LENGTHS" :key="o.id" :value="o.id">{{ o.label }}</option>
           </select>
@@ -233,14 +307,24 @@ onMounted(load)
           </select>
         </FilterRow>
       </GenerationFilters>
-      <button v-if="items.length" v-tip="'Select all'" class="iconbtn boxed" aria-label="Select all" @click="selectAll">
+      <button
+        v-if="items.length"
+        v-tip="allPicked ? 'Select none' : 'Select all'"
+        class="iconbtn boxed"
+        :class="{ on: allPicked }"
+        :aria-label="allPicked ? 'Select none' : 'Select all'"
+        :aria-pressed="allPicked"
+        @click="toggleAll"
+      >
         <svg class="ic"><use href="#s-selectall" /></svg>
       </button>
     </div>
 
     <div class="mbody">
       <div v-if="loading && !items.length" class="empty">Loading…</div>
-      <div v-else-if="!items.length" class="empty">No media yet.</div>
+      <div v-else-if="!items.length" class="empty">
+        {{ extraActive || q ? 'Nothing matches these filters.' : `No ${tab === 'video' ? 'videos' : 'pictures'} yet.` }}
+      </div>
       <MediaGrid
         v-else
         :items="items"
@@ -289,6 +373,15 @@ onMounted(load)
 h1 {
   font-size: 1rem;
   font-weight: 600;
+}
+.tabs {
+  margin-left: 0.4rem;
+}
+.tabn {
+  margin-left: 0.2667rem;
+  color: var(--sfaint);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .gcount {
   font-size: 0.8rem;

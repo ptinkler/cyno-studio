@@ -3270,6 +3270,16 @@ export interface components {
             };
         };
         /**
+         * KindCounts
+         * @description How many pictures and videos the library holds (the tabs' counts).
+         */
+        KindCounts: {
+            /** Image */
+            image: number;
+            /** Video */
+            video: number;
+        };
+        /**
          * LibraryCard
          * @description A generated card in the chat library, with where it lives.
          */
@@ -3514,6 +3524,7 @@ export interface components {
          */
         MediaPage: {
             choices: components["schemas"]["MediaChoices"];
+            counts: components["schemas"]["KindCounts"];
             /** Items */
             items: components["schemas"]["LibraryEntry"][];
             /** Offset */
@@ -7680,7 +7691,10 @@ export interface operations {
                 q?: string;
                 conversation?: string;
                 model?: string;
+                provider?: "all" | "venice" | "openrouter" | "pollo";
+                cost?: "all" | "free" | "low" | "mid" | "high";
                 when?: "all" | "today" | "week" | "month" | "older";
+                shape?: "all" | "portrait" | "square" | "landscape";
                 length?: "all" | "short" | "medium" | "long";
                 sort?: "date" | "length" | "cost" | "name";
                 desc?: boolean;

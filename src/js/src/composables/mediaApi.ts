@@ -18,6 +18,10 @@ export interface MediaFilters {
   model?: string | null | undefined
   /** How long ago: today, week, month, older. */
   when?: string | null | undefined
+  /** The provider that made it, what it cost (free, low, mid, high), and its shape. */
+  provider?: string | null | undefined
+  cost?: string | null | undefined
+  shape?: string | null | undefined
   /** A video's length: short, medium, long. */
   length?: string | null | undefined
   /** The order: date, length, cost or name, and which way (newest / longest / priciest first by default). */
@@ -48,8 +52,8 @@ export async function fetchMediaPage({
       .filter(([, value]) => value != null && value !== '' && value !== 'all')
       .map(([key, value]) => [key, String(value)]),
   ).toString()
-  const { items, total, choices } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
-  return { items, total, choices }
+  const { items, total, choices, counts } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
+  return { items, total, choices, counts }
 }
 
 export const uploadMedia = (file: Blob) => api.upload('/api/media/upload', file)

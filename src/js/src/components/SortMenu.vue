@@ -2,14 +2,7 @@
 import { vTip } from '../directives/tip'
 import { computed } from 'vue'
 import { useDropdown } from '../composables/useDropdown'
-
-/** One order the menu offers: `first` is the way it starts, `words` say each way ([ascending, descending]). */
-export interface SortOption {
-  by: string
-  label: string
-  first?: 'asc' | 'desc' | undefined
-  words?: readonly [string, string] | undefined
-}
+import type { SortOption } from '../utils/sortOptions'
 
 // ⇅ beside a list's search: its order. The value is "<by>-asc", "<by>-desc", or "default" (an option with no
 // direction); picking the order in use again reverses it. Lit while the list isn't in its resting order, its

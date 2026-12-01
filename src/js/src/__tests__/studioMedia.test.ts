@@ -18,7 +18,12 @@ const CHOICES = { models: ['venice/chroma'], chats: [{ id: 'c1', title: 'Fox cha
 const ITEMS = ['a', 'b', 'c', 'd'].map(n => libraryEntry({ id: `lib:${n}.png`, name: `${n}.png` }))
 
 async function mountMedia() {
-  vi.mocked(media.fetchMediaPage).mockResolvedValue({ items: ITEMS, total: ITEMS.length, choices: CHOICES })
+  vi.mocked(media.fetchMediaPage).mockResolvedValue({
+    items: ITEMS,
+    total: ITEMS.length,
+    choices: CHOICES,
+    counts: { image: 4, video: 0 },
+  })
   const w = mount(StudioMedia)
   await flushPromises()
   return w
@@ -60,7 +65,12 @@ describe('StudioMedia selecting', () => {
     vi.mocked(media.deleteMediaMany).mockResolvedValue({ deleted: ['lib:b.png'], failed: [], kept: 1 })
     const toast = vi.fn()
     const w = mount(StudioMedia, { global: { provide: { [showToastKey as symbol]: toast } } })
-    vi.mocked(media.fetchMediaPage).mockResolvedValue({ items: ITEMS, total: ITEMS.length, choices: CHOICES })
+    vi.mocked(media.fetchMediaPage).mockResolvedValue({
+      items: ITEMS,
+      total: ITEMS.length,
+      choices: CHOICES,
+      counts: { image: 4, video: 0 },
+    })
     await flushPromises()
     await w.findAll('.check')[1]?.trigger('click')
     await w.find('.selbar button[aria-label="Delete"]').trigger('click')
@@ -68,24 +78,32 @@ describe('StudioMedia selecting', () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('1 file was kept'))
   })
 
+  it('shows pictures and videos on separate tabs, each asked of the server', async () => {
+    localStorage.clear()
+    const w = await mountMedia()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'image' })
+    expect(w.findAll('.tabs button').map(b => b.text())).toEqual(['Pictures 4', 'Videos 0'])
+    await w.findAll('.tabs button')[1]?.trigger('click')
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'video' })
+    await w.findAll('.tabs button')[0]?.trigger('click')
+    await flushPromises()
+  })
+
   it('filters from the Filter popover, asking the server again, and clears them together', async () => {
     const w = await mountMedia()
     await w.find('button[aria-label="Filter"]').trigger('click')
-    await w
-      .findAll('.seg button')
-      .find(b => b.text() === 'Videos')
-      ?.trigger('click')
     await w.findAll('select')[1]?.setValue('orphan')
     await flushPromises()
-    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'video', origin: 'orphan' })
-    expect(w.find('.gbadge').text()).toBe('2')
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'orphan' })
+    expect(w.find('.gbadge').text()).toBe('1')
     await w.find('.gclear').trigger('click')
     await flushPromises()
-    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'all', origin: 'all' })
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'all' })
     expect(w.find('.gbadge').exists()).toBe(false)
   })
 
-  it('narrows by length, model, chat and date, all asked of the server', async () => {
+  it('narrows by provider, cost, shape, model, chat and date (and length on videos), all asked of the server', async () => {
     const w = await mountMedia()
     await w.find('button[aria-label="Filter"]').trigger('click')
     const row = (label: string) =>
@@ -93,21 +111,29 @@ describe('StudioMedia selecting', () => {
         .findAll('.frow')
         .find(r => r.text().startsWith(label))
         ?.find('select')
-    await row('Length')?.setValue('short')
+    expect(row('Length')).toBeUndefined() // pictures have no length
+    await row('Provider')?.setValue('venice')
+    await row('Cost')?.setValue('low')
+    await row('Shape')?.setValue('portrait')
     await row('Model')?.setValue('venice/chroma')
     await row('Chat')?.setValue('c1')
     await row('Date')?.setValue('week')
     await flushPromises()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({
-      length: 'short',
+      provider: 'venice',
+      cost: 'low',
+      shape: 'portrait',
       model: 'venice/chroma',
       conversation: 'c1',
       when: 'week',
     })
-    expect(w.find('.gbadge').text()).toBe('4')
+    expect(w.find('.gbadge').text()).toBe('6')
+    await w.find('.gclear').trigger('click')
+    await flushPromises()
   })
 
   it('sorts from its ⇅ menu: newest first until picked, then that order, again to reverse', async () => {
+    localStorage.setItem('media.tab', JSON.stringify('video'))
     const w = await mountMedia()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).not.toHaveProperty('sort')
     await w.find('.sort-btn').trigger('click')

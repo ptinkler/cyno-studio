@@ -3,8 +3,9 @@
 from datetime import datetime, timedelta
 from typing import cast
 
-from web.media.listing import ExtraFilter, Length, When, choices, passes, sort_items
+from web.media.listing import ExtraFilter, Length, When, choices, kind_counts, passes, sort_items
 from web.media.paths import LibraryEntry
+from web.media.sizes import Shape, shape_of
 
 NOW = datetime(2026, 12, 1, 12, 0).astimezone()
 
@@ -33,7 +34,7 @@ def test_model_filter_keeps_that_models_items() -> None:
     """Test that a model filter keeps only what that model made."""
     a = _item("a", model="venice/chroma")
     b = _item("b", model="pollo/veo")
-    assert [i["name"] for i in (a, b) if passes(i, ExtraFilter(model="venice/chroma"), NOW)] == ["a"]
+    assert [i["name"] for i in (a, b) if passes(i, ExtraFilter(model="venice/chroma"), NOW, {})] == ["a"]
 
 
 def test_date_filter_bands() -> None:
@@ -42,7 +43,7 @@ def test_date_filter_bands() -> None:
     items = [today, days3, days20, days90]
 
     def kept(when: When) -> list[str]:
-        return [i["name"] for i in items if passes(i, ExtraFilter(when=when), NOW)]
+        return [i["name"] for i in items if passes(i, ExtraFilter(when=when), NOW, {})]
 
     assert kept("today") == ["t"]
     assert kept("week") == ["t", "w"]
@@ -56,7 +57,7 @@ def test_length_filter_keeps_videos_of_that_length() -> None:
     picture = _item("p")
 
     def kept(length: Length) -> list[str]:
-        return [i["name"] for i in [*clips, picture] if passes(i, ExtraFilter(length=length), NOW)]
+        return [i["name"] for i in [*clips, picture] if passes(i, ExtraFilter(length=length), NOW, {})]
 
     assert kept("short") == ["s"]
     assert kept("medium") == ["m"]
@@ -86,3 +87,43 @@ def test_choices_list_models_and_chats_once_each() -> None:
     got = choices(items)
     assert got["models"] == ["pollo/a", "venice/z"]
     assert got["chats"] == [{"id": "c1", "title": "Apple"}, {"id": "c2", "title": "Zebra"}]
+
+
+def test_provider_and_cost_filters() -> None:
+    """Test that provider comes from the model id and cost falls into bands (no cost counts as free)."""
+    items = [
+        _item("v", model="venice/chroma", cost=0.01),
+        _item("o", model="google/gemini", cost=0.2),
+        _item("p", model="pollo/veo", cost=1.5),
+        _item("u", source="upload"),
+    ]
+
+    def kept(extra: ExtraFilter) -> list[str]:
+        return [i["name"] for i in items if passes(i, extra, NOW, {})]
+
+    assert kept(ExtraFilter(provider="openrouter")) == ["o"]
+    assert kept(ExtraFilter(provider="pollo")) == ["p"]
+    assert kept(ExtraFilter(cost="free")) == ["u"]
+    assert kept(ExtraFilter(cost="low")) == ["v"]
+    assert kept(ExtraFilter(cost="mid")) == ["o"]
+    assert kept(ExtraFilter(cost="high")) == ["p"]
+
+
+def test_shape_filter_uses_the_given_shapes() -> None:
+    """Test that a shape filter keeps the items of that shape (and drops ones whose size couldn't be read)."""
+    items = [_item("a"), _item("b"), _item("c")]
+    shapes: dict[str, Shape] = {"lib:a": "portrait", "lib:b": "landscape"}
+    assert [i["name"] for i in items if passes(i, ExtraFilter(shape="portrait"), NOW, shapes)] == ["a"]
+
+
+def test_shape_of_sizes() -> None:
+    """Test that near-square sizes count as square."""
+    assert shape_of(1024, 1024) == "square"
+    assert shape_of(1024, 1000) == "square"
+    assert shape_of(1280, 720) == "landscape"
+    assert shape_of(720, 1280) == "portrait"
+
+
+def test_kind_counts() -> None:
+    """Test that the tabs count pictures and videos."""
+    assert kind_counts([_item("a"), _item("b", kind="video"), _item("c")]) == {"image": 2, "video": 1}

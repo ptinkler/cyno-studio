@@ -13,7 +13,7 @@ import ModelFilterPanel from './ModelFilterPanel.vue'
 import ModelDots from './ModelDots.vue'
 import ModelRow from './ModelRow.vue'
 import SortMenu from '../SortMenu.vue'
-import type { SortOption } from '../SortMenu.vue'
+import type { SortOption } from '../../utils/sortOptions'
 
 const props = withDefaults(
   defineProps<{

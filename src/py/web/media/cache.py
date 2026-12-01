@@ -30,6 +30,10 @@ from web.core import config
 log = logging.getLogger(__name__)
 
 _SCHEMA = "CREATE TABLE IF NOT EXISTS durations (path TEXT PRIMARY KEY, mtime_ns INTEGER, seconds REAL)"
+# A picture's or video's width and height (for the library's Shape filter), kept the same way
+_SIZES_SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS sizes (path TEXT PRIMARY KEY, mtime_ns INTEGER, width INTEGER, height INTEGER)"
+)
 _TIMEOUT = 5.0
 _swept = threading.Event()  # set once the stale-row sweep has been started
 _sweep_lock = threading.Lock()
@@ -56,6 +60,7 @@ def _with_db[T, D](work: Callable[[sqlite3.Connection], T], default: D) -> T | D
         path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(path, timeout=_TIMEOUT)
         conn.execute(_SCHEMA)
+        conn.execute(_SIZES_SCHEMA)
         result = work(conn)
         conn.commit()
     except (OSError, sqlite3.Error) as e:  # cache failures must not break the request
@@ -86,9 +91,32 @@ def remember(rows: list[tuple[str, int, float | None]]) -> None:
         _with_db(lambda c: c.executemany("INSERT OR REPLACE INTO durations VALUES (?, ?, ?)", rows), None)
 
 
+def sizes() -> dict[str, tuple[int, int, int]]:
+    """Every known size: path → (the mtime it was read at, width, height)."""
+    query = "SELECT path, mtime_ns, width, height FROM sizes"
+
+    def read(c: sqlite3.Connection) -> dict[str, tuple[int, int, int]]:
+        rows = cast("list[tuple[str, int, int, int]]", c.execute(query).fetchall())
+        return {path: (mtime_ns, w, h) for path, mtime_ns, w, h in rows}
+
+    empty: dict[str, tuple[int, int, int]] = {}
+    return _with_db(read, empty)
+
+
+def remember_sizes(rows: list[tuple[str, int, int, int]]) -> None:
+    """Record sizes just read, one transaction for the lot."""
+    if rows:
+        _with_db(lambda c: c.executemany("INSERT OR REPLACE INTO sizes VALUES (?, ?, ?, ?)", rows), None)
+
+
 def forget(path: Path | str) -> None:
-    """Drop a deleted file's row, so nothing is left behind for it."""
-    _with_db(lambda c: c.execute("DELETE FROM durations WHERE path = ?", (str(path),)), None)
+    """Drop a deleted file's rows, so nothing is left behind for it."""
+
+    def drop(c: sqlite3.Connection) -> None:
+        c.execute("DELETE FROM durations WHERE path = ?", (str(path),))
+        c.execute("DELETE FROM sizes WHERE path = ?", (str(path),))
+
+    _with_db(drop, None)
 
 
 def sweep() -> int:
@@ -96,11 +124,21 @@ def sweep() -> int:
     return _with_db(_sweep, 0)
 
 
+# Each table's rows, and how to drop one (fixed statements, one pair per table)
+_SWEEPS = (
+    ("SELECT path, mtime_ns FROM durations", "DELETE FROM durations WHERE path = ?"),
+    ("SELECT path, mtime_ns FROM sizes", "DELETE FROM sizes WHERE path = ?"),
+)
+
+
 def _sweep(conn: sqlite3.Connection) -> int:
-    rows = _rows(conn, "SELECT path, mtime_ns, seconds FROM durations")
-    stale = [(p,) for p, mtime_ns, _seconds in rows if not _still_there(p, mtime_ns)]
-    conn.executemany("DELETE FROM durations WHERE path = ?", stale)
-    return len(stale)
+    gone = 0
+    for select, delete in _SWEEPS:
+        rows = cast("list[tuple[str, int]]", conn.execute(select).fetchall())
+        stale = [(p,) for p, mtime_ns in rows if not _still_there(p, mtime_ns)]
+        conn.executemany(delete, stale)
+        gone += len(stale)
+    return gone
 
 
 def _still_there(path: str, mtime_ns: int) -> bool:

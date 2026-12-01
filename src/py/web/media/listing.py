@@ -1,8 +1,9 @@
 """The media list's filters beyond kind / source / origin / search, its order, and the choices its filter menu offers.
 
-Filters: which model made it, when (today / past week / past month / older), and a video's length (short /
-medium / long). Orders: date, length, cost or name, either way. Length needs every video's length known, so
-a list filtered or sorted by it reads the ones not yet known first (slow once; remembered after).
+Filters: which model and provider made it, what it cost, when (today / past week / past month / older), its
+shape (portrait / square / landscape, from web.media.sizes) and a video's length (short / medium / long).
+Orders: date, length, cost or name, either way. Length (and shape) need every file's value known, so a list
+filtered or sorted by them reads the ones not yet known first (slow once; remembered after).
 """
 
 from collections.abc import Callable
@@ -11,15 +12,20 @@ from datetime import datetime, timedelta
 from typing import Literal, TypedDict
 
 from web.media.paths import LibraryEntry
+from web.media.sizes import Shape
 
 When = Literal["all", "today", "week", "month", "older"]
 Length = Literal["all", "short", "medium", "long"]
 SortBy = Literal["date", "length", "cost", "name"]
+Provider = Literal["all", "venice", "openrouter", "pollo"]
+Cost = Literal["all", "free", "low", "mid", "high"]
 
 SHORT_MAX_S = 5.5  # "up to 5s" (a 5s clip often reads 5.04s)
 MEDIUM_MAX_S = 10.5
 WEEK_DAYS = 7
 MONTH_DAYS = 30
+LOW_MAX_USD = 0.05
+MID_MAX_USD = 0.5
 
 
 @dataclass
@@ -27,13 +33,17 @@ class ExtraFilter:
     """Filters on who made it, when, and how long it runs."""
 
     model: str = ""
+    provider: Provider = "all"
+    cost: Cost = "all"
     when: When = "all"
+    shape: Literal["all", "portrait", "square", "landscape"] = "all"
     length: Length = "all"
 
     @property
     def active(self) -> bool:
         """Whether any of these narrows the list."""
-        return bool(self.model) or self.when != "all" or self.length != "all"
+        bands = (self.provider, self.cost, self.when, self.shape, self.length)
+        return bool(self.model) or any(b != "all" for b in bands)
 
 
 def _created(item: LibraryEntry) -> datetime | None:
@@ -71,9 +81,37 @@ def _length_band(seconds: float | None) -> Length:
     return "medium" if seconds <= MEDIUM_MAX_S else "long"
 
 
-def passes(item: LibraryEntry, extra: ExtraFilter, now: datetime) -> bool:
-    """Whether an item passes the model, date and length filters (a length filter keeps videos only)."""
+def provider_of(model: str | None) -> Provider | None:
+    """The provider a model id belongs to (its prefix; OpenRouter's have the maker's), None without a model."""
+    if not model:
+        return None
+    prefix = model.split("/", 1)[0]
+    return "venice" if prefix == "venice" else "pollo" if prefix == "pollo" else "openrouter"
+
+
+def _cost_band(cost: float | None) -> Cost:
+    """Free (or not recorded: uploads), under 5¢, up to 50¢, or more."""
+    if not cost or cost <= 0:
+        return "free"
+    if cost < LOW_MAX_USD:
+        return "low"
+    return "mid" if cost <= MID_MAX_USD else "high"
+
+
+def _who_and_what(item: LibraryEntry, extra: ExtraFilter) -> bool:
+    """The model, provider and cost filters."""
     if extra.model and item.get("model") != extra.model:
+        return False
+    if extra.provider != "all" and provider_of(item.get("model")) != extra.provider:
+        return False
+    return extra.cost == "all" or _cost_band(item.get("cost")) == extra.cost
+
+
+def passes(item: LibraryEntry, extra: ExtraFilter, now: datetime, shapes: dict[str, Shape]) -> bool:
+    """Whether an item passes these filters (`shapes`: each item's shape, when filtering by it)."""
+    if not _who_and_what(item, extra):
+        return False
+    if extra.shape != "all" and shapes.get(item["id"]) != extra.shape:
         return False
     if extra.length != "all" and (item.get("kind") != "video" or _length_band(item.get("duration")) != extra.length):
         return False
@@ -116,6 +154,21 @@ class MediaChoices(TypedDict):
 
     models: list[str]
     chats: list[ChatChoice]
+
+
+class KindCounts(TypedDict):
+    """How many pictures and videos the library holds (the tabs' counts)."""
+
+    image: int
+    video: int
+
+
+def kind_counts(items: list[LibraryEntry]) -> KindCounts:
+    """Pictures and videos in these items."""
+    return {
+        "image": sum(1 for i in items if i.get("kind") == "image"),
+        "video": sum(1 for i in items if i.get("kind") == "video"),
+    }
 
 
 def choices(items: list[LibraryEntry]) -> MediaChoices:
