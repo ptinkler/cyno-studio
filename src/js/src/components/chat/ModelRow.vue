@@ -127,19 +127,26 @@ const name = computed(() => {
   white-space: nowrap;
 }
 
+/* The provider is a small outlined tag, so it doesn't read as one more capability */
 .row-provider {
+  --p: var(--smuted);
   flex-shrink: 0;
+  padding: 0 0.3333rem;
+  border: 1px solid color-mix(in srgb, var(--p) 50%, transparent);
+  border-radius: 0.3333rem;
+  color: var(--p);
+  font-size: 0.7333rem;
   font-weight: 600;
-  color: var(--smuted);
+  line-height: 1.4;
 }
 .row-provider.pollo {
-  color: var(--p-pollo);
+  --p: var(--p-pollo);
 }
 .row-provider.venice {
-  color: var(--p-venice);
+  --p: var(--p-venice);
 }
 .row-provider.openrouter {
-  color: var(--p-openrouter);
+  --p: var(--p-openrouter);
 }
 .star {
   flex-shrink: 0;
