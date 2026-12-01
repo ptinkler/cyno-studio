@@ -21,6 +21,7 @@ import {
 } from '../../composables/useCharacters'
 import { takeFiles } from '../../utils/files'
 import { describeCharacter } from '../../composables/chatToolsApi'
+import { useModelName } from '../../composables/useModelName'
 import { shrinkPicture } from '../../utils/shrinkPicture'
 import { messageOf } from '../../utils/errors'
 
@@ -67,20 +68,29 @@ let keySeq = 0
 const composer = inject(composerSettingsKey, null)
 const describeModel = computed(() => composer?.selected.text ?? '')
 const describing = ref(false)
+const modelName = useModelName()
+// It needs something to go on: the character's pictures, or the chat's story. With neither it would only invent.
+const story = computed(() => props.story ?? props.conversationId ?? null)
+const canDescribe = computed(() => images.value.length > 0 || !!story.value)
+const describeTip = computed(() => {
+  if (!canDescribe.value) return 'Add a picture first: there is nothing yet to describe them from'
+  const from = images.value.length ? (story.value ? 'the pictures and the chat' : 'the pictures') : 'the chat'
+  return `Writes their lasting looks from ${from}, with ${modelName(describeModel.value)}`
+})
 function pictureOf(img: EditorImage): Promise<string> {
   if (img.kind === 'file') return shrinkPicture(img.file)
   if (img.kind === 'saved') return shrinkPicture(characterImageUrl(props.character?.id ?? 0, img.saved))
   return shrinkPicture(img.preview)
 }
 async function describe(): Promise<void> {
-  if (!describeModel.value || describing.value) return
+  if (!describeModel.value || describing.value || !canDescribe.value) return
   describing.value = true
   try {
     const pictures = await Promise.all(images.value.map(pictureOf))
     const reply = await describeCharacter({
       model: describeModel.value,
       name: name.value.trim(),
-      conversation_id: props.story ?? props.conversationId ?? null,
+      conversation_id: story.value,
       pictures,
     })
     description.value = reply.description
@@ -270,10 +280,10 @@ async function remove(): Promise<void> {
       <label for="char-desc">Description</label>
       <button
         v-if="describeModel"
-        v-tip="'Write it from the story and the pictures: lasting looks only, not what they wear in one scene'"
+        v-tip="describeTip"
         class="btn btn-secondary btn-sm"
         type="button"
-        :disabled="describing"
+        :disabled="describing || !canDescribe"
         @click="describe"
       >
         {{ describing ? 'Describing…' : '✦ Describe' }}

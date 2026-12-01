@@ -56,10 +56,6 @@ onMounted(load)
       </button>
     </PageBar>
     <div class="pwrap wide">
-      <p class="sub">
-        What was sent to Venice, OpenRouter and Pollo and what came back, newest first. Click one to see both.
-      </p>
-
       <p v-if="loading" class="sub">Loading…</p>
       <p v-else-if="!shown.length" class="sub">
         {{ entries.length ? 'No failures.' : 'No requests yet — send something in a chat.' }}

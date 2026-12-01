@@ -155,6 +155,20 @@ describe('CharacterEditor Describe', () => {
     expect(requests.some(r => r.method === 'POST' && r.url === '/api/characters')).toBe(false)
     w.unmount()
   })
+
+  it('is greyed out with no picture and no chat: there is nothing to describe them from', async () => {
+    fakeServer(() => ({}))
+    const w = mount(CharacterEditor, {
+      props: { open: false },
+      global: { provide: { [composerSettingsKey as symbol]: { selected: { text: 't/model' } } } },
+      attachTo: document.body,
+    })
+    await w.setProps({ open: true })
+    const button = one(HTMLButtonElement, '.desc-head button', one('.dialog'))
+    expect(button.disabled).toBe(true)
+    expect(button.dataset['tip']).toContain('Add a picture first')
+    w.unmount()
+  })
 })
 
 describe('which models can use characters', () => {

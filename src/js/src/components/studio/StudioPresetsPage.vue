@@ -26,10 +26,6 @@ function edit(preset: StoredPreset | null): void {
       </button>
     </PageBar>
     <div class="pwrap">
-      <p class="sub">
-        Saved sets of models and media options. Load one from the Presets box above the models in the inspector.
-      </p>
-
       <div v-if="!presets.length" class="empty">No presets yet. Create one here, or save the current setup with +.</div>
       <div v-else class="grid">
         <button v-for="p in presets" :key="p.id" class="gcard card" @click="edit(p)">

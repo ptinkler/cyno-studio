@@ -77,8 +77,6 @@ onMounted(() => {
       </button>
     </PageBar>
     <div class="pwrap">
-      <p class="sub">Sent to the chat model word for word. A group bundles snippets that go together.</p>
-
       <input
         v-if="snippets.length || groups.length"
         v-model="query"

@@ -87,11 +87,6 @@ onMounted(load)
       </button>
     </PageBar>
     <div class="pwrap">
-      <p class="sub">
-        Reusable characters for chats and generations: their description goes into the prompt and their images are sent
-        as references, so they look the same every time.
-      </p>
-
       <div v-if="loading" class="muted">Loading…</div>
       <template v-else>
         <div v-if="!saved.length" class="empty">No saved characters yet. Create one here, or save one from a chat.</div>
