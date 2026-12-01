@@ -37,7 +37,7 @@ const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
 
 const query = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
-// The filter menu (providers, capabilities, uncensored, show-hidden) sits in
+// The filter menu (sort, providers, capabilities, privacy, show-hidden) sits in
 // the pop-up behind the Filters button; the active picks also show as chips
 const filtersOpen = ref(false)
 
@@ -45,10 +45,11 @@ const current = computed(() => props.models.find(m => m.id === props.modelValue)
 const list = useModelList(props, query)
 const {
   showHidden,
-  uncensoredOnly,
   visibleModels,
   hiddenCount,
-  uncensoredCount,
+  privacyPresent,
+  sort,
+  setSort,
   showProviders,
   providerFacet,
   tagsPresent,
@@ -217,15 +218,16 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
       <ModelFilterPanel
         v-if="filtersOpen && hasFacets"
-        v-model:uncensored-only="uncensoredOnly"
         v-model:show-hidden="showHidden"
+        :sort="sort"
+        :privacy="privacyPresent"
         :providers="providerFacet"
         :tags="tagsPresent"
         :sel-providers="selProviders"
         :sel-tags="selTags"
-        :uncensored-count="uncensoredCount"
         :hidden-count="hiddenCount"
         :any-filter="anyFilter"
+        @update:sort="setSort"
         @toggle-provider="id => toggleProvider(props.kind, id)"
         @toggle-tag="slug => toggleTag(props.kind, slug)"
         @clear="clearAll"
@@ -341,9 +343,6 @@ function onKeydown(event: KeyboardEvent): void {
   margin-left: auto;
   text-transform: none;
   letter-spacing: 0;
-}
-.mark {
-  cursor: help;
 }
 .mark.uncensored {
   color: #ff8a6e;

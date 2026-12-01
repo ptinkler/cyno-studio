@@ -2,6 +2,7 @@
 import { vTip } from '../../directives/tip'
 import type { ProviderFacet, TagFacet } from '../../composables/useModelList'
 import type { Provider } from '../../composables/modelTags'
+import type { ModelSort } from '../../utils/modelTraits'
 
 const props = withDefaults(
   defineProps<{
@@ -9,7 +10,8 @@ const props = withDefaults(
     tags?: readonly TagFacet[] | undefined
     selProviders?: readonly Provider[] | undefined
     selTags?: readonly string[] | undefined
-    uncensoredCount?: number | undefined
+    /** Venice's privacy levels present (private, anonymized). */
+    privacy?: readonly TagFacet[] | undefined
     hiddenCount?: number | undefined
     anyFilter?: boolean | undefined
   }>(),
@@ -18,20 +20,40 @@ const props = withDefaults(
     tags: () => [],
     selProviders: () => [],
     selTags: () => [],
-    uncensoredCount: 0,
+    privacy: () => [],
     hiddenCount: 0,
     anyFilter: false,
   },
 )
 defineEmits<{ 'toggle-provider': [id: Provider]; 'toggle-tag': [slug: string]; clear: [] }>()
-const uncensoredOnly = defineModel<boolean>('uncensoredOnly', { default: false })
+// The list's order: as it comes, or by price (models with no known price go last)
+const sort = defineModel<ModelSort>('sort', { default: 'default' })
 const showHidden = defineModel<boolean>('showHidden', { default: false })
+const SORTS: readonly { id: ModelSort; label: string }[] = [
+  { id: 'default', label: 'Default' },
+  { id: 'cheap', label: 'Cheapest' },
+  { id: 'dear', label: 'Priciest' },
+]
 </script>
 
 <template>
   <div class="fpanel" role="group" aria-label="Filters" @mousedown.stop>
+    <div class="fhead">Sort</div>
+    <div class="seg fsort" role="group" aria-label="Sort">
+      <button
+        v-for="o in SORTS"
+        :key="o.id"
+        type="button"
+        :class="{ on: sort === o.id }"
+        :aria-pressed="sort === o.id"
+        @click="sort = o.id"
+      >
+        {{ o.label }}
+      </button>
+    </div>
+    <div class="fsep"></div>
     <template v-if="props.providers.length">
-      <div class="fhead">Provider</div>
+      <div class="fhead">Provider <span class="fhint">any of</span></div>
       <label v-for="p in props.providers" :key="p.id" v-tip="p.title" class="frow provider">
         <input type="checkbox" :checked="props.selProviders.includes(p.id)" @change="$emit('toggle-provider', p.id)" />
         <span class="flabel"
@@ -43,7 +65,7 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
 
     <template v-if="props.tags.length">
       <div v-if="props.providers.length" class="fsep"></div>
-      <div class="fhead">Capability</div>
+      <div class="fhead">Capability <span class="fhint">all of</span></div>
       <label v-for="t in props.tags" :key="t.slug" class="frow tag">
         <input type="checkbox" :checked="props.selTags.includes(t.slug)" @change="$emit('toggle-tag', t.slug)" />
         <span class="flabel"
@@ -53,13 +75,20 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
       </label>
     </template>
 
-    <template v-if="uncensoredCount || hiddenCount">
+    <template v-if="props.privacy.length">
       <div class="fsep"></div>
-      <label v-if="uncensoredCount" v-tip="'Uncensored only'" class="frow uncensored-only">
-        <input v-model="uncensoredOnly" type="checkbox" />
-        <span class="flabel">Uncensored only</span>
-        <span class="fn">{{ uncensoredCount }}</span>
+      <div class="fhead">Privacy <span class="fhint">any of</span></div>
+      <label v-for="t in props.privacy" :key="t.slug" class="frow privacy">
+        <input type="checkbox" :checked="props.selTags.includes(t.slug)" @change="$emit('toggle-tag', t.slug)" />
+        <span class="flabel"
+          ><span class="fpill" :style="{ '--b': t.color }">{{ t.label }}</span></span
+        >
+        <span class="fn">{{ t.n }}</span>
       </label>
+    </template>
+
+    <template v-if="hiddenCount">
+      <div class="fsep"></div>
       <label v-if="hiddenCount" v-tip="'Not enabled for this key, or retired'" class="frow show-hidden">
         <input v-model="showHidden" type="checkbox" />
         <span class="flabel">Show hidden models</span>
@@ -90,6 +119,19 @@ const showHidden = defineModel<boolean>('showHidden', { default: false })
   padding: 0.2667rem 0.5333rem;
   font-size: 0.8rem;
   color: var(--text2);
+}
+.fhint {
+  margin-left: 0.2667rem;
+  color: var(--sfaint);
+  font-size: 0.7333rem;
+}
+.fsort {
+  display: flex;
+  margin: 0.1333rem 0.4rem 0.2667rem;
+}
+.fsort button {
+  flex: 1;
+  justify-content: center;
 }
 .fsep {
   height: 1px;

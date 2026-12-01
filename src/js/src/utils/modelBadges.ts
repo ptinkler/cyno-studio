@@ -36,6 +36,7 @@ const PER_MILLION = 1e6
 export function perMillion(price: number | string | null | undefined): string | null {
   const n = Number(price)
   if (!price || Number.isNaN(n)) return null
+  if (n < 0) return 'varies' // OpenRouter's routers: it depends on the model they pick
   if (n === 0) return 'free'
   const v = n * PER_MILLION
   return `$${v < 1 ? v.toFixed(2) : v.toFixed(v < 10 ? 1 : 0)}`

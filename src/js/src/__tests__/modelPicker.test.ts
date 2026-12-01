@@ -2,12 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { copyText } from '../composables/useClipboard'
 import { nextTick } from 'vue'
-import { useUncensoredOnly } from '../composables/useUncensoredOnly'
 import ModelPicker from '../components/chat/ModelPicker.vue'
 import { useModelFavourites } from '../composables/useModelFavourites'
 import { useModelFilters } from '../composables/useModelFilters'
 import { useShowHidden } from '../composables/useShowHidden'
-import { imageModel, mediaCard, videoModel, uiMessage } from './models'
+import { imageModel, mediaCard, textModel, videoModel, uiMessage } from './models'
+import { sortByPrice } from '../utils/modelTraits'
 import type { MediaCard } from '../composables/chatConversationsApi'
 import { chatModelsKey } from '../injection'
 import { storedJson } from './dom'
@@ -310,14 +310,16 @@ describe('ModelPicker provider & tag filters', () => {
     again.unmount()
   })
 
-  it('tag chips come from the models and narrow the list (OR within tags, AND across facets)', async () => {
+  it('tag chips come from the models and narrow the list (all ticked capabilities, AND across facets)', async () => {
     const w = await openVid()
     expect(tagChips(w)).toEqual(['Image→Video 3', 'Text→Video 1', 'Makes audio 1'])
-    await w.findAll('.frow.tag input')[2]?.setValue(true) // "Makes audio"
+    await w.findAll('.frow.tag input')[1]?.setValue(true) // "Text→Video"
+    expect(modelNames(w)).toEqual(['Gemini'])
+    // add Makes audio: a model needs both, and none has
+    await w.findAll('.frow.tag input')[2]?.setValue(true)
+    expect(modelNames(w)).toEqual([])
+    await w.findAll('.frow.tag input')[1]?.setValue(false)
     expect(modelNames(w)).toEqual(['Pollo A'])
-    // add Text→Video: OR within the tag facet
-    await w.findAll('.frow.tag input')[1]?.setValue(true)
-    expect(modelNames(w)).toEqual(['Pollo A', 'Gemini'])
     // narrow by provider too: AND across facets (Gemini is OpenRouter, drops out)
     await w.findAll('.frow.provider input')[0]?.setValue(true) // Pollo
     expect(modelNames(w)).toEqual(['Pollo A'])
@@ -433,48 +435,96 @@ describe('ModelPicker row badges', () => {
   })
 })
 
-describe('ModelPicker uncensored filter', () => {
+describe('ModelPicker uncensored, privacy and price order', () => {
   const CATALOGUE = [
-    imageModel({ id: 'venice/lustify-v8', name: 'Venice: Lustify', uncensored: true }),
-    imageModel({ id: 'venice/flux-2-pro', name: 'Venice: Flux 2 Pro' }),
+    imageModel({
+      id: 'venice/lustify-v8',
+      name: 'Venice: Lustify',
+      uncensored: true,
+      privacy: 'private',
+      price: { usd: 0.03, basis: '' },
+    }),
+    imageModel({
+      id: 'venice/flux-2-pro',
+      name: 'Venice: Flux 2 Pro',
+      privacy: 'anonymized',
+      price: { usd: 0.01, basis: '' },
+    }),
     imageModel({ id: 'or/img', name: 'OpenRouter Img' }),
   ]
-  beforeEach(() => {
-    localStorage.clear()
-    useModelFilters().clear('image')
-    useUncensoredOnly().uncensoredOnly.value = false
-  })
-
-  it('narrows the list to uncensored models, dropping providers left empty', async () => {
+  const listed = (w: { findAll: (s: string) => { text: () => string }[] }) =>
+    w
+      .findAll('.item-name')
+      .map(n => n.text())
+      .filter(n => n !== 'None')
+  const open = async () => {
     const w = mount(ModelPicker, {
       attachTo: document.body,
       props: { models: CATALOGUE, label: 'Image', kind: 'image' },
     })
     await w.find('.picker-btn').trigger('click')
     await openFilters(w)
-    // Venice (uncensored + plain) and OpenRouter → two providers before filtering
-    expect(w.findAll('.frow.provider')).toHaveLength(2)
-    const toggle = w.find('.uncensored-only input')
-    expect(w.find('.uncensored-only .fn').text()).toBe('1')
-    await toggle.setValue(true)
-    expect(w.findAll('.frow.provider')).toHaveLength(0) // only Venice is left
-    expect(
-      w
-        .findAll('.item-name')
-        .map(n => n.text())
-        .filter(n => n !== 'None'),
-    ).toEqual(['Venice: Lustify'])
+    return w
+  }
+  beforeEach(() => {
+    localStorage.clear()
+    useModelFilters().clear('image')
+    useModelFilters().setSort('image', 'default')
+  })
+
+  it('offers Uncensored as a capability, first, with its count', async () => {
+    const w = await open()
+    const first = w.findAll('.frow.tag')[0]
+    expect(first?.text()).toContain('Uncensored')
+    expect(first?.find('.fn').text()).toBe('1')
+    await first?.find('input').setValue(true)
+    expect(listed(w)).toEqual(['Venice: Lustify'])
     w.unmount()
   })
 
-  it('is only offered when the list has uncensored models', async () => {
+  it('has a Privacy group: a model needs one of the levels ticked', async () => {
+    const w = await open()
+    expect(w.findAll('.frow.privacy').map(r => r.find('.fpill').text())).toEqual(['Private', 'Anonymized'])
+    await w.findAll('.frow.privacy')[1]?.find('input').setValue(true)
+    expect(listed(w)).toEqual(['Venice: Flux 2 Pro'])
+    await w.findAll('.frow.privacy')[0]?.find('input').setValue(true)
+    expect(listed(w)).toEqual(['Venice: Lustify', 'Venice: Flux 2 Pro'])
+    w.unmount()
+  })
+
+  it('sorts by price, cheapest or priciest first, unknown prices last', async () => {
+    const w = await open()
+    const sortBy = (label: string) =>
+      w
+        .findAll('.fsort button')
+        .find(b => b.text() === label)
+        ?.trigger('click')
+    await sortBy('Cheapest')
+    expect(listed(w)).toEqual(['Venice: Flux 2 Pro', 'Venice: Lustify', 'OpenRouter Img'])
+    await sortBy('Priciest')
+    expect(listed(w)).toEqual(['Venice: Lustify', 'Venice: Flux 2 Pro', 'OpenRouter Img'])
+    // with the menu shut, a chip says the list is in price order; its ✕ puts it back
+    const chip = w.findAll('.picker-active button').find(b => b.text().includes('Priciest first'))
+    await chip?.trigger('click')
+    expect(useModelFilters().filters.image.sort).toBe('default')
+    w.unmount()
+  })
+
+  it("puts a router's unknown price (-1) last, not first", () => {
+    const router = textModel({ id: 'openrouter/auto', prompt_price: -1, completion_price: -1 })
+    const cheap = textModel({ id: 'x/cheap', prompt_price: 1e-7, completion_price: 2e-7 })
+    expect(sortByPrice([router, cheap], 'cheap').map(m => m.id)).toEqual(['x/cheap', 'openrouter/auto'])
+  })
+
+  it('leaves out Uncensored and Privacy when no model has them', async () => {
     const w = mount(ModelPicker, {
       attachTo: document.body,
-      props: { models: CATALOGUE.slice(1), label: 'Image', kind: 'image' },
+      props: { models: CATALOGUE.slice(2), label: 'Image', kind: 'image' },
     })
     await w.find('.picker-btn').trigger('click')
     await openFilters(w)
-    expect(w.find('.uncensored-only').exists()).toBe(false)
+    expect(w.text()).not.toContain('Uncensored')
+    expect(w.find('.frow.privacy').exists()).toBe(false)
     w.unmount()
   })
 })
