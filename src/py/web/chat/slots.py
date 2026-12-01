@@ -27,6 +27,7 @@ VERSION_FIELDS = (
     "call",
     "call_result",
     "hidden",
+    "prompt_version",
 )
 
 

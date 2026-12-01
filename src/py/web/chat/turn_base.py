@@ -89,6 +89,9 @@ class TurnBase:
         # Generation calls already run this turn: a model that repeats the
         # exact same call (same tool, same arguments) isn't charged twice
         self._calls_made: set[str] = set()
+        # The wording of the prompt this turn answers, so each version it makes remembers it
+        prompt = next((m for m in reversed(self.history) if m.role == "user"), None)
+        self.prompt_version: int = prompt.prompt_version or 0 if prompt else 0
         # The media this turn made, in order (each tool call notes what it made, to keep the call with it)
         self.made: list[dict[str, JsonValue]] = []
 
@@ -101,6 +104,7 @@ class TurnBase:
 
         `item` is updated in place to the card it became (its id is the card's), so later updates find it.
         """
+        item["prompt_version"] = self.prompt_version
         placed: dict[str, JsonValue] = item
 
         def change(media: list[dict[str, JsonValue]]) -> list[dict[str, JsonValue]]:

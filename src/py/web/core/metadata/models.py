@@ -571,8 +571,22 @@ class ChatMessage(Base):
             shown = len(items) - 1
         return items, shown
 
+    @property
+    def prompt_version(self) -> int | None:
+        """Which wording of the prompt this is about.
+
+        For a prompt: the wording it has now (0 until it's first edited). For a reply: the wording its words
+        showing were written from (None for words from before prompts kept their wordings).
+        """
+        items, shown = self.text_versions
+        if self.role == "user":
+            return shown if items else 0
+        made_from = items[shown].get("prompt_version") if items else None
+        return made_from if isinstance(made_from, int) and not isinstance(made_from, bool) else None
+
     def to_dict(self) -> dict[str, JsonValue]:
         """Serialize the message and its attached media."""
+        items = self.text_versions[0]
         return {
             "id": self.id,
             "conversation_id": self.conversation_id,
@@ -588,8 +602,11 @@ class ChatMessage(Base):
             "cost": self.cost,
             "has_request": bool(self.calls_json),  # the request itself is fetched when asked for: it can be large
             # Only the count and position: the words themselves come with each switch
-            "text_versions": len(self.text_versions[0]),
+            "text_versions": len(items),
             "text_shown": self.text_versions[1],
+            "prompt_version": self.prompt_version,
+            # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
+            "prompt_history": [str(i["content"]) for i in items] if self.role == "user" else [],
             "created_at": iso(self.created_at),
         }
 
