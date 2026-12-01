@@ -13,6 +13,7 @@ import { fetchMediaPage, deleteMediaMany, downloadMediaMany } from '../../compos
 import { useModelName } from '../../composables/useModelName'
 import SortMenu from '../SortMenu.vue'
 import GenerationModal from './GenerationModal.vue'
+import PageBar from './PageBar.vue'
 import { libraryToGeneration } from '../../utils/libraryItem'
 import type { SortOption } from '../../utils/sortOptions'
 import { messageOf } from '../../utils/errors'
@@ -268,24 +269,23 @@ onMounted(load)
 
 <template>
   <div class="media">
-    <div class="mhead">
-      <button class="iconbtn" aria-label="Back" @click="$emit('close')">
-        <svg class="ic"><use href="#s-chevL" /></svg>
-      </button>
-      <h1>Media library</h1>
-      <div class="seg tabs" role="tablist" aria-label="Pictures or videos">
-        <button
-          v-for="t in [{ id: 'image', label: 'Pictures' } as const, { id: 'video', label: 'Videos' } as const]"
-          :key="t.id"
-          role="tab"
-          :class="{ on: tab === t.id }"
-          :aria-selected="tab === t.id"
-          @click="tab = t.id"
-        >
-          {{ t.label }} <span class="tabn">{{ counts[t.id] }}</span>
-        </button>
-      </div>
-    </div>
+    <PageBar @back="$emit('close')">
+      <template #title>Media library</template>
+      <template #info>
+        <div class="seg tabs" role="tablist" aria-label="Pictures or videos">
+          <button
+            v-for="t in [{ id: 'image', label: 'Pictures' } as const, { id: 'video', label: 'Videos' } as const]"
+            :key="t.id"
+            role="tab"
+            :class="{ on: tab === t.id }"
+            :aria-selected="tab === t.id"
+            @click="tab = t.id"
+          >
+            {{ t.label }} <span class="tabn">{{ counts[t.id] }}</span>
+          </button>
+        </div>
+      </template>
+    </PageBar>
     <div class="mbar">
       <div class="sbox msearch">
         <svg class="ic"><use href="#s-search" /></svg>
@@ -419,18 +419,6 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.mhead {
-  display: flex;
-  align-items: center;
-  gap: 0.6667rem;
-  min-height: 3.4667rem;
-  padding: 0.6667rem 1.2rem 0.6667rem 0.6667rem;
-  border-bottom: 1px solid var(--sborder2);
-}
-h1 {
-  font-size: 1rem;
-  font-weight: 600;
 }
 .favs.on {
   color: var(--sstar);

@@ -29,6 +29,7 @@ import StudioFeed from '../components/studio/StudioFeed.vue'
 import StudioGenerations from '../components/studio/StudioGenerations.vue'
 import GenerationGrid from '../components/studio/GenerationGrid.vue'
 import GenerationModal from '../components/studio/GenerationModal.vue'
+import PageBar from '../components/studio/PageBar.vue'
 import GenerationQueueDock from '../components/studio/GenerationQueueDock.vue'
 import { useGenQueue } from '../composables/useGenQueue'
 import type { Generation } from '../composables/chatFilesApi'
@@ -343,11 +344,12 @@ onMounted(() => {
       <StudioRequestLog v-else-if="centerView === 'requests'" @close="goBack" />
 
       <template v-else-if="centerView === 'favourites'">
-        <div class="top">
-          <div class="ttitle">Favourites</div>
-          <div class="spacer"></div>
-          <span class="gcount">{{ favItems.length }} starred</span>
-        </div>
+        <PageBar @back="goBack">
+          <template #title>Favourites</template>
+          <template #info
+            ><span class="gcount">{{ favItems.length }} starred</span></template
+          >
+        </PageBar>
         <GenerationGrid
           :items="favItems"
           :fav-filter="false"

@@ -18,7 +18,7 @@ test('a generated image is in the Media library, and its filters narrow it down'
   const tiles = page.locator('.media-grid .tile')
   await expect(tiles).toHaveCount(1)
   // Pictures and videos are separate tabs, each with its count
-  const tabs = page.locator('.mhead .tabs')
+  const tabs = page.locator('.pbar .tabs')
   await expect(tabs.getByRole('tab', { name: /Pictures/ })).toHaveText('Pictures 1')
   await tabs.getByRole('tab', { name: /Videos/ }).click()
   await expect(tiles).toHaveCount(0)
