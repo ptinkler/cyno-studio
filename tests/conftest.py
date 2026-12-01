@@ -4,7 +4,7 @@ They prevent tests from touching the real database, the real assets, the develop
 """
 
 import types
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NoReturn
 
@@ -18,6 +18,7 @@ import web.api
 import web.auth.users
 import web.core.config as config_mod
 import web.core.metadata.manager as metadata_manager
+import web.media.index as media_index
 from web.core import metadata
 
 # Every setting the app reads from the environment. A developer's .env is
@@ -153,6 +154,16 @@ def _tenant(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> 
         yield admin
     finally:
         metadata.reset_tenant(token)
+
+
+@pytest.fixture(autouse=True)
+def _media_list_builds_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rebuild a stale media list before answering, not on a thread that could outlive the test."""
+
+    def inline(work: Callable[[], None]) -> None:
+        work()
+
+    monkeypatch.setattr(media_index, "in_background", inline)
 
 
 @pytest.fixture(autouse=True)

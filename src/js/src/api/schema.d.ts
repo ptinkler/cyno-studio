@@ -3475,6 +3475,8 @@ export interface components {
         MediaPage: {
             choices: components["schemas"]["MediaChoices"];
             counts: components["schemas"]["KindCounts"];
+            /** Fresh */
+            fresh: boolean;
             /** Items */
             items: components["schemas"]["LibraryEntry"][];
             /** Offset */

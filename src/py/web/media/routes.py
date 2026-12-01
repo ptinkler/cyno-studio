@@ -35,7 +35,15 @@ from web.core.metadata import ChatLibraryItem, get_db
 from web.jsonutil import as_str
 from web.media.blank import blocked_generations
 from web.media.durations import fill_durations
-from web.media.index import all_items, invalidate_list, item_matches, library_items, remove_unused_file
+from web.media.index import (
+    forget_items,
+    invalidate_list,
+    item_matches,
+    library_entry,
+    listing,
+    remember_item,
+    remove_unused_file,
+)
 from web.media.listing import (
     ExtraFilter,
     KindCounts,
@@ -46,7 +54,7 @@ from web.media.listing import (
     passes,
     sort_items,
 )
-from web.media.paths import LibraryEntry, chat_dir, library_dir, library_file, library_kind, resolve
+from web.media.paths import LibraryEntry, chat_dir, library_dir, library_file, library_kind, mtime_iso, resolve
 from web.media.places import media_dirs
 from web.media.sizes import shapes
 from web.media.thumbs import forget_file, thumb_response
@@ -75,6 +83,7 @@ class MediaPage(TypedDict):
     offset: int
     choices: MediaChoices  # the models and chats the filter menu can offer (from the whole library)
     counts: KindCounts  # pictures and videos in the whole library (the tabs)
+    fresh: bool  # False: an older list, while a new one is built; ask again shortly for any new items
 
 
 @router.get("/thumb/{media_id:path}")
@@ -121,7 +130,7 @@ def api_list_media(
 
     ``total`` is the number of matching items before paging.
     """
-    everything = all_items()
+    everything, fresh = listing()
     items = _filtered(everything, filters, extra)
     if order.sort == "length":
         fill_durations(items, everything=True)
@@ -136,6 +145,7 @@ def api_list_media(
         "offset": order.offset,
         "choices": choices(everything),
         "counts": kind_counts(everything),
+        "fresh": fresh,
     }
 
 
@@ -173,8 +183,11 @@ async def api_upload_media(file: Annotated[UploadFile, File()]) -> LibraryEntry:
     ct = file.content_type or ""
     content, ext = await (read_video_upload(file) if ct.startswith("video/") else read_image_upload(file))
     name = store_deduped(library_dir(), "up_", content, ext, media_dirs())
-    invalidate_list()
-    return next(i for i in library_items() if i["name"] == name)
+    path = library_dir() / name
+    item = library_entry(path, mtime_iso(path))
+    remember_item(item)  # shows in the list straight away
+    invalidate_list()  # and the rebuild hides any older copy of the same picture
+    return item
 
 
 class MediaIds(BaseModel):
@@ -283,6 +296,7 @@ def _delete_item(media_id: str) -> DeletedMedia:
             if lib.conversation_id == conv_id and lib.item.get("file") == file:
                 db.delete_chat_library_item(lib.media_id)
         kept = not remove_unused_file(db, conv_id, path)
+    forget_items({media_id})
     invalidate_list()
     return DeletedMedia(deleted=media_id, file_kept=kept)
 
