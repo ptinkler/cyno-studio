@@ -15,7 +15,6 @@ const props = withDefaults(
     /** Image / video mode: references can be added. */
     mediaMode?: boolean | undefined
     /** Audio mode with a voice-clone model: one reference clip. */
-    audioClip?: boolean | undefined
     /** Pins, recent images and character images the next message may carry; click to switch one off. */
     planned?: readonly PlannedRef[] | undefined
     /** The attached characters, each switched on or off for this prompt. */
@@ -30,7 +29,6 @@ const props = withDefaults(
     unused: () => new Set<string>(),
     insertable: () => ({}),
     mediaMode: false,
-    audioClip: false,
     planned: () => [],
     cast: () => [],
     picked: false,
@@ -38,7 +36,6 @@ const props = withDefaults(
   },
 )
 defineEmits<{
-  'add-clip': []
   library: []
   insert: [attachment: Attachment]
   remove: [attachment: Attachment]
@@ -66,16 +63,13 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
 </script>
 
 <template>
-  <div
-    v-if="props.attachments.length || props.planned.length || props.cast.length || mediaMode || audioClip"
-    class="atts"
-  >
+  <div v-if="props.attachments.length || props.planned.length || props.cast.length || mediaMode" class="atts">
     <button
-      v-if="mediaMode || audioClip"
-      v-tip="audioClip ? 'Upload an audio clip' : 'Add references — pick from your media or upload'"
+      v-if="mediaMode"
+      v-tip="'Add references — pick from your media or upload'"
       class="addtile"
-      :aria-label="audioClip ? 'Upload an audio clip' : 'Add references — pick from your media or upload'"
-      @click="audioClip ? $emit('add-clip') : $emit('library')"
+      aria-label="Add references — pick from your media or upload"
+      @click="$emit('library')"
     >
       <svg class="ic"><use href="#s-plus" /></svg>
     </button>
