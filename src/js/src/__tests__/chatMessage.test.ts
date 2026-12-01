@@ -465,6 +465,17 @@ async function openChange(w: { find: (selector: string) => DOMWrapper<Element> }
   await w.find('.redo-mode button:last-child').trigger('click')
 }
 
+describe('Redo text', () => {
+  it('is offered on a picture-only Auto reply, not on an Image or Video mode one', () => {
+    const auto = mount(ChatMessage, { props: { ...reply([image], { content: '' }).props, canReword: true } })
+    expect(auto.find('button[aria-label="Redo text"]').exists()).toBe(true)
+    for (const mode of ['image', 'video'] as const) {
+      const w = mount(ChatMessage, { props: { ...reply([image], { content: '', mode }).props, canReword: true } })
+      expect(w.find('button[aria-label="Redo text"]').exists()).toBe(false)
+    }
+  })
+})
+
 describe('ChatMessage edit and redo a picture in place', () => {
   it('one ↻ per card; only a picture box can switch to changing it', async () => {
     const img = mount(ChatMessage, reply([image]))

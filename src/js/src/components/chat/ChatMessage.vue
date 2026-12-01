@@ -106,7 +106,9 @@ const hasMedia = computed(() => props.message.media.length > 0)
 // controls here (one row); otherwise those go under the pictures.
 const showCopy = computed(() => !streaming.value && !!displayText.value)
 const showEditText = computed(() => !streaming.value && canRewordNow.value && !!displayText.value)
-const canRedoText = computed(() => !streaming.value && canRewordNow.value && hasMedia.value)
+// Image and Video mode replies had no chat model, so they have no words to redo
+const madeInMediaMode = computed(() => props.message.mode === 'image' || props.message.mode === 'video')
+const canRedoText = computed(() => !streaming.value && canRewordNow.value && hasMedia.value && !madeInMediaMode.value)
 const showRedoText = computed(() => canRedoText.value && !!displayText.value)
 // A reply that is only pictures has no words to sit under, so Redo text goes under the pictures instead
 const showRedoFoot = computed(() => canRedoText.value && !displayText.value)
