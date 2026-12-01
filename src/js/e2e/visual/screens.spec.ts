@@ -107,6 +107,13 @@ for (const choice of THEMES) {
       await page.goto('/media')
       await expect(page.locator('.media-grid .tile')).toHaveCount(1)
       await shoot(page, `media-${choice}`)
+      // A tile's buttons on hover, then the picture opened large
+      const tile = page.locator('.media-grid .tile').first()
+      await tile.hover()
+      await shoot(page, `media-hover-${choice}`)
+      await tile.click()
+      await expect(page.locator('.gm-card')).toBeVisible()
+      await shoot(page, `media-viewer-${choice}`)
     })
 
     test('the media picker', async ({ page }) => {

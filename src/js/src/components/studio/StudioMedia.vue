@@ -7,7 +7,7 @@ import MediaGrid from '../media/MediaGrid.vue'
 import SelectionBar from './SelectionBar.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
-import { deleteMediaMany, downloadMediaMany } from '../../composables/useMedia'
+import { deleteMedia, deleteMediaMany, downloadMediaMany } from '../../composables/useMedia'
 import { useMediaBrowser } from '../../composables/useMediaBrowser'
 import MediaTabs from '../media/MediaTabs.vue'
 import MediaToolbar from '../media/MediaToolbar.vue'
@@ -99,6 +99,30 @@ async function bulkDelete(): Promise<void> {
   }
 }
 
+// 🗑 on a tile: one picture or video, after a confirm. Its tile goes at once; deleting it from the viewer closes that.
+async function deleteOne(item: LibraryEntry): Promise<void> {
+  const ok = await confirmDialog({
+    title: `Delete this ${item.kind === 'video' ? 'video' : 'picture'}?`,
+    message: "This removes the file and can't be undone.",
+    confirmLabel: 'Delete',
+    danger: true,
+  })
+  if (!ok) return
+  try {
+    const { file_kept: kept } = await deleteMedia(item.id)
+    forgetDeleted(item)
+    if (kept) showToast('The file was kept: another picture in the chat uses it as a reference')
+  } catch (e) {
+    showToast(messageOf(e), 'error')
+  }
+}
+// A deleted item leaves the grid, the viewer and the selection
+function forgetDeleted(item: LibraryEntry): void {
+  browser.removeItems(new Set([item.id]))
+  if (viewing.value?.id === item.id) viewing.value = null
+  if (picked.value.has(item.id)) toggle(item)
+}
+
 // ☆ on a tile: star or unstar what a chat made (the same favourites the galleries and Favourites page show)
 async function favourite(item: LibraryEntry): Promise<void> {
   try {
@@ -153,8 +177,12 @@ onMounted(load)
         :selectable="picked.size > 0"
         checkboxes
         favourites
+        previews
+        deletable
         :has-more="hasMore"
         @favourite="favourite"
+        @preview="viewing = $event"
+        @delete="deleteOne"
         @open="viewing = $event"
         @toggle="toggle"
         @more="loadMore"

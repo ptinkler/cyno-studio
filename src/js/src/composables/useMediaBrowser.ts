@@ -172,6 +172,14 @@ export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
     total.value += mine.length
   }
 
+  /** Take deleted items out of the grid and the counts straight away. */
+  function removeItems(ids: ReadonlySet<string>): void {
+    for (const i of items.value) if (ids.has(i.id) && (i.kind === 'image' || i.kind === 'video')) counts.value[i.kind]--
+    const left = items.value.filter(i => !ids.has(i.id))
+    total.value -= items.value.length - left.length
+    items.value = left
+  }
+
   /** ☆ on a tile: star or unstar what a chat made. */
   async function favourite(item: LibraryEntry): Promise<void> {
     if (item.message_id == null || !item.media_id) return
@@ -220,6 +228,7 @@ export function useMediaBrowser({ rememberTab }: BrowserOptions = {}) {
     clearFilters,
     reset,
     showUploaded,
+    removeItems,
     favourite,
   }
 }

@@ -128,41 +128,21 @@ onBeforeUnmount(() => {
               <div class="gm-icons">
                 <button
                   v-if="!isError"
-                  v-tip="item.favourite ? 'Unfavourite' : 'Favourite'"
-                  class="iconbtn boxed gm-btn icon"
+                  class="btn gm-btn"
                   :class="{ on: item.favourite }"
-                  :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
+                  :aria-pressed="!!item.favourite"
                   @click="emit('favourite', item)"
                 >
-                  <svg class="ic"><use href="#s-star" /></svg>
+                  <svg class="ic"><use href="#s-star" /></svg>Favourite
                 </button>
-                <a
-                  v-if="!isError"
-                  v-tip="'Download'"
-                  class="iconbtn boxed gm-btn icon"
-                  :href="item.url"
-                  :download="item.file"
-                  aria-label="Download"
-                >
-                  <svg class="ic"><use href="#s-download" /></svg>
+                <a v-if="!isError" class="btn gm-btn" :href="item.url" :download="item.file">
+                  <svg class="ic"><use href="#s-download" /></svg>Download
                 </a>
-                <button
-                  v-if="canManage && !lookOnly"
-                  v-tip="'Delete'"
-                  class="iconbtn boxed danger gm-btn icon"
-                  aria-label="Delete"
-                  @click="emit('delete', item)"
-                >
-                  <svg class="ic"><use href="#s-trash" /></svg>
+                <button v-if="canManage && !lookOnly" class="btn gm-btn danger" @click="emit('delete', item)">
+                  <svg class="ic"><use href="#s-trash" /></svg>Delete
                 </button>
-                <button
-                  v-if="item.request"
-                  v-tip="'View request'"
-                  class="iconbtn boxed gm-btn icon req"
-                  aria-label="View request"
-                  @click="requestOpen = true"
-                >
-                  <svg class="ic"><use href="#s-code" /></svg>
+                <button v-if="item.request" class="btn gm-btn req" @click="requestOpen = true">
+                  <svg class="ic"><use href="#s-code" /></svg>Request
                 </button>
               </div>
               <div v-if="!lookOnly" class="gm-grid">
@@ -373,25 +353,24 @@ onBeforeUnmount(() => {
   padding: 0.8rem;
   border-top: 1px solid var(--sborder);
 }
-.gm-icons {
-  display: flex;
-  gap: 0.4rem;
-}
-/* Every text action is a cell, so the column stays even however many show */
+/* Every action is a cell with its words, so the column stays even however many show */
+.gm-icons,
 .gm-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
 }
+.gm-icons .gm-btn,
 .gm-grid .gm-btn {
   justify-content: center;
 }
+.gm-icons .gm-btn:last-child:nth-child(odd),
 .gm-grid .gm-btn:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
-.gm-btn.icon {
-  flex: 1;
-  justify-content: center;
+/* Delete in red words, not a red slab */
+.gm-btn.danger {
+  color: var(--sdanger);
 }
 .gm-btn.on {
   color: var(--sstar);

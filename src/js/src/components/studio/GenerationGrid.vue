@@ -292,15 +292,16 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
   border-color: var(--saccent);
   outline: 2px solid var(--saccent);
 }
+/* A square box at the bottom centre, as on the Media page's tiles */
 .tick {
   position: absolute;
-  top: 0.4rem;
-  left: 0.4rem;
+  bottom: 0.4rem;
+  left: calc(50% - 0.6667rem);
   display: grid;
   place-items: center;
   width: 1.3333rem;
   height: 1.3333rem;
-  border-radius: 50%;
+  border-radius: 0.3333rem;
   border: 1px solid var(--sborder);
   background: var(--sbg2);
   color: transparent;
