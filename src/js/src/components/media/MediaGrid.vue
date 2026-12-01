@@ -12,7 +12,8 @@ import { reloadImageLater } from '../../utils/imageRetry'
 // the click event, e.g. for shift-click ranges); otherwise it opens it
 // ('open'). `checkboxes`: each tile's tick circle (top-left) shows on hover, and
 // clicking it toggles that item even when not `selectable` — so selecting
-// can start from any tile. A selected tile always shows its tick.
+// can start from any tile. A selected tile always shows its tick; until
+// something is selected, the empty ones show only on hover.
 const props = withDefaults(
   defineProps<{
     items?: readonly LibraryEntry[] | undefined
@@ -148,7 +149,7 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       <span
         v-if="selectable || checkboxes"
         class="check"
-        :class="{ hover: !selectable && !props.selected.has(item.id) }"
+        :class="{ hover: !props.selected.has(item.id) && (!selectable || !props.selected.size) }"
         role="checkbox"
         :aria-checked="props.selected.has(item.id)"
         :aria-label="`Select ${item.name}`"

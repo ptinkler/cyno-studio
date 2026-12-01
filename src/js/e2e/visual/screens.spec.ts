@@ -93,6 +93,15 @@ for (const choice of THEMES) {
       await shoot(page, `media-${choice}`)
     })
 
+    test('the media picker', async ({ page }) => {
+      await imageReply(page, 'a quiet harbour')
+      await page.getByRole('button', { name: 'Add references — pick from your media or upload' }).click()
+      const picker = page.getByRole('dialog', { name: 'Attach images' })
+      await expect(picker.locator('.media-grid .tile')).toHaveCount(1)
+      await picker.locator('.media-grid .tile').first().click()
+      await shoot(page, `media-picker-${choice}`)
+    })
+
     test('settings', async ({ page }) => {
       await page.goto('/settings')
       await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
