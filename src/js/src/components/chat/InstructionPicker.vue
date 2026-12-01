@@ -338,8 +338,8 @@ function onToggle(item: InstructionCard): void {
           ✕
         </button>
       </span>
-      <button class="add" @click="toggle">
-        {{ anyAttached ? '＋' : '＋ Add instructions' }}
+      <button class="add" :aria-label="'Add instructions'" @click="toggle">
+        <svg class="ic sm"><use href="#s-plus" /></svg><span v-if="!anyAttached">Add instructions</span>
       </button>
     </div>
 
@@ -473,6 +473,9 @@ function onToggle(item: InstructionCard): void {
 }
 
 .add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2667rem;
   padding: 0.2667rem 0.6667rem;
   border-radius: 66.6rem;
   border: 1px dashed var(--border);

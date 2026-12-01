@@ -330,17 +330,18 @@ a {
   padding: 0;
 }
 
+/* The main action: light on dark (dark on light), never a coloured pill */
 .btn-primary {
-  background: var(--saccent-fill);
-  border-color: var(--saccent-fill);
-  color: #fff;
+  background: var(--sfg);
+  border-color: var(--sfg);
+  color: var(--sbg);
   font-weight: 600;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--saccent);
-  border-color: var(--saccent);
-  filter: brightness(1.08);
+  background: var(--sfg);
+  border-color: var(--sfg);
+  filter: brightness(0.88);
 }
 
 .btn-danger {
@@ -497,16 +498,16 @@ a {
   color: var(--sfg);
 }
 
-/* The pick is filled, not merely lighter: at this size a tinted background
-   alone doesn't say which of two words is on. */
+/* The pick is raised (its own tile, edge and full-strength text), not a coloured fill */
 .seg > button.on {
-  background: var(--saccent-fill);
-  color: #fff;
+  background: var(--shover);
+  box-shadow: inset 0 0 0 1px var(--sborder);
+  color: var(--sfg);
   font-weight: 600;
 }
 
 .seg > button.on:hover {
-  color: #fff;
+  color: var(--sfg);
   filter: brightness(1.08);
 }
 

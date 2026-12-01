@@ -360,7 +360,7 @@ onMounted(() => {
               aria-label="Open threads in Gallery"
               @click="setThreadView('gallery')"
             >
-              <svg class="ic"><use href="#s-image" /></svg>
+              <svg class="ic"><use href="#s-grid" /></svg>
             </button>
           </div>
           <div class="ttitle">{{ activeTitle }}</div>

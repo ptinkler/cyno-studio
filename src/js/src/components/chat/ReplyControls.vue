@@ -52,7 +52,7 @@ function goBranch(by: number): void {
       <button
         v-if="canRetry"
         v-tip="'Redo the whole response: new versions of its words and pictures, the old ones kept'"
-        class="iconbtn boxed"
+        class="iconbtn"
         aria-label="Redo the whole response"
         @click="emit('retry')"
       >
@@ -61,7 +61,7 @@ function goBranch(by: number): void {
       <button
         v-if="canBranch"
         v-tip="'Branch from here'"
-        class="iconbtn boxed"
+        class="iconbtn"
         aria-label="Branch from here"
         @click="emit('fork')"
       >
@@ -77,6 +77,6 @@ function goBranch(by: number): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.1333rem;
 }
 </style>

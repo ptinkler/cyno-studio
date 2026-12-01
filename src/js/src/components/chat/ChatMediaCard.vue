@@ -13,12 +13,11 @@ import type {
   RegenerateRequest,
   UiMessage,
 } from '../../composables/studioTypes'
-import { useCopy } from '../../composables/useClipboard'
 import { videoImageLimit } from '../../composables/useStudioAttachments'
 import { bigView } from '../../utils/chatMedia'
 import { afterHiding, earlierWording, shownIndex, stepFrom } from '../../utils/mediaVersions'
 import { cardParams, cardRefFiles, cardSpecs } from '../../utils/cardSpecs'
-import MediaMadeWith from './MediaMadeWith.vue'
+import MediaInfo from './MediaInfo.vue'
 import ModelPicker from './ModelPicker.vue'
 import MediaVersionNav from './MediaVersionNav.vue'
 import PromptBox from './PromptBox.vue'
@@ -89,6 +88,7 @@ const canRemake = (item: MediaCard): boolean =>
 
 // A card's versions (failed attempts too): the bar on the picture steps through them; the one showing is the real
 // one, what the chat sends as context and references from then on
+const NOUN: Record<MediaCard['kind'], string> = { image: 'picture', video: 'video', audio: 'audio' }
 const back = (item: MediaCard): number | null => stepFrom(item, -1, false)
 function dismiss(item: MediaCard): void {
   emit('media-hide', { mediaId: item.id, index: shownIndex(item), hidden: true, then: afterHiding(item) })
@@ -185,14 +185,13 @@ function submitPrompt(item: MediaCard): void {
   })
 }
 
-const { copiedKey, copy } = useCopy()
 // The media item whose provider request and response are open (RequestDialog)
 const requestItem = ref<MediaCard | null>(null)
 </script>
 
 <template>
   <div class="media-item" :class="[item.kind, { failed: item.status === 'error' }]">
-    <template v-if="item.status === 'done' && item.file">
+    <div v-if="item.status === 'done' && item.file" class="frame">
       <img
         v-if="item.kind === 'image'"
         :src="mediaPreview(item)"
@@ -203,13 +202,40 @@ const requestItem = ref<MediaCard | null>(null)
       />
       <audio v-else-if="item.kind === 'audio'" :src="mediaUrl(item)" class="media-audio" controls></audio>
       <video v-else :src="mediaUrl(item)" controls loop playsinline preload="metadata"></video>
-      <MediaVersionNav
-        :item="item"
-        :can-switch="canSwitch"
-        @step="index => emit('media-version', { mediaId: item.id, index })"
-        @hide="pick => emit('media-hide', { mediaId: item.id, ...pick, then: null })"
-      />
-      <div class="media-overlay">
+      <div class="top-left">
+        <MediaVersionNav
+          :item="item"
+          :can-switch="canSwitch"
+          @step="index => emit('media-version', { mediaId: item.id, index })"
+          @hide="pick => emit('media-hide', { mediaId: item.id, ...pick, then: null })"
+        />
+        <span
+          v-if="fromEarlier(item) !== null"
+          v-tip="`Made from an earlier wording of the prompt: ${fromEarlier(item)}`"
+          class="earlier-badge"
+          aria-label="Made from an earlier wording of the prompt"
+          ><svg class="ic sm"><use href="#s-clock" /></svg
+        ></span>
+      </div>
+      <div class="media-tools">
+        <button
+          v-if="canRemake(item) && item.kind === 'image'"
+          v-tip="'Edit picture'"
+          class="media-btn"
+          aria-label="Edit picture"
+          @click.stop="openPrompt(item, true)"
+        >
+          <svg class="ic"><use href="#s-pencil" /></svg>
+        </button>
+        <button
+          v-if="canRemake(item)"
+          v-tip="`Redo ${NOUN[item.kind]}`"
+          class="media-btn"
+          :aria-label="`Redo ${NOUN[item.kind]}`"
+          @click.stop="openPrompt(item, false)"
+        >
+          <svg class="ic"><use href="#s-refresh" /></svg>
+        </button>
         <template v-if="item.kind === 'image'">
           <button
             v-tip="'Use in Image mode'"
@@ -238,8 +264,17 @@ const requestItem = ref<MediaCard | null>(null)
         >
           <svg class="ic"><use href="#s-download" /></svg>
         </a>
+        <MediaInfo
+          v-if="item.model || item.prompt"
+          :item="item"
+          :conv-id="convId"
+          :params="params"
+          :specs="specs"
+          :earlier="fromEarlier(item)"
+          @request="requestItem = item"
+        />
       </div>
-    </template>
+    </div>
 
     <div v-else-if="item.status === 'pending'" class="media-pending">
       <div class="shimmer"></div>
@@ -263,29 +298,28 @@ const requestItem = ref<MediaCard | null>(null)
       <div v-if="item.source === 'generated' && item.prompt && message.status !== 'streaming'" class="error-actions">
         <button
           v-if="back(item) !== null && canSwitch"
-          v-tip="'Show the version before this one'"
-          class="retry-btn"
+          v-tip="'Back to the previous version'"
+          class="iconbtn"
+          aria-label="Back to the previous version"
           @click="emit('media-version', { mediaId: item.id, index: back(item) ?? 0 })"
         >
-          ‹ Back to the previous one
+          <svg class="ic"><use href="#s-chevL" /></svg>
         </button>
         <button
-          v-if="canSwitch"
-          v-tip="'Hide this failed attempt (it is kept: the arrows can show it again)'"
-          class="retry-btn"
-          @click="dismiss(item)"
-        >
-          ✕ Dismiss
-        </button>
-        <button
-          v-tip="'Retry on selected model'"
-          class="retry-btn primary"
+          v-tip="'Try again'"
+          class="iconbtn"
+          aria-label="Try again"
           @click="emit('regenerate', { mediaId: item.id, model: null })"
         >
-          Try again
+          <svg class="ic"><use href="#s-refresh" /></svg>
         </button>
-        <button v-tip="'Retry with a new prompt'" class="retry-btn" @click="openPrompt(item, false)">
-          Try a new prompt…
+        <button
+          v-tip="'Try again with a new prompt'"
+          class="iconbtn"
+          aria-label="Try again with a new prompt"
+          @click="openPrompt(item, false)"
+        >
+          <svg class="ic"><use href="#s-pencil" /></svg>
         </button>
         <ModelPicker
           :model-value="''"
@@ -293,61 +327,39 @@ const requestItem = ref<MediaCard | null>(null)
           :kind="item.kind"
           :label="KIND_LABEL[item.kind] || 'Video'"
           :allow-none="false"
-          trigger-text="Try another model…"
+          trigger-text="Try another model"
+          trigger-icon="#s-spark"
           @update:model-value="model => model && emit('regenerate', { mediaId: item.id, model })"
         />
-      </div>
-    </div>
-
-    <!-- Which model made this and with what — the footer only names the chat model -->
-    <div v-if="item.model || item.prompt" class="media-caption">
-      <MediaMadeWith :item="item" :conv-id="convId" :params="params" :specs="specs" />
-      <span
-        v-if="fromEarlier(item) !== null"
-        v-tip="`Made from an earlier wording of the prompt: ${fromEarlier(item)}`"
-        class="earlier-tag"
-        >earlier prompt</span
-      >
-      <div class="foot-actions">
-        <button
-          v-if="canRemake(item) && item.kind === 'image' && item.file"
-          v-tip="'Edit picture'"
-          class="iconbtn boxed"
-          aria-label="Edit picture"
-          @click="openPrompt(item, true)"
-        >
-          <svg class="ic"><use href="#s-pencil" /></svg>
-        </button>
-        <button
-          v-if="canRemake(item)"
-          v-tip="'Redo picture'"
-          class="iconbtn boxed"
-          aria-label="Redo picture"
-          @click="openPrompt(item, false)"
-        >
-          <svg class="ic"><use href="#s-refresh" /></svg>
-        </button>
-        <button
-          v-if="item.prompt"
-          v-tip="`Copy prompt`"
-          class="iconbtn boxed"
-          :class="{ on: copiedKey === item.id }"
-          :aria-label="`Copy prompt`"
-          @click="copy(item.prompt, item.id)"
-        >
-          <svg class="ic"><use :href="copiedKey === item.id ? '#s-check' : '#s-copy'" /></svg>
-        </button>
         <button
           v-if="item.request"
           v-tip="'View request'"
-          class="iconbtn boxed"
+          class="iconbtn"
           aria-label="View request"
           @click="requestItem = item"
         >
           <svg class="ic"><use href="#s-code" /></svg>
         </button>
+        <button
+          v-if="canSwitch"
+          v-tip="'Hide this failed attempt (kept: the arrows can show it again)'"
+          class="iconbtn"
+          aria-label="Dismiss"
+          @click="dismiss(item)"
+        >
+          <svg class="ic"><use href="#s-close" /></svg>
+        </button>
+      </div>
+      <div class="error-nav">
+        <MediaVersionNav
+          :item="item"
+          :can-switch="canSwitch"
+          @step="index => emit('media-version', { mediaId: item.id, index })"
+          @hide="pick => emit('media-hide', { mediaId: item.id, ...pick, then: null })"
+        />
       </div>
     </div>
+
     <PromptBox
       v-if="promptBox?.mediaId === item.id"
       v-model="promptBox.text"
@@ -374,40 +386,75 @@ const requestItem = ref<MediaCard | null>(null)
 </template>
 
 <style scoped>
+/* A picture or video sits on the page as itself (no box): its controls float over it on hover */
 .media-item {
   position: relative;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  background: var(--sbg);
-  border: 1px solid var(--sborder);
+  width: fit-content;
+  max-width: 100%;
 }
-.media-item img,
-.media-item video {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 37.3333rem;
-  object-fit: contain;
+.frame {
+  position: relative;
+  border-radius: var(--r-lg);
   background: #000;
 }
-.media-item img {
+.frame img,
+.frame video {
+  display: block;
+  max-width: 100%;
+  max-height: var(--media-max-h, 30.6667rem);
+  width: auto;
+  height: auto;
+  border-radius: var(--r-lg);
+}
+.frame img {
   cursor: zoom-in;
 }
-.media-overlay {
+/* Audio has no picture to float over: a dark strip holds the controls above the player */
+.media-item.audio .frame {
+  min-width: 22rem;
+  padding: 2.9333rem 0.5333rem 0.5333rem;
+  background: var(--spanel2);
+  border: 1px solid var(--sborder);
+}
+.top-left {
   position: absolute;
   top: 0.5333rem;
-  right: 0.5333rem;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.media-item:hover .media-overlay {
-  opacity: 1;
-}
-.media-overlay {
+  left: 0.5333rem;
+  z-index: 1;
   display: flex;
   gap: 0.4rem;
 }
-.media-btn {
+.earlier-badge {
+  display: grid;
+  place-items: center;
+  height: 1.8667rem;
+  padding: 0 0.5333rem;
+  border-radius: 66.6rem;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  cursor: help;
+}
+.media-tools {
+  position: absolute;
+  top: 0.5333rem;
+  right: 0.5333rem;
+  z-index: 1;
+  display: flex;
+  gap: 0.4rem;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.frame:hover .media-tools,
+.media-tools:focus-within,
+.media-tools:has([aria-expanded='true']) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .media-tools {
+    opacity: 1;
+  }
+}
+.media-item :deep(.media-btn) {
   border: none;
   cursor: pointer;
   display: grid;
@@ -415,38 +462,19 @@ const requestItem = ref<MediaCard | null>(null)
   width: 2.1333rem;
   height: 2.1333rem;
   border-radius: 0.5333rem;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgb(0 0 0 / 55%);
   color: white;
   text-decoration: none;
-  font-size: 1rem;
 }
-/* Under the picture: what made it (left), what you can do with it (right).
-   The two wrap onto separate lines on a narrow card. */
-.earlier-tag {
-  padding: 0 0.4rem;
-  border: 1px solid var(--sborder);
-  border-radius: 66.6rem;
-  color: var(--smuted);
-  font-size: 0.7rem;
-  white-space: nowrap;
-}
-.media-caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.4rem 0.6667rem;
-  padding: 0.5333rem 0.6667rem;
-  font-size: 0.8rem;
-  color: var(--smuted);
-  border-top: 1px solid var(--sborder);
-}
-.foot-actions {
-  display: flex;
-  gap: 0.4rem;
-  margin-left: auto;
+.media-item :deep(.media-btn:hover),
+.media-item :deep(.media-btn.on) {
+  background: rgb(0 0 0 / 80%);
 }
 .media-pending {
   position: relative;
+  width: min(28rem, 100vw - 4rem);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--sborder);
   aspect-ratio: 16 / 10;
   display: flex;
   flex-direction: column;
@@ -498,10 +526,13 @@ const requestItem = ref<MediaCard | null>(null)
   overflow: hidden;
 }
 .media-error {
+  position: relative;
+  width: min(28rem, 100vw - 4rem);
   display: flex;
   flex-direction: column;
   gap: 0.2667rem;
-  padding: 0.8rem 0.9333rem;
+  padding: 0.8rem 0.9333rem 0.5333rem;
+  border-radius: var(--r-lg);
   font-size: 0.82rem;
   color: var(--sdanger);
   background: var(--sdanger-soft);
@@ -510,46 +541,21 @@ const requestItem = ref<MediaCard | null>(null)
   color: var(--text2);
   word-break: break-word;
 }
-/* Failed cards host the model-picker popup, so they mustn't clip it */
-.media-item.failed {
-  overflow: visible;
-}
-.media-item.failed .media-error {
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-}
 .error-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.5333rem;
+  gap: 0.1333rem;
+  margin: 0.4rem -0.4rem 0;
 }
-.retry-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3333rem;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-  padding: 0.2667rem 0.6667rem;
-  color: var(--text);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.retry-btn:hover {
-  border-color: var(--accent);
-}
-/* The one action the card is suggesting */
-.retry-btn.primary {
-  background: var(--saccent-fill);
-  border-color: var(--saccent-fill);
-  color: #fff;
-  font-weight: 600;
+.error-nav {
+  position: absolute;
+  top: 0.5333rem;
+  right: 0.5333rem;
 }
 .media-item .media-audio {
   display: block;
   width: 100%;
   min-width: 17.3333rem;
 }
-/* ‹ 1/2 › over a picture that has earlier versions */
 </style>

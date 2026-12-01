@@ -18,23 +18,11 @@
   flex: 1;
   min-width: 0;
 }
-.avatar {
-  flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--saccent-soft);
-  color: var(--saccent);
-  font-size: 0.9rem;
-  margin-top: 2px;
-}
 .user-actions {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.4rem;
+  gap: 0.1333rem;
+  margin-top: 0.2667rem;
 }
 /* Action buttons fade in on hover; the branch arrows always show */
 .user-actions > .iconbtn {
@@ -67,11 +55,6 @@
   .user-actions > .iconbtn {
     opacity: 1;
   }
-}
-.mode-tag {
-  font-size: 0.8rem;
-  color: var(--text2);
-  padding: 0 0.4rem;
 }
 .edit-box {
   width: min(42.6667rem, 100%);
@@ -222,13 +205,15 @@
   animation-delay: 0.4s;
 }
 .media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--tile-l), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.6667rem;
   margin: 0.5333rem 0 0.2667rem;
 }
-.media-grid.single {
-  grid-template-columns: minmax(0, 42rem);
+/* Several side by side: smaller, so a reply of four pictures isn't four screens tall */
+.media-grid:not(.single) {
+  --media-max-h: 18.6667rem;
 }
 .msg-error {
   margin-top: 0.4rem;
@@ -240,33 +225,41 @@
   border: 1px solid color-mix(in srgb, var(--sdanger) 30%, transparent);
   word-break: break-word;
 }
-/* A row of icon buttons: under the words, and under the pictures */
+/* A row of icon buttons: under the words, and under the pictures (the response's footer) */
 .act-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.5333rem;
+  gap: 0.1333rem;
+  margin-top: 0.2667rem;
   min-height: 2rem;
 }
-.media-grid + .act-row {
-  margin-top: 0.4rem;
+/* The words' own buttons, when pictures follow: shown while the response is hovered (the footer always shows) */
+.text-bar.fades > * {
+  opacity: 0;
+  transition: opacity 0.15s;
 }
+.msg:hover .text-bar.fades > *,
+.text-bar.fades:focus-within > * {
+  opacity: 1;
+}
+@media (hover: none) {
+  .text-bar.fades > * {
+    opacity: 1;
+  }
+}
+/* Which models made it, and what it cost: quiet text after the buttons */
 .meta-info {
   display: inline-flex;
   align-items: center;
-  gap: 0.3333rem;
+  gap: 0.2667rem;
+  margin-left: 0.4rem;
+  min-width: 0;
   font-size: 0.8rem;
-  color: var(--smuted);
-  padding: 0 0.2667rem;
+  color: var(--sfaint);
   white-space: nowrap;
 }
-/* Model and cost sit at the right end; a long model name is cut short */
-.meta-spacer {
-  flex: 1;
-}
-.meta-info.model {
-  max-width: 14.6667rem;
+.meta-info .model {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -274,12 +267,12 @@
   margin: 0.2667rem 0 0.5333rem;
 }
 
-/* "earlier prompt": made from an earlier wording of the prompt than the one it has now */
+/* 🕓 beside the words' buttons: written for an earlier wording of the prompt than the one it has now */
 .earlier-tag {
-  padding: 0 0.4rem;
-  border: 1px solid var(--sborder);
-  border-radius: 66.6rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
   color: var(--smuted);
-  font-size: 0.7rem;
-  white-space: nowrap;
+  cursor: help;
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
 import type { ConversationSummary } from '../../composables/chatConversationsApi'
-import { fetchConversationThumbs, chatMediaPreviewUrl } from '../../composables/useChat'
+import { useThreadThumbs } from '../../composables/useThreadThumbs'
 import type { Space } from '../../composables/studioTypes'
 
 const props = withDefaults(defineProps<{ space: Space; threads?: readonly ConversationSummary[] | undefined }>(), {
@@ -11,22 +10,7 @@ defineEmits<{ open: [id: string]; close: []; new: [] }>()
 
 // Cover thumbnail per thread (newest image), loaded lazily; threads without a
 // generated image fall back to the placeholder icon.
-const thumbs = ref<Record<string, string>>({})
-watch(
-  () => props.threads.map(t => t.id).join(','),
-  async ids => {
-    if (!ids) return
-    try {
-      const found = await fetchConversationThumbs(props.threads.map(t => t.id))
-      thumbs.value = Object.fromEntries(
-        Object.entries(found.thumbs).map(([id, file]) => [id, chatMediaPreviewUrl(id, file)]),
-      )
-    } catch {
-      /* placeholders shown */
-    }
-  },
-  { immediate: true },
-)
+const thumbs = useThreadThumbs(() => props.threads.map(t => t.id))
 </script>
 
 <template>

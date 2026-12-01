@@ -123,7 +123,7 @@ describe('ChatMessage user actions', () => {
     expect(w.find('button[data-tip="Copy prompt"] use').attributes('href')).toBe('#s-check')
   })
 
-  it('media caption copies the prompt sent to the image model', async () => {
+  it("the picture's ⓘ copies the prompt sent to the image model", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const reply = uiMessage({
@@ -144,7 +144,8 @@ describe('ChatMessage user actions', () => {
       ],
     })
     const w = mount(ChatMessage, { props: { message: reply, convId: 'c1' } })
-    const copy = () => w.find('button[data-tip^="Copy prompt"]')
+    await w.find('button[aria-label="How it was made"]').trigger('click')
+    const copy = () => w.find('.info-pop button[data-tip="Copy prompt"]')
     await copy().trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('a red fox, dusk')
@@ -181,8 +182,10 @@ describe('Failed media card', () => {
   })
   const provide = {
     [chatModelsKey]: {
+      text: [],
       image: [imageModel({ id: 'x/strict', name: 'Strict' }), imageModel({ id: 'y/lenient', name: 'Lenient' })],
       video: [],
+      audio: [],
     },
   }
 
@@ -193,10 +196,10 @@ describe('Failed media card', () => {
       attachTo: document.body,
     })
     expect(w.find('.media-error strong').text()).toContain('blocked by moderation')
-    await w.find('.retry-btn').trigger('click')
+    await w.find('button[aria-label="Try again"]').trigger('click')
     expect(w.emitted('regenerate')?.[0]).toEqual([{ mediaId: 'm1', model: null }])
 
-    await w.find('.picker-trigger').trigger('click')
+    await w.find('button[aria-label="Try another model"]').trigger('click')
     const items = w.findAll('.picker-item')
     expect(items.map(i => i.find('.item-name').text())).toEqual(['Strict', 'Lenient']) // no "None"
     await items[1]?.trigger('click')
@@ -344,7 +347,8 @@ describe('ModelPicker provider & tag filters', () => {
     const w = mount(ModelPicker, {
       props: { models: MIXED, label: 'Video', kind: 'video', modelValue: 'pollo/a' },
     })
-    expect(w.find('.picker-label').text()).toBe('Video · Pollo')
+    expect(w.find('.picker-label').text()).toBe('VideoPollo') // the kind, and the provider at the right in its colour
+    expect(w.find('.picker-label .provider-tag').classes()).toContain('pollo')
     w.unmount()
   })
 

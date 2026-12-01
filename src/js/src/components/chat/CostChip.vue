@@ -50,26 +50,23 @@ const rows = computed<CostRow[]>(() => costRows(props.total, props.media))
   display: inline-flex;
 }
 .chip-btn {
-  height: 2rem;
-  padding: 0 0.6667rem;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  background: var(--spanel2);
-  color: var(--smuted);
-  font-size: 0.8rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-variant-numeric: tabular-nums;
-  cursor: default;
+  cursor: help;
 }
 .chip-btn:hover,
 .chip-btn:focus-visible,
 .chip-btn[aria-expanded='true'] {
   color: var(--sfg);
-  border-color: var(--sfaint);
 }
-/* Opens upward from the chip's right edge, over what is above the row */
+/* Opens upward from the cost's left edge, over what is above the row */
 .pop {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: calc(100% + 0.4rem);
   z-index: var(--z-popover);
   min-width: 14rem;

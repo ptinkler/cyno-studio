@@ -136,7 +136,9 @@ function onToggle(item: CharacterCard): void {
       >
         <button class="chip-main" @click="emit('edit', c)">
           <img v-if="characterAvatar(c)" :src="characterAvatar(c) ?? undefined" alt="" />
-          <span v-else class="avatar-blank">👤</span>
+          <span v-else class="avatar-blank"
+            ><svg class="ic sm"><use href="#s-user" /></svg
+          ></span>
           {{ c.name }}
         </button>
         <span class="chip-src">{{ defaultIcon(c.from) }}</span>
@@ -163,8 +165,9 @@ function onToggle(item: CharacterCard): void {
         </button>
         <button v-tip="`Detach ${c.name}`" class="chip-x" :aria-label="`Detach ${c.name}`" @click="detach(c)">✕</button>
       </span>
-      <button class="add" @click="toggle">
-        {{ attached.length || fromDefaults.length ? '＋' : '＋ Add character' }}
+      <button class="add" :aria-label="'Add character'" @click="toggle">
+        <svg class="ic sm"><use href="#s-plus" /></svg
+        ><span v-if="!(attached.length || fromDefaults.length)">Add character</span>
       </button>
     </div>
 
@@ -260,6 +263,9 @@ function onToggle(item: CharacterCard): void {
 }
 
 .add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2667rem;
   padding: 0.2667rem 0.6667rem;
   border-radius: 66.6rem;
   border: 1px dashed var(--border);

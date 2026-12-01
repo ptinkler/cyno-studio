@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { RedoChoice } from '../../composables/studioTypes'
 
 // The shape, size and length a picture or video is remade at, from what its model takes. Starts on what the card
@@ -10,6 +11,14 @@ const props = defineProps<{
   durations: readonly number[]
 }>()
 const choice = defineModel<RedoChoice>({ required: true })
+
+// Length is a slider over the lengths the model takes (the arrow keys step it); until it's moved it's the default
+const lengthAt = computed(() => (choice.value.duration === '' ? -1 : props.durations.indexOf(choice.value.duration)))
+const lengthText = computed(() => (lengthAt.value < 0 ? 'default' : `${String(choice.value.duration)}s`))
+function onLength(event: Event): void {
+  if (!(event.target instanceof HTMLInputElement)) return
+  choice.value = { ...choice.value, duration: props.durations[Number(event.target.value)] ?? '' }
+}
 </script>
 
 <template>
@@ -28,12 +37,17 @@ const choice = defineModel<RedoChoice>({ required: true })
         <option v-for="r in props.resolutions" :key="r" :value="r">{{ r }}</option>
       </select>
     </label>
-    <label v-if="props.durations.length">
+    <label v-if="props.durations.length" class="length">
       <span>Length</span>
-      <select v-model="choice.duration">
-        <option value="">Default</option>
-        <option v-for="d in props.durations" :key="d" :value="d">{{ d }}s</option>
-      </select>
+      <input
+        type="range"
+        min="0"
+        :max="props.durations.length - 1"
+        :value="Math.max(0, lengthAt)"
+        :aria-valuetext="lengthText"
+        @input="onLength"
+      />
+      <span class="value">{{ lengthText }}</span>
     </label>
   </div>
 </template>
@@ -54,5 +68,13 @@ label {
 select {
   padding: 0.2rem 0.4rem;
   font-size: 0.8rem;
+}
+.length input {
+  width: 7rem;
+}
+.length .value {
+  min-width: 3.2rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 </style>

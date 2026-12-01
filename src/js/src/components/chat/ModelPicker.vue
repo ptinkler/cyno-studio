@@ -16,14 +16,23 @@ const props = withDefaults(
     modelValue?: string | undefined
     models?: readonly Model[] | undefined
     label: string
-    icon?: string | undefined
     kind?: ModelKind | undefined
     loading?: boolean | undefined
     /** Render the trigger as a small text button (e.g. "Try another model…") instead of the labelled picker box, for one-off picks. */
     triggerText?: string | undefined
+    /** With triggerText: the trigger is this icon (a sprite id), triggerText its tooltip. */
+    triggerIcon?: string | undefined
     allowNone?: boolean | undefined
   }>(),
-  { modelValue: '', models: () => [], icon: '', kind: 'text', loading: false, triggerText: '', allowNone: true },
+  {
+    modelValue: '',
+    models: () => [],
+    kind: 'text',
+    loading: false,
+    triggerText: '',
+    triggerIcon: '',
+    allowNone: true,
+  },
 )
 const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
 
@@ -57,6 +66,15 @@ const {
   toggleProvider,
   toggleTag,
 } = list
+
+// The box names the provider in its own colour above, so the name below drops its "Venice: " prefix
+const currentName = computed(() => (current.value?.name ?? '').replace(/^[^:]+:\s*/, ''))
+const KIND_ICON: Readonly<Record<ModelKind, string>> = {
+  text: '#s-chat',
+  image: '#s-image',
+  video: '#s-film',
+  audio: '#s-audio',
+}
 
 function clearAll(): void {
   list.clearAll()
@@ -105,7 +123,18 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
   <div ref="root" class="model-picker">
-    <button v-if="triggerText" type="button" class="picker-trigger" :class="{ active: open }" @click="toggle">
+    <button
+      v-if="triggerIcon"
+      v-tip="triggerText"
+      type="button"
+      class="iconbtn"
+      :class="{ active: open }"
+      :aria-label="triggerText"
+      @click="toggle"
+    >
+      <svg class="ic"><use :href="triggerIcon" /></svg>
+    </button>
+    <button v-else-if="triggerText" type="button" class="picker-trigger" :class="{ active: open }" @click="toggle">
       {{ triggerText }}
     </button>
     <button
@@ -116,27 +145,26 @@ function onKeydown(event: KeyboardEvent): void {
       :class="{ active: open }"
       @click="toggle"
     >
-      <span class="picker-icon">{{ icon }}</span>
       <span class="picker-text">
         <span class="picker-label"
-          >{{ label
+          ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label
           }}<span
-            v-if="showProviders && modelValue"
+            v-if="modelValue"
             v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
             class="provider-tag"
             :class="providerOf(modelValue)"
           >
-            · {{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
+            {{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
           ></span
         >
         <span class="picker-value">
           <template v-if="loading">Loading…</template>
-          <template v-else>{{ current?.name || 'None' }}</template>
+          <span v-else class="picker-name">{{ currentName || 'None' }}</span>
           <ModelBadge v-if="!loading && current?.uncensored" :badge="UNCENSORED" picked />
           <ModelBadge v-if="!loading && current?.privacy" :badge="PRIVACY[current.privacy]" picked />
         </span>
       </span>
-      <span class="chev">▾</span>
+      <svg class="ic sm chev"><use href="#s-down" /></svg>
     </button>
 
     <div
@@ -280,10 +308,6 @@ function onKeydown(event: KeyboardEvent): void {
   border-color: var(--accent);
 }
 
-.picker-icon {
-  font-size: 1rem;
-}
-
 .picker-text {
   display: flex;
   flex-direction: column;
@@ -292,22 +316,41 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .picker-label {
-  font-size: 0.8rem;
-  color: var(--text2);
+  display: flex;
+  align-items: center;
+  gap: 0.3333rem;
+  font-size: 0.7333rem;
+  color: var(--sfaint);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+.picker-label .provider-tag {
+  margin-left: auto;
+}
 
 .picker-value {
-  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.9rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* A long name gives way to its badges, which stay whole */
+.picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picker-value > :not(.picker-name) {
+  flex-shrink: 0;
+}
 .chev {
-  color: var(--text2);
-  font-size: 0.8rem;
+  flex-shrink: 0;
+  color: var(--sfaint);
 }
 
 .picker-pop {

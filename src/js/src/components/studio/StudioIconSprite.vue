@@ -10,11 +10,36 @@
     <symbol id="s-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
     <symbol id="s-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
     <symbol id="s-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></symbol>
+    <symbol id="s-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" /></symbol>
     <symbol id="s-chevL" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
     <symbol id="s-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
     <symbol id="s-selectall" viewBox="0 0 24 24">
       <rect x="3" y="3" width="14" height="14" rx="2" />
       <path d="m7 10 2.5 2.5L14 7.5M21 8v11a2 2 0 0 1-2 2H8" />
+    </symbol>
+    <symbol id="s-grid" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="8" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      <rect x="13" y="13" width="8" height="8" rx="1.5" />
+    </symbol>
+    <symbol id="s-newchat" viewBox="0 0 24 24">
+      <path d="M4 20h4L18.5 9.5l-4-4L4 16z" />
+      <path d="M12 20h8" />
+    </symbol>
+    <symbol id="s-newgrid" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="8" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      <path d="M17 14v6M14 17h6" />
+    </symbol>
+    <symbol id="s-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </symbol>
+    <symbol id="s-eye" viewBox="0 0 24 24">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
     </symbol>
     <symbol id="s-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
     <symbol id="s-search" viewBox="0 0 24 24">

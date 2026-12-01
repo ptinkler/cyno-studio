@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import type { DOMWrapper } from '@vue/test-utils'
 import ChatMessage from '../components/chat/ChatMessage.vue'
 import type { MediaCard } from '../composables/chatConversationsApi'
 import type { UiMessage } from '../composables/studioTypes'
@@ -10,6 +11,11 @@ import { chatModelsKey } from '../injection'
 
 const image = mediaCard({ id: 'm1', file: 'img_a.png', prompt: 'a fox' })
 const video = mediaCard({ id: 'm2', kind: 'video', file: 'vid_a.mp4' })
+
+// The ⓘ on each picture opens how it was made (model, settings, references)
+async function openInfo(w: { findAll: (selector: string) => DOMWrapper<Element>[] }): Promise<void> {
+  for (const b of w.findAll('button[aria-label="How it was made"]')) await b.trigger('click')
+}
 
 describe('ChatMessage "make a video from this image"', () => {
   it('is offered on generated images, not videos', async () => {
@@ -99,10 +105,11 @@ describe('ChatMessage media settings', () => {
         media: [{ ...pending, status: 'done', file: 'vid.mp4' }],
       }),
     })
+    await openInfo(w)
     expect(w.find('.foot-specs').text()).toBe('from image · 5s · 480p · audio')
   })
 
-  it('shows ratio and resolution for images', () => {
+  it('shows ratio and resolution for images', async () => {
     const w = mount(ChatMessage, {
       props: {
         convId: 'c1',
@@ -115,6 +122,7 @@ describe('ChatMessage media settings', () => {
         }),
       },
     })
+    await openInfo(w)
     expect(w.find('.foot-specs').text()).toBe('2K · 16:9')
   })
 })
@@ -129,14 +137,8 @@ describe('ChatMessage mode tag', () => {
       },
     })
 
-  it('marks prompts sent outside Auto mode', () => {
-    expect(user('video').find('.mode-tag').text()).toBe('🎬 Video')
-    expect(user('image').find('.mode-tag').text()).toBe('🖼 Image')
-  })
-
-  it('stays quiet for Auto and older messages', () => {
-    expect(user('auto').find('.mode-tag').exists()).toBe(false)
-    expect(user(null).find('.mode-tag').exists()).toBe(false)
+  it('does not tag the mode a prompt was sent in', () => {
+    expect(user('video').find('.mode-tag').exists()).toBe(false)
   })
 })
 
@@ -285,7 +287,7 @@ describe('ChatMessage branches', () => {
 })
 
 describe('ChatMessage refs sent', () => {
-  it('says when a model took fewer reference images than were picked', () => {
+  it('says when a model took fewer reference images than were picked', async () => {
     const item = { ...image, params: { refs: ['a.png', 'b.png', 'c.png'], refs_used: 1 } }
     const w = mount(ChatMessage, {
       props: {
@@ -299,7 +301,8 @@ describe('ChatMessage refs sent', () => {
         }),
       },
     })
-    expect(w.find('.media-caption').text()).toContain('1 of 3 refs')
+    await openInfo(w)
+    expect(w.find('.info-pop').text()).toContain('1 of 3 refs')
     const all = mount(ChatMessage, {
       props: {
         convId: 'c1',
@@ -312,7 +315,8 @@ describe('ChatMessage refs sent', () => {
         }),
       },
     })
-    expect(all.find('.media-caption').text()).toContain('2 refs')
+    await openInfo(all)
+    expect(all.find('.info-pop').text()).toContain('2 refs')
   })
 
   describe('when a character image is not on this server', () => {
@@ -346,15 +350,17 @@ describe('ChatMessage refs sent', () => {
 
     it("asks about only the character's images, and leaves the missing one out of the count", async () => {
       const w = mountIt()
+      await openInfo(w)
       await flushPromises()
       expect(asks).toEqual(['/api/characters/7/images/gone.png', '/api/characters/7/images/here.png'])
-      expect(w.find('.media-caption').text()).toContain('2 refs')
-      expect(w.find('.media-caption').text()).not.toContain('3 refs')
+      expect(w.find('.info-pop').text()).toContain('2 refs')
+      expect(w.find('.info-pop').text()).not.toContain('3 refs')
       w.unmount()
     })
 
     it('shows a gap, not a broken picture, in the hover preview', async () => {
       const w = mountIt()
+      await openInfo(w)
       await flushPromises()
       await w.find('.caption-refs').trigger('mouseenter')
       expect(document.querySelectorAll('.refs-peek .ref-gone')).toHaveLength(1)
@@ -376,6 +382,7 @@ describe('ChatMessage refs sent', () => {
         message: uiMessage({ id: 11, role: 'assistant', content: '', status: 'done', media: [item] }),
       },
     })
+    await openInfo(w)
     await w.find('.caption-refs').trigger('mouseenter')
     const imgs = document.querySelectorAll('.refs-peek img')
     expect([...imgs].map(i => i.getAttribute('src'))).toEqual([
@@ -459,7 +466,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
     expect(img.find('button[data-tip^="Redo picture"]').exists()).toBe(true)
     const vid = mount(ChatMessage, reply([{ ...video, prompt: 'waves' }]))
     expect(vid.find('button[data-tip^="Edit picture"]').exists()).toBe(false)
-    expect(vid.find('button[data-tip^="Redo picture"]').exists()).toBe(true)
+    expect(vid.find('button[data-tip^="Redo video"]').exists()).toBe(true)
   })
 
   it('Edit opens an empty box and asks to edit this picture', async () => {
@@ -502,10 +509,11 @@ describe('ChatMessage edit and redo a picture in place', () => {
       audio: [],
     }
     const w = mount(ChatMessage, { ...reply([card]), global: { provide: { [chatModelsKey as symbol]: models } } })
-    await w.find('button[data-tip^="Redo picture"]').trigger('click')
-    const length = w.find<HTMLSelectElement>('.redo-opts label:nth-child(2) select')
-    expect(length.element.value).toBe('5') // what it was made with
-    await length.setValue('15')
+    await w.find('button[data-tip^="Redo video"]').trigger('click')
+    const length = w.find<HTMLInputElement>('.redo-opts .length input[type="range"]')
+    expect(w.find('.redo-opts .length .value').text()).toBe('5s') // what it was made with
+    await length.setValue('2') // the slider's third stop: 15s
+    expect(w.find('.redo-opts .length .value').text()).toBe('15s')
     await w.find('.prompt-box .edit-send').trigger('click')
     const sent = w.emitted('regenerate')?.[0]?.[0]
     expect(sent).toMatchObject({ prompt: 'waves', duration: 15 })
@@ -581,9 +589,10 @@ describe('ChatMessage cost', () => {
     expect(w.find('.pop').exists()).toBe(true)
   })
 
-  it("doesn't repeat the picture's cost on its own card", () => {
+  it("doesn't repeat the picture's cost on its own card", async () => {
     const w = mount(ChatMessage, reply([priced], { cost: 0.07 }))
-    expect(w.find('.media-caption').text()).not.toContain('$0.06')
+    await openInfo(w)
+    expect(w.find('.info-pop').text()).not.toContain('$0.06')
   })
 
   it('has no cost when the reply cost nothing', () => {
@@ -726,7 +735,7 @@ describe('ChatMessage earlier versions of a picture', () => {
   it('offers the previous picture back after a failed redo', async () => {
     const failed: MediaCard = { ...versioned, status: 'error', file: null, error: 'nope' }
     const w = mount(ChatMessage, { props: { ...reply([failed]).props, canSwitch: true } })
-    await w.find('button[data-tip^="Show the version before"]').trigger('click')
+    await w.find('button[data-tip="Back to the previous version"]').trigger('click')
     expect(w.emitted('media-version')).toEqual([[{ mediaId: failed.id, index: 0 }]])
   })
 
@@ -885,8 +894,8 @@ describe('ChatMessage a failed picture can be changed and retried', () => {
 
   it('offers Change prompt beside Retry', async () => {
     const w = mount(ChatMessage, failed)
-    expect(w.find('button[data-tip^="Retry on selected model"]').exists()).toBe(true)
-    await w.find('button[data-tip="Retry with a new prompt"]').trigger('click')
+    expect(w.find('button[data-tip="Try again"]').exists()).toBe(true)
+    await w.find('button[data-tip="Try again with a new prompt"]').trigger('click')
     const box = w.find<HTMLTextAreaElement>('.prompt-box textarea')
     expect(box.element.value).toBe('a fox') // pre-filled with what failed
     await box.setValue('a fox, softer lighting')
@@ -956,6 +965,6 @@ describe('ChatMessage prompt history and earlier wordings', () => {
     const w = mount(ChatMessage, {
       props: { ...reply([old], { prompt_version: 0, parent_id: 5 }).props, prompt },
     })
-    expect(w.findAll('.earlier-tag')).toHaveLength(2)
+    expect(w.findAll('.earlier-tag, .earlier-badge')).toHaveLength(2) // on the words, and on the picture
   })
 })

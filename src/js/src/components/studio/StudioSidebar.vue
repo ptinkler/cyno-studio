@@ -6,6 +6,7 @@ import { ref, computed } from 'vue'
 import type { ConversationSummary } from '../../composables/chatConversationsApi'
 import type { Space, ThreadKind } from '../../composables/studioTypes'
 import type { NavFilter } from '../../composables/useStudioRoutes'
+import { useThreadThumbs } from '../../composables/useThreadThumbs'
 import { typedValue } from '../../utils/focusSelect'
 
 const props = withDefaults(
@@ -38,6 +39,9 @@ const emit = defineEmits<{
   media: []
   tools: []
 }>()
+
+// Each thread's newest picture, shown on its row
+const thumbs = useThreadThumbs(() => props.threads.map(t => t.id))
 
 const openSpaces = ref<ReadonlySet<number>>(new Set())
 const pinnedSectionOpen = ref(true)
@@ -127,30 +131,31 @@ const bySpace = computed(() => {
       <svg class="ic lg"><use href="#s-chat" /></svg>
     </button>
     <div class="panel">
-      <button
-        v-tip="'Collapse sidebar'"
-        class="panelhead"
-        type="button"
-        aria-label="Collapse sidebar"
-        @click="emit('update:collapsed', true)"
-      >
-        <span class="brand"
-          ><span class="mk"
-            ><svg class="ic"><use href="#s-spark" /></svg
-          ></span>
-          Studio</span
+      <div class="panelhead brandhead">
+        <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Studio</span>
+        <a v-tip="'New chat'" class="headbtn" href="/" aria-label="New chat" @click.prevent="emit('new', 'chat')">
+          <svg class="ic"><use href="#s-newchat" /></svg>
+        </a>
+        <a
+          v-tip="'New gallery'"
+          class="headbtn"
+          href="/?new=gallery"
+          aria-label="New gallery"
+          @click.prevent="emit('new', 'gallery')"
         >
-        <svg class="ic"><use href="#s-chevL" /></svg>
-      </button>
+          <svg class="ic"><use href="#s-newgrid" /></svg>
+        </a>
+        <button
+          v-tip="'Collapse sidebar'"
+          class="headbtn"
+          type="button"
+          aria-label="Collapse sidebar"
+          @click="emit('update:collapsed', true)"
+        >
+          <svg class="ic"><use href="#s-chevL" /></svg>
+        </button>
+      </div>
       <div class="pbody">
-        <div class="newrow">
-          <a class="newbtn" href="/" @click.prevent="emit('new', 'chat')">
-            <svg class="ic"><use href="#s-plus" /></svg> New chat
-          </a>
-          <a class="newbtn" href="/?new=gallery" @click.prevent="emit('new', 'gallery')">
-            <svg class="ic"><use href="#s-image" /></svg> New gallery
-          </a>
-        </div>
         <div class="sbox nsearch">
           <svg class="ic"><use href="#s-search" /></svg>
           <input
@@ -254,6 +259,7 @@ const bySpace = computed(() => {
               :key="t.id"
               v-model:rename-text="renameText"
               :thread="t"
+              :thumb="thumbs[t.id]"
               :active="t.id === active"
               :renaming="renamingId === t.id"
               small
@@ -288,6 +294,7 @@ const bySpace = computed(() => {
           :key="t.id"
           v-model:rename-text="renameText"
           :thread="t"
+          :thumb="thumbs[t.id]"
           :active="t.id === active"
           :renaming="renamingId === t.id"
           small
@@ -303,7 +310,7 @@ const bySpace = computed(() => {
       </div>
       <div class="pfoot">
         <a class="footbtn" href="/media" @click.prevent="emit('media')">
-          <svg class="ic"><use href="#s-image" /></svg> Media
+          <svg class="ic"><use href="#s-grid" /></svg> Media
         </a>
         <a class="footbtn" href="/tools" @click.prevent="emit('tools')">
           <svg class="ic"><use href="#s-spark" /></svg> Tools &amp; library
@@ -319,66 +326,55 @@ const bySpace = computed(() => {
 <style scoped>
 .side {
   width: clamp(16rem, 19vw, 20rem);
-  background: var(--sbg);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--saccent) 4%, var(--sbg)), var(--sbg) 40%);
   border-right: 1px solid var(--sborder);
 }
 /* These are <a> so they can be opened in a new tab; they must still look and
    sit exactly like the buttons they replaced. */
-.newbtn,
+.headbtn,
 .footbtn,
 .pillbtn.ficon {
   text-decoration: none;
   box-sizing: border-box;
 }
+/* Overrides the shared panel head (a button on the inspector): this one holds buttons of its own */
+.side > .panel > .panelhead.brandhead {
+  gap: 0.1333rem;
+  padding: 0.6667rem 0.5333rem 0.6667rem 0.9333rem;
+  cursor: default;
+}
 .brand {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 0.6rem;
+  font-size: 1.0667rem;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
-.brand .mk {
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 0.4667rem;
-  background: var(--saccent-soft);
-  color: var(--saccent);
+.brand .logo {
+  width: 1.8667rem;
+  height: 1.8667rem;
+}
+.headbtn {
   display: grid;
   place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: var(--r);
+  background: none;
+  color: var(--smuted);
+  cursor: pointer;
+}
+.headbtn:hover {
+  background: var(--shover);
+  color: var(--sfg);
 }
 .pbody {
   flex: 1;
   overflow-y: auto;
-  padding: 0.6667rem;
-}
-.newrow {
-  display: flex;
-  gap: 0.4rem;
-  margin-bottom: 0.6667rem;
-}
-.newbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  flex: 1;
-  min-width: 0;
-  padding: 0.4667rem 0.5333rem;
-  border: 1px solid var(--sborder);
-  color: var(--sfg);
-  border-radius: var(--r);
-  background: none;
-  cursor: pointer;
-  font-size: 0.8333rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.newbtn:hover {
-  border-color: var(--sfaint);
-  background: var(--spanel2);
-}
-.newbtn .ic {
-  color: var(--saccent);
+  padding: 0.4rem 0.6667rem 0.6667rem;
 }
 .nsearch {
   margin-bottom: 0.5333rem;
@@ -397,7 +393,7 @@ const bySpace = computed(() => {
   margin-left: 0;
 }
 .nlabel {
-  font-size: 0.8rem;
+  font-size: 0.7333rem;
   text-transform: uppercase;
   letter-spacing: 0.09em;
   color: var(--sfaint);
@@ -554,10 +550,10 @@ const bySpace = computed(() => {
   align-items: center;
   gap: 0.6rem;
   width: 100%;
-  padding: 0.4667rem 0.6667rem;
+  padding: 0.5333rem 0.6667rem;
   border-radius: var(--r);
   font-size: 0.9rem;
-  color: var(--smuted);
+  color: var(--sfg);
   background: none;
   border: none;
   cursor: pointer;

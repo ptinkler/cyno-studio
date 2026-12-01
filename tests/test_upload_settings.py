@@ -519,7 +519,10 @@ class TestSelfHost:
         (tmp_path / "chat").mkdir(parents=True)
         f = tmp_path / "chat" / "clip.mp4"
         f.write_bytes(b"hi")
-        token = public_media.sign_media_token(f, ttl_seconds=120)[:-2] + "zz"
+        # a later expiry than was signed, so the signature can't match (swapping its last characters
+        # sometimes still decoded to the same bytes: the test failed about one run in 256)
+        path, exp, sig = public_media.sign_media_token(f, ttl_seconds=120).split(".")
+        token = f"{path}.{int(exp) + 1}.{sig}"
         assert TestClient(_app()).get(f"/api/public-media/{token}").status_code == 404
 
     def test_out_of_bounds_path_404(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
