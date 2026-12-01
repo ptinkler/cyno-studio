@@ -10,7 +10,7 @@ import { reloadImageLater } from '../../utils/imageRetry'
 // server-made thumbnail loads only when the tile is near the screen.
 // With `selectable`, clicking toggles an item's selection ('toggle', with
 // the click event, e.g. for shift-click ranges); otherwise it opens it
-// ('open'). `checkboxes`: each tile's tick box (bottom centre) shows on hover, and
+// ('open'). `checkboxes`: each tile's tick box (top left) shows on hover, and
 // clicking it toggles that item even when not `selectable` — so selecting
 // can start from any tile. A selected tile always shows its tick; until
 // something is selected, the empty ones show only on hover.
@@ -298,11 +298,11 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   font-variant-numeric: tabular-nums;
 }
 
-/* A square box at the bottom centre, clear of the corner buttons and a video's length */
+/* A square box, top left (the buttons are top right) */
 .check {
   position: absolute;
-  bottom: 0.4rem;
-  left: calc(50% - 0.7333rem);
+  top: 0.4rem;
+  left: 0.4rem;
   display: grid;
   place-items: center;
   width: 1.4667rem;
