@@ -246,24 +246,6 @@
 }
 
 /* Small inline search box with a leading icon */
-.studio .sbox {
-  position: relative;
-}
-.studio .sbox .ic {
-  position: absolute;
-  left: 0.6667rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 0.9333rem;
-  height: 0.9333rem;
-  color: var(--sfaint);
-  pointer-events: none;
-}
-.studio .sbox input {
-  width: 100%;
-  padding-left: 2rem;
-}
-
 /* ---- Inspector primitives (StudioInspector section components) */
 .studio .isection {
   padding: 0.8rem 0;

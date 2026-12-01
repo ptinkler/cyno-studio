@@ -749,6 +749,28 @@ label:has(> input[type='radio']) {
   opacity: 0;
 }
 
+/* A search box: the field with a magnifier inside it (wrap the input: <div class="sbox"><svg …/><input></div>) */
+.sbox {
+  position: relative;
+  display: block;
+}
+
+.sbox > .ic {
+  position: absolute;
+  left: 0.6667rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0.9333rem;
+  height: 0.9333rem;
+  color: var(--sfaint);
+  pointer-events: none;
+}
+
+.sbox > input {
+  width: 100%;
+  padding-left: 2rem;
+}
+
 /* A chip: a small rounded label, with any buttons inside it (an .xbtn to take it away). .on: picked or attached
    (the accent tint); .tint: in its own colour, set as --b (a capability's) */
 .chip {

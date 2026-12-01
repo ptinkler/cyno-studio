@@ -122,16 +122,18 @@ defineExpose({ commit, dirty })
         {{ pills.length ? '＋' : '＋ Add' }}
       </button>
       <div v-if="open" class="pop menu" role="listbox" aria-multiselectable="true">
-        <input
-          ref="searchInput"
-          v-model="query"
-          type="search"
-          class="search"
-          placeholder="Search spaces"
-          aria-label="Search spaces"
-          @keydown.esc.stop="close"
-          @keydown.enter.prevent="pickFirst"
-        />
+        <div class="sbox">
+          <svg class="ic"><use href="#s-search" /></svg>
+          <input
+            ref="searchInput"
+            v-model="query"
+            type="search"
+            placeholder="Search spaces"
+            aria-label="Search spaces"
+            @keydown.esc.stop="close"
+            @keydown.enter.prevent="pickFirst"
+          />
+        </div>
         <button
           v-for="o in shown"
           :key="o.key"
@@ -217,11 +219,8 @@ defineExpose({ commit, dirty })
   flex-direction: column;
 }
 
-.search {
+.sbox {
   margin-bottom: 0.2667rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.4667rem;
-  font-size: 0.82rem;
 }
 
 .option {

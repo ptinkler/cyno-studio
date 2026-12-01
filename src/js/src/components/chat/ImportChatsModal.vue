@@ -250,7 +250,10 @@ async function start(name: string | null = selected.value): Promise<void> {
         One zip with every picture and video, to import here or on another server. Characters and instructions stay
         behind.
       </p>
-      <input v-model="exportQuery" class="filter" type="search" placeholder="Filter chats…" />
+      <div class="sbox">
+        <svg class="ic"><use href="#s-search" /></svg>
+        <input v-model="exportQuery" type="search" placeholder="Filter chats…" />
+      </div>
       <div v-if="!chats" class="note">Loading chats…</div>
       <div v-else-if="!chats.length" class="note">No chats yet.</div>
       <ul v-else class="file-list">
@@ -397,17 +400,6 @@ async function start(name: string | null = selected.value): Promise<void> {
 .tabs {
   align-self: flex-start;
   margin-bottom: 0.2667rem;
-}
-
-.filter {
-  width: 100%;
-  padding: 0.4rem 0.5333rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  font-size: 0.82rem;
 }
 
 .file-item.pick {

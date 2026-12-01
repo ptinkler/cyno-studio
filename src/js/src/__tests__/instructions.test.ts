@@ -141,7 +141,7 @@ describe('StudioInstructionsPage', () => {
       'British spelling',
       'No emoji',
     ])
-    await w.find('.search').setValue('brit')
+    await w.find('.sbox input').setValue('brit')
     expect(w.findAll('.card h3').map(h => h.text())).toEqual(['British spelling'])
     await w.find('.card').trigger('click')
     await flushPromises()
@@ -241,7 +241,7 @@ describe('InstructionPicker', () => {
       attachTo: document.body,
     })
     await w.find('.add').trigger('click')
-    const search = one(HTMLInputElement, '.dialog .search')
+    const search = one(HTMLInputElement, '.dialog .sbox input')
     search.value = 'body 7'
     search.dispatchEvent(new Event('input'))
     await flushPromises()

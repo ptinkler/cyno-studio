@@ -221,13 +221,16 @@ async function close(): Promise<void> {
         <span v-if="!members.length" class="empty">No snippets in it yet</span>
       </div>
       <div class="adder">
-        <input
-          v-model="memberQuery"
-          type="search"
-          placeholder="Add a snippet…"
-          aria-label="Add a snippet"
-          @keydown.enter.prevent="addable[0] && addMember(addable[0])"
-        />
+        <div class="sbox">
+          <svg class="ic"><use href="#s-search" /></svg>
+          <input
+            v-model="memberQuery"
+            type="search"
+            placeholder="Add a snippet…"
+            aria-label="Add a snippet"
+            @keydown.enter.prevent="addable[0] && addMember(addable[0])"
+          />
+        </div>
         <div v-if="memberQuery.trim()" class="pop adder-menu">
           <button v-for="s in addable" :key="s.id" type="button" class="item" @click="addMember(s)">
             <span class="dot" :style="{ background: instructionColor(s.name) }"></span>

@@ -77,14 +77,16 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
     <template #head>
       <span class="count">{{ onCount }} on</span>
     </template>
-    <input
-      ref="search"
-      v-model="query"
-      type="search"
-      class="search"
-      :placeholder="searchPlaceholder"
-      :aria-label="searchPlaceholder"
-    />
+    <div class="sbox">
+      <svg class="ic"><use href="#s-search" /></svg>
+      <input
+        ref="search"
+        v-model="query"
+        type="search"
+        :placeholder="searchPlaceholder"
+        :aria-label="searchPlaceholder"
+      />
+    </div>
     <p v-if="!items.length" class="note">{{ empty }}</p>
     <p v-else-if="!sections.length" class="note">Nothing matches</p>
     <template v-for="[section, list] in sections" :key="section">
@@ -132,16 +134,6 @@ const onCount = computed(() => props.items.filter(i => i.on).length)
 .count {
   font-size: 0.8rem;
   color: var(--text2);
-}
-
-.search {
-  width: 100%;
-  padding: 0.4667rem 0.6667rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5333rem;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
 }
 
 .note {

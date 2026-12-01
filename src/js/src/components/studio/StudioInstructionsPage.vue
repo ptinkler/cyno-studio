@@ -77,13 +77,10 @@ onMounted(() => {
       </button>
     </PageBar>
     <div class="pwrap">
-      <input
-        v-if="snippets.length || groups.length"
-        v-model="query"
-        type="search"
-        class="search"
-        placeholder="Search instructions"
-      />
+      <div v-if="snippets.length || groups.length" class="sbox">
+        <svg class="ic"><use href="#s-search" /></svg>
+        <input v-model="query" type="search" placeholder="Search instructions" />
+      </div>
 
       <div v-if="loading" class="muted">Loading…</div>
       <template v-else>
@@ -151,8 +148,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.search {
-  width: 100%;
+.sbox {
   margin-bottom: 0.5333rem;
 }
 .grid {
