@@ -28,7 +28,7 @@ export const facetColor = (slug: string): string => TRAITS[slug]?.color ?? tagCo
 
 /** What a model costs, to sort by: a chat model's input + output per token, else its price per item; null if unknown
  * (a router's "depends" counts as unknown). */
-export function priceOf(m: Model): number | null {
+function priceOf(m: Model): number | null {
   if (!isTextModel(m)) return m.price?.usd ?? null
   // OpenRouter gives its routers -1: the price depends on the model they pick, so it isn't known
   const parts = [m.prompt_price, m.completion_price].filter((p): p is number => typeof p === 'number' && p >= 0)
@@ -39,11 +39,11 @@ export function priceOf(m: Model): number | null {
 /** Costs nothing: a price of 0 (OpenRouter's ":free" models). */
 export const isFree = (m: Model): boolean => priceOf(m) === 0
 
-export type SortBy = 'default' | 'price' | 'name'
+type SortBy = 'default' | 'price' | 'name'
 export type ModelSort = 'default' | `${'price' | 'name'}-${'asc' | 'desc'}`
 export const MODEL_SORTS: readonly ModelSort[] = ['default', 'price-asc', 'price-desc', 'name-asc', 'name-desc']
 
-export const sortBy = (sort: ModelSort): SortBy =>
+const sortBy = (sort: ModelSort): SortBy =>
   sort === 'default' ? 'default' : sort.startsWith('price') ? 'price' : 'name'
 export const descending = (sort: ModelSort): boolean => sort.endsWith('-desc')
 

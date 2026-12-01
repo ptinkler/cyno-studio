@@ -24,7 +24,7 @@ export interface Attachment {
 }
 
 /** Something from the media library (or a stand-in for a chat file) that can be attached. */
-export interface LibrarySource {
+interface LibrarySource {
   id: string
   kind?: string | null
   url?: string | null

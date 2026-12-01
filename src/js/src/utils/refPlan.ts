@@ -8,7 +8,7 @@
 export const charRef = (id: number, file: string): string => `char:${String(id)}/${file}`
 
 /** The part of a character the plan needs. */
-export interface RefCharacter {
+interface RefCharacter {
   id: number
   images?: readonly string[] | null
 }
@@ -51,7 +51,7 @@ const take = <T>(list: readonly T[], n: number | null): T[] => (n === null ? [..
 const switchedOffCharacterRefs = (characters: readonly RefCharacter[], off: ReadonlySet<string>): string[] =>
   characters.flatMap(c => (c.images ?? []).map(f => charRef(c.id, f))).filter(r => off.has(r))
 
-export interface RefPlanInput {
+interface RefPlanInput {
   /** Chat image refs that lead (attachments). */
   lead?: readonly string[]
   /** The other chat image refs (pins). */
@@ -65,7 +65,7 @@ export interface RefPlanInput {
   key?: (ref: string) => string
 }
 
-export interface RefPlan {
+interface RefPlan {
   /** In send order. */
   sent: string[]
   /** Left out because the model takes fewer. */

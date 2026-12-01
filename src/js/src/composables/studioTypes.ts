@@ -96,7 +96,7 @@ export interface RegenerateRequest {
   duration?: number
 }
 
-export type InstructionKind = 'snippet' | 'group'
+type InstructionKind = 'snippet' | 'group'
 
 /** Open the editor on a snippet or group (null id = a new one). */
 export interface InstructionEditEvent {

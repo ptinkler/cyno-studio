@@ -11,7 +11,7 @@ import { asRecord, asStrings } from '../utils/storage'
 type MediaKind = 'image' | 'video' | 'audio'
 
 /** How an attachment is put back, as the composer's attachment layer offers it. */
-export interface AttachmentRestore {
+interface AttachmentRestore {
   clearAttachments: () => void
   addChatMedia: (file: string, kind: string, fromConv: string) => boolean
   addChatImage: (file: string, fromConv: string) => boolean
