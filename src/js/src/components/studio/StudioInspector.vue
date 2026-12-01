@@ -64,8 +64,8 @@ defineEmits<{
         aria-label="Collapse inspector"
         @click="$emit('update:collapsed', true)"
       >
-        <span class="brand">Inspector</span>
         <svg class="ic"><use href="#s-chev" /></svg>
+        <span class="brand mirrored">Inspector</span>
       </button>
       <div class="pbody">
         <StudioModelSection :models="models" :loading="modelsLoading" />
@@ -111,6 +111,10 @@ defineEmits<{
 </template>
 
 <style scoped>
+/* The title on the outer edge and › on the inner one, a mirror of the sidebar's head */
+.brand.mirrored {
+  text-align: right;
+}
 .side {
   width: clamp(16rem, 20vw, 22rem);
   background: var(--sbg);
