@@ -25,8 +25,8 @@ defineProps<{ label: string }>()
   text-transform: none;
   letter-spacing: normal;
 }
+/* Every row's dropdown the same width, so they line up down the popover */
 .frow :slotted(select) {
-  min-width: 8rem;
-  max-width: 12rem;
+  width: 11rem;
 }
 </style>

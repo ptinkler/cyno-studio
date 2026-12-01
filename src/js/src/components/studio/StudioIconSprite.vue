@@ -43,6 +43,8 @@
       <path d="m9 12 2 2 4-4" />
     </symbol>
     <symbol id="s-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></symbol>
+    <symbol id="s-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></symbol>
+    <symbol id="s-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none" /></symbol>
     <symbol id="s-info" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" />

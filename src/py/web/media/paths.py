@@ -39,6 +39,10 @@ class LibraryEntry(TypedDict):
     prompt: NotRequired[str | None]
     model: NotRequired[str | None]
     cost: NotRequired[float | None]
+    # rows a chat message still holds: where to star it, and whether it is starred
+    message_id: NotRequired[int | None]
+    media_id: NotRequired[str | None]
+    favourite: NotRequired[bool]
 
 
 def library_dir() -> Path:

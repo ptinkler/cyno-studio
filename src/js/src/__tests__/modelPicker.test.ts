@@ -7,7 +7,7 @@ import { useModelFavourites } from '../composables/useModelFavourites'
 import { useModelFilters } from '../composables/useModelFilters'
 import { useShowHidden } from '../composables/useShowHidden'
 import { imageModel, mediaCard, textModel, videoModel, uiMessage } from './models'
-import { nextSort, sortModels } from '../utils/modelTraits'
+import { sortModels } from '../utils/modelTraits'
 import type { MediaCard } from '../composables/chatConversationsApi'
 import { chatModelsKey } from '../injection'
 import { storedJson } from './dom'
@@ -521,8 +521,6 @@ describe('ModelPicker uncensored, privacy and price order', () => {
     ]
     expect(sortModels(models, 'name-asc').map(m => m.name)).toEqual(['Alpha', 'Venice: Beta', 'Venice: Gamma'])
     expect(sortModels(models, 'name-desc').map(m => m.name)).toEqual(['Venice: Gamma', 'Venice: Beta', 'Alpha'])
-    expect(nextSort('price-desc', 'name')).toBe('name-asc')
-    expect(nextSort('name-asc', 'name')).toBe('name-desc')
   })
 
   it("puts a router's unknown price (-1) last, not first", () => {

@@ -14,8 +14,10 @@ const props = withDefaults(
     favFilter?: boolean | undefined
     /** Filters the page adds itself (in the slot) that are switched on. */
     extraActive?: number | undefined
+    /** Offer Type (All / Images / Videos); off where the page has its own tabs for it. */
+    typeFilter?: boolean | undefined
   }>(),
-  { models: () => [], lengths: false, favFilter: true, extraActive: 0 },
+  { models: () => [], lengths: false, favFilter: true, extraActive: 0, typeFilter: true },
 )
 const emit = defineEmits<{ clear: [] }>()
 const kind = defineModel<string>('kind', { default: 'all' })
@@ -84,7 +86,7 @@ onBeforeUnmount(() => {
       <span v-if="active" class="gbadge">{{ active }}</span>
     </button>
     <div v-if="open" class="gpop" role="dialog" aria-label="Filters">
-      <FilterRow label="Type">
+      <FilterRow v-if="typeFilter" label="Type">
         <span class="seg" role="group" aria-label="Type">
           <button
             v-for="k in KINDS"

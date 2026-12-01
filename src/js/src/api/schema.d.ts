@@ -1628,7 +1628,7 @@ export interface paths {
         };
         /**
          * Api List Media
-         * @description Return a filtered page of media, newest first.
+         * @description Return a filtered page of media, newest first unless sorted otherwise.
          *
          *     ``total`` is the number of matching items before paging.
          */
@@ -2269,6 +2269,16 @@ export interface components {
             images?: string[] | null;
             /** Name */
             name?: string | null;
+        };
+        /**
+         * ChatChoice
+         * @description A chat the filter menu offers: its id and title.
+         */
+        ChatChoice: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * ChatSettings
@@ -3260,6 +3270,16 @@ export interface components {
             };
         };
         /**
+         * KindCounts
+         * @description How many pictures and videos the library holds (the tabs' counts).
+         */
+        KindCounts: {
+            /** Image */
+            image: number;
+            /** Video */
+            video: number;
+        };
+        /**
          * LibraryCard
          * @description A generated card in the chat library, with where it lives.
          */
@@ -3333,10 +3353,16 @@ export interface components {
             created_at: string | null;
             /** Duration */
             duration: number | null;
+            /** Favourite */
+            favourite?: boolean;
             /** Id */
             id: string;
             /** Kind */
             kind: string | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Message Id */
+            message_id?: number | null;
             /** Model */
             model?: string | null;
             /** Name */
@@ -3467,6 +3493,16 @@ export interface components {
             versions?: components["schemas"]["MediaVersion"][] | null;
         };
         /**
+         * MediaChoices
+         * @description What the filter menu can offer, from the whole library: the models used and the chats with media.
+         */
+        MediaChoices: {
+            /** Chats */
+            chats: components["schemas"]["ChatChoice"][];
+            /** Models */
+            models: string[];
+        };
+        /**
          * MediaEvent
          * @description A card was added to the reply, or its state changed.
          */
@@ -3493,6 +3529,8 @@ export interface components {
          * @description One page of the media list, with the count of matching items before paging.
          */
         MediaPage: {
+            choices: components["schemas"]["MediaChoices"];
+            counts: components["schemas"]["KindCounts"];
             /** Items */
             items: components["schemas"]["LibraryEntry"][];
             /** Offset */
@@ -7653,13 +7691,22 @@ export interface operations {
     api_list_media_api_media_get: {
         parameters: {
             query?: {
-                offset?: number;
-                limit?: number;
                 kind?: string;
                 source?: string;
                 origin?: string;
                 q?: string;
                 conversation?: string;
+                model?: string;
+                provider?: "all" | "venice" | "openrouter" | "pollo";
+                cost?: "all" | "free" | "low" | "mid" | "high";
+                when?: "all" | "today" | "week" | "month" | "older";
+                shape?: "all" | "portrait" | "square" | "landscape";
+                length?: "all" | "short" | "medium" | "long";
+                favourites?: boolean;
+                sort?: "date" | "length" | "cost" | "name";
+                desc?: boolean;
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;

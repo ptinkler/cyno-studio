@@ -56,7 +56,9 @@ def chat_records(
     # in the oldest chat that still has it
     items: dict[str, LibraryEntry] = {}
 
-    def add(conv_id: str, item: MediaItem, created_at: datetime, *, replace: bool = False) -> None:
+    def add(
+        conv_id: str, item: MediaItem, created_at: datetime, *, message_id: int | None = None, replace: bool = False
+    ) -> None:
         file = as_str(item.get("file"))
         if not file or item.get("status", "done") != "done" or (file in items and not replace):
             return
@@ -78,11 +80,14 @@ def chat_records(
             prompt=as_str(item.get("prompt")),
             model=as_str(item.get("model")),
             cost=as_number(item.get("cost")),
+            message_id=message_id,
+            media_id=as_str(item.get("id")) if message_id is not None else None,
+            favourite=item.get("favourite") is True,
         )
 
     for msg in msgs:  # newest first, so older copies win
         for item in msg.media:
-            add(msg.conversation_id, item, msg.created_at, replace=True)
+            add(msg.conversation_id, item, msg.created_at, message_id=msg.id, replace=True)
     for lib in lib_items:  # media detached from its message by older edits/retries
         add(lib.conversation_id, lib.item, lib.created_at)
     return list(items.values())

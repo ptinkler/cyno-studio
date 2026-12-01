@@ -10,9 +10,9 @@ import { reloadImageLater } from '../../utils/imageRetry'
 // server-made thumbnail loads only when the tile is near the screen.
 // With `selectable`, clicking toggles an item's selection ('toggle', with
 // the click event, e.g. for shift-click ranges); otherwise it opens it
-// ('open'). `checkboxes`: each tile's tick circle shows on hover, and
+// ('open'). `checkboxes`: each tile's tick circle (top-left) shows on hover, and
 // clicking it toggles that item even when not `selectable` — so selecting
-// can start from any tile.
+// can start from any tile. A selected tile always shows its tick.
 const props = withDefaults(
   defineProps<{
     items?: readonly LibraryEntry[] | undefined
@@ -22,6 +22,8 @@ const props = withDefaults(
     pageSize?: number | undefined
     /** The caller has more rows it can load (server-side paging): once the last loaded tile is revealed, reaching the sentinel asks for them ('more'). */
     hasMore?: boolean | undefined
+    /** Offer ☆ on what a chat made ('favourite'); uploads show ⬆ there instead. */
+    favourites?: boolean | undefined
   }>(),
   {
     items: () => [],
@@ -30,9 +32,15 @@ const props = withDefaults(
     checkboxes: false,
     pageSize: 20,
     hasMore: false,
+    favourites: false,
   },
 )
-const emit = defineEmits<{ toggle: [item: LibraryEntry, event: MouseEvent]; open: [item: LibraryEntry]; more: [] }>()
+const emit = defineEmits<{
+  toggle: [item: LibraryEntry, event: MouseEvent]
+  open: [item: LibraryEntry]
+  more: []
+  favourite: [item: LibraryEntry]
+}>()
 
 const shown = ref(props.pageSize)
 const visible = computed(() => props.items.slice(0, shown.value))
@@ -115,21 +123,38 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       :title="[item.prompt || item.name, mediaOrigin(item)].filter(Boolean).join(' — ')"
       @click="onTileClick(item, $event)"
     >
-      <span v-if="failed.has(item.id)" class="no-thumb">{{ item.kind === 'video' ? '🎬' : '🖼' }}</span>
+      <span v-if="failed.has(item.id)" class="no-thumb"
+        ><svg class="ic"><use :href="item.kind === 'video' ? '#s-film' : '#s-image'" /></svg
+      ></span>
       <img v-else :src="item.thumb_url" alt="" loading="lazy" decoding="async" @error="onThumbError(item, $event)" />
-      <span v-if="item.kind === 'video'" class="badge video">▶</span>
-      <span class="badge source">{{ item.source === 'upload' ? '⬆' : '✨' }}</span>
-      <span v-if="item.kind === 'video' && item.duration" class="duration">{{ fmtDuration(item.duration) }}</span>
+      <button
+        v-if="favourites && item.message_id != null"
+        type="button"
+        class="badge fav"
+        :class="{ on: item.favourite }"
+        :aria-label="item.favourite ? 'Unfavourite' : 'Favourite'"
+        :aria-pressed="!!item.favourite"
+        @click.stop.prevent="emit('favourite', item)"
+      >
+        <svg class="ic sm"><use href="#s-star" /></svg>
+      </button>
+      <span v-else-if="item.source === 'upload'" class="badge source" aria-label="Uploaded"
+        ><svg class="ic sm"><use href="#s-upload" /></svg
+      ></span>
+      <span v-if="item.kind === 'video'" class="duration"
+        ><svg class="ic sm"><use href="#s-play" /></svg
+        ><template v-if="item.duration">{{ fmtDuration(item.duration) }}</template></span
+      >
       <span
         v-if="selectable || checkboxes"
         class="check"
-        :class="{ hover: !selectable }"
+        :class="{ hover: !selectable && !props.selected.has(item.id) }"
         role="checkbox"
         :aria-checked="props.selected.has(item.id)"
         :aria-label="`Select ${item.name}`"
         @click.stop.prevent="emit('toggle', item, $event)"
-        >{{ props.selected.has(item.id) ? '✓' : '' }}</span
-      >
+        ><svg v-if="props.selected.has(item.id)" class="ic sm"><use href="#s-check" /></svg
+      ></span>
     </component>
     <div v-if="visible.length < props.items.length || hasMore" ref="sentinel" class="sentinel" aria-hidden="true"></div>
   </div>
@@ -176,7 +201,6 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   display: grid;
   place-items: center;
   height: 100%;
-  font-size: 1.6rem;
   opacity: 0.5;
 }
 
@@ -187,26 +211,47 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 
 .badge {
   position: absolute;
-  top: 0.3333rem;
-  font-size: 0.7333rem;
-  padding: 1px 0.4rem;
+  top: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 1.4667rem;
+  height: 1.4667rem;
   border-radius: 0.4rem;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.6);
   color: #fff;
 }
 
-.badge.video {
-  left: 0.3333rem;
+.badge.source,
+.badge.fav {
+  right: 0.4rem;
 }
-
-.badge.source {
-  right: 0.3333rem;
+/* ☆ shows on hover (or focus); a favourite's ★ stays, filled and yellow */
+.badge.fav {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tile:hover .badge.fav,
+.badge.fav:focus-visible,
+.badge.fav.on {
+  opacity: 1;
+}
+.badge.fav.on {
+  color: var(--sstar);
+}
+.badge.fav.on .ic {
+  fill: currentColor;
 }
 
 .duration {
   position: absolute;
-  right: 0.3333rem;
-  bottom: 0.3333rem;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
   font-size: 0.7333rem;
   padding: 1px 0.4rem;
   border-radius: 0.4rem;
@@ -217,17 +262,16 @@ function onThumbError(item: LibraryEntry, event: Event): void {
 
 .check {
   position: absolute;
-  top: 0.3333rem;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 0.4rem;
+  left: 0.4rem;
+  display: grid;
+  place-items: center;
   width: 1.4667rem;
   height: 1.4667rem;
   border-radius: 50%;
   border: 2px solid #fff;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
-  font-size: 0.8rem;
-  line-height: 1.2rem;
 }
 
 /* Until something is selected, the circle only shows on hover (or keyboard focus) */

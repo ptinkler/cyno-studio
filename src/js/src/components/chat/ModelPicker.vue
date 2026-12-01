@@ -7,10 +7,13 @@ import { useModelList } from '../../composables/useModelList'
 import { usePopPlacement } from '../../composables/usePopPlacement'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
 import { dotBadges, dotColumns, modelBadges } from '../../utils/modelBadges'
+import { MODEL_SORTS } from '../../utils/modelTraits'
+import type { ModelSort } from '../../utils/modelTraits'
 import ModelFilterPanel from './ModelFilterPanel.vue'
 import ModelDots from './ModelDots.vue'
 import ModelRow from './ModelRow.vue'
-import ModelSortMenu from './ModelSortMenu.vue'
+import SortMenu from '../SortMenu.vue'
+import type { SortOption } from '../../utils/sortOptions'
 
 const props = withDefaults(
   defineProps<{
@@ -69,6 +72,14 @@ const {
   toggleProvider,
   toggleTag,
 } = list
+
+// ⇅: as the provider lists them, by price (unknown prices last), or by name
+const SORT_OPTIONS: readonly SortOption[] = [
+  { by: 'default', label: 'Default' },
+  { by: 'price', label: 'Price', words: ['cheapest first', 'priciest first'] },
+  { by: 'name', label: 'Name', words: ['A–Z', 'Z–A'] },
+]
+const asModelSort = (v: string): ModelSort => MODEL_SORTS.find(s => s === v) ?? 'default'
 
 // The dots' columns, from every model listed, so each capability sits in the same place on every row
 const dotCols = computed(() => dotColumns(filtered.value.map(m => modelBadges(m, props.kind))))
@@ -177,7 +188,7 @@ function onKeydown(event: KeyboardEvent): void {
           :placeholder="`Search ${visibleModels.length} ${label.toLowerCase()} models…`"
           @keydown="onKeydown"
         />
-        <ModelSortMenu :model-value="sort" @update:model-value="setSort" />
+        <SortMenu :options="SORT_OPTIONS" :model-value="sort" @update:model-value="v => setSort(asModelSort(v))" />
         <button
           v-if="hasFacets"
           v-tip="'Filters'"

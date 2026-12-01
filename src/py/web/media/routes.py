@@ -21,6 +21,7 @@ the library never breaks what used it.
 import io
 import zipfile
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Literal, TypedDict
 
 from anyio import to_thread
@@ -35,8 +36,19 @@ from web.jsonutil import as_str
 from web.media.blank import blocked_generations
 from web.media.durations import fill_durations
 from web.media.index import all_items, invalidate_list, item_matches, library_items, remove_unused_file
+from web.media.listing import (
+    ExtraFilter,
+    KindCounts,
+    MediaChoices,
+    SortBy,
+    choices,
+    kind_counts,
+    passes,
+    sort_items,
+)
 from web.media.paths import LibraryEntry, chat_dir, library_dir, library_file, library_kind, resolve
 from web.media.places import media_dirs
+from web.media.sizes import shapes
 from web.media.thumbs import forget_file, thumb_response
 from web.uploads.files import (
     adopt_deduped,
@@ -61,6 +73,8 @@ class MediaPage(TypedDict):
     items: list[LibraryEntry]
     total: int
     offset: int
+    choices: MediaChoices  # the models and chats the filter menu can offer (from the whole library)
+    counts: KindCounts  # pictures and videos in the whole library (the tabs)
 
 
 @router.get("/thumb/{media_id:path}")
@@ -87,26 +101,58 @@ class MediaFilter:
         return narrowed or bool(self.q.strip() or self.conversation)
 
 
+@dataclass
+class MediaOrder:
+    """The list's order and page, as query parameters: newest first by default, all of it unless limited."""
+
+    sort: SortBy = "date"
+    desc: bool = True
+    offset: int = 0
+    limit: int = 0  # 0 = everything from `offset` on (the default — the whole library)
+
+
 @router.get("")
 def api_list_media(
     filters: Annotated[MediaFilter, Depends()],
-    offset: int = 0,
-    limit: int = 0,  # 0 = everything from `offset` on (the default — the whole library)
+    extra: Annotated[ExtraFilter, Depends()],
+    order: Annotated[MediaOrder, Depends()],
 ) -> MediaPage:
-    """Return a filtered page of media, newest first.
+    """Return a filtered page of media, newest first unless sorted otherwise.
 
     ``total`` is the number of matching items before paging.
     """
-    items = all_items()
+    everything = all_items()
+    items = _filtered(everything, filters, extra)
+    if order.sort == "length":
+        fill_durations(items, everything=True)
+    if order.sort != "date" or not order.desc:
+        items = sort_items(items, order.sort, descending=order.desc)
+    total = len(items)
+    page = items[order.offset : order.offset + order.limit] if order.limit else items[order.offset :]
+    fill_durations(page)
+    return {
+        "items": page,
+        "total": total,
+        "offset": order.offset,
+        "choices": choices(everything),
+        "counts": kind_counts(everything),
+    }
+
+
+def _filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilter) -> list[LibraryEntry]:
+    """The items passing every filter (all video lengths read first when the list is narrowed by length)."""
     if filters.active:
         ql = filters.q.strip().lower()
         items = [i for i in items if item_matches(i, filters.kind, filters.source, filters.origin, ql)]
         if filters.conversation:
             items = [i for i in items if i.get("conversation_id") == filters.conversation]
-    total = len(items)
-    items = items[offset : offset + limit] if limit else items[offset:]
-    fill_durations(items)
-    return {"items": items, "total": total, "offset": offset}
+    if extra.active:
+        if extra.length != "all":
+            fill_durations(items, everything=True)
+        known_shapes = shapes(items) if extra.shape != "all" else {}
+        now = datetime.now().astimezone()
+        items = [i for i in items if passes(i, extra, now, known_shapes)]
+    return items
 
 
 @router.get("/library/{filename}")
