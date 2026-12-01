@@ -1,4 +1,4 @@
-import { tagColor, tagLabel } from '../composables/modelTags'
+import { tagColor, tagLabel, tagShort } from '../composables/modelTags'
 import { isImageModel, isTextModel, isVideoModel } from '../composables/chatModelsApi'
 import type { ImageModel, Model, ModelKind, TextModel, VideoModel } from '../composables/chatModelsApi'
 import { chatImageModelTakesCharacters } from '../composables/useCharacters'
@@ -16,13 +16,13 @@ export interface Badge {
 type MaybeBadge = Badge | false | null | undefined | 0 | ''
 
 const UNCENSORED_TITLE = 'Uncensored: the provider marks this model as having no content filtering'
-export const UNCENSORED: Badge = { t: 'uncensored', title: UNCENSORED_TITLE, cls: 'uncensored' }
+export const UNCENSORED: Badge = { t: 'Uncensored', title: UNCENSORED_TITLE, cls: 'uncensored' }
 
 // Venice's privacy levels
 export const PRIVACY: Readonly<Record<'private' | 'anonymized', Badge>> = {
-  private: { t: 'private', cls: 'private', title: "Private: runs on Venice's own servers and nothing is stored" },
+  private: { t: 'Private', cls: 'private', title: "Private: runs on Venice's own servers and nothing is stored" },
   anonymized: {
-    t: 'anonymized',
+    t: 'Anonymized',
     cls: 'anonymized',
     title:
       'Anonymized: Venice passes it to a third-party provider without your identity; that provider may keep the prompts and outputs',
@@ -51,7 +51,7 @@ function flagBadges(m: Model): MaybeBadge[] {
     // First, so it's the one thing you can't miss
     m.uncensored && UNCENSORED,
     m.privacy && PRIVACY[m.privacy],
-    m.hidden && { t: 'hidden', title: m.hidden, cls: 'hidden' },
+    m.hidden && { t: 'Hidden', title: m.hidden, cls: 'hidden' },
   ]
 }
 
@@ -76,12 +76,12 @@ function priceBadge(m: Model, kind: ModelKind): MaybeBadge[] {
 function imageBadges(m: ImageModel): MaybeBadge[] {
   return [
     m.conversational && {
-      t: 'context',
+      t: 'Context',
       title: 'Sees the conversation (text and earlier images), like the Gemini app',
       cls: 'context',
     },
     chatImageModelTakesCharacters(m) && {
-      t: 'characters',
+      t: 'Characters',
       title: 'Can use characters (sends their reference images)',
       cls: 'characters',
     },
@@ -105,7 +105,7 @@ function kindBadges(m: Model): MaybeBadge[] {
 // What each model can do, from the backend's capability tags; each tag has its own colour
 const tagBadges = (m: Model): Badge[] =>
   m.tags.map(slug => ({
-    t: tagLabel(slug),
+    t: tagShort(slug),
     title: `Capability: ${tagLabel(slug)}`,
     cls: 'tag',
     color: tagColor(slug),

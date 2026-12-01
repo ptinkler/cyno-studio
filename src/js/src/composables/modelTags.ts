@@ -26,6 +26,30 @@ export const TAG_LABELS: Readonly<Record<string, string>> = {
   functions: 'Tools / functions',
 }
 
+// Short forms for a model's row in the picker, where a dozen full labels would not fit on a line
+const TAG_SHORT: Readonly<Record<string, string>> = {
+  img2vid: 'Img→Vid',
+  text2vid: 'Txt→Vid',
+  ref2vid: 'Refs→Vid',
+  video_refs: 'Vid refs',
+  first_last: 'First+Last',
+  video_edit: 'Vid edit',
+  video_extend: 'Extend',
+  motion: 'Motion',
+  lipsync: 'Lip sync',
+  bg_remove: 'BG remove',
+  subtitle_remove: 'Sub remove',
+  audio: 'Audio',
+  tts: 'TTS',
+  text2img: 'Txt→Img',
+  image_edit: 'Edit',
+  tools: 'Img tools',
+  functions: 'Tools',
+}
+
+/** A tag's short form for a model's row (its full label where that is already short). */
+export const tagShort = (slug: string): string => TAG_SHORT[slug] ?? tagLabel(slug)
+
 /** A tag's label, or the slug itself for one this build doesn't know. */
 export const tagLabel = (slug: string): string => TAG_LABELS[slug] ?? slug
 

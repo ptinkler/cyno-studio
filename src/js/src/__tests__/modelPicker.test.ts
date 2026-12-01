@@ -374,7 +374,7 @@ describe('ModelPicker provider & tag filters', () => {
       w
         .findAll('.picker-item')
         .find(i => i.text().includes(name))
-        ?.findAll('.mark.uncensored') ?? []
+        ?.findAll('.item-badge.uncensored') ?? []
     expect(badgesOf('Lustify')).toHaveLength(1)
     expect(badgesOf('Flux 2 Pro')).toHaveLength(0)
     w.unmount()
@@ -396,10 +396,10 @@ describe('ModelPicker provider & tag filters', () => {
     ]
     const w = await openPicker({ models })
     const item = (name: string) => w.findAll('.picker-item').find(i => i.text().includes(name))
-    // icons on the row's second line, as on the closed box
-    expect(item('Lustify')?.find('.mark.private use').attributes('href')).toBe('#s-shieldcheck')
-    expect(item('Flux 2 Pro')?.find('.mark.anonymized use').attributes('href')).toBe('#s-shield')
-    expect(item('Other')?.find('.mark').exists()).toBe(false)
+    // words on the row's second line (the closed box has icons)
+    expect(item('Lustify')?.find('.item-badge.private').text()).toBe('Private')
+    expect(item('Flux 2 Pro')?.find('.item-badge.anonymized').text()).toBe('Anonymized')
+    expect(item('Other')?.find('.item-badge.private, .item-badge.anonymized').exists()).toBe(false)
     w.unmount()
     const closed = mount(ModelPicker, {
       props: { models, label: 'Image', kind: 'image', modelValue: 'venice/lustify-v8' },
@@ -410,12 +410,13 @@ describe('ModelPicker provider & tag filters', () => {
 })
 
 describe('ModelPicker row badges', () => {
-  it('shows every capability tag as a pill on the second line, each in its own colour', async () => {
+  it('shows every capability as a short word on the second line, each in its own colour', async () => {
     const models = [videoModel({ id: 'pollo/many', name: 'Many', tags: ['img2vid', 'text2vid', 'motion', 'audio'] })]
     const w = await openPicker({ kind: 'video', models })
     const many = w.findAll('.picker-item').find(i => i.find('.item-name').text() === 'Many')
     const pills = many?.findAll('.item-sub .item-badge') ?? []
-    expect(pills).toHaveLength(4)
+    expect(pills.map(p => p.text())).toEqual(['Img→Vid', 'Txt→Vid', 'Motion', 'Audio'])
+    expect(pills[0]?.attributes('data-tip')).toBe('Capability: Image→Video') // the full name on hover
     expect(new Set(pills.map(b => b.attributes('style'))).size).toBe(4)
     expect(many?.find('.dot').exists()).toBe(false) // nothing folds into dots
     w.unmount()
@@ -610,7 +611,7 @@ describe('ModelPicker hidden models', () => {
     expect(w.find('.show-hidden .fn').text()).toBe('1')
     await w.find('.show-hidden input').setValue(true)
     expect(modelNames(w)).toEqual(['Seedream 5.0 Lite', 'Seedream 5.0 Pro'])
-    const badge = w.findAll('.item-badge').find(b => b.text() === 'hidden')
+    const badge = w.findAll('.item-badge').find(b => b.text() === 'Hidden')
     expect(badge?.attributes('data-tip')).toContain('403')
     w.unmount()
   })

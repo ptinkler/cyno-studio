@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import ModelBadge from './ModelBadge.vue'
 import type { Model, ModelKind } from '../../composables/chatModelsApi'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { PRIVACY, UNCENSORED, modelBadges } from '../../utils/modelBadges'
+import { modelBadges } from '../../utils/modelBadges'
 
 const props = withDefaults(
   defineProps<{
@@ -20,12 +20,10 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ pick: []; 'toggle-favourite': [] }>()
 
-// Price on the first line; uncensored and privacy as icons (as on the closed box); the rest as pills
+// Price on the first line; the rest (uncensored, privacy, what it can do) as short words on the second
 const badges = computed(() => (props.model ? modelBadges(props.model, props.kind) : []))
 const price = computed(() => badges.value.find(b => b.cls === 'price') ?? null)
-const pills = computed(() =>
-  badges.value.filter(b => !['price', 'uncensored', 'private', 'anonymized'].includes(b.cls)),
-)
+const pills = computed(() => badges.value.filter(b => b.cls !== 'price'))
 const provider = computed(() => providerOf(props.model?.id))
 // "Venice: GLM" under Venice reads "GLM"; a maker's name ("Google: Gemma" under OpenRouter) stays
 const name = computed(() => {
@@ -65,12 +63,6 @@ const name = computed(() => {
       <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
         ALL_PROVIDERS[provider].label
       }}</span>
-      <svg v-if="model?.uncensored" v-tip="UNCENSORED.title" class="ic sm mark uncensored">
-        <use href="#s-unlock" />
-      </svg>
-      <svg v-if="model?.privacy" v-tip="PRIVACY[model.privacy].title" class="ic sm mark" :class="model.privacy">
-        <use :href="model.privacy === 'private' ? '#s-shieldcheck' : '#s-shield'" />
-      </svg>
       <ModelBadge v-for="b in pills" :key="b.t" :badge="b" />
     </span>
   </div>
@@ -121,12 +113,12 @@ const name = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.1333rem 0.5333rem;
+  gap: 0.1333rem 0.6667rem;
   min-width: 0;
   color: var(--sfaint);
   font-size: 0.8rem;
 }
-/* Capabilities as plain words in their colours (pills were too wide to fit) */
+/* Short plain words, told apart by their colours (pills were too wide to fit; dots led wrapped lines) */
 .item-sub :deep(.item-badge) {
   padding: 0;
   background: none;
@@ -134,6 +126,7 @@ const name = computed(() => {
   font-weight: 500;
   white-space: nowrap;
 }
+
 .row-provider {
   flex-shrink: 0;
   font-weight: 600;
@@ -147,18 +140,6 @@ const name = computed(() => {
 }
 .row-provider.openrouter {
   color: var(--p-openrouter);
-}
-.mark {
-  flex-shrink: 0;
-}
-.mark.uncensored {
-  color: #ff8a6e;
-}
-.mark.private {
-  color: #4fd1a5;
-}
-.mark.anonymized {
-  color: var(--smuted);
 }
 .star {
   flex-shrink: 0;
