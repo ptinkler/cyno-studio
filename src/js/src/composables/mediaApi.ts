@@ -33,11 +33,6 @@ export interface MediaFilters {
 
 const enc = encodeURIComponent
 
-export async function fetchMedia() {
-  const { items } = await api.get('/api/media')
-  return items
-}
-
 /**
  * A page of the library with its filters applied server-side (for the Media page's infinite scroll).
  * Returns { items, total } — total is how many match before paging. `all`/'' filter values and null

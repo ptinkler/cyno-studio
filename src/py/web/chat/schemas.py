@@ -406,12 +406,6 @@ class ConversationDeleteInfo(BaseModel):
     characters: list[str]  # made in this chat and never saved: they go with it
 
 
-class DeletedLibraryItem(BaseModel):
-    """The id of the library item a delete removed."""
-
-    deleted: str
-
-
 class RequestLog(BaseModel):
     """The latest provider requests, newest first."""
 

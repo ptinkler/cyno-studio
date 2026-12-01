@@ -79,7 +79,7 @@ onMounted(load)
       </button>
     </PageBar>
     <div class="pwrap">
-      <div v-if="loading" class="muted">Loading…</div>
+      <div v-if="loading" class="empty">Loading…</div>
       <template v-else>
         <div v-if="!saved.length" class="empty">No saved characters yet. Create one here, or save one from a chat.</div>
         <div v-else class="grid">

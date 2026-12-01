@@ -334,12 +334,12 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
   text-align: center;
 }
 .state.errored {
-  border-color: var(--sdanger, #e5484d);
-  color: var(--sdanger, #e5484d);
+  border-color: var(--sdanger);
+  color: var(--sdanger);
   cursor: pointer;
 }
 .state.errored:hover {
-  background: color-mix(in srgb, var(--sdanger, #e5484d) 8%, var(--sbg2));
+  background: color-mix(in srgb, var(--sdanger) 8%, var(--sbg2));
 }
 .shint {
   font-size: 0.8rem;
@@ -352,7 +352,7 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
   color: var(--smuted);
 }
 .state.errored .slabel {
-  color: var(--sdanger, #e5484d);
+  color: var(--sdanger);
 }
 .sprompt {
   font-size: 0.8rem;
@@ -366,24 +366,6 @@ const inProgress = computed(() => props.items.filter(it => it.status === 'pendin
 .spinner {
   width: 1.6rem;
   height: 1.6rem;
-  border: 2.5px solid var(--sborder);
-  border-top-color: var(--saccent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
 }
 .vtag {
   position: absolute;

@@ -7,6 +7,7 @@
 -->
 <script setup lang="ts">
 import { ref, reactive, computed, provide, inject, onMounted, onUnmounted } from 'vue'
+import { vTip } from '../directives/tip'
 import { showToastKey, noToast, composerSettingsKey, chatModelsKey } from '../injection'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
@@ -343,16 +344,16 @@ onMounted(() => {
         <div class="top">
           <div class="seg" role="group" aria-label="Thread view">
             <button
+              v-tip="'Open threads in Chat'"
               :class="{ on: threadView === 'chat' }"
-              title="Open threads in Chat"
               aria-label="Open threads in Chat"
               @click="setThreadView('chat')"
             >
               <svg class="ic"><use href="#s-chat" /></svg>
             </button>
             <button
+              v-tip="'Open threads in Gallery'"
               :class="{ on: threadView === 'gallery' }"
-              title="Open threads in Gallery"
               aria-label="Open threads in Gallery"
               @click="setThreadView('gallery')"
             >

@@ -41,8 +41,8 @@ function goBranch(by: number): void {
       :shown="branchIndex"
       :count="siblings.length"
       :enabled="canSwitch"
-      prev-title="Previous version"
-      next-title="Next version"
+      prev-label="Previous version"
+      next-label="Next version"
       @step="goBranch"
     />
     <button v-if="streaming" class="btn btn-sm" @click="emit('stop')">

@@ -277,7 +277,7 @@ function onToggle(item: InstructionCard): void {
   flex-shrink: 0;
   background: none;
   border: none;
-  color: var(--text2);
+  color: var(--smuted);
   cursor: pointer;
   padding: 0 2px 0 0.4667rem;
   font-size: 0.8rem;
@@ -285,7 +285,7 @@ function onToggle(item: InstructionCard): void {
 }
 
 .chip-pause:hover {
-  color: var(--text);
+  color: var(--sfg);
 }
 
 /* The icon already carries the left padding of the chip */
@@ -308,7 +308,7 @@ function onToggle(item: InstructionCard): void {
 }
 
 .chip.group {
-  border-color: var(--accent2);
+  border-color: var(--saccent);
 }
 
 .chip-main {
@@ -317,7 +317,7 @@ function onToggle(item: InstructionCard): void {
   min-width: 0;
   gap: 0.4rem;
   padding: 0.2rem 0.2667rem 0.2rem 0.6667rem;
-  color: var(--text);
+  color: var(--sfg);
   background: none;
   border: none;
   font: inherit;
@@ -334,15 +334,15 @@ function onToggle(item: InstructionCard): void {
   gap: 0.2667rem;
   padding: 0.2667rem 0.6667rem;
   border-radius: 66.6rem;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--sborder);
   background: none;
-  color: var(--text2);
+  color: var(--smuted);
   cursor: pointer;
   font-size: 0.8rem;
 }
 
 .add:hover {
-  color: var(--text);
-  border-color: var(--accent);
+  color: var(--sfg);
+  border-color: var(--saccent);
 }
 </style>

@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import StudioMedia from '../components/studio/StudioMedia.vue'
 import { confirmDialog } from '../composables/useDialog'
-import * as media from '../composables/useMedia'
+import * as media from '../composables/mediaApi'
 import * as chatMedia from '../composables/chatMediaApi'
 import { showToastKey } from '../injection'
 import { libraryEntry } from './models'
 
-vi.mock('../composables/useMedia', async importOriginal => ({
+vi.mock('../composables/mediaApi', async importOriginal => ({
   ...(await importOriginal<typeof media>()),
   fetchMediaPage: vi.fn(),
   deleteMediaMany: vi.fn(),

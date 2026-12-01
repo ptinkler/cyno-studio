@@ -298,22 +298,22 @@ function onKeydown(event: KeyboardEvent): void {
 
 .picker-trigger {
   background: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sborder);
   border-radius: 0.5333rem;
   padding: 0.2667rem 0.6667rem;
-  color: var(--text);
+  color: var(--sfg);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .picker-trigger:hover,
 .picker-trigger.active {
-  border-color: var(--accent);
+  border-color: var(--saccent);
 }
 
 .picker-btn:hover,
 .picker-btn.active {
-  border-color: var(--accent);
+  border-color: var(--saccent);
 }
 
 .picker-text {
@@ -421,7 +421,7 @@ function onKeydown(event: KeyboardEvent): void {
   gap: 0.4rem;
   flex-shrink: 0;
   padding-right: 0.5333rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sborder);
 }
 .picker-searchrow .picker-search {
   flex: 1;
@@ -445,11 +445,11 @@ function onKeydown(event: KeyboardEvent): void {
   flex-wrap: wrap;
   gap: 0.4rem;
   padding: 0.4rem 0.6667rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sborder);
   flex-shrink: 0;
 }
 .achip {
-  --b: var(--accent);
+  --b: var(--saccent);
   padding: 2px 0.6rem;
   cursor: pointer;
 }
@@ -470,12 +470,12 @@ function onKeydown(event: KeyboardEvent): void {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: var(--text2);
+  color: var(--smuted);
 }
 
 .picker-section:not(:first-child) {
   margin-top: 0.2667rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--sborder);
   padding-top: 0.6667rem;
 }
 

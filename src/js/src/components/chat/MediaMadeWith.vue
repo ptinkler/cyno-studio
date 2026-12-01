@@ -137,7 +137,7 @@ function showRefs(event: Event, shown: CardParams): void {
   max-width: 22.6667rem;
   padding: 0.5333rem;
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
   pointer-events: none;
 }
 .refs-peek-title {
@@ -153,7 +153,7 @@ function showRefs(event: Event, shown: CardParams): void {
   height: 4.8rem;
   object-fit: cover;
   border-radius: 0.2667rem;
-  background: var(--surface2);
+  background: var(--spanel2);
 }
 /* A reference image that isn't served here: a gap instead of a broken picture */
 .ref-gone {

@@ -511,12 +511,12 @@ const requestItem = ref<MediaCard | null>(null)
 .pending-specs {
   position: relative;
   font-size: 0.8rem;
-  color: var(--accent2);
+  color: var(--saccent);
 }
 .pending-prompt {
   position: relative;
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
   text-align: center;
   max-width: 90%;
   display: -webkit-box;
@@ -537,7 +537,7 @@ const requestItem = ref<MediaCard | null>(null)
   background: var(--sdanger-soft);
 }
 .media-error span {
-  color: var(--text2);
+  color: var(--smuted);
   word-break: break-word;
 }
 .error-actions {

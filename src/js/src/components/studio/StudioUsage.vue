@@ -160,8 +160,8 @@ const share = (usd: number): string =>
           </div>
         </div>
         <StudioSpendRequests v-if="view === 'requests'" :days="days" :lit="lit" />
-        <p v-else-if="!breakdown" class="bd-none">Couldn't load the breakdown.</p>
-        <p v-else-if="!rows.length" class="bd-none">
+        <p v-else-if="!breakdown" class="empty">Couldn't load the breakdown.</p>
+        <p v-else-if="!rows.length" class="empty">
           {{ lit.length ? 'Nothing spent in this period.' : 'No provider is switched on above.' }}
         </p>
         <table v-else class="bd-table">
@@ -298,10 +298,6 @@ const share = (usd: number): string =>
   flex: 1;
   font-size: 0.9333rem;
   font-weight: 650;
-}
-.bd-none {
-  color: var(--smuted);
-  font-size: 0.8667rem;
 }
 .bd-table {
   width: 100%;

@@ -8,7 +8,7 @@ import type { Character } from '../../composables/charactersApi'
 import type { CharacterSeed } from '../../composables/useChatCharacters'
 import { confirmDialog } from '../../composables/useDialog'
 import type { LibraryEntry } from '../../composables/mediaApi'
-import { importMediaToCharacter } from '../../composables/useMedia'
+import { importMediaToCharacter } from '../../composables/mediaApi'
 import {
   createCharacter,
   updateCharacter,
@@ -380,7 +380,7 @@ async function remove(): Promise<void> {
 
 .sub {
   font-size: 0.8rem;
-  color: var(--text2);
+  color: var(--smuted);
   margin-bottom: 0.5333rem;
   line-height: 1.45;
 }
@@ -415,12 +415,12 @@ textarea {
   aspect-ratio: 1;
   border-radius: 0.6667rem;
   overflow: hidden;
-  border: 1px solid var(--border);
-  background: var(--surface2);
+  border: 1px solid var(--sborder);
+  background: var(--spanel2);
 }
 
 .img.main {
-  border-color: var(--accent);
+  border-color: var(--saccent);
 }
 
 .img[draggable='true'] {

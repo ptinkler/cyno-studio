@@ -96,8 +96,8 @@ onMounted(load)
       </FilterPopover>
     </PageBar>
     <div class="pwrap wide">
-      <p v-if="loading" class="sub">Loading…</p>
-      <p v-else-if="!shown.length" class="sub">
+      <p v-if="loading" class="empty">Loading…</p>
+      <p v-else-if="!shown.length" class="empty">
         {{ entries.length ? 'Nothing matches the filters.' : 'No requests yet — send something in a chat.' }}
       </p>
       <div v-else class="list">

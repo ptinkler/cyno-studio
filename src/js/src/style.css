@@ -1,9 +1,6 @@
 /* One design-token set for the whole app, on :root so it reaches everything —
    including dialogs/popovers teleported to <body>, outside the .studio shell.
-   The --s* names are the canonical palette; the older short names (--accent,
-   --surface, --text…) are aliases kept for the components written before the
-   Studio shell, so both families always resolve to the same colours and both
-   follow the theme. The theme is set as data-theme on <html> (StudioView). */
+   Colours use the --s* names. The theme is set as data-theme on <html> (StudioView). */
 :root {
   color-scheme: dark;
 
@@ -33,7 +30,6 @@
 
   /* Semantic colours (status, destructive actions, favourites) */
   --sdanger: #f0595e;
-  --sdanger-fill: #cf353a; /* behind white text */
   --sdanger-soft: color-mix(in srgb, var(--sdanger) 12%, transparent);
   --ssuccess: #3ecf7a;
   --swarn: #e2a03f;
@@ -48,7 +44,6 @@
   --tile-xs: 8.5rem; /* thumbnail grids (picker, media) */
   --tile-s: 12rem; /* cards in a page grid */
   --tile-m: 14rem;
-  --tile-l: 16rem; /* a picture in a reply */
 
   /* Stacking, lowest to highest: menus and popovers, then the queue dock, then dialogs (a dialog opened from
      another goes above it), then confirmations, then toasts. Local overlap inside one component stays 1-5. */
@@ -73,20 +68,6 @@
   --shadow-tip: 0 6px 20px rgba(0, 0, 0, 0.6);
   --stip-fg: #f4f6fa;
   --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.5);
-
-  /* Legacy aliases (pre-Studio components) */
-  --bg: var(--sbg2);
-  --surface: var(--sbg);
-  --surface2: var(--spanel2);
-  --border: var(--sborder);
-  --text: var(--sfg);
-  --text2: var(--smuted);
-  --accent: var(--saccent);
-  --accent2: var(--saccent);
-  --green: var(--ssuccess);
-  --red: var(--sdanger);
-  --yellow: var(--swarn);
-  --danger: var(--sdanger);
 }
 
 [data-theme='light'] {
@@ -113,7 +94,6 @@
   --p-openrouter: #187266;
 
   --sdanger: #c42f38;
-  --sdanger-fill: #c42f38;
   --ssuccess: #137a3b;
   --swarn: #8a5800;
   --sstar: #d9a400;
@@ -358,16 +338,6 @@ a {
   background: var(--sdanger-soft);
 }
 
-.btn-quiet {
-  border-color: transparent;
-  color: var(--smuted);
-}
-
-.btn-quiet:hover:not(:disabled) {
-  border-color: transparent;
-  color: var(--sfg);
-}
-
 .btn-sm {
   min-height: 1.7333rem;
   padding: 0.2rem 0.6rem;
@@ -601,15 +571,6 @@ a {
   height: 0.9333rem;
 }
 
-.btn-spinner {
-  width: 0.9333rem;
-  height: 0.9333rem;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
 /* ---- Inputs */
 input,
 select,
@@ -726,27 +687,10 @@ label:has(> input[type='radio']) {
   }
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.slide-enter-active,
-.slide-leave-active {
-  transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.slide-enter-from,
-.slide-leave-to {
-  transform: translateY(-10px);
-  opacity: 0;
+/* Secondary text in a row or a footer */
+.muted {
+  color: var(--smuted);
+  font-size: 0.8667rem;
 }
 
 /* Nothing to show: .empty fills a page's or a list's area (centred); .empty.small is a line in a menu or a row */

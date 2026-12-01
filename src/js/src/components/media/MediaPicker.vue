@@ -8,7 +8,7 @@ import { libraryToGeneration } from '../../utils/libraryItem'
 import MediaTabs from './MediaTabs.vue'
 import MediaToolbar from './MediaToolbar.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
-import { uploadMedia } from '../../composables/useMedia'
+import { uploadMedia } from '../../composables/mediaApi'
 import { useMediaBrowser } from '../../composables/useMediaBrowser'
 import type { MediaTab } from '../../composables/useMediaBrowser'
 import DropZone from '../DropZone.vue'
@@ -205,8 +205,8 @@ function confirm(): void {
         <MediaToolbar v-model:query="query" :tab="tab" :choices="choices" />
 
         <div class="body">
-          <p v-if="loading && !items.length" class="muted">Loading…</p>
-          <p v-else-if="!items.length" class="muted">
+          <p v-if="loading && !items.length" class="empty">Loading…</p>
+          <p v-else-if="!items.length" class="empty">
             {{
               filterCount || query.q.trim() || query.favsOnly
                 ? 'Nothing matches these filters.'
@@ -301,11 +301,6 @@ function confirm(): void {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
-}
-
-.muted {
-  font-size: 0.8333rem;
-  color: var(--smuted);
 }
 
 .actions {

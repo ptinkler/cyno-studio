@@ -18,7 +18,6 @@ from web.chat.helpers import (
 )
 from web.chat.schemas import (
     AttachedFile,
-    DeletedLibraryItem,
     Discarded,
     LibraryCard,
     LibraryList,
@@ -182,21 +181,3 @@ def api_chat_library() -> LibraryList:
         cid = i["conversation_id"]
         i["conversation_title"] = titles.get(cid) if isinstance(cid, str) else None
     return LibraryList(items=[LibraryCard.model_validate(i) for i in items])
-
-
-@router.delete("/library/{media_id}")
-def api_delete_library_item(media_id: str) -> DeletedLibraryItem:
-    """Delete an unattached library item and its file.
-
-    Attached media goes
-    away with its message/chat instead.
-    """
-    db = get_db()
-    lib = db.get_chat_library_item(media_id)
-    if not lib:
-        raise HTTPException(404, "Not in the library (only unattached items can be deleted here)")
-    db.delete_chat_library_item(media_id)
-    file = lib.item.get("file")
-    if isinstance(file, str):
-        remove_unused_file(db, lib.conversation_id, chat_file(lib.conversation_id, file))
-    return DeletedLibraryItem(deleted=media_id)

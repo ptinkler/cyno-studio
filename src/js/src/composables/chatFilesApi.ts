@@ -38,7 +38,6 @@ export const fetchActiveGenerations = (known: readonly number[] = []) =>
 
 // Every generated image/video across all threads, newest first
 export const fetchChatLibrary = () => api.get('/api/chat/library')
-export const deleteLibraryItem = (mediaId: string) => api.delete(`/api/chat/library/${enc(mediaId)}`)
 
 // The latest provider requests, newest first
 export const fetchRequestLog = (limit = 100) => api.get(`/api/chat/request-log?limit=${num(limit)}`)

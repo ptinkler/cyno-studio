@@ -1047,29 +1047,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/library/{media_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Api Delete Library Item
-         * @description Delete an unattached library item and its file.
-         *
-         *     Attached media goes
-         *     away with its message/chat instead.
-         */
-        delete: operations["api_delete_library_item_api_chat_library__media_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/chat/media/{conv_id}/{filename}": {
         parameters: {
             query?: never;
@@ -2656,14 +2633,6 @@ export interface components {
          * @description The chat a delete removed.
          */
         DeletedConversation: {
-            /** Deleted */
-            deleted: string;
-        };
-        /**
-         * DeletedLibraryItem
-         * @description The id of the library item a delete removed.
-         */
-        DeletedLibraryItem: {
             /** Deleted */
             deleted: string;
         };
@@ -6559,39 +6528,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryList"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_delete_library_item_api_chat_library__media_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: {
-                user_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeletedLibraryItem"];
                 };
             };
             /** @description Validation Error */

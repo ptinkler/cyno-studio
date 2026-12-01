@@ -447,10 +447,6 @@ const bySpace = computed(() => {
 .nrow.active :deep(.nactions) {
   background: linear-gradient(to right, transparent, color-mix(in srgb, var(--saccent) 16%, var(--sbg)) 20px);
 }
-.nrow:hover :deep(.nactions),
-.nrow:focus-within :deep(.nactions) {
-  visibility: visible;
-}
 .fkids {
   padding-left: 0.5333rem;
   margin-left: 1.3333rem;

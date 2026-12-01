@@ -33,15 +33,6 @@
       <rect x="3" y="13" width="8" height="8" rx="1.5" />
       <path d="M17 14v6M14 17h6" />
     </symbol>
-    <symbol id="s-unlock" viewBox="0 0 24 24">
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
-    </symbol>
-    <symbol id="s-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" /></symbol>
-    <symbol id="s-shieldcheck" viewBox="0 0 24 24">
-      <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" />
-      <path d="m9 12 2 2 4-4" />
-    </symbol>
     <symbol id="s-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></symbol>
     <symbol id="s-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></symbol>
     <symbol id="s-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none" /></symbol>
@@ -136,9 +127,6 @@
     <symbol id="s-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></symbol>
     <symbol id="s-warn" viewBox="0 0 24 24"><path d="M12 4 3 20h18zM12 10v4M12 17v.5" /></symbol>
     <symbol id="s-audio" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" /></symbol>
-    <symbol id="s-textedit" viewBox="0 0 24 24">
-      <path d="M4 6h16M4 11h7M4 16h5M13.5 20.5l.8-3 5.2-5.2 2.2 2.2-5.2 5.2z" />
-    </symbol>
     <symbol id="s-textredo" viewBox="0 0 24 24">
       <path d="M4 6h16M4 11h7M4 16h4M21 16a4 4 0 1 0-1.2 2.8M21 12.5V16h-3.5" />
     </symbol>

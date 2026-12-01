@@ -131,42 +131,12 @@
   z-index: 2;
   margin: 0 -1.4667rem 1.2rem;
 }
-.studio .phead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.0667rem;
-  margin-bottom: 1.2rem;
-}
-.studio .phead h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.6667rem;
-  min-width: 0;
-  font-size: 1.3333rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-.studio .phead h1 .ic {
-  color: var(--saccent);
-}
 .studio .sub {
   font-size: 0.8667rem;
   color: var(--smuted);
   margin-top: 0.2667rem;
   line-height: 1.5;
   max-width: 37.3333rem;
-}
-.studio .hactions {
-  display: flex;
-  align-items: center;
-  gap: 0.5333rem;
-  flex-shrink: 0;
-}
-.studio .muted {
-  color: var(--smuted);
-  font-size: 0.8667rem;
 }
 .studio h2.sect {
   font-size: 0.8rem;
@@ -373,9 +343,4 @@
   text-transform: none;
   letter-spacing: normal;
   white-space: nowrap;
-}
-.studio .inote {
-  font-size: 0.8rem;
-  color: var(--sfaint);
-  line-height: 1.5;
 }

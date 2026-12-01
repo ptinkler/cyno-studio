@@ -157,7 +157,7 @@ function onToggle(item: CharacterCard): void {
   padding: 0.2rem 0.2667rem 0.2rem 0.2rem;
   background: none;
   border: none;
-  color: var(--text);
+  color: var(--sfg);
   cursor: pointer;
   font: inherit;
 }
@@ -172,7 +172,7 @@ function onToggle(item: CharacterCard): void {
   display: inline-grid;
   place-items: center;
   font-size: 0.7333rem;
-  background: var(--surface);
+  background: var(--sbg);
 }
 
 .add {
@@ -181,15 +181,15 @@ function onToggle(item: CharacterCard): void {
   gap: 0.2667rem;
   padding: 0.2667rem 0.6667rem;
   border-radius: 66.6rem;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--sborder);
   background: none;
-  color: var(--text2);
+  color: var(--smuted);
   cursor: pointer;
   font-size: 0.8rem;
 }
 
 .add:hover {
-  color: var(--text);
-  border-color: var(--accent);
+  color: var(--sfg);
+  border-color: var(--saccent);
 }
 </style>

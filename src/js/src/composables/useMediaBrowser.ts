@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import type { LibraryEntry } from './mediaApi'
-import { fetchMediaPage } from './useMedia'
+import { fetchMediaPage } from './mediaApi'
 import { favouriteChatMedia } from './chatMediaApi'
 import { readStored, writeStored } from '../utils/storage'
 

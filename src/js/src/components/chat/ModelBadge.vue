@@ -25,7 +25,7 @@ withDefaults(
 
 <style scoped>
 .item-badge {
-  --b: var(--text2);
+  --b: var(--smuted);
   font-size: 0.7333rem;
   font-weight: 600;
   line-height: 1.5;
@@ -41,7 +41,7 @@ withDefaults(
   width: 0.5333rem;
   height: 0.5333rem;
   border-radius: 50%;
-  background: var(--b, var(--text2));
+  background: var(--b, var(--smuted));
 }
 :is(.item-badge, .dot).uncensored {
   --b: #ff8a6e;
@@ -50,7 +50,7 @@ withDefaults(
   --b: #4fd1a5;
 }
 :is(.item-badge, .dot).anonymized {
-  --b: var(--text2);
+  --b: var(--smuted);
 }
 :is(.item-badge, .dot).characters {
   --b: #e68fd0; /* pastel magenta */

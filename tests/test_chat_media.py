@@ -356,21 +356,6 @@ class TestEditAndLibrary:
         chat_pkg.startup_resume_chat()
         assert started.jobs == [(conv["id"], 0, "v2", "gen-vid-2")]
 
-    def test_delete_library_item(self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB) -> None:
-        """Test that delete library item."""
-        f = chat_pkg.conversation_dir(conv["id"]) / "img_x.png"
-        f.write_bytes(b"png")
-        msg = db.add_chat_message(
-            conv["id"],
-            "assistant",
-            media=[{"id": "i1", "kind": "image", "source": "generated", "status": "done", "file": "img_x.png"}],
-        )
-        assert client.delete("/api/chat/library/i1").status_code == 404  # still attached
-        db.truncate_chat(conv["id"], after_id=msg.id - 1)
-        assert client.delete("/api/chat/library/i1").status_code == 200
-        assert not f.exists()
-        assert jp.seq(client.get("/api/chat/library"), "items") == []
-
     def test_deleting_conversation_removes_its_library_items(
         self, client: TestClient, conv: ConversationOut, db: MetadataDB
     ) -> None:

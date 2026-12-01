@@ -43,7 +43,7 @@ function pick(id: string): void {
 .fork-toggle {
   background: none;
   border: none;
-  color: var(--accent);
+  color: var(--saccent);
   font-size: 0.8rem;
   padding: 0.2rem 0.4667rem;
   border-radius: 0.4rem;
@@ -52,7 +52,7 @@ function pick(id: string): void {
 }
 
 .fork-toggle:hover {
-  background: var(--surface2);
+  background: var(--spanel2);
 }
 
 .fork-menu {
@@ -75,7 +75,7 @@ function pick(id: string): void {
 .fork-item {
   background: none;
   border: none;
-  color: var(--text);
+  color: var(--sfg);
   text-align: left;
   font-size: 0.8rem;
   padding: 0.4rem 0.5333rem;
