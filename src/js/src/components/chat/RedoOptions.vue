@@ -53,28 +53,44 @@ function onLength(event: Event): void {
 </template>
 
 <style scoped>
+/* Small pills in the box's bottom row: what it's called, then its value */
 .redo-opts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5333rem;
+  gap: 0.4rem;
 }
 label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  color: var(--smuted);
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.6667rem;
+  border: 1px solid var(--sborder);
+  border-radius: 66.6rem;
+  background: var(--sbg);
+  color: var(--sfaint);
   font-size: 0.8rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
 }
 select {
-  padding: 0.2rem 0.4rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sfg);
+  font: inherit;
   font-size: 0.8rem;
+  cursor: pointer;
+  box-shadow: none;
 }
 .length input {
-  width: 7rem;
+  width: 6rem;
+  accent-color: var(--sfg);
 }
 .length .value {
-  min-width: 3.2rem;
-  color: var(--text);
+  min-width: 2.6rem;
+  color: var(--sfg);
   font-variant-numeric: tabular-nums;
 }
 </style>
