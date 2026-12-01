@@ -459,7 +459,7 @@ describe('ChatMessage edit and redo a picture in place', () => {
     expect(img.find('button[data-tip^="Redo picture"]').exists()).toBe(true)
     const vid = mount(ChatMessage, reply([{ ...video, prompt: 'waves' }]))
     expect(vid.find('button[data-tip^="Edit picture"]').exists()).toBe(false)
-    expect(vid.find('button[data-tip^="Redo picture"]').exists()).toBe(true)
+    expect(vid.find('button[data-tip^="Redo video"]').exists()).toBe(true)
   })
 
   it('Edit opens an empty box and asks to edit this picture', async () => {
@@ -502,10 +502,11 @@ describe('ChatMessage edit and redo a picture in place', () => {
       audio: [],
     }
     const w = mount(ChatMessage, { ...reply([card]), global: { provide: { [chatModelsKey as symbol]: models } } })
-    await w.find('button[data-tip^="Redo picture"]').trigger('click')
-    const length = w.find<HTMLSelectElement>('.redo-opts label:nth-child(2) select')
-    expect(length.element.value).toBe('5') // what it was made with
-    await length.setValue('15')
+    await w.find('button[data-tip^="Redo video"]').trigger('click')
+    const length = w.find<HTMLInputElement>('.redo-opts .length input[type="range"]')
+    expect(w.find('.redo-opts .length .value').text()).toBe('5s') // what it was made with
+    await length.setValue('2') // the slider's third stop: 15s
+    expect(w.find('.redo-opts .length .value').text()).toBe('15s')
     await w.find('.prompt-box .edit-send').trigger('click')
     const sent = w.emitted('regenerate')?.[0]?.[0]
     expect(sent).toMatchObject({ prompt: 'waves', duration: 15 })

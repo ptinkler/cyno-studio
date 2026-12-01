@@ -89,6 +89,7 @@ const canRemake = (item: MediaCard): boolean =>
 
 // A card's versions (failed attempts too): the bar on the picture steps through them; the one showing is the real
 // one, what the chat sends as context and references from then on
+const NOUN: Record<MediaCard['kind'], string> = { image: 'picture', video: 'video', audio: 'audio' }
 const back = (item: MediaCard): number | null => stepFrom(item, -1, false)
 function dismiss(item: MediaCard): void {
   emit('media-hide', { mediaId: item.id, index: shownIndex(item), hidden: true, then: afterHiding(item) })
@@ -320,9 +321,9 @@ const requestItem = ref<MediaCard | null>(null)
         </button>
         <button
           v-if="canRemake(item)"
-          v-tip="'Redo picture'"
+          v-tip="`Redo ${NOUN[item.kind]}`"
           class="iconbtn boxed"
-          aria-label="Redo picture"
+          :aria-label="`Redo ${NOUN[item.kind]}`"
           @click="openPrompt(item, false)"
         >
           <svg class="ic"><use href="#s-refresh" /></svg>
