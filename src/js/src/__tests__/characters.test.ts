@@ -183,7 +183,7 @@ describe('which models can use characters', () => {
     })
     await w.find('.picker-btn').trigger('click')
     await nextTick()
-    const badged = w.findAll('.picker-item').filter(i => i.findAll('.item-badge').some(b => b.text() === 'characters'))
+    const badged = w.findAll('.picker-item').filter(i => i.find('.dot.characters').exists())
     expect(badged.map(i => i.find('.item-name').text())).toEqual(['Refs'])
     w.unmount()
   })

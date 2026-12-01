@@ -6,10 +6,11 @@ import { useDropdown } from '../../composables/useDropdown'
 import { useModelList } from '../../composables/useModelList'
 import { usePopPlacement } from '../../composables/usePopPlacement'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { PRIVACY, UNCENSORED } from '../../utils/modelBadges'
-import ModelBadge from './ModelBadge.vue'
+import { dotBadges, dotColumns, modelBadges } from '../../utils/modelBadges'
 import ModelFilterPanel from './ModelFilterPanel.vue'
+import ModelDots from './ModelDots.vue'
 import ModelRow from './ModelRow.vue'
+import ModelSortMenu from './ModelSortMenu.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -38,7 +39,7 @@ const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
 
 const query = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
-// The filter menu (providers, capabilities, uncensored, show-hidden) sits in
+// The filter menu (providers, capabilities, privacy, show-hidden) sits in
 // the pop-up behind the Filters button; the active picks also show as chips
 const filtersOpen = ref(false)
 
@@ -46,10 +47,12 @@ const current = computed(() => props.models.find(m => m.id === props.modelValue)
 const list = useModelList(props, query)
 const {
   showHidden,
-  uncensoredOnly,
   visibleModels,
   hiddenCount,
-  uncensoredCount,
+  privacyPresent,
+  freeCount,
+  sort,
+  setSort,
   showProviders,
   providerFacet,
   tagsPresent,
@@ -66,6 +69,11 @@ const {
   toggleProvider,
   toggleTag,
 } = list
+
+// The dots' columns, from every model listed, so each capability sits in the same place on every row
+const dotCols = computed(() => dotColumns(filtered.value.map(m => modelBadges(m, props.kind))))
+// The picked model's dots, beside the provider on the closed box (named on hover)
+const currentDots = computed(() => (current.value ? dotBadges(modelBadges(current.value, props.kind)) : []))
 
 // The box names the provider in its own colour above, so the name below drops its "Venice: " prefix
 const currentName = computed(() => (current.value?.name ?? '').replace(/^[^:]+:\s*/, ''))
@@ -147,21 +155,19 @@ function onKeydown(event: KeyboardEvent): void {
     >
       <span class="picker-text">
         <span class="picker-label"
-          ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label
-          }}<span
+          ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label }}
+          <span class="picker-marks"> <ModelDots v-if="!loading && currentDots.length" :cells="currentDots" /> </span
+        ></span>
+        <span class="picker-value">
+          <template v-if="loading">Loading…</template>
+          <span v-else class="picker-name">{{ currentName || 'None' }}</span>
+          <span
             v-if="modelValue"
             v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
             class="provider-tag"
             :class="providerOf(modelValue)"
+            >{{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
           >
-            {{ ALL_PROVIDERS[providerOf(modelValue)].label }}</span
-          ></span
-        >
-        <span class="picker-value">
-          <template v-if="loading">Loading…</template>
-          <span v-else class="picker-name">{{ currentName || 'None' }}</span>
-          <ModelBadge v-if="!loading && current?.uncensored" :badge="UNCENSORED" picked />
-          <ModelBadge v-if="!loading && current?.privacy" :badge="PRIVACY[current.privacy]" picked />
         </span>
       </span>
       <svg class="ic sm chev"><use href="#s-down" /></svg>
@@ -182,6 +188,7 @@ function onKeydown(event: KeyboardEvent): void {
           :placeholder="`Search ${visibleModels.length} ${label.toLowerCase()} models…`"
           @keydown="onKeydown"
         />
+        <ModelSortMenu :model-value="sort" @update:model-value="setSort" />
         <button
           v-if="hasFacets"
           v-tip="'Filters'"
@@ -208,13 +215,13 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
       <ModelFilterPanel
         v-if="filtersOpen && hasFacets"
-        v-model:uncensored-only="uncensoredOnly"
         v-model:show-hidden="showHidden"
+        :privacy="privacyPresent"
+        :free-count="freeCount"
         :providers="providerFacet"
         :tags="tagsPresent"
         :sel-providers="selProviders"
         :sel-tags="selTags"
-        :uncensored-count="uncensoredCount"
         :hidden-count="hiddenCount"
         :any-filter="anyFilter"
         @toggle-provider="id => toggleProvider(props.kind, id)"
@@ -252,6 +259,7 @@ function onKeydown(event: KeyboardEvent): void {
             :selected="m.id === modelValue"
             :favourite="isFavourite(props.kind, m.id)"
             :show-provider="showProviders"
+            :columns="dotCols"
             @pick="pick(m)"
             @toggle-favourite="toggleFavourite(props.kind, m.id)"
           />
@@ -324,15 +332,25 @@ function onKeydown(event: KeyboardEvent): void {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-.picker-label .provider-tag {
+/* The picked model's dots at the right of the box's top line; its provider at the right of the name's line */
+.picker-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.picker-value .provider-tag {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 0.5333rem;
+  font-size: 0.8rem;
 }
 
 .picker-value {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem 0.4rem;
   min-width: 0;
   font-size: 0.9rem;
   white-space: nowrap;
@@ -340,15 +358,10 @@ function onKeydown(event: KeyboardEvent): void {
   text-overflow: ellipsis;
 }
 
-/* Badges that don't fit beside the name drop to a line of their own, whole; the name is cut only when it alone
-   is too long */
 .picker-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.picker-value > :not(.picker-name) {
-  flex-shrink: 0;
 }
 .chev {
   flex-shrink: 0;

@@ -36,8 +36,10 @@ withDefaults(
   background: color-mix(in srgb, var(--b) 16%, transparent);
 }
 .dot {
-  width: 0.4667rem;
-  height: 0.4667rem;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5333rem;
+  height: 0.5333rem;
   border-radius: 50%;
   background: var(--b, var(--text2));
 }
