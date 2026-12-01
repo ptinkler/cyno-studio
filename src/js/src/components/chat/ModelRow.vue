@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import ModelBadge from './ModelBadge.vue'
 import type { Model, ModelKind } from '../../composables/chatModelsApi'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { modelBadges } from '../../utils/modelBadges'
+import { badgeKey, dotBadges, modelBadges } from '../../utils/modelBadges'
 
 const props = withDefaults(
   defineProps<{
@@ -15,15 +15,24 @@ const props = withDefaults(
     selected?: boolean | undefined
     favourite?: boolean | undefined
     showProvider?: boolean | undefined
+    /** The list's dot columns (badgeKey order): a model leaves a gap where it lacks one, so columns line up. */
+    columns?: readonly string[] | undefined
   }>(),
-  { model: null, none: false, kind: 'text', selected: false, favourite: false, showProvider: false },
+  { model: null, none: false, kind: 'text', selected: false, favourite: false, showProvider: false, columns: () => [] },
 )
 const emit = defineEmits<{ pick: []; 'toggle-favourite': [] }>()
 
-// Price on the first line; the rest (uncensored, privacy, what it can do) as short words on the second
+// Price on the first line. On the second: what the model is and can do (uncensored, privacy, capabilities) as
+// coloured dots in a fixed order, named on hover, so rows compare at a glance; values (length, hidden) as text.
 const badges = computed(() => (props.model ? modelBadges(props.model, props.kind) : []))
 const price = computed(() => badges.value.find(b => b.cls === 'price') ?? null)
-const pills = computed(() => badges.value.filter(b => b.cls !== 'price'))
+const dots = computed(() => dotBadges(badges.value))
+const texts = computed(() => badges.value.filter(b => b.cls === 'duration' || b.cls === 'hidden'))
+// One cell per column of the list: this model's dot there, or an empty gap
+const cells = computed(() => {
+  const byKey = new Map(dots.value.map(b => [badgeKey(b), b]))
+  return props.columns.map(key => ({ key, badge: byKey.get(key) ?? null }))
+})
 const provider = computed(() => providerOf(props.model?.id))
 // "Venice: GLM" under Venice reads "GLM"; a maker's name ("Google: Gemma" under OpenRouter) stays
 const name = computed(() => {
@@ -64,7 +73,15 @@ const name = computed(() => {
       <span v-if="showProvider" v-tip="ALL_PROVIDERS[provider].title" class="row-provider" :class="provider">{{
         ALL_PROVIDERS[provider].label
       }}</span>
-      <span class="item-caps"><ModelBadge v-for="b in pills" :key="b.t" :badge="b" /></span>
+      <span class="item-caps">
+        <ModelBadge v-for="b in texts" :key="b.t" :badge="b" />
+        <span class="item-dots">
+          <template v-for="c in cells" :key="c.key">
+            <ModelBadge v-if="c.badge" :badge="c.badge" dot />
+            <span v-else class="dot-gap" aria-hidden="true"></span>
+          </template>
+        </span>
+      </span>
     </span>
   </div>
 </template>
@@ -125,10 +142,20 @@ const name = computed(() => {
   flex: 1;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0 0.4rem;
+  align-items: center;
+  gap: 0 0.5333rem;
   min-width: 0;
 }
-/* Short plain words in their colours, close together */
+/* Values as short plain words; the dots after them */
+.item-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3333rem;
+}
+.dot-gap {
+  width: 0.5333rem;
+  height: 0.5333rem;
+}
 .item-caps :deep(.item-badge) {
   padding: 0;
   background: none;

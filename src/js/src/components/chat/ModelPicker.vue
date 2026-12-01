@@ -6,8 +6,9 @@ import { useDropdown } from '../../composables/useDropdown'
 import { useModelList } from '../../composables/useModelList'
 import { usePopPlacement } from '../../composables/usePopPlacement'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { PRIVACY, UNCENSORED } from '../../utils/modelBadges'
+import { dotBadges, dotColumns, modelBadges } from '../../utils/modelBadges'
 import ModelFilterPanel from './ModelFilterPanel.vue'
+import ModelBadge from './ModelBadge.vue'
 import ModelRow from './ModelRow.vue'
 import ModelSortMenu from './ModelSortMenu.vue'
 
@@ -68,6 +69,11 @@ const {
   toggleProvider,
   toggleTag,
 } = list
+
+// The dots' columns, from every model listed, so each capability sits in the same place on every row
+const dotCols = computed(() => dotColumns(filtered.value.map(m => modelBadges(m, props.kind))))
+// The picked model's dots, beside the provider on the closed box (named on hover)
+const currentDots = computed(() => (current.value ? dotBadges(modelBadges(current.value, props.kind)) : []))
 
 // The box names the provider in its own colour above, so the name below drops its "Venice: " prefix
 const currentName = computed(() => (current.value?.name ?? '').replace(/^[^:]+:\s*/, ''))
@@ -151,17 +157,9 @@ function onKeydown(event: KeyboardEvent): void {
         <span class="picker-label"
           ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label }}
           <span class="picker-marks">
-            <svg v-if="!loading && current?.uncensored" v-tip="UNCENSORED.title" class="ic sm mark uncensored">
-              <use href="#s-unlock" />
-            </svg>
-            <svg
-              v-if="!loading && current?.privacy"
-              v-tip="PRIVACY[current.privacy].title"
-              class="ic sm mark"
-              :class="current.privacy"
-            >
-              <use :href="current.privacy === 'private' ? '#s-shieldcheck' : '#s-shield'" />
-            </svg>
+            <span v-if="!loading && currentDots.length" class="picker-dots">
+              <ModelBadge v-for="b in currentDots" :key="b.t" :badge="b" dot />
+            </span>
             <span
               v-if="modelValue"
               v-tip="ALL_PROVIDERS[providerOf(modelValue)].title"
@@ -265,6 +263,7 @@ function onKeydown(event: KeyboardEvent): void {
             :selected="m.id === modelValue"
             :favourite="isFavourite(props.kind, m.id)"
             :show-provider="showProviders"
+            :columns="dotCols"
             @pick="pick(m)"
             @toggle-favourite="toggleFavourite(props.kind, m.id)"
           />
@@ -337,23 +336,19 @@ function onKeydown(event: KeyboardEvent): void {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-/* Uncensored and privacy as small coloured icons beside the provider (hover: what they mean) */
+/* The picked model's dots and its provider, at the right of the box's top line */
 .picker-marks {
   display: inline-flex;
   align-items: center;
-  gap: 0.3333rem;
+  gap: 0.4rem;
   margin-left: auto;
   text-transform: none;
   letter-spacing: 0;
 }
-.mark.uncensored {
-  color: #ff8a6e;
-}
-.mark.private {
-  color: #4fd1a5;
-}
-.mark.anonymized {
-  color: var(--smuted);
+.picker-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2667rem;
 }
 
 .picker-value {

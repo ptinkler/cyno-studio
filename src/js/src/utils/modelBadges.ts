@@ -1,4 +1,4 @@
-import { tagColor, tagLabel, tagShort } from '../composables/modelTags'
+import { TAG_LABELS, tagColor, tagLabel, tagShort } from '../composables/modelTags'
 import { isImageModel, isTextModel, isVideoModel } from '../composables/chatModelsApi'
 import type { ImageModel, Model, ModelKind, TextModel, VideoModel } from '../composables/chatModelsApi'
 import { chatImageModelTakesCharacters } from '../composables/useCharacters'
@@ -11,6 +11,24 @@ export interface Badge {
   title: string
   cls: string
   color?: string
+  /** A capability tag's slug (the rest are told apart by `cls`). */
+  slug?: string
+}
+
+/** What a badge is, to line its dot up with the same one on other rows. */
+export const badgeKey = (b: Badge): string => b.slug ?? b.cls
+
+// The order of the dots: what the model is (uncensored, privacy), then the picture extras, then capability tags
+const FLAG_KEYS = ['uncensored', 'private', 'anonymized', 'context', 'characters']
+const TEXT_CLASSES = ['price', 'duration', 'hidden']
+
+/** The badges shown as dots (the rest are values, shown as text). */
+export const dotBadges = (badges: readonly Badge[]): Badge[] => badges.filter(b => !TEXT_CLASSES.includes(b.cls))
+
+/** The dot columns for a list: every one any of these badges uses, in a fixed order. */
+export function dotColumns(lists: readonly (readonly Badge[])[]): string[] {
+  const used = new Set(lists.flatMap(l => l.map(badgeKey)))
+  return [...FLAG_KEYS, ...Object.keys(TAG_LABELS)].filter(k => used.has(k))
 }
 
 type MaybeBadge = Badge | false | null | undefined | 0 | ''
@@ -103,13 +121,19 @@ function kindBadges(m: Model): MaybeBadge[] {
 }
 
 // What each model can do, from the backend's capability tags; each tag has its own colour
+// In the catalogue's tag order, so a colour sits in the same place on every row
+const TAG_ORDER = Object.keys(TAG_LABELS)
+const tagRank = (slug: string): number => (TAG_ORDER.includes(slug) ? TAG_ORDER.indexOf(slug) : TAG_ORDER.length)
 const tagBadges = (m: Model): Badge[] =>
-  m.tags.map(slug => ({
-    t: tagShort(slug),
-    title: `Capability: ${tagLabel(slug)}`,
-    cls: 'tag',
-    color: tagColor(slug),
-  }))
+  [...m.tags]
+    .sort((a, b) => tagRank(a) - tagRank(b))
+    .map(slug => ({
+      t: tagShort(slug),
+      title: tagLabel(slug),
+      slug,
+      cls: 'tag',
+      color: tagColor(slug),
+    }))
 
 export function modelBadges(m: Model, kind: ModelKind): Badge[] {
   const price = kind === 'text' ? [] : priceBadge(m, kind)

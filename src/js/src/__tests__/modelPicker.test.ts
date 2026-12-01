@@ -374,17 +374,15 @@ describe('ModelPicker provider & tag filters', () => {
       w
         .findAll('.picker-item')
         .find(i => i.text().includes(name))
-        ?.findAll('.item-badge.uncensored') ?? []
+        ?.findAll('.dot.uncensored') ?? []
     expect(badgesOf('Lustify')).toHaveLength(1)
     expect(badgesOf('Flux 2 Pro')).toHaveLength(0)
     w.unmount()
     const closed = mount(ModelPicker, {
       props: { models, label: 'Image', kind: 'image', modelValue: 'venice/lustify-v8' },
     })
-    // closed, it's a small icon beside the provider, explained on hover
-    const mark = closed.find('.picker-label .mark.uncensored')
-    expect(mark.find('use').attributes('href')).toBe('#s-unlock')
-    expect(mark.attributes('data-tip')).toContain('Uncensored')
+    // closed, the same dot sits beside the provider, named on hover
+    expect(closed.find('.picker-label .dot.uncensored').attributes('data-tip')).toContain('Uncensored')
     closed.unmount()
   })
 
@@ -396,29 +394,41 @@ describe('ModelPicker provider & tag filters', () => {
     ]
     const w = await openPicker({ models })
     const item = (name: string) => w.findAll('.picker-item').find(i => i.text().includes(name))
-    // words on the row's second line (the closed box has icons)
-    expect(item('Lustify')?.find('.item-badge.private').text()).toBe('Private')
-    expect(item('Flux 2 Pro')?.find('.item-badge.anonymized').text()).toBe('Anonymized')
-    expect(item('Other')?.find('.item-badge.private, .item-badge.anonymized').exists()).toBe(false)
+    // dots on the row's second line, named on hover (the closed box has icons)
+    expect(item('Lustify')?.find('.dot.private').attributes('aria-label')).toContain('Private')
+    expect(item('Flux 2 Pro')?.find('.dot.anonymized').attributes('aria-label')).toContain('Anonymized')
+    expect(item('Other')?.find('.dot.private, .dot.anonymized').exists()).toBe(false)
     w.unmount()
     const closed = mount(ModelPicker, {
       props: { models, label: 'Image', kind: 'image', modelValue: 'venice/lustify-v8' },
     })
-    expect(closed.find('.picker-label .mark.private use').attributes('href')).toBe('#s-shieldcheck')
+    expect(closed.find('.picker-label .dot.private').attributes('data-tip')).toContain('Private')
     closed.unmount()
   })
 })
 
 describe('ModelPicker row badges', () => {
-  it('shows every capability as a short word on the second line, each in its own colour', async () => {
-    const models = [videoModel({ id: 'pollo/many', name: 'Many', tags: ['img2vid', 'text2vid', 'motion', 'audio'] })]
+  it('shows every capability as a coloured dot in a fixed order, named on hover; the length as text', async () => {
+    const models = [
+      videoModel({
+        id: 'pollo/many',
+        name: 'Many',
+        tags: ['audio', 'motion', 'text2vid', 'img2vid'],
+        durations: [4, 15],
+      }),
+    ]
     const w = await openPicker({ kind: 'video', models })
     const many = w.findAll('.picker-item').find(i => i.find('.item-name').text() === 'Many')
-    const pills = many?.findAll('.item-sub .item-badge') ?? []
-    expect(pills.map(p => p.text())).toEqual(['Img→Vid', 'Txt→Vid', 'Motion', 'Audio'])
-    expect(pills[0]?.attributes('data-tip')).toBe('Capability: Image→Video') // the full name on hover
-    expect(new Set(pills.map(b => b.attributes('style'))).size).toBe(4)
-    expect(many?.find('.dot').exists()).toBe(false) // nothing folds into dots
+    const dots = many?.findAll('.item-dots .dot') ?? []
+    // the catalogue's order, whatever order the model lists them in
+    expect(dots.map(d => d.attributes('data-tip'))).toEqual([
+      'Image→Video',
+      'Text→Video',
+      'Motion / recast',
+      'Makes audio',
+    ])
+    expect(new Set(dots.map(d => d.attributes('style'))).size).toBe(4)
+    expect(many?.find('.item-caps .item-badge.duration').text()).toBe('4–15s')
     w.unmount()
   })
 })

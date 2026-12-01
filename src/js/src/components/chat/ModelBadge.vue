@@ -15,10 +15,11 @@ withDefaults(
 
 <template>
   <span
-    v-tip="dot ? undefined : badge.title"
+    v-tip="badge.title"
     :class="[dot ? 'dot' : 'item-badge', badge.cls, { picked }]"
     :style="badge.color ? { '--b': badge.color } : undefined"
-    :aria-hidden="dot ? 'true' : undefined"
+    :role="dot ? 'img' : undefined"
+    :aria-label="dot ? badge.title : undefined"
     >{{ dot ? '' : badge.t }}</span
   >
 </template>
@@ -36,8 +37,10 @@ withDefaults(
   background: color-mix(in srgb, var(--b) 16%, transparent);
 }
 .dot {
-  width: 0.4667rem;
-  height: 0.4667rem;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5333rem;
+  height: 0.5333rem;
   border-radius: 50%;
   background: var(--b, var(--text2));
 }
