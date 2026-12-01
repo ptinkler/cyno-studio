@@ -3,7 +3,8 @@ import { vTip } from '../../directives/tip'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useFocusTrap } from '../../composables/useFocusTrap'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
-import { shortModel, fmtCost, creditsToUsd } from '../../utils/format'
+import { fmtCost, creditsToUsd } from '../../utils/format'
+import { useModelName } from '../../composables/useModelName'
 import RequestDialog from '../chat/RequestDialog.vue'
 
 const props = withDefaults(
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   'open-thread': [id: string]
   'make-character': [item: GenerationItem]
 }>()
+const modelName = useModelName()
 const card = ref<HTMLElement | null>(null)
 useFocusTrap(
   card,
@@ -97,7 +99,7 @@ onBeforeUnmount(() => {
               <dl class="gm-meta">
                 <template v-if="item.model">
                   <dt>Model</dt>
-                  <dd>{{ shortModel(item.model) }}</dd>
+                  <dd>{{ modelName(item.model) }}</dd>
                 </template>
                 <template v-if="costLabel">
                   <dt>Cost</dt>
@@ -382,6 +384,7 @@ onBeforeUnmount(() => {
 }
 .gm-btn.on {
   color: var(--sstar);
+  border-color: color-mix(in srgb, var(--sstar) 50%, var(--sborder));
 }
 .gm-btn.on .ic {
   fill: currentColor;

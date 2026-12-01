@@ -310,7 +310,14 @@ onMounted(() => {
         @close="goBack"
       />
 
-      <StudioMedia v-else-if="centerView === 'media'" @close="goBack" />
+      <StudioMedia
+        v-else-if="centerView === 'media'"
+        :theme="dataTheme"
+        @close="goBack"
+        @use-image="useImageFromModal"
+        @open-thread="openThreadFromModal"
+        @make-character="makeCharacterFromModal"
+      />
 
       <StudioUsage
         v-else-if="centerView === 'usage'"

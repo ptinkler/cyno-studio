@@ -8,15 +8,24 @@ import SelectionBar from './SelectionBar.vue'
 import GenerationFilters from './GenerationFilters.vue'
 import FilterRow from './FilterRow.vue'
 import type { LibraryEntry, MediaFilters } from '../../composables/mediaApi'
+import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { fetchMediaPage, deleteMediaMany, downloadMediaMany } from '../../composables/useMedia'
 import { useModelName } from '../../composables/useModelName'
 import SortMenu from '../SortMenu.vue'
+import GenerationModal from './GenerationModal.vue'
+import { libraryToGeneration } from '../../utils/libraryItem'
 import type { SortOption } from '../../utils/sortOptions'
 import { messageOf } from '../../utils/errors'
 import { favouriteChatMedia } from '../../composables/chatMediaApi'
 import { readStored, writeStored } from '../../utils/storage'
 
-defineEmits<{ close: [] }>()
+const props = withDefaults(defineProps<{ theme?: string | undefined }>(), { theme: '' })
+const emit = defineEmits<{
+  close: []
+  'use-image': [pick: ImagePick]
+  'open-thread': [id: string]
+  'make-character': [item: GenerationItem]
+}>()
 const showToast = inject(showToastKey, noToast)
 
 const PAGE = 30
@@ -111,7 +120,14 @@ const extraActive = computed(
 )
 const q = ref('')
 const loading = ref(false)
-const preview = ref<LibraryEntry | null>(null)
+// Opening a tile shows the same full viewer as galleries, Favourites and chat (not editable here: no redo or
+// delete, which belong to the chat it came from)
+const viewing = ref<LibraryEntry | null>(null)
+const viewed = computed(() => (viewing.value ? libraryToGeneration(viewing.value) : null))
+function fromViewer(then: () => void): void {
+  viewing.value = null
+  then()
+}
 const picked = ref<ReadonlySet<string>>(new Set()) // ids chosen for a bulk action
 const busy = ref(false)
 let lastPicked: string | null = null // the tile a shift-click selects a range from
@@ -367,7 +383,7 @@ onMounted(load)
         favourites
         :has-more="items.length < total"
         @favourite="favourite"
-        @open="preview = $event"
+        @open="viewing = $event"
         @toggle="toggle"
         @more="loadMore"
       />
@@ -383,10 +399,17 @@ onMounted(load)
       @clear="clearPicked"
     />
 
-    <div v-if="preview" class="ovl" @click="preview = null">
-      <video v-if="preview.kind === 'video'" :src="preview.url" class="pv" controls autoplay @click.stop />
-      <img v-else :src="preview.url" class="pv" alt="" @click.stop />
-    </div>
+    <GenerationModal
+      :item="viewed"
+      :theme="props.theme"
+      @close="viewing = null"
+      @favourite="
+        viewing && void favourite(viewing).then(() => (viewing = items.find(i => i.id === viewing?.id) ?? null))
+      "
+      @use-image="pick => fromViewer(() => emit('use-image', pick))"
+      @open-thread="id => fromViewer(() => emit('open-thread', id))"
+      @make-character="item => fromViewer(() => emit('make-character', item))"
+    />
   </div>
 </template>
 
@@ -458,21 +481,5 @@ h1 {
   flex: 1;
   overflow-y: auto;
   padding: 0.2667rem 1.2rem 1.6rem;
-}
-.ovl {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.82);
-  padding: 2.1333rem;
-  cursor: zoom-out;
-}
-.pv {
-  max-width: 92vw;
-  max-height: 92dvh;
-  border-radius: var(--r);
-  cursor: default;
 }
 </style>
