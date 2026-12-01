@@ -29,6 +29,7 @@ import StudioFeed from '../components/studio/StudioFeed.vue'
 import StudioGenerations from '../components/studio/StudioGenerations.vue'
 import GenerationGrid from '../components/studio/GenerationGrid.vue'
 import GenerationModal from '../components/studio/GenerationModal.vue'
+import PageBar from '../components/studio/PageBar.vue'
 import GenerationQueueDock from '../components/studio/GenerationQueueDock.vue'
 import { useGenQueue } from '../composables/useGenQueue'
 import type { Generation } from '../composables/chatFilesApi'
@@ -211,7 +212,7 @@ const {
   composerRef,
   openSpace,
   deleteSpaceView,
-  goThread,
+  goBack,
   goSettings,
   goTools,
   goMedia,
@@ -288,7 +289,7 @@ onMounted(() => {
         v-if="centerView === 'settings'"
         :theme="theme"
         @set-theme="setTheme"
-        @close="goThread"
+        @close="goBack"
         @navigate="onSettingsNavigate"
         @sign-out="onSignOut"
         @keys-saved="onKeysSaved"
@@ -296,9 +297,8 @@ onMounted(() => {
 
       <StudioTools
         v-else-if="centerView === 'tools'"
-        @close="goThread"
+        @close="goBack"
         @navigate="onSettingsNavigate"
-        @defaults="spaceSettings = 'global'"
         @import="importOpen = true"
       />
 
@@ -308,32 +308,48 @@ onMounted(() => {
         :threads="spaceThreads"
         @open="openThreadView"
         @new="newThreadView"
-        @close="goThread"
+        @close="goBack"
       />
 
-      <StudioMedia v-else-if="centerView === 'media'" @close="goThread" />
+      <StudioMedia
+        v-else-if="centerView === 'media'"
+        :theme="dataTheme"
+        @close="goBack"
+        @use-image="useImageFromModal"
+        @open-thread="openThreadFromModal"
+        @make-character="makeCharacterFromModal"
+      />
 
       <StudioUsage
         v-else-if="centerView === 'usage'"
         :balances="balances"
-        @close="goThread"
+        @close="goBack"
         @refresh="loadStatus"
         @manage-keys="goSettings"
       />
 
-      <StudioCharactersPage v-else-if="centerView === 'characters'" @close="goThread" />
-      <StudioPresetsPage v-else-if="centerView === 'presets'" @close="goThread" />
+      <StudioCharactersPage
+        v-else-if="centerView === 'characters'"
+        @close="goBack"
+        @defaults="spaceSettings = 'global'"
+      />
+      <StudioPresetsPage v-else-if="centerView === 'presets'" @close="goBack" />
 
-      <StudioInstructionsPage v-else-if="centerView === 'instructions'" @close="goThread" />
+      <StudioInstructionsPage
+        v-else-if="centerView === 'instructions'"
+        @close="goBack"
+        @defaults="spaceSettings = 'global'"
+      />
 
-      <StudioRequestLog v-else-if="centerView === 'requests'" @close="goThread" />
+      <StudioRequestLog v-else-if="centerView === 'requests'" @close="goBack" />
 
       <template v-else-if="centerView === 'favourites'">
-        <div class="top">
-          <div class="ttitle">Favourites</div>
-          <div class="spacer"></div>
-          <span class="gcount">{{ favItems.length }} starred</span>
-        </div>
+        <PageBar @back="goBack">
+          <template #title>Favourites</template>
+          <template #info
+            ><span class="gcount">{{ favItems.length }} starred</span></template
+          >
+        </PageBar>
         <GenerationGrid
           :items="favItems"
           :fav-filter="false"
@@ -432,7 +448,9 @@ onMounted(() => {
       </template>
     </main>
 
+    <!-- The inspector sets up what a chat sends, so it's only there where there's a chat (or a new one) -->
     <StudioInspector
+      v-if="centerView === 'thread'"
       v-model:collapsed="rightCollapsed"
       :models="models"
       :models-loading="modelsLoading"

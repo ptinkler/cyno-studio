@@ -1,6 +1,6 @@
 import type { Directive } from 'vue'
 
-// `v-tip="'Rename'"`: the same popover as InfoTip, on the element itself instead of a wrapper, so a button keeps
+// `v-tip="'Rename'"`: the app's one tooltip, on the element itself (no wrapper), so a button keeps
 // its place in its row. It opens on hover and on keyboard focus (a tap does the button's own action) and closes on
 // leave, blur, Escape or click. One shared bubble serves every element. Unlike `title`, keyboard users reach it;
 // icon-only controls also need an `aria-label`, which callers add next to it. On hover it waits a moment (passing

@@ -46,7 +46,7 @@ describe('cardSpecs', () => {
 
   it('leaves video-only details off an image', () => {
     const p = cardParams({ duration: 5, generate_audio: true, resolution: '1K', character_names: ['Linh', 'Bao'] })
-    expect(cardSpecs('image', p)).toEqual(['1K', '👤 Linh, Bao'])
+    expect(cardSpecs('image', p)).toEqual(['1K', 'with Linh, Bao'])
   })
 })
 

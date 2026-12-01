@@ -54,8 +54,8 @@ function label(entry: Generation): string {
         <span v-if="pending" class="qspin"></span>
         {{ pending ? `${pending} generating` : 'Generations' }}
       </span>
-      <span class="qcount">{{ props.entries.length }}</span>
-      <button class="qbtn" @click.stop="toggle">
+      <span class="npill qcount">{{ props.entries.length }}</span>
+      <button class="iconbtn sm qbtn" @click.stop="toggle">
         {{ collapsed ? '▴' : '▾' }}
       </button>
     </div>
@@ -63,7 +63,7 @@ function label(entry: Generation): string {
     <!-- One popover above the pill: the list, then the clear strip inside it.
          (The dock is column-reverse, so this sits above the head in the DOM
          order it reads on screen.) -->
-    <div v-show="!collapsed" class="qpop">
+    <div v-show="!collapsed" class="pop qpop">
       <div class="qbody">
         <!-- The remove button is the row's sibling, not inside it: a button can't hold another -->
         <div v-for="e in entries" :key="e.media_id" class="qitem">
@@ -72,7 +72,9 @@ function label(entry: Generation): string {
               <img v-if="e.status === 'done' && e.file && e.kind === 'image'" :src="thumb(e)" loading="lazy" alt="" />
               <video v-else-if="e.status === 'done' && e.file" :src="thumb(e)" muted preload="metadata"></video>
               <span v-else-if="e.status === 'pending'" class="qspin sm"></span>
-              <span v-else class="qfail">✕</span>
+              <span v-else class="qfail"
+                ><svg class="ic sm"><use href="#s-warn" /></svg
+              ></span>
             </span>
             <span class="qinfo">
               <span class="qlabel">{{ label(e) }}</span>
@@ -82,16 +84,16 @@ function label(entry: Generation): string {
           <button
             v-tip="'Remove from queue'"
             type="button"
-            class="qx"
+            class="xbtn qx"
             aria-label="Remove from queue"
             @click="emit('clear-one', e.media_id)"
           >
-            ×
+            <svg class="ic"><use href="#s-close" /></svg>
           </button>
         </div>
       </div>
       <div v-if="done" class="qfoot">
-        <button class="qclear" @click="emit('clear')">Clear {{ done }} finished</button>
+        <button class="linkbtn qclear" @click="emit('clear')">Clear {{ done }} finished</button>
       </div>
     </div>
   </div>
@@ -130,31 +132,11 @@ function label(entry: Generation): string {
   font-weight: 600;
   color: var(--sfg);
 }
-.qcount {
-  font-size: 0.8rem;
-  color: var(--smuted);
-  background: var(--shover);
-  border-radius: 0.6667rem;
-  padding: 1px 0.5333rem;
-}
-.qbtn {
-  border: none;
-  background: transparent;
-  color: var(--smuted);
-  cursor: pointer;
-  font-size: 0.8667rem;
-  line-height: 1;
-  padding: 2px 0.2667rem;
-}
 .qpop {
   display: flex;
   flex-direction: column;
   margin-bottom: 0.4rem;
   overflow: hidden;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  background: var(--spanel2);
-  box-shadow: var(--shadow-pop);
 }
 .qbody {
   max-height: min(55dvh, 28rem);
@@ -240,42 +222,10 @@ function label(entry: Generation): string {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.qx {
-  flex: 0 0 auto;
-  width: 1.3333rem;
-  height: 1.3333rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.3333rem;
-  color: var(--sfaint);
-  font-size: 1.0667rem;
-  line-height: 1;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-.qx:hover {
-  background: var(--sborder);
-  color: var(--sfg);
-}
 .qfoot {
   flex: 0 0 auto;
   padding: 0.2667rem;
   border-top: 1px solid var(--sborder2);
-}
-.qclear {
-  width: 100%;
-  padding: 0.4rem;
-  border: 0;
-  border-radius: var(--r);
-  background: transparent;
-  color: var(--smuted);
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-.qclear:hover {
-  background: var(--shover);
-  color: var(--sfg);
 }
 .qspin {
   width: 0.8667rem;

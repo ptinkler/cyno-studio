@@ -127,16 +127,21 @@ const bySpace = computed(() => {
     <div class="panel">
       <div class="panelhead brandhead">
         <span class="brand"><img class="logo" src="/favicon.svg" alt="" /> Cyno Studio</span>
-        <button class="headbtn" type="button" aria-label="Collapse sidebar" @click="emit('update:collapsed', true)">
+        <button
+          class="iconbtn headbtn"
+          type="button"
+          aria-label="Collapse sidebar"
+          @click="emit('update:collapsed', true)"
+        >
           <svg class="ic"><use href="#s-chevL" /></svg>
         </button>
       </div>
       <div class="pbody">
         <div class="newrow">
-          <a class="newbtn" href="/" @click.prevent="emit('new', 'chat')">
+          <a class="btn newbtn" href="/" @click.prevent="emit('new', 'chat')">
             <svg class="ic"><use href="#s-newchat" /></svg> New chat
           </a>
-          <a class="newbtn" href="/?new=gallery" @click.prevent="emit('new', 'gallery')">
+          <a class="btn newbtn" href="/?new=gallery" @click.prevent="emit('new', 'gallery')">
             <svg class="ic"><use href="#s-newgrid" /></svg> New gallery
           </a>
         </div>
@@ -149,17 +154,13 @@ const bySpace = computed(() => {
             @input="emit('update:search', typedValue($event))"
           />
         </div>
-        <div class="nfilter">
-          <button class="pillbtn" :class="{ on: filter === 'all' }" @click="emit('update:filter', 'all')">All</button>
-          <button class="pillbtn" :class="{ on: filter === 'chat' }" @click="emit('update:filter', 'chat')">
-            Chat
-          </button>
-          <button class="pillbtn" :class="{ on: filter === 'gallery' }" @click="emit('update:filter', 'gallery')">
-            Gallery
-          </button>
+        <div class="seg nfilter" role="group" aria-label="Show">
+          <button :class="{ on: filter === 'all' }" @click="emit('update:filter', 'all')">All</button>
+          <button :class="{ on: filter === 'chat' }" @click="emit('update:filter', 'chat')">Chat</button>
+          <button :class="{ on: filter === 'gallery' }" @click="emit('update:filter', 'gallery')">Gallery</button>
           <a
             v-tip="'Favourites'"
-            class="pillbtn ficon"
+            class="ficon"
             :class="{ on: filter === 'favourites' }"
             href="/favourites"
             aria-label="Favourites"
@@ -167,14 +168,6 @@ const bySpace = computed(() => {
           >
             <svg class="ic"><use href="#s-star" /></svg>
           </a>
-          <button
-            class="pillbtn ficon"
-            title="More filters — coming soon"
-            aria-label="More filters — coming soon"
-            disabled
-          >
-            <svg class="ic"><use href="#s-filter" /></svg>
-          </button>
         </div>
 
         <template v-if="pinned.length">
@@ -213,7 +206,7 @@ const bySpace = computed(() => {
             <svg class="ic sm"><use href="#s-chev" /></svg>
             <span>Spaces</span>
           </button>
-          <button v-tip="'New space'" class="addspace" aria-label="New space" @click="emit('add-space')">
+          <button v-tip="'New space'" class="iconbtn sm addspace" aria-label="New space" @click="emit('add-space')">
             <svg class="ic sm"><use href="#s-plus" /></svg>
           </button>
         </div>
@@ -256,7 +249,7 @@ const bySpace = computed(() => {
               @cancel-rename="cancelRename"
               @delete="emit('delete', t)"
             />
-            <div v-if="!g.items.length" class="fempty">Empty — drag threads here</div>
+            <div v-if="!g.items.length" class="empty small fempty">Empty — drag threads here</div>
           </div>
         </template>
 
@@ -317,8 +310,7 @@ const bySpace = computed(() => {
    sit exactly like the buttons they replaced. */
 .headbtn,
 .newbtn,
-.footbtn,
-.pillbtn.ficon {
+.footbtn {
   text-decoration: none;
   box-sizing: border-box;
 }
@@ -341,21 +333,6 @@ const bySpace = computed(() => {
   width: 1.4667rem;
   height: 1.4667rem;
 }
-.headbtn {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  border-radius: var(--r);
-  background: none;
-  color: var(--smuted);
-  cursor: pointer;
-}
-.headbtn:hover {
-  background: var(--shover);
-  color: var(--sfg);
-}
 .pbody {
   flex: 1;
   overflow-y: auto;
@@ -369,23 +346,8 @@ const bySpace = computed(() => {
   margin-bottom: 0.5333rem;
 }
 .newbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
   height: 2.2667rem;
   min-width: 0;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  background: var(--spanel2);
-  color: var(--sfg);
-  font-size: 0.8667rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.newbtn:hover {
-  border-color: var(--sfaint);
-  background: var(--shover);
 }
 .newbtn .ic {
   color: var(--smuted);
@@ -395,16 +357,13 @@ const bySpace = computed(() => {
 }
 .nfilter {
   display: flex;
-  gap: 0.2667rem;
-  padding-bottom: 0.4rem;
+  margin-bottom: 0.4rem;
 }
-/* Favourites + the filter placeholder are icon-only (text overflowed the rail) */
-.nfilter .ficon {
-  padding: 0.2667rem 0.4667rem;
-  margin-left: auto;
+.nfilter > * {
+  flex: 1;
 }
-.nfilter .ficon + .ficon {
-  margin-left: 0;
+.nfilter > .ficon {
+  flex: 0 0 auto;
 }
 .nlabel {
   font-size: 0.7333rem;
@@ -490,31 +449,6 @@ const bySpace = computed(() => {
 .nrow.active :deep(.nactions) {
   background: linear-gradient(to right, transparent, color-mix(in srgb, var(--saccent) 16%, var(--sbg)) 20px);
 }
-.side :deep(.nact) {
-  width: 1.6667rem;
-  height: 1.6667rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.4rem;
-  color: var(--sfaint);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-.side :deep(.nact:hover) {
-  background: var(--sborder);
-  color: var(--sfg);
-}
-.side :deep(.nact.on) {
-  color: var(--saccent);
-}
-.side :deep(.nact.danger),
-.side :deep(.nact.danger:hover) {
-  color: var(--sdanger);
-}
-.side :deep(.nact.danger:hover) {
-  background: color-mix(in srgb, var(--sdanger) 12%, var(--sbg2));
-}
 .nrow:hover :deep(.nactions),
 .nrow:focus-within :deep(.nactions) {
   visibility: visible;
@@ -524,31 +458,10 @@ const bySpace = computed(() => {
   margin-left: 1.3333rem;
   border-left: 1px solid var(--sborder2);
 }
-.fempty {
-  padding: 0.4667rem 0.6667rem;
-  color: var(--sfaint);
-  font-size: 0.8rem;
-  font-style: italic;
-}
 .nlabel.row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.addspace {
-  width: 1.3333rem;
-  height: 1.3333rem;
-  display: grid;
-  place-items: center;
-  border-radius: 0.4rem;
-  color: var(--sfaint);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-.addspace:hover {
-  background: var(--shover);
-  color: var(--sfg);
 }
 .drop-target.drop {
   color: var(--saccent);

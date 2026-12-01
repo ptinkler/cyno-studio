@@ -198,8 +198,7 @@ a {
     min-width: 2.6667rem;
     min-height: 2.6667rem;
   }
-  .btn,
-  .pillbtn {
+  .btn {
     min-height: 2.6667rem;
   }
 }
@@ -344,20 +343,15 @@ a {
   filter: brightness(0.88);
 }
 
-.btn-danger {
-  background: var(--sdanger-fill);
-  border-color: var(--sdanger-fill);
-  color: #fff;
-  font-weight: 600;
+/* Destructive (Delete…): an ordinary button in red words, tinted red on hover; never a red slab.
+   btn-danger-quiet is the same (an older name). */
+.btn-danger,
+.btn-danger-quiet {
+  color: var(--sdanger);
+  border-color: color-mix(in srgb, var(--sdanger) 40%, var(--sborder));
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: var(--sdanger);
-  border-color: var(--sdanger);
-  filter: brightness(1.08);
-}
-
-/* Outlined, turns red on hover: for destructive actions that sit among others */
+.btn-danger:hover:not(:disabled),
 .btn-danger-quiet:hover:not(:disabled) {
   color: var(--sdanger);
   border-color: var(--sdanger);
@@ -430,46 +424,130 @@ a {
   border-color: color-mix(in srgb, var(--sdanger) 45%, transparent);
 }
 
-/* Filter pill: a row of exclusive choices (All / Images / Videos…) */
-.pillbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3333rem;
-  padding: 0.2667rem 0.6667rem;
-  border: 1px solid var(--sborder);
-  border-radius: var(--r);
-  background: none;
-  color: var(--smuted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: normal;
-  white-space: nowrap;
+/* Smaller, for tight rows (a sidebar row's actions, a queue row) */
+.iconbtn.sm {
+  width: 1.6667rem;
+  height: 1.6667rem;
+}
+
+.iconbtn.sm .ic {
+  width: 0.9333rem;
+  height: 0.9333rem;
+}
+
+.iconbtn.danger:hover:not(:disabled) {
+  color: var(--sdanger);
+  background: var(--sdanger-soft);
+}
+
+.iconbtn.on {
+  color: var(--saccent);
+}
+
+/* Send: the round arrow (the composer, the redo box): light on dark, the one filled control */
+.sendbtn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.2667rem;
+  height: 2.2667rem;
+  padding: 0;
+  border: none;
+  border-radius: 66.6rem;
+  background: var(--sfg);
+  color: var(--sbg);
   cursor: pointer;
 }
 
-.pillbtn:hover {
-  color: var(--sfg);
-  border-color: var(--sfaint);
+.sendbtn:hover:not(:disabled) {
+  filter: brightness(0.88);
 }
 
-.pillbtn.on {
-  background: var(--saccent-soft);
-  color: var(--saccent);
-  border-color: transparent;
-}
-
-.pillbtn:disabled {
-  opacity: 0.5;
+.sendbtn:disabled {
+  opacity: 0.3;
   cursor: default;
 }
 
-.pillbtn .ic {
-  width: 0.8667rem;
-  height: 0.8667rem;
+/* A small text action that reads like a link (Clear filters, Full usage →) */
+.linkbtn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--smuted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
-/* Segmented control: a joined group where one segment is on */
+.linkbtn:hover {
+  color: var(--sfg);
+}
+
+/* The tiny × that takes something away (a chip, a picture, a queued job) */
+.xbtn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: none;
+  border-radius: 66.6rem;
+  background: none;
+  color: var(--smuted);
+  cursor: pointer;
+}
+
+.xbtn:hover {
+  background: var(--shover);
+  color: var(--sfg);
+}
+
+.xbtn .ic {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* On a picture (a thumbnail's corner): dark behind it, so it shows on any picture */
+.xbtn.onpic {
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+
+.xbtn.onpic:hover {
+  background: rgb(0 0 0 / 85%);
+  color: #fff;
+}
+
+/* On a picture: a small dark square (the picture's own buttons) */
+.overlaybtn {
+  display: grid;
+  place-items: center;
+  width: 2.1333rem;
+  height: 2.1333rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.5333rem;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.overlaybtn:hover,
+.overlaybtn.on {
+  background: rgb(0 0 0 / 80%);
+}
+
+.overlaybtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The one switch style: a row of exclusive choices in one box, the pick raised (All / Chat / Gallery,
+   Auto / Chat / Image…, Pictures / Videos, S / M / L) */
 .seg {
   display: inline-flex;
   gap: 2px;
@@ -479,12 +557,16 @@ a {
   background: var(--sbg2);
 }
 
-.seg > button {
+.seg > button,
+.seg > a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3333rem;
   min-width: 1.7333rem;
+  min-height: 1.6rem;
   padding: 0.2rem 0.6rem;
+  text-decoration: none;
   border: 0;
   border-radius: 0.3333rem;
   background: transparent;
@@ -494,19 +576,22 @@ a {
   cursor: pointer;
 }
 
-.seg > button:hover {
+.seg > button:hover,
+.seg > a:hover {
   color: var(--sfg);
 }
 
 /* The pick is raised (its own tile, edge and full-strength text), not a coloured fill */
-.seg > button.on {
+.seg > button.on,
+.seg > a.on {
   background: var(--shover);
   box-shadow: inset 0 0 0 1px var(--sborder);
   color: var(--sfg);
   font-weight: 600;
 }
 
-.seg > button.on:hover {
+.seg > button.on:hover,
+.seg > a.on:hover {
   color: var(--sfg);
   filter: brightness(1.08);
 }
@@ -662,6 +747,125 @@ label:has(> input[type='radio']) {
 .slide-leave-to {
   transform: translateY(-10px);
   opacity: 0;
+}
+
+/* Nothing to show: .empty fills a page's or a list's area (centred); .empty.small is a line in a menu or a row */
+.empty {
+  padding: 3.2rem 1rem;
+  color: var(--smuted);
+  font-size: 0.8667rem;
+  text-align: center;
+}
+
+.empty.small {
+  padding: 0.4rem 0.5333rem;
+  color: var(--sfaint);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+/* A search box: the field with a magnifier inside it (wrap the input: <div class="sbox"><svg …/><input></div>) */
+.sbox {
+  position: relative;
+  display: block;
+}
+
+.sbox > .ic {
+  position: absolute;
+  left: 0.6667rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0.9333rem;
+  height: 0.9333rem;
+  color: var(--sfaint);
+  pointer-events: none;
+}
+
+/* The doubled class wins over a component's own input padding, so the text never runs under the magnifier */
+.sbox.sbox > input {
+  width: 100%;
+  padding-left: 2rem;
+}
+
+/* A chip: a small rounded label, with any buttons inside it (an .xbtn to take it away). .on: picked or attached
+   (the accent tint); .tint: in its own colour, set as --b (a capability's) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3333rem;
+  min-height: 1.6rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--sborder);
+  border-radius: 66.6rem;
+  background: var(--spanel2);
+  color: var(--sfg);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.chip.on {
+  border-color: color-mix(in srgb, var(--saccent) 50%, transparent);
+  background: var(--saccent-soft);
+}
+
+.chip.tint {
+  border-color: color-mix(in srgb, var(--b) 55%, transparent);
+  background: color-mix(in srgb, var(--b) 16%, transparent);
+  color: var(--b);
+  font-weight: 600;
+}
+
+/* Counts. .nbadge: the little number on a button's corner (how many filters are on, pictures attached);
+   the button needs position: relative. .npill: a quiet inline count (a tab's, a folder's, the queue's). */
+.nbadge {
+  position: absolute;
+  top: -0.3333rem;
+  right: -0.3333rem;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  border-radius: 66.6rem;
+  background: var(--saccent-fill);
+  color: #fff;
+  font-size: 0.6667rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.npill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.2rem;
+  margin-left: 0.2667rem;
+  padding: 0 0.3333rem;
+  border-radius: 66.6rem;
+  background: var(--shover);
+  color: var(--smuted);
+  font-size: 0.7333rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every pop-up's shell (menus, filter panels, the ⓘ card, cost breakdowns, previews): placed by its component,
+   which also sets its padding; its title and rows look the same everywhere */
+.pop {
+  background: var(--spanel2);
+  border: 1px solid var(--sborder);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  color: var(--sfg);
+}
+
+.pop-title {
+  margin-bottom: 0.4rem;
+  color: var(--sfaint);
+  font-size: 0.7333rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* The shared bubble behind `v-tip` (see directives/tip.ts) */

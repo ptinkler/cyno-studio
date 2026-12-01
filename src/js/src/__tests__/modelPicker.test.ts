@@ -57,7 +57,7 @@ describe('ModelPicker favourites', () => {
   it('starring pins a model into a Favourites section above the rest', async () => {
     const w = await openPicker()
     await w.findAll('.star')[2]?.trigger('click') // Gamma
-    expect(sections(w)).toEqual(['★ Favourites', 'All models'])
+    expect(sections(w)).toEqual(['Favourites', 'All models'])
     expect(names(w)).toEqual(['Gamma', 'None', 'Alpha', 'Beta'])
     expect(asRecord(storedJson('chat.favourites'))['image']).toEqual(['c/gamma'])
     // starring doesn't select the model or close the picker
@@ -284,7 +284,7 @@ describe('ModelPicker provider & tag filters', () => {
     await w.findAll('.frow.provider input')[0]?.setValue(true)
     await w.findAll('.frow.tag input')[0]?.setValue(true)
     expect(w.find('.filters-n').text()).toBe('2')
-    expect(w.findAll('.achip').map(c => c.text().replace(/\s+/g, ' '))).toEqual(['Pollo ✕', 'Image→Video ✕'])
+    expect(w.findAll('.achip').map(c => c.text().replace(/\s+/g, ' '))).toEqual(['Pollo', 'Image→Video'])
     await w.find('.achip').trigger('click') // remove a pick from its chip
     expect(w.find('.filters-n').text()).toBe('1')
     w.unmount()

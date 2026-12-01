@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBar from './PageBar.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
@@ -47,25 +48,14 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageBar @back="emit('close')">
+      <template #title>Request log</template>
+      <label class="failed"><input v-model="failedOnly" type="checkbox" /> Failures only</label>
+      <button class="btn" @click="load">
+        <svg class="ic"><use href="#s-refresh" /></svg> Refresh
+      </button>
+    </PageBar>
     <div class="pwrap wide">
-      <div class="phead">
-        <div>
-          <h1>Request log</h1>
-          <p class="sub">
-            What was sent to Venice, OpenRouter and Pollo and what came back, newest first. Click one to see both.
-          </p>
-        </div>
-        <div class="hactions">
-          <label class="failed"><input v-model="failedOnly" type="checkbox" /> Failures only</label>
-          <button class="btn" @click="load">
-            <svg class="ic"><use href="#s-refresh" /></svg> Refresh
-          </button>
-          <button class="btn" @click="emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
-
       <p v-if="loading" class="sub">Loading…</p>
       <p v-else-if="!shown.length" class="sub">
         {{ entries.length ? 'No failures.' : 'No requests yet — send something in a chat.' }}
@@ -78,13 +68,16 @@ onMounted(load)
           <span class="provider">{{ e.provider }}</span>
           <span class="path">{{ e.path }}</span>
           <span class="model">{{ e.model }}</span>
-          <span v-if="flagged(e)" v-tip="JSON.stringify(e.flags)" class="flag">⚑ flagged</span>
+          <span v-if="flagged(e)" v-tip="JSON.stringify(e.flags)" class="flag"
+            ><svg class="ic sm"><use href="#s-flag" /></svg> flagged</span
+          >
           <span class="secs">{{ e.seconds != null ? `${e.seconds}s` : '' }}</span>
         </button>
         <p v-if="e.error" class="err">{{ e.error }}</p>
         <div v-if="open.has(key(e, i))" class="detail">
           <button class="btn btn-sm" @click="copy(json(e), key(e, i))">
-            {{ copiedKey === key(e, i) ? '✓ Copied' : '⧉ Copy JSON' }}
+            <svg class="ic sm"><use :href="copiedKey === key(e, i) ? '#s-check' : '#s-copy'" /></svg
+            >{{ copiedKey === key(e, i) ? 'Copied' : 'Copy JSON' }}
           </button>
           <h4>Sent</h4>
           <pre>{{ json(e.request) }}</pre>

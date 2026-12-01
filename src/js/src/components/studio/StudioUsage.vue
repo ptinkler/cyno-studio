@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBar from './PageBar.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, onMounted } from 'vue'
 import { fetchUserKeys } from '../../composables/useAccount'
@@ -108,24 +109,13 @@ const share = (usd: number): string =>
 
 <template>
   <div class="page">
+    <PageBar @back="emit('close')">
+      <template #title>Credit usage</template>
+      <button v-tip="'Refresh balances'" class="btn btn-icon" aria-label="Refresh balances" @click="emit('refresh')">
+        <svg class="ic"><use href="#s-refresh" /></svg>
+      </button>
+    </PageBar>
     <div class="pwrap narrow">
-      <div class="phead">
-        <h1>Credit usage</h1>
-        <div class="hactions">
-          <button
-            v-tip="'Refresh balances'"
-            class="btn btn-icon"
-            aria-label="Refresh balances"
-            @click="emit('refresh')"
-          >
-            <svg class="ic"><use href="#s-refresh" /></svg>
-          </button>
-          <button class="btn" @click="emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
-
       <div class="cards">
         <div
           v-for="p in providers"

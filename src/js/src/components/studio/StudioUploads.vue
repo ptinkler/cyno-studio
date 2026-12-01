@@ -122,7 +122,7 @@ onMounted(load)
         <span v-if="!meta.public_base_url_set"> (No <code>PUBLIC_BASE_URL</code> set, so this must be filled in.)</span>
       </p>
       <p v-if="testResult" class="subnote" :class="{ ok: testResult.ok, bad: !testResult.ok }">
-        {{ testResult.ok ? '✓ ' : '✗ ' }}{{ testResult.detail }}
+        <svg class="ic sm"><use :href="testResult.ok ? '#s-check' : '#s-warn'" /></svg> {{ testResult.detail }}
       </p>
     </div>
 

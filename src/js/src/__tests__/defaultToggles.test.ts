@@ -38,12 +38,12 @@ describe('DefaultToggles', () => {
     await flushPromises()
     expect(w.findAll('.pill')).toHaveLength(0)
     await w.find('.add').trigger('click')
-    expect(w.find('.search').exists()).toBe(true) // always searchable
+    expect(w.find('.sbox input').exists()).toBe(true) // always searchable
     expect(w.findAll('.option').map(o => o.find('.name').text())).toEqual(['All chats', 'Novel'])
     await option(w, 'Novel')?.trigger('click')
     await option(w, 'All chats')?.trigger('click')
     expect(option(w, 'Novel')?.attributes('aria-selected')).toBe('true')
-    expect(w.findAll('.pill .pill-name').map(p => p.text())).toEqual(['🌐 All chats', '🗂 Novel'])
+    expect(w.findAll('.pill .pill-name').map(p => p.text())).toEqual(['All chats', 'Novel'])
     expect(w.emitted('update:dirty')?.at(-1)).toEqual([true]) // the editor's Save lights up
     expect(calls.some(c => c.method === 'PUT')).toBe(false) // nothing written yet
 
@@ -83,7 +83,7 @@ describe('DefaultToggles', () => {
     const w = mount(DefaultToggles, { props: { kind: 'instruction', itemId: 5 } })
     await flushPromises()
     await w.find('.add').trigger('click')
-    await w.find('.search').setValue('5')
+    await w.find('.sbox input').setValue('5')
     expect(w.findAll('.option').map(o => o.find('.name').text())).toEqual(['Space 5'])
   })
 

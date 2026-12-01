@@ -8,15 +8,25 @@ import SelectionBar from './SelectionBar.vue'
 import GenerationFilters from './GenerationFilters.vue'
 import FilterRow from './FilterRow.vue'
 import type { LibraryEntry, MediaFilters } from '../../composables/mediaApi'
+import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { fetchMediaPage, deleteMediaMany, downloadMediaMany } from '../../composables/useMedia'
 import { useModelName } from '../../composables/useModelName'
 import SortMenu from '../SortMenu.vue'
+import GenerationModal from './GenerationModal.vue'
+import PageBar from './PageBar.vue'
+import { libraryToGeneration } from '../../utils/libraryItem'
 import type { SortOption } from '../../utils/sortOptions'
 import { messageOf } from '../../utils/errors'
 import { favouriteChatMedia } from '../../composables/chatMediaApi'
 import { readStored, writeStored } from '../../utils/storage'
 
-defineEmits<{ close: [] }>()
+const props = withDefaults(defineProps<{ theme?: string | undefined }>(), { theme: '' })
+const emit = defineEmits<{
+  close: []
+  'use-image': [pick: ImagePick]
+  'open-thread': [id: string]
+  'make-character': [item: GenerationItem]
+}>()
 const showToast = inject(showToastKey, noToast)
 
 const PAGE = 30
@@ -111,7 +121,14 @@ const extraActive = computed(
 )
 const q = ref('')
 const loading = ref(false)
-const preview = ref<LibraryEntry | null>(null)
+// Opening a tile shows the same full viewer as galleries, Favourites and chat (not editable here: no redo or
+// delete, which belong to the chat it came from)
+const viewing = ref<LibraryEntry | null>(null)
+const viewed = computed(() => (viewing.value ? libraryToGeneration(viewing.value) : null))
+function fromViewer(then: () => void): void {
+  viewing.value = null
+  then()
+}
 const picked = ref<ReadonlySet<string>>(new Set()) // ids chosen for a bulk action
 const busy = ref(false)
 let lastPicked: string | null = null // the tile a shift-click selects a range from
@@ -252,31 +269,29 @@ onMounted(load)
 
 <template>
   <div class="media">
-    <div class="mhead">
-      <h1>Media library</h1>
-      <div class="seg tabs" role="tablist" aria-label="Pictures or videos">
-        <button
-          v-for="t in [{ id: 'image', label: 'Pictures' } as const, { id: 'video', label: 'Videos' } as const]"
-          :key="t.id"
-          role="tab"
-          :class="{ on: tab === t.id }"
-          :aria-selected="tab === t.id"
-          @click="tab = t.id"
-        >
-          {{ t.label }} <span class="tabn">{{ counts[t.id] }}</span>
-        </button>
-      </div>
-      <span class="spacer"></span>
-      <button class="iconbtn" aria-label="Back" @click="$emit('close')">
-        <svg class="ic"><use href="#s-chevL" /></svg>
-      </button>
-    </div>
+    <PageBar @back="$emit('close')">
+      <template #title>Media library</template>
+      <template #info>
+        <div class="seg tabs" role="tablist" aria-label="Pictures or videos">
+          <button
+            v-for="t in [{ id: 'image', label: 'Pictures' } as const, { id: 'video', label: 'Videos' } as const]"
+            :key="t.id"
+            role="tab"
+            :class="{ on: tab === t.id }"
+            :aria-selected="tab === t.id"
+            @click="tab = t.id"
+          >
+            {{ t.label }} <span class="npill tabn">{{ counts[t.id] }}</span>
+          </button>
+        </div>
+      </template>
+    </PageBar>
     <div class="mbar">
       <div class="sbox msearch">
         <svg class="ic"><use href="#s-search" /></svg>
         <input v-model="q" type="search" placeholder="Search prompts…" @keyup.enter="load" />
       </div>
-      <SortMenu v-model="sort" :options="sorts" :resting="NEWEST" boxed />
+      <SortMenu v-model="sort" :options="sorts" :resting="NEWEST" />
       <button
         v-tip="favsOnly ? 'Show everything' : 'Favourites only'"
         class="iconbtn boxed favs"
@@ -353,7 +368,7 @@ onMounted(load)
       <div v-if="loading && !items.length" class="empty">Loading…</div>
       <div v-else-if="!items.length" class="empty">
         <template v-if="favsOnly"
-          >No favourite {{ tab === 'video' ? 'videos' : 'pictures' }} yet: star one with ☆.</template
+          >No favourite {{ tab === 'video' ? 'videos' : 'pictures' }} yet: star one from its tile.</template
         >
         <template v-else>{{
           extraActive || q ? 'Nothing matches these filters.' : `No ${tab === 'video' ? 'videos' : 'pictures'} yet.`
@@ -368,7 +383,7 @@ onMounted(load)
         favourites
         :has-more="items.length < total"
         @favourite="favourite"
-        @open="preview = $event"
+        @open="viewing = $event"
         @toggle="toggle"
         @more="loadMore"
       />
@@ -384,10 +399,17 @@ onMounted(load)
       @clear="clearPicked"
     />
 
-    <div v-if="preview" class="ovl" @click="preview = null">
-      <video v-if="preview.kind === 'video'" :src="preview.url" class="pv" controls autoplay @click.stop />
-      <img v-else :src="preview.url" class="pv" alt="" @click.stop />
-    </div>
+    <GenerationModal
+      :item="viewed"
+      :theme="props.theme"
+      @close="viewing = null"
+      @favourite="
+        viewing && void favourite(viewing).then(() => (viewing = items.find(i => i.id === viewing?.id) ?? null))
+      "
+      @use-image="pick => fromViewer(() => emit('use-image', pick))"
+      @open-thread="id => fromViewer(() => emit('open-thread', id))"
+      @make-character="item => fromViewer(() => emit('make-character', item))"
+    />
   </div>
 </template>
 
@@ -398,18 +420,6 @@ onMounted(load)
   flex-direction: column;
   min-height: 0;
 }
-.mhead {
-  display: flex;
-  align-items: center;
-  gap: 0.6667rem;
-  min-height: 3.4667rem;
-  padding: 0.6667rem 1.2rem;
-  border-bottom: 1px solid var(--sborder2);
-}
-h1 {
-  font-size: 1rem;
-  font-weight: 600;
-}
 .favs.on {
   color: var(--sstar);
   border-color: color-mix(in srgb, var(--sstar) 50%, transparent);
@@ -419,12 +429,6 @@ h1 {
 }
 .tabs {
   margin-left: 0.4rem;
-}
-.tabn {
-  margin-left: 0.2667rem;
-  color: var(--sfaint);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 .gcount {
   font-size: 0.8rem;
@@ -459,21 +463,5 @@ h1 {
   flex: 1;
   overflow-y: auto;
   padding: 0.2667rem 1.2rem 1.6rem;
-}
-.ovl {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.82);
-  padding: 2.1333rem;
-  cursor: zoom-out;
-}
-.pv {
-  max-width: 92vw;
-  max-height: 92dvh;
-  border-radius: var(--r);
-  cursor: default;
 }
 </style>

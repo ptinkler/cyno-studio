@@ -48,9 +48,7 @@ describe('ToastContainer', () => {
       },
     })
     const icons = wrapper.findAll('.toast-icon')
-    expect(icons[0]?.text()).toBe('✓')
-    expect(icons[1]?.text()).toBe('✗')
-    expect(icons[2]?.text()).toBe('ℹ')
+    expect(icons.map(i => i.find('use').attributes('href'))).toEqual(['#s-check', '#s-warn', '#s-info'])
   })
 })
 

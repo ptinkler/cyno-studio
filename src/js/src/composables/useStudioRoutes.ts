@@ -120,6 +120,14 @@ export function useStudioRoutes({ router, route, studio, threadView }: RouteHook
   function goThread(): void {
     void router.push(active.value ? `/${active.value}` : '/')
   }
+  // A page's ‹: back to the page it was opened from (Tools → Characters → ‹ Tools); a page opened from a link,
+  // with nothing of ours before it, goes to the chat instead
+  function goBack(): void {
+    const state: unknown = window.history.state
+    const back = state && typeof state === 'object' && 'back' in state ? state.back : null
+    if (typeof back === 'string') router.back()
+    else goThread()
+  }
   function goSettings(): void {
     void router.push('/settings')
   }
@@ -219,6 +227,7 @@ export function useStudioRoutes({ router, route, studio, threadView }: RouteHook
     openSpace,
     deleteSpaceView,
     goThread,
+    goBack,
     goSettings,
     goTools,
     goMedia,

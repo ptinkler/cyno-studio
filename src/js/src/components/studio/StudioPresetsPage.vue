@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageBar from './PageBar.vue'
 import { ref } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
 import type { StoredPreset } from '../../composables/composerPresets'
@@ -18,24 +19,13 @@ function edit(preset: StoredPreset | null): void {
 
 <template>
   <div class="page">
+    <PageBar @back="$emit('close')">
+      <template #title>Presets</template>
+      <button class="btn btn-primary" @click="edit(null)">
+        <svg class="ic"><use href="#s-plus" /></svg> New preset
+      </button>
+    </PageBar>
     <div class="pwrap">
-      <div class="phead">
-        <div>
-          <h1>Presets</h1>
-          <p class="sub">
-            Saved sets of models and media options. Load one from the Presets box above the models in the inspector.
-          </p>
-        </div>
-        <div class="hactions">
-          <button class="btn btn-primary" @click="edit(null)">
-            <svg class="ic"><use href="#s-plus" /></svg> New preset
-          </button>
-          <button class="btn" @click="$emit('close')">
-            <svg class="ic"><use href="#s-chevL" /></svg> Back
-          </button>
-        </div>
-      </div>
-
       <div v-if="!presets.length" class="empty">No presets yet. Create one here, or save the current setup with +.</div>
       <div v-else class="grid">
         <button v-for="p in presets" :key="p.id" class="gcard card" @click="edit(p)">

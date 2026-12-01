@@ -211,29 +211,32 @@ async function close(): Promise<void> {
           <button
             v-tip="`Remove ${s.name}`"
             type="button"
-            class="chip-x"
+            class="xbtn chip-x"
             :aria-label="`Remove ${s.name}`"
             @click="removeMember(s)"
           >
-            ✕
+            <svg class="ic"><use href="#s-close" /></svg>
           </button>
         </span>
-        <span v-if="!members.length" class="empty">No snippets in it yet</span>
+        <span v-if="!members.length" class="empty small">No snippets in it yet</span>
       </div>
       <div class="adder">
-        <input
-          v-model="memberQuery"
-          type="search"
-          placeholder="Add a snippet…"
-          aria-label="Add a snippet"
-          @keydown.enter.prevent="addable[0] && addMember(addable[0])"
-        />
-        <div v-if="memberQuery.trim()" class="adder-menu">
+        <div class="sbox">
+          <svg class="ic"><use href="#s-search" /></svg>
+          <input
+            v-model="memberQuery"
+            type="search"
+            placeholder="Add a snippet…"
+            aria-label="Add a snippet"
+            @keydown.enter.prevent="addable[0] && addMember(addable[0])"
+          />
+        </div>
+        <div v-if="memberQuery.trim()" class="pop adder-menu">
           <button v-for="s in addable" :key="s.id" type="button" class="item" @click="addMember(s)">
             <span class="dot" :style="{ background: instructionColor(s.name) }"></span>
             <span class="item-name">{{ s.name }}</span>
           </button>
-          <p v-if="!addable.length" class="empty">No other snippets match</p>
+          <p v-if="!addable.length" class="empty small">No other snippets match</p>
         </div>
       </div>
     </template>
@@ -286,10 +289,6 @@ textarea {
   max-width: 16rem;
   gap: 0.4rem;
   padding: 0.2rem 0.2667rem 0.2rem 0.6667rem;
-  border: 1px solid var(--border);
-  border-radius: 66.6rem;
-  background: var(--surface2);
-  font-size: 0.8rem;
 }
 
 .chip-name,
@@ -310,31 +309,8 @@ textarea {
   border-radius: 50%;
 }
 
-.chip-x {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text2);
-  cursor: pointer;
-  font-size: 0.7333rem;
-  padding: 2px 0.3333rem;
-  border-radius: 66.6rem;
-}
-
-.chip-x:hover {
-  background: var(--border);
-  color: var(--text);
-}
-
 .adder {
   position: relative;
-}
-
-.adder input {
-  width: 100%;
-  padding: 0.4667rem 0.6667rem;
-  border-radius: 0.5333rem;
-  font-size: 0.85rem;
 }
 
 .adder-menu {
@@ -346,10 +322,6 @@ textarea {
   max-height: 14.6667rem;
   overflow-y: auto;
   padding: 0.2667rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
 }
@@ -370,11 +342,5 @@ textarea {
 
 .item:hover {
   background: var(--surface2);
-}
-
-.empty {
-  font-size: 0.8rem;
-  color: var(--text2);
-  padding: 0.2667rem 2px;
 }
 </style>

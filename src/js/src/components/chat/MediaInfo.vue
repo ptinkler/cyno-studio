@@ -29,7 +29,7 @@ function viewRequest(): void {
   <div ref="root" class="media-info" @click.stop>
     <button
       v-tip="'How it was made'"
-      class="media-btn"
+      class="overlaybtn"
       :class="{ on: open }"
       aria-label="How it was made"
       :aria-expanded="open"
@@ -37,7 +37,7 @@ function viewRequest(): void {
     >
       <svg class="ic"><use href="#s-info" /></svg>
     </button>
-    <div v-if="open" class="info-pop" role="dialog" aria-label="How it was made">
+    <div v-if="open" class="pop info-pop" role="dialog" aria-label="How it was made">
       <MediaMadeWith :item="item" :conv-id="convId" :params="params" :specs="specs" />
       <p v-if="earlier !== null" class="earlier">
         <svg class="ic sm"><use href="#s-clock" /></svg>From an earlier wording of the prompt
@@ -82,10 +82,6 @@ function viewRequest(): void {
   flex-direction: column;
   gap: 0.5333rem;
   padding: 0.8rem 0.9333rem 0.5333rem;
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   color: var(--sfg);
   font-size: 0.8667rem;
   cursor: default;

@@ -77,7 +77,7 @@ async function manage(): Promise<void> {
       +
     </button>
 
-    <div v-if="open" class="ppop" :style="popStyle" @keydown.esc="close">
+    <div v-if="open" class="pop ppop" :style="popStyle" @keydown.esc="close">
       <div v-if="sorted.length" class="plist" role="listbox" aria-label="Presets">
         <div v-for="p in sorted" :key="p.id" class="prow" :class="{ on: p.id === activePresetId }">
           <button type="button" class="ppick" role="option" :aria-selected="p.id === activePresetId" @click="pick(p)">
@@ -174,10 +174,6 @@ async function manage(): Promise<void> {
   position: fixed;
   z-index: var(--z-picker);
   width: min(22rem, 92vw);
-  background: var(--spanel2);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 .plist {

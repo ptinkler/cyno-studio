@@ -65,7 +65,9 @@ onBeforeUnmount(release)
         <div class="head">
           <h3>{{ title }}</h3>
           <slot name="head" />
-          <button type="button" class="iconbtn x" aria-label="Close" @click="emit('close')">✕</button>
+          <button type="button" class="iconbtn x" aria-label="Close" @click="emit('close')">
+            <svg class="ic"><use href="#s-close" /></svg>
+          </button>
         </div>
         <div class="body"><slot /></div>
         <div v-if="$slots['actions']" class="actions"><slot name="actions" /></div>
