@@ -197,11 +197,7 @@ function confirm(): void {
           </button>
         </div>
 
-        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices"> </MediaToolbar>
-        <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
-          <template v-if="uploading">Uploading {{ uploading }}…</template>
-          <template v-else>Drag & drop {{ kinds.length > 1 ? 'pictures or videos' : 'pictures' }} here</template>
-        </DropZone>
+        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices" />
 
         <div class="body">
           <p v-if="loading && !items.length" class="muted">Loading…</p>
@@ -209,7 +205,7 @@ function confirm(): void {
             {{
               filterCount || query.q.trim() || query.favsOnly
                 ? 'Nothing matches these filters.'
-                : 'Nothing here yet: upload or drop a file.'
+                : 'Nothing here yet: drop or paste pictures below.'
             }}
           </p>
           <MediaGrid
@@ -225,6 +221,10 @@ function confirm(): void {
           />
         </div>
 
+        <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
+          <template v-if="uploading">Uploading {{ uploading }}…</template>
+          <template v-else>Drag & drop {{ kinds.length > 1 ? 'pictures or videos' : 'pictures' }} here</template>
+        </DropZone>
         <div class="actions">
           <span class="muted">{{ summary }}</span>
           <span class="spacer"></span>

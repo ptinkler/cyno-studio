@@ -291,15 +291,16 @@ async function remove(): Promise<void> {
       placeholder="Appearance and anything that should stay the same: age, hair, build, clothing, style…"
     ></textarea>
 
-    <div class="fhead">
-      <label
-        >Images <span class="count">{{ total }}/{{ MAX_IMAGES }}</span></label
-      >
-      <button v-if="total < MAX_IMAGES" class="btn btn-secondary btn-sm" type="button" @click="pickerOpen = true">
-        <svg class="ic sm"><use href="#s-grid" /></svg>From Media
-      </button>
-    </div>
-    <div class="images" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer?.files ?? [])">
+    <label
+      >Images <span class="count">{{ total }}/{{ MAX_IMAGES }}</span></label
+    >
+    <div
+      v-if="images.length"
+      class="images"
+      :style="{ '--max-images': MAX_IMAGES }"
+      @dragover.prevent
+      @drop.prevent="addFiles($event.dataTransfer?.files ?? [])"
+    >
       <div
         v-for="(img, i) in images"
         :key="img.key"
@@ -329,17 +330,16 @@ async function remove(): Promise<void> {
         </button>
       </div>
     </div>
-    <DropZone
-      v-if="total < MAX_IMAGES"
-      class="zone"
-      :class="{ compact: total > 0 }"
-      :compact="total > 0"
-      accept="image/png,image/jpeg,image/webp,image/gif"
-      @files="addFiles"
-    >
-      Drag & drop pictures here
-      <template #hint>PNG, JPG, WebP or GIF · {{ MAX_IMAGES - total }} more allowed</template>
-    </DropZone>
+    <template v-if="total < MAX_IMAGES">
+      <button type="button" class="btn frommedia" @click="pickerOpen = true">
+        <svg class="ic"><use href="#s-grid" /></svg> Choose from your media
+      </button>
+      <p class="or" aria-hidden="true"><span>or</span></p>
+      <DropZone class="zone" :compact="total > 0" accept="image/png,image/jpeg,image/webp,image/gif" @files="addFiles">
+        Drag & drop pictures here
+        <template #hint>PNG, JPG, WebP or GIF · {{ MAX_IMAGES - total }} more allowed</template>
+      </DropZone>
+    </template>
 
     <MediaPicker
       :open="pickerOpen"
@@ -364,7 +364,7 @@ async function remove(): Promise<void> {
 </template>
 
 <style scoped>
-/* A field's name, with a small action for it on the right (Describe, From Media) */
+/* A field's name, with a small action for it on the right (Describe) */
 .fhead {
   display: flex;
   align-items: center;
@@ -403,9 +403,10 @@ textarea {
   min-height: 7.3333rem;
 }
 
+/* All the images a character can have fit on one line, each as big as that allows */
 .images {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  grid-template-columns: repeat(var(--max-images), minmax(0, 1fr));
   gap: 0.5333rem;
 }
 
@@ -437,8 +438,28 @@ textarea {
   display: block;
 }
 
-.zone.compact {
+/* The two ways in, one under the other: the library, or a drop */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 0.6667rem;
+  margin: 0.5333rem 0;
+  color: var(--sfaint);
+  font-size: 0.8rem;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--sborder2);
+}
+.images + .frommedia {
   margin-top: 0.5333rem;
+}
+.frommedia {
+  width: 100%;
+  min-height: 2.6667rem;
+  justify-content: center;
 }
 
 .main-tag {
