@@ -10,6 +10,7 @@ import httpx2
 
 from web.auth import keyctx
 from web.core import net_guard, request_log
+from web.core.env import number_env
 from web.core.get_task import TaskResult, get_task_status
 from web.jsonutil import as_object, as_objects, body_of
 from web.providers.pollo import catalogue, uploads
@@ -28,7 +29,7 @@ from web.providers.pollo.errors import (
 )
 from web.types import JsonValue
 
-POLL_INTERVAL = 4
+POLL_INTERVAL = number_env("CYNO_POLLO_POLL_SECONDS", 4, minimum=0.1)  # an image task's status checks
 POLL_TIMEOUT = 10 * 60
 MAX_POLL_ERRORS = 6
 DOWNLOAD_TIMEOUT = 120

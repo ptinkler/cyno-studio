@@ -19,7 +19,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from tests.mock_providers import media
-from tests.mock_providers.state import Recorded, state
+from tests.mock_providers.recording import record
+from tests.mock_providers.state import state
 from web.jsonutil import as_list, as_object, as_str
 from web.types import JsonValue
 
@@ -109,11 +110,7 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
 
 
 async def _record(request: Request) -> dict[str, JsonValue]:
-    """Note the request for the control API and return its JSON body ({} when it has none)."""
-    raw = await request.body()
-    body: JsonValue = json.loads(raw) if raw else None
-    state.requests.append(Recorded("venice", request.method, request.url.path, body, dict(request.query_params)))
-    return as_object(body)
+    return await record(request, "venice")
 
 
 def _balance_headers() -> dict[str, str]:
@@ -166,7 +163,7 @@ def _sse(chunk: Mapping[str, JsonValue]) -> bytes:
     return f"data: {json.dumps(chunk)}\n\n".encode()
 
 
-def _reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) -> list[dict[str, JsonValue]]:
+def reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) -> list[dict[str, JsonValue]]:
     """The streamed chunks of a reply: text, or (mock-artist, before the tool has run) a tool call."""
     usage: dict[str, JsonValue] = {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.0001}
     asked_tool = any(as_object(m).get("role") == "tool" for m in messages)
@@ -189,7 +186,8 @@ def _reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue])
     ]
 
 
-async def _stream(chunks: list[dict[str, JsonValue]], *, drop: bool) -> AsyncIterator[bytes]:
+async def stream(chunks: list[dict[str, JsonValue]], *, drop: bool) -> AsyncIterator[bytes]:
+    """Send the chunks as server-sent events (cut after the first when `drop`), then [DONE]."""
     for i, chunk in enumerate(chunks):
         if drop and i == 1:
             raise CutOnPurposeError
@@ -203,8 +201,8 @@ async def chat(request: Request) -> StreamingResponse:
     """A streamed chat reply."""
     body = await _record(request)
     model = _text(body.get("model"))
-    chunks = _reply_chunks(model, as_list(body.get("messages")), as_list(body.get("tools")))
-    return StreamingResponse(_stream(chunks, drop=model == "mock-chat-drop"), media_type="text/event-stream")
+    chunks = reply_chunks(model, as_list(body.get("messages")), as_list(body.get("tools")))
+    return StreamingResponse(stream(chunks, drop=model == "mock-chat-drop"), media_type="text/event-stream")
 
 
 async def _image_response(model: str, color: str) -> Response:
