@@ -144,6 +144,17 @@ for (const choice of THEMES) {
       await shoot(page, `settings-${choice}`)
     })
 
+    test('audio tuning on a Pollo voice model', async ({ page }) => {
+      const keys = { venice: 'mock-key', pollo: 'mock-key' }
+      expect((await page.request.put('/api/keys', { data: { keys } })).ok()).toBe(true)
+      await newThread(page)
+      await page.reload()
+      await pickModel(page, 'Audio', 'Pollo: Seed Audio 1.0')
+      await setMode(page, 'Audio')
+      await expect(page.getByText('Tuning', { exact: true })).toBeVisible()
+      await shoot(page, `audio-tuning-${choice}`)
+    })
+
     test('tools and library', async ({ page }) => {
       await page.goto('/tools')
       await expect(page.getByRole('heading', { level: 1, name: 'Tools & library' })).toBeVisible()

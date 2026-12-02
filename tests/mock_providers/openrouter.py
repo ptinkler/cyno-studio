@@ -21,7 +21,7 @@ router = APIRouter(prefix="/openrouter/api/v1")
 _TEXT: list[JsonValue] = [
     {
         "id": "mock/router-chat",
-        "name": "Mock: Router Chat",
+        "name": "Mock Router Chat",
         "context_length": 32000,
         "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
         "pricing": {"prompt": "0.000001", "completion": "0.000002"},
@@ -31,7 +31,7 @@ _TEXT: list[JsonValue] = [
 _IMAGE: list[JsonValue] = [
     {
         "id": "mock/router-image",
-        "name": "Mock: Router Image",
+        "name": "Mock Router Image",
         "architecture": {"input_modalities": ["text", "image"]},
         "supported_parameters": {"aspect_ratio": {"values": ["1:1", "16:9"]}},
     }
