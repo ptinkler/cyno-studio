@@ -1,7 +1,8 @@
 """Run the app for the end-to-end tests: a fresh data folder, dev login, providers pointed at the mock.
 
 ``python -m scripts.e2e_app [--port 5057] [--mock http://127.0.0.1:5056]``. Serves the built frontend
-(``src/js/dist``), so build it first. Nothing here reaches a real provider: every base URL is the mock's.
+(``src/js/dist``), so build it first. Nothing here reaches a real provider: every base URL is the mock's, and only
+the mock's address is let through the download guard (``scripts/e2e_server.py``).
 """
 
 import argparse
@@ -34,11 +35,14 @@ def main() -> None:
             "DEV_EMAIL": "e2e@local",
             "POLLO_API_KEY": "",
             "CYNO_VIDEO_POLL_SECONDS": "0.5",
+            "CYNO_POLLO_POLL_SECONDS": "0.5",
             "VENICE_BASE_URL": f"{args.mock}/venice/api/v1",
             "OPENROUTER_BASE_URL": f"{args.mock}/openrouter/api/v1",
+            "POLLO_BASE_URL": f"{args.mock}/pollo/api/platform",
+            "CYNO_E2E_MOCK": args.mock,
         }
     )
-    uvicorn.run("web.api:app", host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run("scripts.e2e_server:app", host="127.0.0.1", port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

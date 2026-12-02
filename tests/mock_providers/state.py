@@ -36,6 +36,10 @@ class Settings:
     venice_usd: float = 0.76
     venice_credits: float = 4.76
     venice_diem: float = 0.0
+    pollo_fail: float = 0  # 1: Pollo jobs fail
+    pollo_credits: float = 1234
+    openrouter_total: float = 10.0
+    openrouter_used: float = 2.5
 
 
 @dataclass
@@ -45,11 +49,13 @@ class State:
     requests: list[Recorded] = field(default_factory=list[Recorded])
     settings: Settings = field(default_factory=Settings)
     video_checks: dict[str, int] = field(default_factory=dict[str, int])  # queue id -> status checks so far
+    pollo_tasks: dict[str, str] = field(default_factory=dict[str, str])  # Pollo task id -> what it makes (image/video)
 
     def reset(self) -> None:
         """Forget every request and restore the default settings."""
         self.requests.clear()
         self.video_checks.clear()
+        self.pollo_tasks.clear()
         self.settings = Settings()
 
 

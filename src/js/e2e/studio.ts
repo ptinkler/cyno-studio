@@ -13,9 +13,9 @@ export const picker = (page: Page, kind: PickerKind): Locator =>
 export async function pickModel(page: Page, kind: PickerKind, name: string): Promise<void> {
   await picker(page, kind).click()
   const pop = page.locator('.picker-pop')
-  await pop.locator('.picker-search').fill(name.replace(/^Venice: /, ''))
   // rows and the closed box show the name without its provider in front ("Venice: Mock Chat" reads "Mock Chat")
   const shown = name.replace(/^[^:]+:\s*/, '')
+  await pop.locator('.picker-search').fill(shown)
   const exact = new RegExp(`^${shown.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
   await pop.locator('.picker-item', { has: page.locator('.item-name', { hasText: exact }) }).click()
   await expect(picker(page, kind).locator('.picker-name')).toHaveText(shown)

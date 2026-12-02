@@ -9,6 +9,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from web.core.env import text_env
+
 # Project root (the repo directory)
 _PROJECT_ROOT = Path(__file__).resolve().parents[4]  # src/py/web/core/config.py
 
@@ -54,7 +56,7 @@ DB_PATH = _folder_setting("CYNO_DB_DIR", ROOT_DIR / "data") / "metadata.db"
 # Pollo API settings. Three bases, because Pollo splits them that way:
 # the account/config endpoints sit at the platform root, task status under
 # /generation, and the generation endpoints under /v1/generation.
-POLLO_PLATFORM_BASE = "https://pollo.ai/api/platform"
+POLLO_PLATFORM_BASE = text_env("POLLO_BASE_URL", "https://pollo.ai/api/platform").rstrip("/")
 POLLO_TASK_BASE = f"{POLLO_PLATFORM_BASE}/generation"
 # Generation endpoints (https://docs.pollo.ai): /{provider}/{model}/video|image
 # |audio, where the provider is a slug per model ("wanx" -> "alibaba",

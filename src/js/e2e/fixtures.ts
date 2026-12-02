@@ -75,7 +75,9 @@ export const test = base.extend<{ mock: Mock }>({
     // Only ever the throwaway e2e app: never write keys to, or photograph, a server holding someone's real data
     const me = (await (await page.request.get('/api/auth/providers')).json()) as { user: { email: string } | null }
     expect(me.user?.email).toBe('e2e@local')
-    expect((await page.request.put('/api/keys', { data: { keys: { venice: 'mock-key' } } })).ok()).toBe(true)
+    expect(
+      (await page.request.put('/api/keys', { data: { keys: { venice: 'mock-key', pollo: '', openrouter: '' } } })).ok(),
+    ).toBe(true)
     await clearUserContent(page)
     await use(page)
   },
