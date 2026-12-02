@@ -128,7 +128,7 @@ def _generic_payload(c: VideoCfg, prompt: str, image_url: str | None, s: Inputs,
     image_branch = not has_refs and not is_text_only
     candidates: dict[str, tuple[JsonValue, bool]] = {
         "imageTail": ((s["image_tail"] or None) if c["HAS_IMAGE_TAIL"] else None, image_branch),
-        "generateAudio": (s["generate_audio"], True),
+        "generateAudio": (s["generate_audio"], c["REF_HAS_GENERATE_AUDIO"] or not has_refs),
         "webSearch": (s["web_search"], not has_refs),
         "seed": (s["seed"], c["REF_HAS_SEED"] or not has_refs),
         "mode": (s["mode"] or None, True),

@@ -42,6 +42,7 @@ _V1_VIDEO_DEFAULTS: VideoRow = {
     "REF_TYPES": ("image", "video", "audio"),
     "MAX_REFS": 0,
     "REF_HAS_SEED": True,
+    "REF_HAS_GENERATE_AUDIO": True,  # a few refs branches take no generateAudio (Wan 2.6)
     "REF_VALID_LENGTHS": (),
     "REF_VALID_RESOLUTIONS": (),
     # dispatch + endpoint
@@ -286,6 +287,9 @@ VIDEO_MODELS: dict[str, VideoRow] = {
         "DEFAULT_LENGTH": 8,
     },
     "veo31": {
+        "HAS_REFS": True,
+        "MAX_REFS": 3,
+        "REF_TYPES": ("image",),
         "PROVIDER": "google",
         "MODEL": "veo-3-1",
         "VALID_LENGTHS": (8,),
@@ -327,6 +331,8 @@ VIDEO_MODELS: dict[str, VideoRow] = {
         "DEFAULT_LENGTH": 6,
     },
     "hailuo03": {
+        "HAS_REFS": True,
+        "MAX_REFS": 15,
         "PROVIDER": "minimax",
         "MODEL": "hailuo-03",
         "VALID_LENGTHS": tuple(range(4, 16)),
@@ -336,6 +342,9 @@ VIDEO_MODELS: dict[str, VideoRow] = {
         "HAS_IMAGE_TAIL": True,
     },
     "pollo26": {
+        "HAS_REFS": True,
+        "REF_HAS_SEED": False,
+        "MAX_REFS": 15,
         "PROVIDER": "pollo-ai",
         "MODEL": "pollo-v2-6",
         "VALID_LENGTHS": tuple(range(4, 16)),
@@ -348,6 +357,9 @@ VIDEO_MODELS: dict[str, VideoRow] = {
         "HAS_IMAGE_TAIL": True,
     },
     "pollo26fast": {
+        "HAS_REFS": True,
+        "REF_HAS_SEED": False,
+        "MAX_REFS": 15,
         "PROVIDER": "pollo-ai",
         "MODEL": "pollo-v2-6-fast",
         "VALID_LENGTHS": tuple(range(4, 16)),
@@ -370,6 +382,12 @@ VIDEO_MODELS: dict[str, VideoRow] = {
         "HAS_SEED": True,
     },
     "wan26": {
+        "HAS_REFS": True,
+        "REF_HAS_SEED": False,
+        "REF_HAS_GENERATE_AUDIO": False,
+        "REF_VALID_LENGTHS": (5, 10),
+        "MAX_REFS": 3,
+        "REF_TYPES": ("video",),
         "PROVIDER": "alibaba",
         "MODEL": "wan-v2-6",
         "VALID_LENGTHS": _LENGTHS_5_10,
