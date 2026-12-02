@@ -39,6 +39,7 @@ class VideoRow(TypedDict, total=False):
     REF_TYPES: tuple[str, ...]
     MAX_REFS: int
     REF_HAS_SEED: bool
+    REF_HAS_GENERATE_AUDIO: bool
     REF_VALID_LENGTHS: tuple[int, ...]
     REF_VALID_RESOLUTIONS: tuple[str, ...]
     NEEDS_PROMPT: bool
@@ -68,6 +69,7 @@ class VideoCfg(TypedDict):
     REF_TYPES: tuple[str, ...]
     MAX_REFS: int
     REF_HAS_SEED: bool
+    REF_HAS_GENERATE_AUDIO: bool
     REF_VALID_LENGTHS: tuple[int, ...]
     REF_VALID_RESOLUTIONS: tuple[str, ...]
     builder: str

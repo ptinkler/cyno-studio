@@ -374,23 +374,40 @@ MODEL_INFO: dict[str, ModelInfo] = {
     # fall back to the engine config (video/models.py), so they live in one place. ---
     "sora2": {"label": "Sora 2", "type": "img2vid", "options": []},
     "sora2pro": {"label": "Sora 2 Pro", "type": "img2vid", "options": []},
-    "veo31": {"label": "Veo 3.1", "type": "img2vid", "options": ["generate_audio", "image_tail"]},
+    "veo31": {
+        "label": "Veo 3.1",
+        "type": "img2vid",
+        "options": ["generate_audio", "image_tail", "refs"],
+        "ref_mode": {"types": ["image"], "max": 3},
+    },
     "veo31fast": {"label": "Veo 3.1 Fast", "type": "img2vid", "options": ["generate_audio", "image_tail"]},
     "veo31lite": {"label": "Veo 3.1 Lite", "type": "img2vid", "options": ["image_tail"]},
     "hailuo23": {"label": "Hailuo 2.3", "type": "img2vid", "options": []},
-    "hailuo03": {"label": "Hailuo 03", "type": "img2vid", "options": ["image_tail"]},
+    "hailuo03": {
+        "label": "Hailuo 03",
+        "type": "img2vid",
+        "options": ["image_tail", "refs"],
+        "ref_mode": {"types": ["image", "video", "audio"], "max": 15, "limits": {"image": 9, "video": 3, "audio": 3}},
+    },
     "pollo26": {
         "label": "Pollo 2.6",
         "type": "img2vid",
-        "options": ["generate_audio", "web_search", "seed", "image_tail"],
+        "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
+        "ref_mode": {"types": ["image", "video", "audio"], "max": 15, "limits": {"image": 9, "video": 3, "audio": 3}},
     },
     "pollo26fast": {
         "label": "Pollo 2.6 Fast",
         "type": "img2vid",
-        "options": ["generate_audio", "web_search", "seed", "image_tail"],
+        "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
+        "ref_mode": {"types": ["image", "video", "audio"], "max": 15, "limits": {"image": 9, "video": 3, "audio": 3}},
     },
     "wan25": {"label": "Wan 2.5", "type": "img2vid", "options": ["generate_audio", "seed"]},
-    "wan26": {"label": "Wan 2.6", "type": "img2vid", "options": ["generate_audio", "seed"]},
+    "wan26": {
+        "label": "Wan 2.6",
+        "type": "img2vid",
+        "options": ["generate_audio", "seed", "refs"],
+        "ref_mode": {"types": ["video"], "max": 3},
+    },
     "grokvideo15": {"label": "Grok Imagine Video 1.5", "type": "img2vid", "options": []},
     "klingv4": {
         "label": "Kling 4.0",
@@ -522,6 +539,12 @@ MODEL_INFO: dict[str, ModelInfo] = {
     "grokimage20": {"label": "Grok Imagine Image 2.0", "type": "image", "options": ["images"]},
     "recraftv3": {"label": "Recraft v3", "type": "image", "options": []},
     "ideogramv2turbo": {"label": "Ideogram v2 Turbo", "type": "image", "options": []},
+    # Added 2026-12 from the spec, never run (the user rarely uses them)
+    "minimaxh3image": {"label": "MiniMax H3 Image", "type": "image", "options": ["images"]},
+    "minimaxh3imagefast": {"label": "MiniMax H3 Image Fast", "type": "image", "options": ["images"]},
+    "klingimageo1": {"label": "Kling Image O1", "type": "image", "options": ["images"]},
+    "pollojourney7": {"label": "Pollo Journey 7", "type": "image", "options": ["seed", "images"]},
+    "pollojourney81": {"label": "Pollo Journey 8.1", "type": "image", "options": ["seed", "images"]},
     # Audio models. "type": "speech" = text-to-speech ("voice" option: a voice
     # id from Pollo's voice list; "tuning": speed/volume/pitch), "music" = Suno
     # ("instrumental", lyrics mode via style + title, "duration" on v5.5).
