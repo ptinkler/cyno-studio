@@ -18,7 +18,7 @@ function deleteDetail({ other_versions: versions, other_messages: after }: Delet
 // generation failed — then there's no box to tick.
 const MEDIA_WORDS: Readonly<Record<string, string>> = { image: 'image', video: 'video', audio: 'audio clip' }
 
-export function deleteMediaLabel(media: Readonly<Record<string, number>> | null | undefined): string {
+function deleteMediaLabel(media: Readonly<Record<string, number>> | null | undefined): string {
   const parts = Object.entries(media ?? {})
     .filter(([, n]) => n > 0)
     .map(([kind, n]) => plural(n, MEDIA_WORDS[kind] ?? 'file'))

@@ -1,6 +1,6 @@
 // What changed between two wordings, word by word (spaces kept), for showing a prompt's history.
 
-export interface DiffPart {
+interface DiffPart {
   text: string
   kind: 'same' | 'added' | 'removed'
 }

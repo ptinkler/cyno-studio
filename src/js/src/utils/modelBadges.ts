@@ -34,10 +34,10 @@ export function dotColumns(lists: readonly (readonly Badge[])[]): string[] {
 type MaybeBadge = Badge | false | null | undefined | 0 | ''
 
 const UNCENSORED_TITLE = 'Uncensored: the provider marks this model as having no content filtering'
-export const UNCENSORED: Badge = { t: 'Uncensored', title: UNCENSORED_TITLE, cls: 'uncensored' }
+const UNCENSORED: Badge = { t: 'Uncensored', title: UNCENSORED_TITLE, cls: 'uncensored' }
 
 // Venice's privacy levels
-export const PRIVACY: Readonly<Record<'private' | 'anonymized', Badge>> = {
+const PRIVACY: Readonly<Record<'private' | 'anonymized', Badge>> = {
   private: { t: 'Private', cls: 'private', title: "Private: runs on Venice's own servers and nothing is stored" },
   anonymized: {
     t: 'Anonymized',
@@ -50,7 +50,7 @@ export const PRIVACY: Readonly<Record<'private' | 'anonymized', Badge>> = {
 const PER_MILLION = 1e6
 
 /** A per-token price as dollars per million tokens ("$0.50"), 'free' for none, null when unknown. */
-export function perMillion(price: number | string | null | undefined): string | null {
+function perMillion(price: number | string | null | undefined): string | null {
   const n = Number(price)
   if (!price || Number.isNaN(n)) return null
   if (n < 0) return 'varies' // OpenRouter's routers: it depends on the model they pick

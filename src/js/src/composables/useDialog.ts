@@ -12,7 +12,7 @@ import { reactive } from 'vue'
 //   const name = await promptDialog({ title, label, value, confirmLabel })
 //   if (name == null) return    // cancelled
 
-export interface DialogCheckbox {
+interface DialogCheckbox {
   label: string
   checked: boolean
 }
@@ -28,7 +28,7 @@ export interface DialogOptions {
 }
 
 /** What the dialog's buttons settle with: `true` for OK on a confirm, the text for a prompt, null for cancel. */
-export type DialogResult = true | string | null
+type DialogResult = true | string | null
 
 interface DialogState {
   open: boolean

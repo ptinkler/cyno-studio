@@ -23,7 +23,7 @@ import { messageOf } from '../utils/errors'
 type Schemas = components['schemas']
 
 /** What an open thread carries that other composables own: its instructions, characters and pauses. */
-export interface ThreadLink {
+interface ThreadLink {
   instructionIds: Ref<number[]>
   instructionGroupIds: Ref<number[]>
   characterIds: Ref<number[]>

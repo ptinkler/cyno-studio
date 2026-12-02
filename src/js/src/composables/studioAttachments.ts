@@ -8,13 +8,10 @@ import type { RefAttachment } from '../utils/refItems'
 type AttachmentKind = 'image' | 'video' | 'audio'
 
 /** What a video model says about the inputs it takes. */
-export type VideoInputs = Pick<
-  VideoModel,
-  'ref_mode' | 'reference_images' | 'frame_images' | 'video_input' | 'audio_input'
->
+type VideoInputs = Pick<VideoModel, 'ref_mode' | 'reference_images' | 'frame_images' | 'video_input' | 'audio_input'>
 
 // What a video model takes, by attachment kind
-export function acceptedKinds(info: VideoInputs): Record<AttachmentKind, boolean> {
+function acceptedKinds(info: VideoInputs): Record<AttachmentKind, boolean> {
   const types = new Set(info.ref_mode?.types ?? [])
   return {
     image: types.has('image') || !!info.reference_images || info.frame_images.length > 0,

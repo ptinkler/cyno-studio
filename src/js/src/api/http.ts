@@ -12,7 +12,7 @@ const RETRY_CONFIG = {
 const HTTP_UNAUTHORIZED = 401
 const HTTP_SERVER_ERROR = 500
 
-export const API_KEY_REQUIRED = 'API key required'
+const API_KEY_REQUIRED = 'API key required'
 
 /** The error for a response that isn't ok, worded as `what` failed with its HTTP status. */
 export function statusError(response: Response, what = 'API error'): Error {
