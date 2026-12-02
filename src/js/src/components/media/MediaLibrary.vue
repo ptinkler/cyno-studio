@@ -206,8 +206,18 @@ async function favourite(entry: LibraryEntry): Promise<void> {
   else closeViewer()
 }
 
+// An empty tab gives way to the other one when that has something (a gallery of videos opens on Videos)
+function showFilledTab(): void {
+  if (items.value.length || liveShown.value.length) return
+  const other = tab.value === 'image' ? 'video' : 'image'
+  if (counts.value[other] || props.live.some(i => i.kind === other)) tab.value = other
+}
 watch(tab, clearPicked)
-onMounted(load)
+watch(() => props.live.length, showFilledTab)
+onMounted(async () => {
+  await load()
+  showFilledTab()
+})
 defineExpose({ refresh: browser.refresh })
 </script>
 

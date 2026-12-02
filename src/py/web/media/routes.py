@@ -20,7 +20,7 @@ the library never breaks what used it.
 
 import io
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Literal, TypedDict
 
@@ -132,6 +132,7 @@ def api_list_media(
     """
     everything, fresh = listing()
     items = _filtered(everything, filters, extra)
+    either_kind = _filtered(everything, replace(filters, kind="all"), extra) if filters.kind != "all" else items
     if order.sort == "length":
         fill_durations(items, everything=True)
     if order.sort != "date" or not order.desc:
@@ -144,7 +145,7 @@ def api_list_media(
         "total": total,
         "offset": order.offset,
         "choices": choices(everything),
-        "counts": kind_counts(everything),
+        "counts": kind_counts(either_kind),  # each tab's count under the same filters
         "fresh": fresh,
     }
 
@@ -155,7 +156,7 @@ def _filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilte
         ql = filters.q.strip().lower()
         items = [i for i in items if item_matches(i, filters.kind, filters.source, filters.origin, ql)]
         if filters.conversation:
-            items = [i for i in items if i.get("conversation_id") == filters.conversation]
+            items = [i for i in items if _in_chat(i, filters.conversation)]
     if extra.active:
         if extra.length != "all":
             fill_durations(items, everything=True)
@@ -163,6 +164,11 @@ def _filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilte
         now = datetime.now().astimezone()
         items = [i for i in items if passes(i, extra, now, known_shapes)]
     return items
+
+
+def _in_chat(item: LibraryEntry, conv_id: str) -> bool:
+    """Whether the item is in this chat: its own row, or a copy listed once under another place."""
+    return item.get("conversation_id") == conv_id or any(c["id"] == conv_id for c in item.get("chats", []))
 
 
 @router.get("/library/{filename}")
