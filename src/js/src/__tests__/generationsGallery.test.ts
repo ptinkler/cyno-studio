@@ -115,6 +115,31 @@ describe('thread gallery', () => {
     expect(w.text()).not.toContain('Nothing made in this thread yet.')
   })
 
+  it('a refresh while the first page comes does not leave it loading, and still opens on Videos', async () => {
+    const videos = { ...page([]), counts: { image: 0, video: 2 } }
+    const answers: ((value: typeof videos) => void)[] = []
+    vi.mocked(media.fetchMediaPage).mockImplementation(async () => new Promise(done => answers.push(done)))
+    const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
+    const made = [
+      uiMessage({
+        id: 7,
+        media: [mediaCard({ id: 'v', kind: 'video', source: 'generated', status: 'done', file: 'v.mp4' })],
+      }),
+    ]
+    await w.setProps({ messages: made }) // the chat's messages arrive: the gallery asks again
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    answers[0]?.(videos) // the first answer, superseded by the second
+    await flushPromises()
+    answers[1]?.(videos)
+    await flushPromises()
+    vi.mocked(media.fetchMediaPage).mockResolvedValue(videos)
+    answers[2]?.(videos)
+    await flushPromises()
+    expect(w.text()).not.toContain('Loading')
+    expect(lastQuery()).toMatchObject({ kind: 'video' })
+  })
+
   it('a new thread with nothing saved yet does not show the whole library', () => {
     const w = mount(StudioGenerations, { props: { messages: [], convId: '' } })
     expect(w.text()).toContain('Nothing made in this thread yet.')
