@@ -6,7 +6,7 @@ import { fetchChatMessage } from './useChat'
 const POLL_MS = 3000
 
 /** What polling needs to know about a message in the shown chat (a not-yet-saved local one has a string id). */
-export interface PollableMessage {
+interface PollableMessage {
   id: number | string
   status: string
   media?: readonly { status: string }[] | null | undefined

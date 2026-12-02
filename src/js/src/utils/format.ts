@@ -10,7 +10,7 @@ export const fmtCost = (cost: number | null | undefined): string => {
 }
 
 /** Pollo bills in credits; its API converts them to USD at this fixed rate. */
-export const POLLO_USD_PER_CREDIT = 0.06
+const POLLO_USD_PER_CREDIT = 0.06
 export const creditsToUsd = (credits: number | null | undefined): number => (credits ?? 0) * POLLO_USD_PER_CREDIT
 
 const HUE_STEPS = 360

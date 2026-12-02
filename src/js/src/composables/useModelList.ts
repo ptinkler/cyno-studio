@@ -22,7 +22,7 @@ import type { ModelSort } from '../utils/modelTraits'
 const MAX_LISTED = 200 // models shown outside Favourites
 
 /** The model picker's props that decide what it lists. */
-export interface ModelListProps {
+interface ModelListProps {
   models: readonly Model[]
   modelValue: string
   kind: ModelKind
@@ -45,7 +45,7 @@ export interface TagFacet {
   color: string
 }
 
-export interface ActiveChip {
+interface ActiveChip {
   key: string
   label: string
   color?: string
@@ -53,7 +53,7 @@ export interface ActiveChip {
   off: () => void
 }
 
-export interface ModelSection {
+interface ModelSection {
   id: 'fav' | 'all'
   label: string
   models: Model[]

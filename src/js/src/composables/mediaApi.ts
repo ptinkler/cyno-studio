@@ -7,7 +7,7 @@ type Schemas = components['schemas']
 
 export type LibraryEntry = Schemas['LibraryEntry']
 /** The list's filters; `null` / `undefined` / '' / 'all' leave a filter off. */
-export interface MediaFilters {
+interface MediaFilters {
   kind?: string | null | undefined
   source?: string | null | undefined
   origin?: string | null | undefined
