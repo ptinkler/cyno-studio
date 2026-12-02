@@ -106,6 +106,15 @@ describe('thread gallery', () => {
     expect(w.find('.tile.state').exists()).toBe(false)
   })
 
+  it('opens on Videos when the chat made only videos', async () => {
+    const empty = { ...page([]), counts: { image: 0, video: 2 } }
+    vi.mocked(media.fetchMediaPage).mockResolvedValueOnce(empty)
+    const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
+    await flushPromises()
+    expect(lastQuery()).toMatchObject({ conversation: 'c1', kind: 'video' })
+    expect(w.text()).not.toContain('Nothing made in this thread yet.')
+  })
+
   it('a new thread with nothing saved yet does not show the whole library', () => {
     const w = mount(StudioGenerations, { props: { messages: [], convId: '' } })
     expect(w.text()).toContain('Nothing made in this thread yet.')

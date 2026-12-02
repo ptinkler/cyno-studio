@@ -11,6 +11,15 @@ from web.core.metadata.tenant import reset_tenant, set_tenant
 from web.types import JsonValue
 
 
+def _finished(media: list[dict[str, JsonValue]], kind: str) -> str | None:
+    """The first finished file of this kind among a message's media (no status: an older row, finished)."""
+    for item in media:
+        file = item.get("file")
+        if item.get("kind") == kind and item.get("status", "done") == "done" and isinstance(file, str):
+            return file
+    return None
+
+
 class ConversationMixin(DBBase):
     """Provide conversation creation, lookup, search, and deletion operations."""
 
@@ -67,13 +76,14 @@ class ConversationMixin(DBBase):
             return convs
 
     def conversation_thumbs(self, conv_ids: list[str]) -> dict[str, str]:
-        """Return each conversation's newest completed image file.
+        """Return each conversation's newest finished image file, or failing that its newest video.
 
-        Conversations without one are omitted; all ids are queried together.
+        Conversations with neither are omitted; all ids are queried together.
         """
-        out: dict[str, str] = {}
+        images: dict[str, str] = {}
+        videos: dict[str, str] = {}
         if not conv_ids:
-            return out
+            return images
         with self.read_session() as session:
             rows = (
                 session.query(ChatMessage)
@@ -81,14 +91,13 @@ class ConversationMixin(DBBase):
                 .order_by(ChatMessage.id.desc())
             )
             for msg in rows:
-                if msg.conversation_id in out:
+                if msg.conversation_id in images:
                     continue
-                for item in msg.media:
-                    file = item.get("file")
-                    if item.get("kind") == "image" and item.get("status") == "done" and isinstance(file, str):
-                        out[msg.conversation_id] = file
-                        break
-        return out
+                if image := _finished(msg.media, "image"):
+                    images[msg.conversation_id] = image
+                elif video := _finished(msg.media, "video"):
+                    videos.setdefault(msg.conversation_id, video)
+        return videos | images
 
     def search_conversations(self, query: str, limit: int = 100) -> list[tuple[ChatConversation, str | None]]:
         """Find conversations whose title or messages contain a query.

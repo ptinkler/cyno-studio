@@ -196,6 +196,9 @@ class TestListing:
         )
         magenta = [i for i in _items(client).values() if i["name"] in (file, lib["name"])]
         assert [i["origin"] for i in magenta] == ["library"]
+        # The chat's own list still has it, through the row it shares with the library
+        here = rows(client.get(f"/api/media?conversation={conv.id}"), "items")
+        assert text(lib, "id") in [i["id"] for i in here]
 
     def test_the_same_upload_in_two_chats_is_listed_once(self, client: TestClient, db: MetadataDB) -> None:
         """Each chat keeps its own file; the list shows one, the oldest."""
@@ -335,8 +338,11 @@ class TestListing:
         assert integer(found, "total") == len(rows(found, "items"))
         here = rows(client.get(f"/api/media?conversation={conv.id}"), "items")
         assert here
-        assert all(i.get("conversation_id") == conv.id for i in here)
         assert not rows(client.get("/api/media?conversation=elsewhere"), "items")
+        # Each tab's count follows the other filters: a chat's tabs count that chat only
+        _upload(client, "elsewhere.png", _png("navy"))
+        mine = obj(client.get(f"/api/media?conversation={conv.id}&kind=video"))["counts"]
+        assert mine == {"image": len([i for i in here if i["kind"] == "image"]), "video": 0}
 
 
 class TestListFreshness:

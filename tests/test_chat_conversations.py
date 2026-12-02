@@ -133,6 +133,21 @@ class TestConversations:
         r = client.get(f"/api/chat/conversations/thumbs?ids={cid},nope")
         assert jp.decode(r) == {"thumbs": {cid: "new.png"}}
 
+    def test_conversation_thumbs_falls_back_to_a_video(self, client: TestClient, db: MetadataDB) -> None:
+        """Test that a chat of only videos gets its newest video as the thumb, and an image still wins."""
+        vids = jp.text(client.post("/api/chat/conversations", json={}), "id")
+        mixed = jp.text(client.post("/api/chat/conversations", json={}), "id")
+
+        def one(mid: str, kind: str, f: str) -> list[dict[str, JsonValue]]:
+            return [{"id": mid, "kind": kind, "file": f}]  # no status: an older row, done
+
+        db.add_chat_message(vids, "assistant", media=one("v1", "video", "old.mp4"))
+        db.add_chat_message(vids, "assistant", media=one("v2", "video", "new.mp4"))
+        db.add_chat_message(mixed, "assistant", media=one("i1", "image", "pic.png"))
+        db.add_chat_message(mixed, "assistant", media=one("v3", "video", "clip.mp4"))
+        r = client.get(f"/api/chat/conversations/thumbs?ids={vids},{mixed}")
+        assert jp.decode(r) == {"thumbs": {vids: "new.mp4", mixed: "pic.png"}}
+
     def test_status_reports_key(self, client: TestClient, provider_keys: dict[str, str | None]) -> None:
         """Test that status reports key."""
         assert jp.decode(client.get("/api/chat/status")) == {"configured": True, "openrouter": True, "venice": False}
