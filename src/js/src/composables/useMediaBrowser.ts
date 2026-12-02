@@ -149,11 +149,19 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
     await fetchFirst(Math.max(PAGE, items.value.length))
   }
 
+  let paging = false // a next page is on its way: asking again would fetch the same one twice
   async function loadMore(): Promise<void> {
-    if (!hasMore.value || loading.value) return
+    if (!hasMore.value || loading.value || paging) return
+    paging = true
     const mine = seq
-    const page = await fetchMediaPage(params(items.value.length, PAGE))
-    if (mine === seq) items.value = [...items.value, ...page.items]
+    try {
+      const page = await fetchMediaPage(params(items.value.length, PAGE))
+      if (mine !== seq) return
+      const have = new Set(items.value.map(i => i.id))
+      items.value = [...items.value, ...page.items.filter(i => !have.has(i.id))]
+    } finally {
+      paging = false
+    }
   }
 
   function clearFilters(): void {
