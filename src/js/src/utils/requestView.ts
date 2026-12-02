@@ -17,7 +17,7 @@ export interface Message {
   parts: Part[]
 }
 
-export interface RequestView {
+interface RequestView {
   /** The chat's messages, when the call was a chat; otherwise empty, and everything sent is in `settings`. */
   messages: Message[]
   /** Everything else that was sent. */
@@ -45,7 +45,7 @@ export function imageLabel(text: string): string | null {
   return m ? `${m[2] ?? ''} · ${m[3] ?? ''}` : null
 }
 
-export const fieldsOf = (value: unknown): Field[] => Object.entries(asRecord(value)).map(([k, v]) => [k, show(v)])
+const fieldsOf = (value: unknown): Field[] => Object.entries(asRecord(value)).map(([k, v]) => [k, show(v)])
 
 // A JSON string (tool arguments, a tool's result) opened up, or the text itself when it isn't JSON
 function parsed(text: string): unknown {
