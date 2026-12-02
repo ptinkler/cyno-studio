@@ -214,10 +214,13 @@ function showFilledTab(): void {
 }
 watch(tab, clearPicked)
 watch(() => props.live.length, showFilledTab)
-onMounted(async () => {
-  await load()
+// Once, when the first answer is in (whichever ask brought it): after that a tab the user opens stays open
+const stopOpening = watch(loading, now => {
+  if (now) return
+  stopOpening()
   showFilledTab()
 })
+onMounted(load)
 defineExpose({ refresh: browser.refresh })
 </script>
 

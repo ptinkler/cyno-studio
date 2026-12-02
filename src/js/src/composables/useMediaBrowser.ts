@@ -124,29 +124,31 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
     }
   }
 
-  /** Ask for the first page of the current query, emptying the grid while it comes. */
-  async function load(): Promise<void> {
-    seq++
-    clearTimeout(searchTimer)
-    loadedKey = keyOf()
-    loadedWithoutSearch = keyWithoutSearch()
+  // `loading` follows the latest ask: one superseded (a refresh while the first page comes) must not leave it on
+  async function ask(limit: number): Promise<void> {
+    const mine = ++seq
     staleTries = 0
-    items.value = []
-    total.value = 0
-    loading.value = true
-    const mine = seq
     try {
-      await fetchFirst(PAGE)
+      await fetchFirst(limit)
     } finally {
       if (mine === seq) loading.value = false
     }
   }
 
+  /** Ask for the first page of the current query, emptying the grid while it comes. */
+  async function load(): Promise<void> {
+    clearTimeout(searchTimer)
+    loadedKey = keyOf()
+    loadedWithoutSearch = keyWithoutSearch()
+    items.value = []
+    total.value = 0
+    loading.value = true
+    await ask(PAGE)
+  }
+
   /** Ask again for what is shown, without emptying the grid (something new was made or removed elsewhere). */
   async function refresh(): Promise<void> {
-    seq++
-    staleTries = 0
-    await fetchFirst(Math.max(PAGE, items.value.length))
+    await ask(Math.max(PAGE, items.value.length))
   }
 
   let paging = false // a next page is on its way: asking again would fetch the same one twice
