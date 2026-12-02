@@ -247,5 +247,3 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
     favourite,
   }
 }
-
-export type MediaBrowser = ReturnType<typeof useMediaBrowser>

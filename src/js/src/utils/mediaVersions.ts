@@ -4,7 +4,7 @@ import type { MediaCard } from '../composables/chatConversationsApi'
 // the live one at `version_shown` (when it has finished: a picture, or a failed attempt). Hidden ones are skipped
 // by the arrows unless the user asked to see them.
 
-export interface VersionEntry {
+interface VersionEntry {
   /** Its place among them all (what the server's version and hide routes take). */
   index: number
   hidden: boolean

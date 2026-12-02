@@ -8,7 +8,7 @@ import type { Studio } from './useStudio'
 // Holds the route-derived view state, the navigation helpers the panes call, and the sync from route to state.
 
 /** The pane in the middle: a thread, or one of the other pages. */
-export type CenterPane =
+type CenterPane =
   | 'thread'
   | 'space'
   | 'media'

@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { readText, writeText } from '../utils/storage'
 
-export type TextSize = 'compact' | 'comfortable' | 'large'
+type TextSize = 'compact' | 'comfortable' | 'large'
 
 export const TEXT_SIZES: readonly { id: TextSize; label: string; hint: string }[] = [
   { id: 'compact', label: 'Compact', hint: '15px' },

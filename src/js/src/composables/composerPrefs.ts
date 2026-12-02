@@ -69,7 +69,7 @@ export type ImageOpts = ValuesOf<typeof IMAGE_SHAPE>
 export type VideoOpts = ValuesOf<typeof VIDEO_SHAPE>
 export type AudioOpts = ValuesOf<typeof AUDIO_SHAPE>
 
-export const defaultImageOpts = (): ImageOpts => ({ aspect_ratio: '', resolution: '' })
+const defaultImageOpts = (): ImageOpts => ({ aspect_ratio: '', resolution: '' })
 export const defaultVideoOpts = (): VideoOpts => ({
   aspect_ratio: '',
   resolution: '',
