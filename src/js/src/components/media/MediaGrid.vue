@@ -71,6 +71,7 @@ watch(
   (next, prev) => {
     const appended = next.length > prev.length && next[0] === prev[0]
     if (!appended) shown.value = props.pageSize
+    recheck() // a page that came while the sentinel stayed in view: no crossing would report it
   },
 )
 
@@ -78,6 +79,14 @@ watch(
 // ~a row of the screen. Without IntersectionObserver (old browsers, tests) show all.
 const sentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
+// Still in range after a new batch (a tall screen)? Observing afresh reports the current state again, so it keeps filling.
+function recheck(): void {
+  void nextTick(() => {
+    if (!observer || !sentinel.value) return
+    observer.unobserve(sentinel.value)
+    observer.observe(sentinel.value)
+  })
+}
 watch(sentinel, el => {
   observer?.disconnect()
   if (!el) return
@@ -92,13 +101,7 @@ watch(sentinel, el => {
       // ask the caller for another server page.
       if (shown.value < props.items.length) shown.value += props.pageSize
       else if (props.hasMore) emit('more')
-      // Still in range after the new page (a tall screen)? Observing afresh
-      // reports the current state again, so it keeps filling.
-      void nextTick(() => {
-        if (!sentinel.value) return
-        watching.unobserve(sentinel.value)
-        watching.observe(sentinel.value)
-      })
+      recheck()
     },
     { rootMargin: '300px 0px' },
   )
