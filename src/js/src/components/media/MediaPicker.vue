@@ -9,9 +9,10 @@ import MediaTabs from './MediaTabs.vue'
 import MediaToolbar from './MediaToolbar.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
 import { uploadMedia } from '../../composables/mediaApi'
-import { useMediaBrowser } from '../../composables/useMediaBrowser'
-import type { MediaTab } from '../../composables/useMediaBrowser'
+import { restingQuery, useMediaBrowser } from '../../composables/useMediaBrowser'
+import type { MediaQuery, MediaTab } from '../../composables/useMediaBrowser'
 import DropZone from '../DropZone.vue'
+import { readStored, writeStored } from '../../utils/storage'
 import { messageOf } from '../../utils/errors'
 
 // Pick pictures (and videos, for references to video) from the media library, browsed as on the Media page, or
@@ -28,8 +29,10 @@ const props = withDefaults(
     kinds?: readonly MediaTab[] | undefined
     /** Per-kind caps, e.g. { image: 10, video: 5 } (overrides `max`). */
     limits?: Readonly<Record<string, number>> | null | undefined
-    /** The source filter it opens on: your uploads, from every chat (switch in the filters). */
+    /** The source filter it rests on: your uploads, from every chat (switch in the filters). */
     source?: string | undefined
+    /** The chat it was opened from: offered as "This chat", and the filters are kept per chat, in this browser. */
+    chat?: string | null | undefined
   }>(),
   {
     open: false,
@@ -39,6 +42,7 @@ const props = withDefaults(
     kinds: () => ['image'],
     limits: null,
     source: 'upload',
+    chat: null,
   },
 )
 const emit = defineEmits<{ pick: [items: LibraryEntry[]]; close: [] }>()
@@ -50,7 +54,7 @@ useFocusTrap(
 const showToast = inject(showToastKey, noToast)
 
 const browser = useMediaBrowser()
-const { tab, query, items, counts, choices, loading, hasMore, filterCount, loadMore } = browser
+const { tab, query, items, counts, choices, loading, hasMore, filterCount, rest, loadMore } = browser
 const uploading = ref(0)
 // 👁 on a tile: the same large viewer as the Media page, just to look (a click on the tile still picks it)
 const viewing = ref<LibraryEntry | null>(null)
@@ -96,9 +100,33 @@ watch(
   open => {
     if (!open) return
     picked.value = new Map()
-    browser.reset({ source: props.source }, props.kinds[0] ?? 'image')
+    const base = { source: props.source }
+    const kept = props.chat ? stored(props.chat) : null
+    browser.reset({ ...base, ...kept?.query }, kept?.tab ?? props.kinds[0] ?? 'image', base)
   },
 )
+
+// The filters and tab last used in a chat, in this browser (the search is not kept)
+const KEPT = 'picker-filters:'
+interface Kept {
+  query: Partial<MediaQuery>
+  tab: MediaTab | undefined
+}
+function stored(chat: string): Kept | null {
+  const raw = readStored(KEPT + chat)
+  if (!raw || typeof raw !== 'object') return null
+  const { query: q, tab: t } = raw as { query?: unknown; tab?: unknown }
+  const known = restingQuery()
+  const filters = Object.fromEntries(
+    Object.entries(q && typeof q === 'object' ? q : {}).filter(
+      ([k, v]) => k !== 'q' && k in known && typeof v === typeof known[k as keyof MediaQuery],
+    ),
+  ) as Partial<MediaQuery>
+  return { query: filters, tab: props.kinds.find(k => k === t) }
+}
+watch([() => ({ ...query, q: '' }), tab], ([kept, t]) => {
+  if (props.open && props.chat) writeStored(KEPT + props.chat, { query: kept, tab: t })
+})
 
 /** Why this item can't be added to the pick, or null when it can. */
 function refusal(item: LibraryEntry): string | null {
@@ -196,7 +224,7 @@ function confirm(): void {
           </button>
         </div>
 
-        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices" />
+        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices" :rest="rest" :here="chat" />
 
         <div class="body">
           <p v-if="loading && !items.length" class="empty">Loading…</p>
@@ -204,7 +232,9 @@ function confirm(): void {
             {{
               filterCount || query.q.trim() || query.favsOnly
                 ? 'Nothing matches these filters.'
-                : 'Nothing here yet: drop or paste pictures below.'
+                : query.source === 'upload'
+                  ? 'No uploads yet: drop or paste pictures below.'
+                  : 'Nothing here yet: drop or paste pictures below.'
             }}
           </p>
           <MediaGrid

@@ -72,6 +72,13 @@ const pickFile = (name = 'n.png'): void => {
   input.dispatchEvent(new Event('change'))
 }
 
+const pillIn = (label: string, text: string): HTMLElement => {
+  const frow = all('.frow').find(r => r.querySelector('.flabel')?.textContent === label)
+  const found = [...(frow?.querySelectorAll('button') ?? [])].find(b => b.textContent.trim() === text)
+  if (!found) throw new Error(`No ${text} pill in ${label}`)
+  return found
+}
+
 describe('MediaPicker', () => {
   beforeEach(() => {
     stubLibrary()
@@ -123,10 +130,55 @@ describe('MediaPicker', () => {
     w.unmount()
   })
 
-  it('opens on the source it was given (uploads only), as one filter', async () => {
-    const w = await open({ source: 'upload' })
+  it('rests on uploads: not counted as a filter, and Clear goes back to it', async () => {
+    const w = await open()
     expect(all('.tile')).toHaveLength(1) // ITEMS: one upload, one generated
+    expect(document.querySelector('.nbadge')).toBeNull()
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    pillIn('From', 'Generated').click()
+    await flushPromises()
     expect(one('.nbadge').textContent).toBe('1')
+    one('.gclear').click()
+    await flushPromises()
+    expect(all('.tile')).toHaveLength(1)
+    expect(document.querySelector('.nbadge')).toBeNull()
+    w.unmount()
+  })
+
+  it('says there are no uploads yet, when there are none', async () => {
+    stubLibrary(ITEMS.filter(i => i.source !== 'upload'))
+    const w = await open()
+    expect(one('.body .empty').textContent.trim()).toBe('No uploads yet: drop or paste pictures below.')
+    w.unmount()
+  })
+
+  it('keeps the filters per chat, in this browser', async () => {
+    const w = await open({ chat: 'c' })
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    pillIn('From', 'Generated').click()
+    await flushPromises()
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(all('.tile')).toHaveLength(1)
+    expect(one('.nbadge').textContent).toBe('1')
+    await w.setProps({ open: false, chat: 'other' })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(document.querySelector('.nbadge')).toBeNull()
+    w.unmount()
+  })
+
+  it('offers the chat it was opened from first, as "This chat"', async () => {
+    const w = await open({ chat: 'c' })
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    one(HTMLInputElement, 'input[aria-label="Chat"]').dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const options = all('[role="option"]').map(o => o.textContent.trim())
+    expect(options.slice(0, 2)).toEqual(['This chat', 'Any'])
     w.unmount()
   })
 
@@ -162,13 +214,17 @@ describe('MediaPicker', () => {
   })
 
   it('an upload shows at the top, picked, and the filters stay as they were', async () => {
-    const w = await open({ source: 'generated' })
+    const w = await open()
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    pillIn('From', 'Generated').click()
+    await flushPromises()
     expect(all('.tile')).toHaveLength(1)
     pickFile()
     await flushPromises()
     expect(all('.tile')).toHaveLength(2)
     expect(all('.tile')[0]?.classList.contains('selected')).toBe(true)
-    expect(one('.nbadge').textContent).toBe('1')
+    expect(one('.nbadge').textContent).toBe('1') // Generated: set, and still set
     w.unmount()
   })
 
@@ -203,9 +259,7 @@ describe('MediaPicker', () => {
     expect(all('.tile')).toHaveLength(2)
     one('button[aria-label="Filter"]').click()
     await flushPromises()
-    const source = one(HTMLSelectElement, '.pop select') // the first row: Source
-    source.value = 'upload'
-    source.dispatchEvent(new Event('change'))
+    pillIn('From', 'Uploaded').click()
     await nextTick()
     expect(all('.tile')).toHaveLength(0)
     expect(one('.body .empty').textContent).toBe('Loading…')

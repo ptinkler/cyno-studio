@@ -9,6 +9,9 @@
     </symbol>
     <symbol id="s-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
     <symbol id="s-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+    <symbol id="s-portrait" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="1.5" /></symbol>
+    <symbol id="s-square" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5" /></symbol>
+    <symbol id="s-landscape" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.5" /></symbol>
     <symbol id="s-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></symbol>
     <symbol id="s-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" /></symbol>
     <symbol id="s-chevL" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>

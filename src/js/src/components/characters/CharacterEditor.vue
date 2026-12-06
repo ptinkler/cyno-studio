@@ -345,6 +345,7 @@ async function remove(): Promise<void> {
       :open="pickerOpen"
       title="Add images to the character"
       :max="MAX_IMAGES - total"
+      source="all"
       @pick="addFromLibrary"
       @close="pickerOpen = false"
     />
