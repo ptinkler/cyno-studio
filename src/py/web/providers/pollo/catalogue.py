@@ -94,7 +94,7 @@ def list_video_models() -> list[ModelEntry]:
         # Extend alone lets the user pick the added duration.
         derived = recast or lipsync or no_image
         own_duration = not derived or typ == "extend"
-        own_ratio = not derived
+        own_ratio = not derived or typ == "reframe"  # reframing picks the new shape
         out.append(
             {
                 "id": PREFIX + key,
@@ -177,8 +177,8 @@ def generator_key(model_id: str, generators: Mapping[str, ModelSpec]) -> str:
 # families that animate a reference image with a source video (image + video)
 IMAGE_AND_VIDEO = ("motion", "faceswap")
 # families that work on a source video alone (no image)
-VIDEO_ONLY = ("extend", "video_edit", "upscale", "bgremove", "subtitle_remove")
+VIDEO_ONLY = ("extend", "video_edit", "upscale", "bgremove", "subtitle_remove", "reframe", "interpolate")
 # families that run with no prompt text
-NO_PROMPT = ("upscale", "bgremove", "subtitle_remove", "faceswap", "motion")
+NO_PROMPT = ("upscale", "bgremove", "subtitle_remove", "faceswap", "motion", "reframe", "interpolate")
 # families whose enhancement mode the user can pick
 TAKES_MODE = ("motion", "upscale", "subtitle_remove")

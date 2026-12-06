@@ -297,6 +297,23 @@ def _motion_payload(c: VideoCfg, _prompt: str, image_url: str | None, s: Inputs,
     return {"input": attrs}
 
 
+def _reframe_payload(c: VideoCfg, _prompt: str, _image_url: str | None, s: Inputs, **kw: JsonValue) -> Payload:
+    """Reframe a video to a new shape: {video, aspectRatio, resolution}."""
+    if not kw.get("video_url"):
+        raise SourceVideoRequiredError(VideoAction.REFRAME)
+    ratio = s["aspect_ratio"] if s["aspect_ratio"] in c["VALID_RATIOS"] else c["VALID_RATIOS"][0]
+    res = s["resolution"] if s["resolution"] in c["VALID_RESOLUTIONS"] else c["DEFAULT_RESOLUTION"]
+    return {"input": {"video": kw["video_url"], "aspectRatio": ratio, "resolution": res}}
+
+
+def _interpolate_payload(c: VideoCfg, _prompt: str, _image_url: str | None, s: Inputs, **kw: JsonValue) -> Payload:
+    """Frame interpolation: {video, fps}; the frame rate rides the resolution picker ("60 fps")."""
+    if not kw.get("video_url"):
+        raise SourceVideoRequiredError(VideoAction.INTERPOLATE)
+    pick = s["resolution"] if s["resolution"] in c["VALID_RESOLUTIONS"] else c["DEFAULT_RESOLUTION"]
+    return {"input": {"video": kw["video_url"], "fps": int(pick.split()[0])}}
+
+
 _BUILDERS: dict[str, Builder] = {
     "generic": _generic_payload,
     "kling": _kling_payload,
@@ -308,6 +325,8 @@ _BUILDERS: dict[str, Builder] = {
     "faceswap": _faceswap_payload,
     "lipsync": _lipsync_payload,
     "motion": _motion_payload,
+    "reframe": _reframe_payload,
+    "interpolate": _interpolate_payload,
 }
 
 

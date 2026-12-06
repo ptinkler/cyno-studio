@@ -5323,6 +5323,111 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/flux/flux-3/video"
     },
+    "frameinterpolation": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "fps": 60,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "fps": 60,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "fps": 60,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "fps": 60,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "face",
+            "prompt": "",
+            "resolution": "4K",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "fps": 60,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "fps": 60,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "",
+            "resolution": "hd"
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/frame-interpolation"
+    },
     "geminiomni": {
       "cases": [
         {
@@ -14411,6 +14516,117 @@
         }
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/video-background-remove"
+    },
+    "videoreframe": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "resolution": "720p",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "resolution": "720p",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "resolution": "720p",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "resolution": "720p",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "face",
+            "prompt": "",
+            "resolution": "4K",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "resolution": "720p",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "resolution": "720p",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "",
+            "resolution": "hd"
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/video-reframe"
     },
     "videosubtitleremove": {
       "cases": [

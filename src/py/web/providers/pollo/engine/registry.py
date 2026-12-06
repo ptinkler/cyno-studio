@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 # for the catch-all builder, whose family is the plain "video".
 _FAMILY = {"generic": "video"}
 # families that work on a source video and take no source image
-_VIDEO_ONLY_FAMILIES = ("extend", "edit", "upscale", "bgremove", "subtitle")
+_VIDEO_ONLY_FAMILIES = ("extend", "edit", "upscale", "bgremove", "subtitle", "reframe", "interpolate")
 
 
 @dataclass
@@ -89,7 +89,7 @@ class PolloGenerator:
         self.image_url = as_str(kwargs.get("image_url"))
         if spec.kind == "audio" or spec.family in _VIDEO_ONLY_FAMILIES:
             self.image_url = None  # audio, or works on a source video: never a source image
-        if spec.family in ("motion", "upscale", "bgremove", "subtitle", "faceswap"):
+        if spec.family in ("motion", "upscale", "bgremove", "subtitle", "faceswap", "reframe", "interpolate"):
             self.prompt = self.prompt or " "  # ignored by these; the API wants it non-empty
         # what the family builders take (resolved prompt/image_url pass explicitly)
         self._kwargs = {k: v for k, v in kwargs.items() if k not in ("api_key", "project", "prompt", "image_url")}
