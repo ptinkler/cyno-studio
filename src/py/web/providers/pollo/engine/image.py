@@ -21,6 +21,7 @@ class ImageRow(TypedDict, total=False):
     MODEL: str
     V1_URL: str
     TOOL: str
+    FIXED: dict[str, str]  # fields always sent as they are (Kling Long Image's skill)
     VALID_RATIOS: tuple[str, ...]
     VALID_RESOLUTIONS: tuple[str, ...]
     DEFAULT_RATIO_KEYWORD: str
@@ -46,6 +47,7 @@ class ImageCfg(TypedDict):
     MODEL: NotRequired[str]
     V1_URL: NotRequired[str]
     TOOL: NotRequired[str]
+    FIXED: NotRequired[dict[str, str]]
 
 
 _V1_IMAGE_DEFAULTS: ImageRow = {
@@ -363,6 +365,6 @@ def image_payload(model_id: str, *, prompt: str, image_url: str | None, **kw: Js
         "resolution": (resolution if resolution in c["VALID_RESOLUTIONS"] else None, True),
         "seed": (kw.get("seed") if c["HAS_SEED"] else None, True),
     }
-    attrs: dict[str, JsonValue] = {"prompt": prompt}
+    attrs: dict[str, JsonValue] = {"prompt": prompt, **c.get("FIXED", {})}
     attrs.update({k: v for k, (v, allowed) in candidates.items() if v is not None and allowed})
     return {"input": attrs}

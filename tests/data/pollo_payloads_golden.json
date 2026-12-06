@@ -2307,6 +2307,133 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/kling-ai/kling-v4-image/image"
     },
+    "klingv4longshop": {
+      "cases": [
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox"
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "prompt": "a fox",
+            "resolution": "2K",
+            "seed": 7
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "images": [
+                "https://img.example/a.png"
+              ],
+              "prompt": "a fox",
+              "skill": "ecommerce"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "images": [
+              "https://img.example/b.png",
+              "https://img.example/c.png"
+            ],
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "images": [
+                "https://img.example/a.png",
+                "https://img.example/b.png",
+                "https://img.example/c.png"
+              ],
+              "prompt": "a fox",
+              "skill": "ecommerce"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/kling-ai/kling-v4-long-image/image"
+    },
+    "klingv4longweb": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "prompt": "a fox",
+              "skill": "webpage"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "prompt": "a fox",
+            "resolution": "2K",
+            "seed": 7
+          },
+          "ok": {
+            "input": {
+              "prompt": "a fox",
+              "resolution": "2K",
+              "skill": "webpage"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "images": [
+                "https://img.example/a.png"
+              ],
+              "prompt": "a fox",
+              "skill": "webpage"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "images": [
+              "https://img.example/b.png",
+              "https://img.example/c.png"
+            ],
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "images": [
+                "https://img.example/a.png",
+                "https://img.example/b.png",
+                "https://img.example/c.png"
+              ],
+              "prompt": "a fox",
+              "skill": "webpage"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/kling-ai/kling-v4-long-image/image"
+    },
     "midjourneyv7": {
       "cases": [
         {
