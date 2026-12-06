@@ -18,12 +18,14 @@ from web.chat.turn import Turn
 from web.core.metadata.models import ChatMessage
 from web.jsonutil import as_object
 from web.providers import VideoRequest
+from web.providers.pollo import engine as eng
 from web.providers.pollo import tasks as pollo_tasks
 from web.providers.pollo import uploads as pollo_uploads
 from web.providers.pollo.engine import PolloGenerator
 
 if TYPE_CHECKING:
     from web.providers.pollo.engine._shared import Payload
+    from web.types import JsonValue
 
 pytestmark = pytest.mark.no_tenant
 
@@ -136,3 +138,49 @@ def test_list_video_models_surfaces_ref_mode(provider_keys: dict[str, str | None
     assert as_object(by_id["pollo/klingv4flash"]["ref_mode"])["types"] == ["image", "video"]
     # A non-refs model carries ref_mode: None.
     assert by_id["pollo/klingv3turbo"]["ref_mode"] is None
+
+
+def test_video_edit_sends_reference_pictures_as_images(
+    monkeypatch: pytest.MonkeyPatch, provider_keys: dict[str, str | None]
+) -> None:
+    """An edit model that takes pictures gets them uploaded and sent as `images`."""
+    provider_keys["pollo"] = "K"
+
+    def fake_upload(path: Path, what: str = "image") -> str:
+        return f"https://h/{what}/{path.name}"
+
+    monkeypatch.setattr(pollo_uploads, "upload", fake_upload)
+    captured: dict[str, Payload] = {}
+
+    def fake_submit(gen: PolloGenerator) -> str:
+        captured["p"] = gen.get_payload()
+        return "task3"
+
+    monkeypatch.setattr(pollo_tasks, "submit_task", fake_submit)
+    pollo.submit_video(
+        VideoRequest(
+            "pollo/wanedit30",
+            "dress her in [the red coat]",
+            source_video=Path("/x/src.mp4"),
+            refs=[Path("/x/coat.png"), Path("/x/hat.png")],
+        )
+    )
+    assert captured["p"]["input"]["images"] == ["https://h/image/coat.png", "https://h/image/hat.png"]
+
+
+def test_edit_images_are_capped_and_dropped_where_not_taken() -> None:
+    """Vidu Q2 Pro Edit takes four pictures; Gemini Omni Edit takes none."""
+    pics: list[JsonValue] = [f"https://h/{n}.png" for n in range(6)]
+    capped = eng.video_payload("viduq2proedit", prompt="p", image_url=None, video_url="https://v/s.mp4", images=pics)
+    assert capped["input"]["images"] == pics[:4]
+    none = eng.video_payload("geminiomniedit", prompt="p", image_url=None, video_url="https://v/s.mp4", images=pics)
+    assert "images" not in none["input"]
+
+
+def test_catalogue_marks_edit_pictures_and_refs_only_models(provider_keys: dict[str, str | None]) -> None:
+    """Edit models with pictures say how many; refs-only models send every image as a ref."""
+    provider_keys["pollo"] = "K"
+    by_id = {m["id"]: m for m in pollo.list_models("video")}
+    assert (by_id["pollo/klingv4edit"]["reference_images"], by_id["pollo/klingv4edit"]["max_refs"]) == (True, 10)
+    assert by_id["pollo/geminiomniedit"]["reference_images"] is False
+    assert as_object(by_id["pollo/viduq3"]["ref_mode"])["images_as_refs"] is True

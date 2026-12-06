@@ -31,6 +31,7 @@ class RefMode(TypedDict, total=False):
     max_length_with_video: int
     exclusive: list[str]
     no_audio_with_video: bool
+    images_as_refs: bool  # no image-to-video branch: attached images all go in as refs
 
 
 class ModelInfo(TypedDict, total=False):
@@ -446,7 +447,8 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "label": "Kling Video O1",
         "type": "img2vid",
         "hidden": "Superseded by the Kling 3.0 models",  # 2026-10-07
-        "options": ["image_tail"],
+        "options": ["image_tail", "refs"],
+        "ref_mode": {"types": ["image"], "max": 3},
     },
     "klingv26": {
         "label": "Kling 2.6",

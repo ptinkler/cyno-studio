@@ -3711,6 +3711,8 @@ export interface components {
             exclusive?: string[];
             /** Hide Options */
             hide_options?: string[];
+            /** Images As Refs */
+            images_as_refs?: boolean;
             /** Lengths */
             lengths?: number[];
             limits?: components["schemas"]["RefLimits"];
@@ -4415,6 +4417,8 @@ export interface components {
             hidden?: string | null;
             /** Id */
             id: string;
+            /** Max Refs */
+            max_refs?: number | null;
             /** Modes */
             modes?: string[] | null;
             /** Name */

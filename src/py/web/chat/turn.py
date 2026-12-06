@@ -135,10 +135,11 @@ class Turn(ToolsTurn):
         # Reference-to-video: a prompt that mentions refs as [@name], or any
         # attached video/audio, routes to the model's refs branch with a named
         # list of all attachments. A lone image with no mention stays plain
-        # image-to-video.
+        # image-to-video, unless the model has no image branch.
         ref_mode = info.get("ref_mode")
         has_av = any(m.get("file") and m["kind"] in ("video", "audio") for m in (user.media if user else []))
-        ref_items = self.build_ref_items(ref_mode) if ref_mode and ("[@" in prompt or has_av) else None
+        as_refs = bool(ref_mode and ("[@" in prompt or has_av or (frames and ref_mode.get("images_as_refs"))))
+        ref_items = self.build_ref_items(ref_mode) if ref_mode and as_refs else None
         if not prompt and not frames and not ref_items:
             raise VideoInputRequiredError
         # Attached images: the first frame, the last frame (first+last-frame

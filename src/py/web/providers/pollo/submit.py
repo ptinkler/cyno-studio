@@ -144,6 +144,8 @@ def _source_video_options(typ: str, req: VideoRequest) -> dict[str, JsonValue]:
         kw["mode"] = req.mode
     if typ == "extend":  # extend lets the user pick added duration + audio
         kw.update(length=req.duration, generate_audio=req.generate_audio)
+    if typ == "video_edit" and req.refs:  # reference pictures guiding the edit
+        kw["images"] = list[JsonValue](uploads.upload(p) for p in req.refs)
     return kw
 
 

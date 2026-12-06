@@ -116,7 +116,7 @@ def _video_tags(m: ModelEntry) -> list[str]:
     # (condition, tag) in the order the tags are reported
     conditional = (
         (fam == "standard", "text2vid"),
-        (bool(m.get("reference_images")), "ref2vid"),
+        (bool(m.get("reference_images")) and typ != "video_edit", "ref2vid"),
         (bool(refs), "ref2vid"),
         # takes a source video as a reference: replace/restyle part of a clip
         ("video" in as_strings(refs.get("types")), "video_refs"),

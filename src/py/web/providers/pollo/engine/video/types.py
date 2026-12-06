@@ -38,6 +38,7 @@ class VideoRow(TypedDict, total=False):
     HAS_ASPECT_RATIO_ON_IMAGE: bool
     REF_TYPES: tuple[str, ...]
     MAX_REFS: int
+    MAX_IMAGES: int
     REF_HAS_SEED: bool
     REF_HAS_GENERATE_AUDIO: bool
     REF_VALID_LENGTHS: tuple[int, ...]
@@ -69,6 +70,7 @@ class VideoCfg(TypedDict):
     HAS_ASPECT_RATIO_ON_IMAGE: bool
     REF_TYPES: tuple[str, ...]
     MAX_REFS: int
+    MAX_IMAGES: int
     REF_HAS_SEED: bool
     REF_HAS_GENERATE_AUDIO: bool
     REF_VALID_LENGTHS: tuple[int, ...]

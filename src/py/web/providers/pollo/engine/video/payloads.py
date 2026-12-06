@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
-from web.jsonutil import as_str
+from web.jsonutil import as_str, as_strings
 from web.providers.pollo.engine._shared import Payload, parse_aspect_ratio, valid_length
 from web.providers.pollo.engine.errors import (
     EditPromptRequiredError,
@@ -206,6 +206,9 @@ def _edit_payload(c: VideoCfg, prompt: str, _image_url: str | None, s: Inputs, *
     attrs: dict[str, JsonValue] = {"video": video_url, "prompt": prompt}
     if c["VALID_RESOLUTIONS"] and s["resolution"]:
         attrs["resolution"] = s["resolution"]
+    images: list[JsonValue] = [*as_strings(kw.get("images"))[: c["MAX_IMAGES"]]]
+    if images:
+        attrs["images"] = images
     return {"input": attrs}
 
 

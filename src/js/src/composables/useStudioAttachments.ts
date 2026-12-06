@@ -16,7 +16,7 @@ export function videoImageLimit(v: VideoModel | undefined): number {
   if (!v) return MAX_ATTACHMENTS
   // Reference-to-video: as many images as the model's ref_mode allows.
   if (v.ref_mode) return refModeImageLimit(v.ref_mode)
-  if (v.reference_images) return MAX_ATTACHMENTS
+  if (v.reference_images) return v.max_refs ?? MAX_ATTACHMENTS
   return v.frame_images.includes('last_frame') ? 2 : 1
 }
 
