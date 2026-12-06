@@ -36,14 +36,17 @@ const byId = computed(() => new Map(props.messages.map(m => [m.id, m])))
 const promptOf = (m: UiMessage): UiMessage | null =>
   m.role === 'assistant' && m.parent_id != null ? (byId.value.get(m.parent_id) ?? null) : null
 
-const NEAR_BOTTOM_PX = 200
+const AT_BOTTOM_PX = 24 // this close to the end counts as following the latest
 const FAR_PX = 600 // how far from an end before its jump button shows
 const scroller = ref<HTMLElement | null>(null)
 const awayFromLatest = ref(false)
 const awayFromStart = ref(false)
+// Whether the view sticks to the end as words stream in: scrolling up even a little lets go, back to the end holds again
+let following = true
 function onScroll(): void {
   const el = scroller.value
   if (!el) return
+  following = el.scrollHeight - el.scrollTop - el.clientHeight < AT_BOTTOM_PX
   awayFromLatest.value = el.scrollHeight - el.scrollTop - el.clientHeight > FAR_PX
   awayFromStart.value = el.scrollTop > FAR_PX
 }
@@ -55,8 +58,7 @@ function scrollToBottom(force = false): void {
   void nextTick(() => {
     const el = scroller.value
     if (!el) return
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
-    if (force || near) el.scrollTop = el.scrollHeight
+    if (force || following) el.scrollTop = el.scrollHeight
     onScroll()
   })
 }

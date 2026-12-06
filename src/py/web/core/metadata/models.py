@@ -534,7 +534,9 @@ class ChatMessage(Base):
 
     def to_dict(self) -> dict[str, JsonValue]:
         """Serialize the message and its attached media."""
-        items = self.text_versions[0]
+        items, shown = self.text_versions
+        # The chat model that wrote the words being shown (a redo may have used another)
+        wrote = items[shown].get("model") if items else None
         return {
             "id": self.id,
             "conversation_id": self.conversation_id,
@@ -542,7 +544,7 @@ class ChatMessage(Base):
             "role": self.role,
             "content": self.content,
             "media": self.media,
-            "model": self.model,
+            "model": wrote if isinstance(wrote, str) and wrote else self.model,
             "mode": self.mode,
             "lane": self.lane,
             "status": self.status,
@@ -551,7 +553,7 @@ class ChatMessage(Base):
             "has_request": bool(self.calls_json),  # the request itself is fetched when asked for: it can be large
             # Only the count and position: the words themselves come with each switch
             "text_versions": len(items),
-            "text_shown": self.text_versions[1],
+            "text_shown": shown,
             "prompt_version": self.prompt_version,
             # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
             "prompt_history": [str(i["content"]) for i in items] if self.role == "user" else [],
