@@ -3,7 +3,16 @@ import type { ComputedRef, Ref } from 'vue'
 import type { TurnEvent, TurnEventOf } from './chatStreamApi'
 import type { StudioState, UiMessage } from './studioTypes'
 import type { TurnSettingsBody } from './useComposerSettings'
-import { sendChatMessage, retryChatMessage, editChatMessage, cancelChatMessage } from './useChat'
+import {
+  sendChatMessage,
+  retryChatMessage,
+  editChatMessage,
+  cancelChatMessage,
+  deleteChatBelow,
+  fetchBelowInfo,
+} from './useChat'
+import { confirmDialog } from './useDialog'
+import { belowDialogOptions } from './studioDelete'
 import { upsert } from './useChatCharacters'
 import type { Attachment } from './useChatAttachments'
 import type { ShowToast } from './useToast'
@@ -248,19 +257,50 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     }
   }
 
+  // A response redone with messages under it: asked first, then they are deleted (a gallery send stands alone,
+  // so nothing is under it). False: the user said no, or the delete failed, and nothing is redone.
+  const savedId = (msg: UiMessage | undefined): number | null => (typeof msg?.id === 'number' ? msg.id : null)
+  const hasBelow = (reply: UiMessage): boolean =>
+    !reply.lane && messages.value.slice(messageIndex(reply.id) + 1).some(m => !m.lane)
+  async function clearBelow(reply: UiMessage): Promise<boolean> {
+    const id = savedId(reply)
+    if (id === null || !hasBelow(reply)) return true
+    try {
+      const info = await fetchBelowInfo(id)
+      if (!info.messages) return true
+      const result = await confirmDialog(belowDialogOptions(info))
+      if (!result) return false
+      const shown = await deleteChatBelow(id, { deleteMedia: result.checked })
+      activeThread.value = shown.conversation
+      messages.value = [...shown.messages]
+      return true
+    } catch (e) {
+      showToast(messageOf(e), 'error')
+      return false
+    }
+  }
+
   async function retry(msg: UiMessage): Promise<void> {
     const i = messageIndex(msg.id)
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
-    // Redone in place: the response keeps its place (its words and media get new versions), so nothing is cut
+    if (!(await clearBelow(msg))) return
+    // Redone in place: the response keeps its place (its words and media get new versions)
     const body = { ...turnSettings(), message_id: msg.id }
     await runTurn(retryChatMessage, active.value, body, null)
+  }
+
+  // The response a prompt has (what is under it is under its response), else the prompt itself
+  function responseTo(prompt: UiMessage): UiMessage {
+    const next = messages.value[messageIndex(prompt.id) + 1]
+    return next?.role === 'assistant' ? next : prompt
   }
 
   async function editMessage(msg: UiMessage, content: string): Promise<void> {
     const i = messageIndex(msg.id)
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
-    // Changed in place: the prompt keeps its place and what follows it; its response is redone as new versions
-    const shown = messages.value[i]
+    if (!(await clearBelow(responseTo(msg)))) return
+    // Changed in place: the prompt keeps its place; its response is redone as new versions
+    const shown = messages.value[messageIndex(msg.id)]
     if (shown) shown.content = content
     const body = { ...turnSettings(), message_id: msg.id, content }
     await runTurn(editChatMessage, active.value, body, null)

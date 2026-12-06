@@ -5,7 +5,7 @@ deletion.
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from typing import TypedDict, Unpack, cast
 
@@ -515,20 +515,54 @@ class MessageMixin(DBBase):
             plan = self._chat_exchange_plan(session, conversation_id, user_message_id)
             if not plan:
                 return None
-            media: dict[str, int] = {}
-            for mid in plan["doomed"]:
-                for item in plan["msgs"][mid].media or []:
-                    if item.get("source") == "upload" or not item.get("file"):
-                        continue
-                    kind = item.get("kind")
-                    if not isinstance(kind, str):
-                        kind = "file"
-                    media[kind] = media.get(kind, 0) + 1
             return {
                 "other_versions": plan["other_versions"],
                 "other_messages": plan["other_messages"],
-                "media": media,
+                "media": _generated_counts(plan["msgs"][mid] for mid in plan["doomed"]),
             }
+
+    @staticmethod
+    def _below(session: Session, conversation_id: str, message_id: int) -> list[ChatMessage] | None:
+        """Every message under this one in the chat (all its branches; gallery exchanges stand alone)."""
+        msg = session.get(ChatMessage, message_id)
+        if not msg or msg.conversation_id != conversation_id:
+            return None
+        children: dict[int | None, list[ChatMessage]] = {}
+        for m in session.query(ChatMessage).filter(ChatMessage.conversation_id == conversation_id).all():
+            if not m.lane:
+                children.setdefault(m.parent_id, []).append(m)
+        below: list[ChatMessage] = []
+        stack = list(children.get(message_id, []))
+        while stack:
+            m = stack.pop()
+            below.append(m)
+            stack += children.get(m.id, [])
+        return below
+
+    def chat_below_info(self, conversation_id: str, message_id: int) -> dict[str, int | dict[str, int]] | None:
+        """How many messages are under this one, and the generated files they hold, by kind."""
+        with self.read_session() as session:
+            below = self._below(session, conversation_id, message_id)
+            if below is None:
+                return None
+            return {"messages": len(below), "media": _generated_counts(below)}
+
+    def delete_chat_below(self, conversation_id: str, message_id: int) -> list[dict[str, JsonValue]]:
+        """Delete every message under this one, generated media moved to the library; the branch ends here.
+
+        Returns the detached media items.
+        """
+        with self.write_session() as session:
+            below = self._below(session, conversation_id, message_id) or []
+            detached: list[dict[str, JsonValue]] = []
+            for msg in below:
+                detached += _move_media_to_library(session, msg)
+                session.delete(msg)
+            conv = session.get(ChatConversation, conversation_id)
+            if conv and conv.current_leaf_id in {m.id for m in below}:
+                conv.current_leaf_id = message_id
+            session.commit()
+            return detached
 
     def delete_chat_exchange(self, conversation_id: str, user_message_id: int) -> list[dict[str, JsonValue]]:
         """Delete a prompt's whole turn and preserve generated media.
@@ -588,3 +622,16 @@ class MessageMixin(DBBase):
             for m in msgs:
                 session.expunge(m)
             return msgs
+
+
+def _generated_counts(msgs: Iterable[ChatMessage]) -> dict[str, int]:
+    """The generated files these messages hold, by kind (uploads and failed generations aside)."""
+    media: dict[str, int] = {}
+    for msg in msgs:
+        for item in msg.media or []:
+            if item.get("source") == "upload" or not item.get("file"):
+                continue
+            kind = item.get("kind")
+            key = kind if isinstance(kind, str) else "file"
+            media[key] = media.get(key, 0) + 1
+    return media

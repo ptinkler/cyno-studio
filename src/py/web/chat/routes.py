@@ -45,6 +45,7 @@ from web.chat.routes_settings import (
     require_space,
 )
 from web.chat.schemas import (
+    BelowInfo,
     Conversation,
     ConversationDeleteInfo,
     ConversationList,
@@ -582,6 +583,41 @@ def api_delete_exchange_info(message_id: int) -> DeleteInfo:
     return DeleteInfo.model_validate(info)
 
 
+@router.get("/messages/{message_id}/below-info")
+def api_below_info(message_id: int) -> BelowInfo:
+    """What is under this message (every branch of it): what redoing it deletes, for the confirmation."""
+    msg = get_db().get_chat_message(message_id)
+    info = msg and get_db().chat_below_info(msg.conversation_id, message_id)
+    if not info:
+        raise HTTPException(404, "Message not found")
+    return BelowInfo.model_validate(info)
+
+
+@router.delete("/messages/{message_id}/below")
+def api_delete_below(message_id: int, *, delete_media: bool = False) -> ShownBranch:
+    """Delete every message under this one, before it is redone; the chat now ends with it.
+
+    Generated media moves to the library unless `delete_media` is true.
+    """
+    db = get_db()
+    msg = db.get_chat_message(message_id)
+    if not msg:
+        raise HTTPException(404, "Message not found")
+    require_idle(msg.conversation_id)
+    detached = db.delete_chat_below(msg.conversation_id, message_id)
+    if delete_media:
+        _delete_detached_media(db, msg.conversation_id, detached)
+    return _branch_now(db, msg.conversation_id)
+
+
+def _branch_now(db: MetadataDB, conv_id: str) -> ShownBranch:
+    """The chat as it is shown after a delete."""
+    conversation = db.get_conversation(conv_id)
+    if not conversation:
+        raise HTTPException(404, "Conversation not found")
+    return ShownBranch.model_validate({"conversation": conversation.to_dict(), "messages": shown_branch(conv_id)})
+
+
 def _delete_detached_media(db: MetadataDB, conv_id: str, detached: list[dict[str, JsonValue]]) -> None:
     """Delete the files and library rows of media detached from a deleted prompt turn."""
     for item in detached:
@@ -610,9 +646,4 @@ def api_delete_exchange(message_id: int, *, delete_media: bool = False) -> Shown
     detached = db.delete_chat_exchange(msg.conversation_id, message_id)
     if delete_media:
         _delete_detached_media(db, msg.conversation_id, detached)
-    conversation = db.get_conversation(msg.conversation_id)
-    if not conversation:
-        raise HTTPException(404, "Conversation not found")
-    return ShownBranch.model_validate(
-        {"conversation": conversation.to_dict(), "messages": shown_branch(msg.conversation_id)}
-    )
+    return _branch_now(db, msg.conversation_id)
