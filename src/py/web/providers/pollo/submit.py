@@ -142,9 +142,9 @@ def _source_video_options(typ: str, req: VideoRequest) -> dict[str, JsonValue]:
     kw: dict[str, JsonValue] = {"image_url": None, "resolution": req.resolution}
     if typ in catalogue.TAKES_MODE:  # resolution carries the one pick (scale / language); mode the rest
         kw["mode"] = req.mode
-    if typ == "extend":  # extend lets the user pick added duration + audio
-        kw.update(length=req.duration, generate_audio=req.generate_audio)
-    if typ == "video_edit" and req.refs:  # reference pictures guiding the edit
+    if typ == "extend":  # extend lets the user pick added duration + audio (+ Runway Aleph's mode)
+        kw.update(length=req.duration, generate_audio=req.generate_audio, mode=req.mode)
+    if typ in ("video_edit", "extend") and req.refs:  # reference pictures guiding the edit
         kw["images"] = list[JsonValue](uploads.upload(p) for p in req.refs)
     return kw
 

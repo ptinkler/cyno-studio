@@ -242,4 +242,20 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
     "sunov6": {"label": "Suno v6", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
     "sunov6mini": {"label": "Suno v6 Mini", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
     "sunov6wild": {"label": "Suno v6 Wild", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
+    "runwayalephextend": {
+        "label": "Runway Gen-4 Aleph Extend",
+        "type": "extend",
+        "options": ["mode", "seed"],
+        "modes": ["fast", "pro"],
+        "video_input": True,
+    },
+    "byteplusenhance": {"label": "ByteDance Video Enhance", "type": "upscale", "options": [], "video_input": True},
+    "byteplusenhancepro": {
+        "label": "ByteDance Video Enhance Pro",
+        "type": "upscale",
+        "options": [],
+        "video_input": True,
+    },
+    "byteplusenhanceai": {"label": "ByteDance Video Enhance AI", "type": "upscale", "options": [], "video_input": True},
+    "topazimageupscale": {"label": "Topaz Image Upscale", "type": "image", "tool": "upscale", "options": []},
 }
