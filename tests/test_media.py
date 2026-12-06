@@ -179,6 +179,24 @@ class TestListing:
         copy = client.post("/api/media/import", json={"media_id": mid, "target": "chat", "conversation_id": mine.id})
         assert copy.status_code == 404  # can't copy it out either
 
+    def test_a_characters_picture_can_be_attached_to_a_chat(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation
+    ) -> None:
+        """The picker's Characters: "char:<id>/<file>" copies that picture into the chat; unknown ones are a 404."""
+        char = client.post("/api/characters", json={"name": "Linh", "description": ""})
+        cid = integer(char, "id")
+        added = client.post(f"/api/characters/{cid}/images", files={"file": ("a.png", _png("red"), "image/png")})
+        file = text(added, "images", 0)
+        copy = client.post(
+            "/api/media/import", json={"media_id": f"char:{cid}/{file}", "target": "chat", "conversation_id": conv.id}
+        )
+        assert (config.ROOT_DIR / "chat" / conv.id / text(copy, "file")).read_bytes() == _png("red")
+        gone = client.post(
+            "/api/media/import",
+            json={"media_id": f"char:{cid + 1}/{file}", "target": "chat", "conversation_id": conv.id},
+        )
+        assert gone.status_code == 404
+
     def test_a_picture_in_the_library_and_a_chat_is_listed_once(
         self, client: TestClient, db: MetadataDB, conv: ChatConversation
     ) -> None:

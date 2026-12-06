@@ -37,6 +37,7 @@ function stubLibrary(rows = ITEMS, again?: string) {
   const library = [...rows]
   const asked: URLSearchParams[] = []
   fakeServer(({ url }) => {
+    if (url.includes('/api/characters')) return { characters: [{ id: 3, name: 'Linh', images: ['a.png', 'b.png'] }] }
     if (url.endsWith('/api/media/upload')) {
       const stored = library.find(i => i.id === again)
       if (stored) return stored
@@ -168,6 +169,29 @@ describe('MediaPicker', () => {
     await w.setProps({ open: true })
     await flushPromises()
     expect(document.querySelector('.nbadge')).toBeNull()
+    w.unmount()
+  })
+
+  it("offers the characters' pictures from From, picked like any other", async () => {
+    const w = await open({ characters: true, chat: 'c' })
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    pillIn('From', 'Characters').click()
+    await flushPromises()
+    const tiles = all('.tile')
+    expect(tiles).toHaveLength(2)
+    tiles[0]?.click()
+    await flushPromises()
+    one('.actions .btn-primary').click()
+    expect(w.emitted('pick')?.[0]).toEqual([[expect.objectContaining({ id: 'char:3/a.png', name: 'Linh 1' })]])
+    w.unmount()
+  })
+
+  it('offers no Characters where they are not wanted', async () => {
+    const w = await open()
+    one('button[aria-label="Filter"]').click()
+    await flushPromises()
+    expect(() => pillIn('From', 'Characters')).toThrow()
     w.unmount()
   })
 
