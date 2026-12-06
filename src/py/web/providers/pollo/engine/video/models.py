@@ -42,6 +42,7 @@ _V1_VIDEO_DEFAULTS: VideoRow = {
     "HAS_ASPECT_RATIO_ON_IMAGE": False,
     "REF_TYPES": ("image", "video", "audio"),
     "MAX_REFS": 0,
+    "MAX_IMAGES": 0,  # video-edit: reference images sent as `images`
     "REF_HAS_SEED": True,
     "REF_HAS_GENERATE_AUDIO": True,  # a few refs branches take no generateAudio (Wan 2.6)
     "REF_VALID_LENGTHS": (),
@@ -427,7 +428,7 @@ CORE_VIDEO_MODELS: dict[str, VideoRow] = {
         "IMAGE_TAIL_NEEDS_PRO": True,
         "builder": "kling",
     },
-    "klingvideoo1": {"MODEL": "kling-video-o1", "HAS_IMAGE_TAIL": True, "builder": "kling"},
+    "klingvideoo1": {"MODEL": "kling-video-o1", "HAS_IMAGE_TAIL": True, "builder": "kling", "HAS_REFS": True},
     "klingv26": {
         "MODEL": "kling-v2-6",
         "HAS_IMAGE_TAIL": True,
@@ -564,6 +565,7 @@ CORE_VIDEO_MODELS: dict[str, VideoRow] = {
         "endpoint": "video-edit",
         "VALID_RESOLUTIONS": _RES_480_720_1080,
         "DEFAULT_RESOLUTION": "720p",
+        "MAX_IMAGES": 10,
         "builder": "edit",
     },
     "wanedit30prime": {
@@ -572,6 +574,7 @@ CORE_VIDEO_MODELS: dict[str, VideoRow] = {
         "endpoint": "video-edit",
         "VALID_RESOLUTIONS": _RES_480_720_1080,
         "DEFAULT_RESOLUTION": "720p",
+        "MAX_IMAGES": 10,
         "builder": "edit",
     },
     "geminiomniedit": {
@@ -596,6 +599,7 @@ CORE_VIDEO_MODELS: dict[str, VideoRow] = {
         "endpoint": "video-edit",
         "VALID_RESOLUTIONS": _RES_540_720_1080,
         "DEFAULT_RESOLUTION": "720p",
+        "MAX_IMAGES": 4,
         "builder": "edit",
     },
     "runwayalephedit": {

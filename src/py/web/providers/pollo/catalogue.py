@@ -114,6 +114,9 @@ def list_video_models() -> list[ModelEntry]:
                 "modes": meta.get("modes") or None,
                 "generate_audio": "generate_audio" in meta.get("options", []),
                 "needs_image": not spec.TEXT_TO_VIDEO,  # no text-to-video branch
+                # a video edit guided by reference pictures (sent as `images`)
+                "reference_images": bool(spec.MAX_IMAGES),
+                "max_refs": spec.MAX_IMAGES or None,
                 "created": None,
                 "hidden": meta.get("hidden") or None,
             }

@@ -770,6 +770,7 @@ SPEC_ONLY_VIDEO_MODELS: dict[str, VideoRow] = {
         "endpoint": "video-edit",
         "VALID_RESOLUTIONS": ("720p", "1080p", "4K"),
         "DEFAULT_RESOLUTION": "720p",
+        "MAX_IMAGES": 10,
         "builder": "edit",
     },
 }

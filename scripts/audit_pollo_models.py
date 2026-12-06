@@ -154,8 +154,8 @@ def _resolve(spec: Spec, node: Spec) -> Spec:
 
 
 def _ref_branch(spec: Spec, input_schema: Spec) -> Spec | None:
-    """The Reference-To-Video branch of an `input` oneOf — the one with refs."""
-    for branch in as_objects(input_schema.get("oneOf")):
+    """The Reference-To-Video branch of an `input` oneOf — the one with refs (or the whole input, refs-only)."""
+    for branch in [*as_objects(input_schema.get("oneOf")), input_schema]:
         b = _resolve(spec, branch)
         if "refs" in as_object(b.get("properties")):
             return b
@@ -234,6 +234,11 @@ def _other_endpoints() -> set[str]:
     return {_endpoint(u) for u in urls}
 
 
+def _real_limits(doc_refs: DocRefs) -> dict[LimitKind, int]:
+    """The docs' per-type caps, less any that only repeat the total cap."""
+    return {t: n for t, n in doc_refs["limits"].items() if n != doc_refs["max"]}
+
+
 def _refs_mismatches(rm: RefMode, doc_refs: DocRefs) -> list[str]:
     """Where our ref_mode numbers disagree with the docs' refs branch."""
     msgs: list[str] = []
@@ -241,7 +246,9 @@ def _refs_mismatches(rm: RefMode, doc_refs: DocRefs) -> list[str]:
         msgs.append(f"refs max ours={rm.get('max')} docs={doc_refs['max']}")
     our_limits = rm.get("limits") or {}
     msgs.extend(
-        f"{t} cap ours={our_limits.get(t)} docs={n}" for t, n in doc_refs["limits"].items() if our_limits.get(t) != n
+        f"{t} cap ours={our_limits.get(t)} docs={n}"
+        for t, n in _real_limits(doc_refs).items()
+        if our_limits.get(t) != n
     )
     return msgs
 
@@ -441,9 +448,11 @@ def _plan_hidden(info: ModelInfo, verdict: str | None, today: str) -> str | _Rem
 def _merged_ref_mode(info: ModelInfo, doc_refs: DocRefs) -> tuple[dict[str, JsonValue], dict[str, JsonValue]]:
     """Our current ref_mode, and it merged with the docs' numbers (curated keys survive)."""
     cur = _ref_mode_json(info.get("ref_mode") or {})
-    types = [t for t in doc_refs["types"] if t in _REF_TYPES] or cur.get("types") or []
+    # Our own extra types (Wan's file/link) stay; the docs' known types are added
+    ours = [str(t) for t in as_list(cur.get("types"))]
+    types = ours + [t for t in doc_refs["types"] if t in _REF_TYPES and t not in ours]
     merged: dict[str, JsonValue] = {**cur, "types": types, "max": doc_refs["max"]}
-    limits = {**as_object(cur.get("limits")), **{str(k): v for k, v in doc_refs["limits"].items()}}
+    limits = {**as_object(cur.get("limits")), **{str(k): v for k, v in _real_limits(doc_refs).items()}}
     if limits:
         merged["limits"] = limits
     return cur, merged
