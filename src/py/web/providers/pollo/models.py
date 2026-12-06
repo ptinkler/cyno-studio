@@ -45,6 +45,7 @@ class ModelInfo(TypedDict, total=False):
     video_input: bool
     audio_input: bool
     modes: list[str]
+    styles: bool  # the mode is a style code from Pollo's style list
     deprecated: bool
     note: str
     tool: str

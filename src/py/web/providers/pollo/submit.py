@@ -123,6 +123,7 @@ _SRC_VIDEO_NEEDS = {
     "upscale": "Upscaling",
     "reframe": "Reframing",
     "interpolate": "Frame interpolation",
+    "video2video": "Restyling",
 }
 
 

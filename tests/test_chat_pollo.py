@@ -357,6 +357,10 @@ class TestPolloImageModels:
         assert jp.dig(picked, "params", "duration_auto") is False
         # Either way Pollo is sent the resolved length, not the flag
         assert all("duration_auto" not in kwargs for _, kwargs in pollo.generators)
+        # A picked mode (a style, fast/pro) is kept on the item, so a retry or reuse sends it again
+        styled = send({"duration": 10, "mode": "pro"})
+        assert jp.dig(styled, "params", "mode") == "pro"
+        assert "mode" not in jp.obj(auto, "params")  # left on the model's default
 
     # ── audio ──
     AUDIO: ClassVar = {**SETTINGS, "audio_model": "pollo/elevenv3"}
@@ -458,6 +462,18 @@ class TestPolloImageModels:
         assert jp.dig(got, "voices", 0, "voiceName") == "Ada"
         assert jp.dig(got, "voices", 0, "age") == "30"
         assert jp.dig(got, "voices", 0, "accent") is None
+
+    def test_video_styles_are_served_for_the_style_picker(
+        self, client: TestClient, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """GET /video/styles lists Pollo's video-to-video styles."""
+        monkeypatch.setattr(pollo_provider, "is_configured", lambda: True)
+        monkeypatch.setattr(
+            pollo_provider, "list_video_styles", lambda: [{"code": "anime", "label": "Anime", "img": None}]
+        )
+        got = jp.decode(client.get("/api/chat/video/styles"))
+        assert jp.dig(got, "styles", 0, "code") == "anime"
+        assert jp.dig(got, "styles", 0, "label") == "Anime"
 
     def test_audio_estimate_prices_by_the_text(
         self, client: TestClient, chat: None, monkeypatch: pytest.MonkeyPatch, pollo: PolloCalls

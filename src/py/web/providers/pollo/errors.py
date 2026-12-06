@@ -20,6 +20,14 @@ class VoiceListError(PolloError):
         super().__init__(f"Couldn't load Pollo's voice list: {cause}")
 
 
+class StyleListError(PolloError):
+    """The video style catalogue could not be loaded."""
+
+    def __init__(self, cause: Exception) -> None:
+        """Give the underlying error."""
+        super().__init__(f"Couldn't load Pollo's style list: {cause}")
+
+
 class VoiceCloneReferenceRequiredError(PolloError):
     """A voice-cloning model was called without a reference clip."""
 

@@ -140,6 +140,8 @@ class GenerationTurn(HistoryTurn):
         }
         if ref_items:
             params["ref_items"] = ref_items
+        if opts.mode:
+            params["mode"] = opts.mode
         inputs = self._video_inputs(first_frame, spec.last_frame, spec.attached)
         params.update(inputs)
         item = new_media("video", "generated", prompt=prompt, model=self.s.video_model, params=params)

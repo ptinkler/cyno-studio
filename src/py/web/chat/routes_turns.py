@@ -50,6 +50,7 @@ from web.chat.schemas import (
     ShownMessage,
     StartEvent,
     TurnEvent,
+    VideoStyleList,
     VoiceList,
 )
 from web.chat.turn import Turn
@@ -140,6 +141,17 @@ def api_audio_voices(page: int = 1, page_size: int = 50, language: str = "", gen
         raise HTTPException(503, "No Pollo API key set — add one in Settings → Keys")
     try:
         return VoiceList.model_validate(pollo.list_voices(page, min(page_size, 100), language=language, gender=gender))
+    except openrouter.OpenRouterError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@router.get("/video/styles")
+def api_video_styles() -> VideoStyleList:
+    """Pollo's video-to-video styles, for the Style picker."""
+    if not pollo.is_configured():
+        raise HTTPException(503, "No Pollo API key set — add one in Settings → Keys")
+    try:
+        return VideoStyleList.model_validate({"styles": pollo.list_video_styles()})
     except openrouter.OpenRouterError as e:
         raise HTTPException(502, str(e)) from e
 

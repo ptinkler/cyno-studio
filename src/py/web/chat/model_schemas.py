@@ -79,6 +79,7 @@ class VideoModel(ModelBase):
     family: str | None = None  # Venice's family
     family_hint: str | None = None
     modes: list[str] | None = None
+    styles: bool | None = None  # the mode is a style from GET /video/styles (Pollo video to video)
     ref_mode: RefMode | None = None  # the reference-to-video branch: allowed types and limits
 
 

@@ -102,6 +102,7 @@ class VideoTurnOptions(TurnOptions):
     """
 
     duration_auto: bool = False
+    mode: str | None = None  # the model's mode (Pollo: an upscale kind, Aleph fast/pro, a video-to-video style)
 
 
 class AudioOptions(BaseModel):

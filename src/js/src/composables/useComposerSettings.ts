@@ -3,7 +3,7 @@ import type { components } from '../api/schema'
 import type { Conversation } from './chatConversationsApi'
 import type { AudioModel, ImageModel, ModelCatalogue, ModelKind, VideoModel } from './chatModelsApi'
 import { isTextModel } from './chatModelsApi'
-import { audioSettings, dropUnsupported, ratiosOf, videoSettings } from './composerOptions'
+import { audioSettings, dropUnsupported, dropUnsupportedMode, ratiosOf, videoSettings } from './composerOptions'
 import { MODES, PREFS_KEY, audioOptsFrom, imageOptsFrom, isMode, loadPrefs, videoOptsFrom } from './composerPrefs'
 import type { Mode, PickKind } from './composerPrefs'
 import { readPresets, serverPresets, snapshotKey, storePresets } from './composerPresets'
@@ -93,6 +93,7 @@ export function useComposerSettings(models: Catalogues) {
   watch(videoInfo, (info, prev) => {
     if (!info) return
     dropUnsupported(videoOpts, videoRatioOptions.value, videoResOptions.value, durationOptions.value)
+    dropUnsupportedMode(videoOpts, info, !!prev && prev.id !== info.id)
     // Audio starts on for every model that offers it, so a choice made on one
     // model never silently carries over (e.g. an "off" left from another). Only
     // when the model really changes — not when the catalogue first loads on a

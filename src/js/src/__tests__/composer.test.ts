@@ -1,6 +1,12 @@
 /** The composer's pure pieces: what it reads back from storage, and how its options become a turn's settings. */
 import { beforeEach, describe, expect, it } from 'vitest'
-import { audioSettings, dropUnsupported, ratiosOf, videoSettings } from '../composables/composerOptions'
+import {
+  audioSettings,
+  dropUnsupported,
+  dropUnsupportedMode,
+  ratiosOf,
+  videoSettings,
+} from '../composables/composerOptions'
 import { presetFrom, snapshotKey } from '../composables/composerPresets'
 import { PREFS_KEY, defaultAudioOpts, defaultVideoOpts, loadPrefs } from '../composables/composerPrefs'
 
@@ -87,6 +93,11 @@ describe('videoSettings', () => {
     const got = videoSettings({ generate_audio: null }, { ...defaultVideoOpts(), duration: '5' }, 7)
     expect(got).toMatchObject({ duration: 5, duration_auto: false, generate_audio: null })
   })
+
+  it('sends a picked mode, and none when it is left on the default', () => {
+    expect(videoSettings(undefined, { ...defaultVideoOpts(), mode: 'pro' }, null).mode).toBe('pro')
+    expect(videoSettings(undefined, defaultVideoOpts(), null).mode).toBeNull()
+  })
 })
 
 describe('options a model does not offer', () => {
@@ -102,6 +113,17 @@ describe('options a model does not offer', () => {
     expect(opts).toEqual({ aspect_ratio: '', resolution: '' })
     expect(ratiosOf({ aspect_ratios: ['auto', '16:9'] })).toEqual(['16:9'])
     expect(ratiosOf(undefined)).toContain('1:1')
+  })
+
+  it('drop a mode the model lacks; keep a style unless the model changed', () => {
+    const opts = { mode: 'face' }
+    dropUnsupportedMode(opts, { modes: ['fast', 'pro'] }, true)
+    expect(opts.mode).toBe('')
+    const style = { mode: 'anime' }
+    dropUnsupportedMode(style, { styles: true }, false)
+    expect(style.mode).toBe('anime')
+    dropUnsupportedMode(style, { styles: true }, true)
+    expect(style.mode).toBe('')
   })
 })
 

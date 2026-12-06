@@ -91,7 +91,16 @@ class VideoAction(StrEnum):
     FACESWAP = "Face swap"
     REFRAME = "Reframing"
     INTERPOLATE = "Frame interpolation"
+    RESTYLE = "Restyling"
     MOTION = "This model"
+
+
+class StyleRequiredError(PayloadError):
+    """Video to video was called without a style."""
+
+    def __init__(self) -> None:
+        """Build the fixed message."""
+        super().__init__("Pick a style for Video to Video")
 
 
 class SourceVideoRequiredError(PayloadError):

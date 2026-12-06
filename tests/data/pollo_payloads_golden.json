@@ -14464,6 +14464,97 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/google/veo-3-fast/video"
     },
+    "video2video": {
+      "cases": [
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "prompt": "a fox runs",
+              "style": "std",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "face",
+            "prompt": "",
+            "resolution": "4K",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "style": "face",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "style": "std",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "",
+            "resolution": "hd"
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/video2video"
+    },
     "videobgremove": {
       "cases": [
         {

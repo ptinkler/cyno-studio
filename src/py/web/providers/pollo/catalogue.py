@@ -9,7 +9,7 @@ from web.core.config import POLLO_API_TIMEOUT, POLLO_PLATFORM_BASE
 from web.jsonutil import as_object, as_objects, body_of
 from web.providers.pollo.engine import AUDIO_GENERATORS, IMAGE_GENERATORS, VIDEO_GENERATORS
 from web.providers.pollo.engine.registry import ModelSpec
-from web.providers.pollo.errors import ApiKeyMissingError, UnknownModelError, VoiceListError
+from web.providers.pollo.errors import ApiKeyMissingError, StyleListError, UnknownModelError, VoiceListError
 from web.providers.pollo.models import MODEL_INFO, ModelInfo
 from web.types import JsonValue, ModelEntry
 
@@ -112,6 +112,7 @@ def list_video_models() -> list[ModelEntry]:
                 "ref_mode": _plain(ref_mode) if (ref_mode := meta.get("ref_mode")) else None,
                 "video_input": bool(meta.get("video_input")),
                 "modes": meta.get("modes") or None,
+                "styles": bool(meta.get("styles")),  # the mode is a style from Pollo's list (list_video_styles)
                 "generate_audio": "generate_audio" in meta.get("options", []),
                 "needs_image": not spec.TEXT_TO_VIDEO,  # no text-to-video branch
                 # a video edit guided by reference pictures (sent as `images`)
@@ -164,6 +165,26 @@ def list_voices(page: int = 1, page_size: int = 50, **filters: str) -> dict[str,
     return {"voices": voices, "total": body.get("total", len(voices))}
 
 
+def list_video_styles() -> list[JsonValue]:
+    """Pollo's video-to-video styles ([{code, label, img}]). A free GET."""
+    try:
+        resp = httpx2.get(
+            f"{POLLO_PLATFORM_BASE}/config/video/video2video/styles",
+            params={"language": "en"},
+            headers={"x-api-key": keyctx.provider_key("pollo") or ""},
+            timeout=POLLO_API_TIMEOUT,
+        )
+        resp.raise_for_status()
+        body = as_object(body_of(resp))
+    except (httpx2.HTTPError, ValueError) as e:
+        raise StyleListError(e) from e
+    return [
+        {"code": s.get("code"), "label": s.get("label"), "img": s.get("coverWebp") or s.get("img")}
+        for s in as_objects(body.get("data"))
+        if s.get("code")
+    ]
+
+
 def generator_key(model_id: str, generators: Mapping[str, ModelSpec]) -> str:
     """The model key of a ``pollo/<key>`` id; raises unless Pollo is configured and the key is in ``generators``."""
     if not is_configured():
@@ -177,8 +198,8 @@ def generator_key(model_id: str, generators: Mapping[str, ModelSpec]) -> str:
 # families that animate a reference image with a source video (image + video)
 IMAGE_AND_VIDEO = ("motion", "faceswap")
 # families that work on a source video alone (no image)
-VIDEO_ONLY = ("extend", "video_edit", "upscale", "bgremove", "subtitle_remove", "reframe", "interpolate")
+VIDEO_ONLY = ("extend", "video_edit", "upscale", "bgremove", "subtitle_remove", "reframe", "interpolate", "video2video")
 # families that run with no prompt text
 NO_PROMPT = ("upscale", "bgremove", "subtitle_remove", "faceswap", "motion", "reframe", "interpolate")
 # families whose enhancement mode the user can pick
-TAKES_MODE = ("motion", "upscale", "subtitle_remove")
+TAKES_MODE = ("motion", "upscale", "subtitle_remove", "video2video")
