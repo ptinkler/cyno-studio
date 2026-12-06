@@ -184,3 +184,12 @@ def test_catalogue_marks_edit_pictures_and_refs_only_models(provider_keys: dict[
     assert (by_id["pollo/klingv4edit"]["reference_images"], by_id["pollo/klingv4edit"]["max_refs"]) == (True, 10)
     assert by_id["pollo/geminiomniedit"]["reference_images"] is False
     assert as_object(by_id["pollo/viduq3"]["ref_mode"])["images_as_refs"] is True
+
+
+def test_runway_aleph_extend_takes_mode_and_pictures_but_no_length() -> None:
+    """Aleph extends with a mode and up to four pictures; it has no duration or resolution."""
+    pics: list[JsonValue] = [f"https://h/{n}.png" for n in range(5)]
+    body = eng.video_payload(
+        "runwayalephextend", prompt="", image_url=None, video_url="https://v/s.mp4", mode="pro", images=pics
+    )
+    assert body == {"input": {"video": "https://v/s.mp4", "mode": "pro", "images": pics[:4]}}

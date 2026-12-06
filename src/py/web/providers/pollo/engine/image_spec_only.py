@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from web.core.config import POLLO_GENERATION_BASE
+
 if TYPE_CHECKING:
     from web.providers.pollo.engine.image import ImageRow
 
@@ -271,5 +273,13 @@ SPEC_ONLY_IMAGE_MODELS: dict[str, ImageRow] = {
         "VALID_RATIOS": ("1:1", "3:2", "2:3", "16:9", "9:16", "4:5", "5:4"),
         "MAX_IMAGES": 1,
         "ASPECT_RATIO_WITH_IMAGES": False,
+    },
+    "topazimageupscale": {
+        "PROVIDER": "topaz",
+        "MODEL": "topaz-image-upscale",
+        "V1_URL": f"{POLLO_GENERATION_BASE}/topaz/topaz-image-upscale/image-upscale",
+        "TOOL": "upscale",
+        "VALID_RESOLUTIONS": ("1x", "2x", "4x", "8x", "16x"),
+        "MAX_IMAGES": 1,
     },
 }

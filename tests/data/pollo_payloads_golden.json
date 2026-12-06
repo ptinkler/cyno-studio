@@ -4195,6 +4195,59 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/bytedance/seedream-5-0-pro/image"
     },
+    "topazimageupscale": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "images": [
+              "https://img.example/x.png"
+            ],
+            "prompt": ""
+          },
+          "ok": {
+            "input": {
+              "image": "https://img.example/x.png",
+              "scale": 2
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "",
+            "resolution": "8x"
+          },
+          "ok": {
+            "input": {
+              "image": "https://img.example/x.png",
+              "scale": 8
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "",
+            "resolution": "3x"
+          },
+          "ok": {
+            "input": {
+              "image": "https://img.example/x.png",
+              "scale": 2
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": ""
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/topaz/topaz-image-upscale/image-upscale"
+    },
     "wan21image": {
       "cases": [
         {
@@ -4616,6 +4669,321 @@
         }
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/pollo-ai/action-imitation-v2/motion"
+    },
+    "byteplusenhance": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "face",
+            "prompt": "",
+            "resolution": "4K",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "4K",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "",
+            "resolution": "hd"
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/bytedance/byteplus-video-enhance/upscale"
+    },
+    "byteplusenhanceai": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "face",
+            "prompt": "",
+            "resolution": "4K",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "4K",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "",
+            "resolution": "hd"
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/bytedance/byteplus-video-enhance-ai/upscale"
+    },
+    "byteplusenhancepro": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "face",
+            "prompt": "",
+            "resolution": "4K",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "4K",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "scale": "hd",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": "",
+            "resolution": "hd"
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/bytedance/byteplus-video-enhance-pro/upscale"
     },
     "faceswap": {
       "cases": [
@@ -11562,6 +11930,78 @@
         }
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/runway/runway-gen-4-aleph/video-edit"
+    },
+    "runwayalephextend": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "mode": "fast",
+              "prompt": "a fox runs",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "mode": "fast",
+              "prompt": "a fox runs",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p",
+            "video_url": "https://v.example/src.mp4"
+          },
+          "ok": {
+            "input": {
+              "mode": "fast",
+              "prompt": "a fox runs",
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "video_url": "https://v.example/src.mp4",
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "mode": "fast",
+              "prompt": "a fox runs",
+              "seed": 42,
+              "video": "https://v.example/src.mp4"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/runway/runway-gen-4-aleph/video-extend"
     },
     "runwaygen3turbo": {
       "cases": [

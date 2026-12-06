@@ -181,19 +181,28 @@ def _kling_payload(c: VideoCfg, prompt: str, image_url: str | None, s: Inputs, *
     return payload
 
 
-def _extend_payload(_c: VideoCfg, prompt: str, _image_url: str | None, s: Inputs, **kw: JsonValue) -> Payload:
+def _guide_images(c: VideoCfg, **kw: JsonValue) -> list[JsonValue] | None:
+    """The reference pictures a video edit or extend takes, up to its cap (None when it takes none)."""
+    images: list[JsonValue] = [*as_strings(kw.get("images"))[: c["MAX_IMAGES"]]]
+    return images or None
+
+
+def _extend_payload(c: VideoCfg, prompt: str, _image_url: str | None, s: Inputs, **kw: JsonValue) -> Payload:
     video_url = kw.get("video_url")
     if not video_url:
         raise SourceVideoRequiredError(VideoAction.EXTEND)
+    # (value, sent only when): Runway Aleph takes no duration or resolution
+    candidates: dict[str, tuple[JsonValue, bool]] = {
+        "prompt": (prompt or None, True),
+        "duration": (s["length"], bool(c["VALID_LENGTHS"])),
+        "resolution": (s["resolution"], bool(c["VALID_RESOLUTIONS"])),
+        "generateAudio": (s["generate_audio"], True),
+        "seed": (s["seed"], True),
+        "mode": (_pick_mode(c, **kw), True),
+        "images": (_guide_images(c, **kw), True),
+    }
     attrs: dict[str, JsonValue] = {"video": video_url}
-    if prompt:
-        attrs["prompt"] = prompt
-    attrs["duration"] = s["length"]
-    attrs["resolution"] = s["resolution"]
-    if s["generate_audio"] is not None:
-        attrs["generateAudio"] = s["generate_audio"]
-    if s["seed"] is not None:
-        attrs["seed"] = s["seed"]
+    attrs.update({k: v for k, (v, allowed) in candidates.items() if v is not None and allowed})
     return {"input": attrs}
 
 
@@ -206,8 +215,7 @@ def _edit_payload(c: VideoCfg, prompt: str, _image_url: str | None, s: Inputs, *
     attrs: dict[str, JsonValue] = {"video": video_url, "prompt": prompt}
     if c["VALID_RESOLUTIONS"] and s["resolution"]:
         attrs["resolution"] = s["resolution"]
-    images: list[JsonValue] = [*as_strings(kw.get("images"))[: c["MAX_IMAGES"]]]
-    if images:
+    if images := _guide_images(c, **kw):
         attrs["images"] = images
     return {"input": attrs}
 
@@ -222,7 +230,10 @@ def _upscale_payload(c: VideoCfg, _prompt: str, _image_url: str | None, s: Input
         raise SourceVideoRequiredError(VideoAction.UPSCALE)
     scales = {v.lower(): v for v in c["VALID_RESOLUTIONS"]}
     scale = scales.get(s["resolution"].lower(), c["DEFAULT_RESOLUTION"])
-    return {"input": {"video": video_url, "scale": scale, "mode": _pick_mode(c, **kw)}}
+    attrs: dict[str, JsonValue] = {"video": video_url, "scale": scale}
+    if mode := _pick_mode(c, **kw):  # ByteDance's enhancers take no mode
+        attrs["mode"] = mode
+    return {"input": attrs}
 
 
 def _bgremove_payload(c: VideoCfg, _prompt: str, _image_url: str | None, s: Inputs, **kw: JsonValue) -> Payload:

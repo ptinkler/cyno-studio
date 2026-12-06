@@ -773,4 +773,38 @@ SPEC_ONLY_VIDEO_MODELS: dict[str, VideoRow] = {
         "MAX_IMAGES": 10,
         "builder": "edit",
     },
+    "runwayalephextend": {
+        "PROVIDER": "runway",
+        "MODEL": "runway-gen-4-aleph",
+        "endpoint": "video-extend",
+        "MODES": ("fast", "pro"),
+        "HAS_SEED": True,
+        "MAX_IMAGES": 4,
+        "builder": "extend",
+    },
+    # ByteDance video enhance: {video, scale}; the scale rides the resolution picker
+    "byteplusenhance": {
+        "PROVIDER": "bytedance",
+        "MODEL": "byteplus-video-enhance",
+        "endpoint": "upscale",
+        "VALID_RESOLUTIONS": ("original", "2x", "4x", "hd", "4K"),
+        "DEFAULT_RESOLUTION": "hd",
+        "builder": "upscale",
+    },
+    "byteplusenhancepro": {
+        "PROVIDER": "bytedance",
+        "MODEL": "byteplus-video-enhance-pro",
+        "endpoint": "upscale",
+        "VALID_RESOLUTIONS": ("original", "2x", "4x", "hd", "4K"),
+        "DEFAULT_RESOLUTION": "hd",
+        "builder": "upscale",
+    },
+    "byteplusenhanceai": {
+        "PROVIDER": "bytedance",
+        "MODEL": "byteplus-video-enhance-ai",
+        "endpoint": "upscale",
+        "VALID_RESOLUTIONS": ("original", "2x", "4x", "hd", "4K"),
+        "DEFAULT_RESOLUTION": "hd",
+        "builder": "upscale",
+    },
 }
