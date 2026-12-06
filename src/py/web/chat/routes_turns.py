@@ -217,7 +217,9 @@ def _rerun_in_place(
     items: list[dict[str, JsonValue]] = msg.text_versions[0] or (
         [{"content": previous, "model": msg.model}] if previous.strip() else []
     )
-    after = _reword_finisher(msg.id, previous, items, (data.text_model, parent.prompt_version or 0 if parent else 0))
+    after = _reword_finisher(
+        msg.id, previous, items, (data.text_model, parent.prompt_version or 0 if parent else 0), pictures=msg.media
+    )
     # The rerun goes in the mode selected now; the prompt's mode tag follows it
     if parent:
         db.update_chat_message(parent.id, mode=data.mode)
@@ -378,11 +380,16 @@ def _require_rewordable(msg: ChatMessage | None, conv_id: str, instruction: str)
 
 
 def _reword_finisher(
-    message_id: int, previous: str, items: list[dict[str, JsonValue]], made: tuple[str | None, int]
+    message_id: int,
+    previous: str,
+    items: list[dict[str, JsonValue]],
+    made: tuple[str | None, int],
+    pictures: list[dict[str, JsonValue]] | None = None,
 ) -> Callable[[], ChatMessage | None]:
     """A callback that files the new words as the latest version (or restores the old ones).
 
-    `made` is the chat model that writes them and the wording of the prompt they answer.
+    `made` is the chat model that writes them and the wording of the prompt they answer. `pictures`: the media
+    before a whole redo; when the redo made none, the new words are marked to show without them.
     """
     text_model, prompt_version = made
 
@@ -395,6 +402,8 @@ def _reword_finisher(
         if not (done.content or "").strip():
             return db.update_chat_message(message_id, content=previous)
         newest: dict[str, JsonValue] = {"content": done.content, "model": text_model, "prompt_version": prompt_version}
+        if pictures and done.media == pictures:
+            newest["no_media"] = True  # this redo made no picture: the old ones are not its pictures
         versions: list[dict[str, JsonValue]] = [*items, newest]
         return db.update_chat_message(message_id, text_versions_json=_text_versions_json(versions, len(versions) - 1))
 

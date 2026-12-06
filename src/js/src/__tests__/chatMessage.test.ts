@@ -1007,3 +1007,26 @@ describe('ChatMessage prompt history and earlier wordings', () => {
     expect(w.findAll('.earlier-tag, .earlier-badge')).toHaveLength(2) // on the words, and on the picture
   })
 })
+
+describe('ChatMessage pictures during a redo', () => {
+  const redoing = (extra: Partial<UiMessage> = {}): UiMessage =>
+    uiMessage({ id: 5, role: 'assistant', content: 'Here.', status: 'done', media: [image], ...extra })
+
+  it('sets the pictures aside while redoing, until the redo makes one of its own', async () => {
+    const w = mount(ChatMessage, { props: { convId: 'c1', message: redoing() } })
+    expect(w.find('.media-grid').exists()).toBe(true)
+    await w.setProps({ message: redoing({ status: 'streaming', content: '' }) })
+    expect(w.find('.media-grid').exists()).toBe(false)
+    const redone = { ...image, status: 'pending', file: null, versions: [{ ...image }] } as MediaCard
+    await w.setProps({ message: redoing({ status: 'streaming', content: '', media: [redone] }) })
+    expect(w.find('.media-grid').exists()).toBe(true)
+  })
+
+  it('a redo that made no picture leaves them aside, a click away', async () => {
+    const w = mount(ChatMessage, { props: { convId: 'c1', message: redoing({ media_set_aside: true }) } })
+    expect(w.find('.media-grid').exists()).toBe(false)
+    await w.find('button[aria-label="Show the earlier pictures"]').trigger('click')
+    expect(w.find('.media-grid').exists()).toBe(true)
+    expect(w.find('button[aria-label="Show the earlier pictures"]').exists()).toBe(false)
+  })
+})

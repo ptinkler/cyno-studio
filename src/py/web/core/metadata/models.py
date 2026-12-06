@@ -554,6 +554,8 @@ class ChatMessage(Base):
             # Only the count and position: the words themselves come with each switch
             "text_versions": len(items),
             "text_shown": shown,
+            # The words shown came from a redo that made no picture: the earlier pictures wait behind a show button
+            "media_set_aside": bool(items and items[shown].get("no_media")),
             "prompt_version": self.prompt_version,
             # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
             "prompt_history": [str(i["content"]) for i in items] if self.role == "user" else [],

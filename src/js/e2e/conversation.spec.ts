@@ -65,6 +65,27 @@ test('retrying a reply asks the provider again and keeps one reply on screen', a
   await expect(replies(page).last()).toContainText('You said: say it again')
 })
 
+test('redoing an earlier reply asks, then deletes the turns under it', async ({ page }) => {
+  await startChat(page)
+  await turn(page, 'one', 1)
+  await turn(page, 'two', 2)
+  const first = replies(page).first()
+  await first.hover()
+  await first.getByRole('button', { name: 'Redo the whole response' }).click()
+  const ask = page.getByRole('dialog', { name: 'Redo this and delete what follows?' })
+  await expect(ask).toContainText('The 2 messages after it will be deleted.')
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(prompts(page)).toHaveText(['one', 'two'])
+  await first.hover()
+  await first.getByRole('button', { name: 'Redo the whole response' }).click()
+  await ask.getByRole('button', { name: 'Redo' }).click()
+  await expect(prompts(page)).toHaveText(['one'])
+  await expect(replies(page)).toHaveCount(1)
+  await expect(replies(page).last()).toContainText('You said: one')
+  await page.reload()
+  await expect(prompts(page)).toHaveText(['one'])
+})
+
 test('branching from a reply opens a new thread holding the conversation so far', async ({ page }) => {
   await startChat(page)
   await turn(page, 'before the branch', 1)

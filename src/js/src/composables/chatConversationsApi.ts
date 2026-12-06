@@ -54,3 +54,8 @@ export const deleteChatExchange = (messageId: number, { deleteMedia = false }: {
   api.delete(`/api/chat/messages/${id(messageId)}?delete_media=${String(deleteMedia)}`)
 // What that would also remove: { other_versions, other_messages, media }
 export const fetchDeleteInfo = (messageId: number) => api.get(`/api/chat/messages/${id(messageId)}/delete-info`)
+// Everything under a message, deleted before it is redone; generated media moves to the library
+export const deleteChatBelow = (messageId: number, { deleteMedia = false }: { deleteMedia?: boolean } = {}) =>
+  api.delete(`/api/chat/messages/${id(messageId)}/below?delete_media=${String(deleteMedia)}`)
+// What that would remove: { messages, media }
+export const fetchBelowInfo = (messageId: number) => api.get(`/api/chat/messages/${id(messageId)}/below-info`)
