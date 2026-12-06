@@ -18,17 +18,12 @@ from web.types import ChatChunk, JsonValue
 
 log = logging.getLogger(__name__)
 
-# The most a reply may be, in tokens. Without it Venice holds back the price of the model's whole output limit
-# before answering, so a small balance gets "Insufficient USD or Diem balance" on a cheap reply.
-REPLY_TOKEN_CAP = 8192
-
 
 def _chat_body(model_id: str, messages: list[dict[str, JsonValue]], options: StreamOptions) -> dict[str, JsonValue]:
     body: dict[str, JsonValue] = {
         "model": model_id[len(PREFIX) :],
         "messages": list[JsonValue](messages),
         "stream": True,
-        "max_completion_tokens": REPLY_TOKEN_CAP,
         "stream_options": {"include_usage": True},
         "venice_parameters": {"include_venice_system_prompt": False},
     }
