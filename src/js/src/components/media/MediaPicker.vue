@@ -2,6 +2,7 @@
 import { ref, computed, watch, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { useFocusTrap } from '../../composables/useFocusTrap'
+import { useCharacterTiles } from '../../composables/useCharacterTiles'
 import MediaGrid from './MediaGrid.vue'
 import GenerationModal from '../studio/GenerationModal.vue'
 import { libraryToGeneration } from '../../utils/libraryItem'
@@ -33,6 +34,8 @@ const props = withDefaults(
     source?: string | undefined
     /** The chat it was opened from: offered as "This chat", and the filters are kept per chat, in this browser. */
     chat?: string | null | undefined
+    /** Offer the characters' pictures too (From: Characters), for a prompt's references. */
+    characters?: boolean | undefined
   }>(),
   {
     open: false,
@@ -43,6 +46,7 @@ const props = withDefaults(
     limits: null,
     source: 'upload',
     chat: null,
+    characters: false,
   },
 )
 const emit = defineEmits<{ pick: [items: LibraryEntry[]]; close: [] }>()
@@ -56,6 +60,18 @@ const showToast = inject(showToastKey, noToast)
 const browser = useMediaBrowser()
 const { tab, query, items, counts, choices, loading, hasMore, filterCount, rest, loadMore } = browser
 const uploading = ref(0)
+// From: Characters shows the characters' pictures instead of the library (searched by name, pictures only)
+const cast = useCharacterTiles(() => props.chat)
+const castView = computed(() => props.characters && query.origin === 'character')
+watch(castView, now => {
+  if (now) void cast.load()
+})
+const shown = computed(() => {
+  if (!castView.value) return items.value
+  const q = query.q.trim().toLowerCase()
+  return cast.tiles.value.filter(t => t.kind === tab.value && (!q || t.name.toLowerCase().includes(q)))
+})
+const busy = computed(() => (castView.value ? cast.loading.value : loading.value))
 // 👁 on a tile: the same large viewer as the Media page, just to look (a click on the tile still picks it)
 const viewing = ref<LibraryEntry | null>(null)
 const viewed = computed(() => (viewing.value ? libraryToGeneration(viewing.value) : null))
@@ -224,11 +240,19 @@ function confirm(): void {
           </button>
         </div>
 
-        <MediaToolbar v-model:query="query" :tab="tab" :choices="choices" :rest="rest" :here="chat" />
+        <MediaToolbar
+          v-model:query="query"
+          :tab="tab"
+          :choices="choices"
+          :rest="rest"
+          :here="chat"
+          :characters="characters"
+        />
 
         <div class="body">
-          <p v-if="loading && !items.length" class="empty">Loading…</p>
-          <p v-else-if="!items.length" class="empty">
+          <p v-if="busy && !shown.length" class="empty">Loading…</p>
+          <p v-else-if="castView && !shown.length" class="empty">No character pictures yet.</p>
+          <p v-else-if="!shown.length" class="empty">
             {{
               filterCount || query.q.trim() || query.favsOnly
                 ? 'Nothing matches these filters.'
@@ -239,9 +263,9 @@ function confirm(): void {
           </p>
           <MediaGrid
             v-else
-            :items="items"
+            :items="shown"
             :selected="selected"
-            :has-more="hasMore"
+            :has-more="hasMore && !castView"
             selectable
             favourites
             previews

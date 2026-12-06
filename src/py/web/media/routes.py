@@ -22,6 +22,7 @@ import io
 import zipfile
 from dataclasses import dataclass, replace
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal, TypedDict
 
 from anyio import to_thread
@@ -363,14 +364,25 @@ class ImportedFile(BaseModel):
     file: str
 
 
+def _import_source(media_id: str) -> tuple[str, Path, dict[str, str]]:
+    """What an import copies: a library or chat item, or one of a character's pictures ("char:<id>/<file>")."""
+    path = characters.ref_path(media_id)
+    if path is None:
+        return resolve(media_id)
+    owner = int(media_id.removeprefix(characters.REF_PREFIX).partition("/")[0])
+    if not get_db().get_character(owner) or not path.is_file():  # the character is the user's own
+        raise HTTPException(404, "Media not found")
+    return "character", path, {}
+
+
 @router.post("/import")
 def api_import_media(data: ImportMedia) -> ImportedFile | characters.CharacterInfo:
-    """Copy a library item to a chat or character.
+    """Copy a library item, or a character's picture, to a chat or character.
 
     Chat imports return a file name for attachment; character imports add an
     image to the selected character.
     """
-    origin, path, parts = resolve(data.media_id)
+    origin, path, parts = _import_source(data.media_id)
     kind = library_kind(path)
     db = get_db()
     ext = path.suffix.lower()

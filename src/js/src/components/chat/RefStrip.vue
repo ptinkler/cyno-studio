@@ -74,6 +74,7 @@ defineExpose({
     title="Add references"
     :max="room"
     :chat="props.convId"
+    characters
     @pick="attach.addFromLibrary"
     @close="picking = false"
   />

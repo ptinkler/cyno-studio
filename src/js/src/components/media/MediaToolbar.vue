@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { vTip } from '../../directives/tip'
 import FilterRow from '../studio/FilterRow.vue'
 import PillChoice from '../studio/PillChoice.vue'
-import type { Pill } from '../studio/PillChoice.vue'
+import type { Pill } from '../studio/pill'
 import SearchPick from '../studio/SearchPick.vue'
 import FilterPopover from '../studio/FilterPopover.vue'
 import SortMenu from '../SortMenu.vue'
@@ -24,6 +24,8 @@ const props = defineProps<{
   rest?: Partial<MediaQuery> | undefined
   /** The chat this was opened from: the Chat filter offers it first, as "This chat". */
   here?: string | null | undefined
+  /** From offers Characters: their pictures (the picker, for a prompt's references). */
+  characters?: boolean | undefined
 }>()
 const query = defineModel<MediaQuery>('query', { required: true })
 const open = (field: keyof MediaQuery): boolean => !props.locked?.includes(field)
@@ -31,13 +33,15 @@ const modelName = useModelName()
 
 // Where a picture came from, as one row: what made it (Source) and where it is kept (From) were two rows that
 // could contradict each other
-const FROM: readonly Pill[] = [
+const PLACES: readonly Pill[] = [
   { id: 'all', label: 'Any' },
   { id: 'generated', label: 'Generated' },
   { id: 'upload', label: 'Uploaded' },
   { id: 'library', label: 'Library' },
   { id: 'orphan', label: 'Orphaned' },
 ]
+const CHARACTERS: Pill = { id: 'character', label: 'Characters' }
+const FROM = computed<Pill[]>(() => (props.characters ? [...PLACES, CHARACTERS] : [...PLACES]))
 const from = computed({
   get: () => (query.value.origin !== 'all' ? query.value.origin : query.value.source),
   set: (id: string) => {

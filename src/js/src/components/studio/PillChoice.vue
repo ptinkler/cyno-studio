@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
+import type { Pill } from './pill'
 
 // A short list of choices as one row of pills: one tap picks. An icon pill names itself in a tip.
-export interface Pill {
-  id: string
-  label: string
-  icon?: string | undefined
-}
 defineProps<{ options: readonly Pill[] }>()
 const value = defineModel<string>({ required: true })
 </script>
