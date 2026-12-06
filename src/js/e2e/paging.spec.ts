@@ -41,6 +41,7 @@ test('a gallery of many videos loads every page as it scrolls', async ({ page })
     })
   })
   await page.reload()
+  await page.getByRole('tab', { name: /Videos/ }).click()
   const tiles = page.locator('.media-grid .tile:not(.state)')
   await expect(tiles.first()).toBeVisible()
   await expect(async () => {

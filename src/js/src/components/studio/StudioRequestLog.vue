@@ -2,6 +2,8 @@
 import PageBar from './PageBar.vue'
 import FilterPopover from './FilterPopover.vue'
 import FilterRow from './FilterRow.vue'
+import PillChoice from './PillChoice.vue'
+import SearchPick from './SearchPick.vue'
 import RequestLogRow from './RequestLogRow.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, onMounted, inject } from 'vue'
@@ -35,6 +37,21 @@ const keyOf = (entry: RequestLogEntry, index: number): string => `${entry.at}-${
 
 const providers = computed(() => PROVIDER_IDS.filter(p => entries.value.some(e => e.provider === p)))
 const models = computed(() => [...new Set(entries.value.map(nameOf).filter(Boolean))].sort())
+const SHOW = [
+  { id: 'all', label: 'All' },
+  { id: 'failed', label: 'Failures' },
+]
+const show = computed({
+  get: () => (failedOnly.value ? 'failed' : 'all'),
+  set: (id: string) => {
+    failedOnly.value = id === 'failed'
+  },
+})
+const providerPills = computed(() => [
+  { id: '', label: 'Any' },
+  ...providers.value.map(p => ({ id: p, label: ALL_PROVIDERS[p].label })),
+])
+const modelOptions = computed(() => [{ id: '', label: 'Any' }, ...models.value.map(m => ({ id: m, label: m }))])
 const shown = computed(() =>
   entries.value.filter(
     e =>
@@ -71,27 +88,12 @@ onMounted(load)
         <svg class="ic"><use href="#s-refresh" /></svg>
       </button>
       <FilterPopover :active="active" @clear="clear">
-        <FilterRow label="Show">
-          <span class="seg" role="group" aria-label="Show">
-            <button :class="{ on: !failedOnly }" :aria-pressed="!failedOnly" @click.prevent="failedOnly = false">
-              All
-            </button>
-            <button :class="{ on: failedOnly }" :aria-pressed="failedOnly" @click.prevent="failedOnly = true">
-              Failures
-            </button>
-          </span>
-        </FilterRow>
+        <FilterRow label="Show"><PillChoice v-model="show" :options="SHOW" /></FilterRow>
         <FilterRow v-if="providers.length > 1" label="Provider">
-          <select v-model="provider">
-            <option value="">Any</option>
-            <option v-for="p in providers" :key="p" :value="p">{{ ALL_PROVIDERS[p].label }}</option>
-          </select>
+          <PillChoice v-model="provider" :options="providerPills" />
         </FilterRow>
         <FilterRow v-if="models.length > 1" label="Model">
-          <select v-model="model">
-            <option value="">Any</option>
-            <option v-for="m in models" :key="m" :value="m">{{ m }}</option>
-          </select>
+          <SearchPick v-model="model" :options="modelOptions" label="Model" />
         </FilterRow>
       </FilterPopover>
     </PageBar>

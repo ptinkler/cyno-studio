@@ -50,12 +50,14 @@ export const restingQuery = (): MediaQuery => ({
   length: 'all',
 })
 
-/** How many filters in the popover are set (the search, order and ☆ have their own controls). */
-export const filtersSet = (query: MediaQuery): number =>
-  (['source', 'origin', 'when', 'provider', 'cost', 'shape', 'length'] as const).filter(k => query[k] !== 'all')
-    .length +
-  (query.model ? 1 : 0) +
-  (query.chat ? 1 : 0)
+const FILTERS = ['source', 'origin', 'model', 'chat', 'when', 'provider', 'cost', 'shape', 'length'] as const
+
+/** How many filters in the popover differ from where this place rests (the search, order and ☆ have their own
+ * controls). `rest`: what the place opens on, e.g. the picker's uploads, which isn't a filter you set. */
+export const filtersSet = (query: MediaQuery, rest: Partial<MediaQuery> = {}): number => {
+  const base = { ...restingQuery(), ...rest }
+  return FILTERS.filter(k => query[k] !== base[k]).length
+}
 
 interface BrowserOptions {
   /** localStorage key the open tab is remembered under (none: it opens on the first tab). */
@@ -75,7 +77,8 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
   const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }>({ models: [], chats: [] })
   const loading = ref(false)
   const hasMore = computed(() => items.value.length < total.value)
-  const filterCount = computed(() => filtersSet(query))
+  const rest = ref<Partial<MediaQuery>>({}) // what this place opens on: Clear goes back to it
+  const filterCount = computed(() => filtersSet(query, rest.value))
 
   function params(offset: number, limit: number) {
     const q = { ...query, ...scope }
@@ -168,11 +171,12 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
 
   function clearFilters(): void {
     const { q, sort, favsOnly } = query
-    Object.assign(query, restingQuery(), { q, sort, favsOnly })
+    Object.assign(query, restingQuery(), rest.value, { q, sort, favsOnly })
   }
 
-  /** Back to the resting query on `start` (the picker, each time it opens), then load. */
-  function reset(start: Partial<MediaQuery> = {}, startTab: MediaTab = 'image'): void {
+  /** Open on `start` (the picker, each time it opens), resting on `base`, then load. */
+  function reset(start: Partial<MediaQuery> = {}, startTab: MediaTab = 'image', base = start): void {
+    rest.value = base
     Object.assign(query, restingQuery(), start)
     tab.value = startTab
     void load()
@@ -241,6 +245,7 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
     loading,
     hasMore,
     filterCount,
+    rest,
     load,
     refresh,
     loadMore,

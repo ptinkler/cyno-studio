@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import { vTip } from '../../directives/tip'
 import FilterRow from '../studio/FilterRow.vue'
+import PillChoice from '../studio/PillChoice.vue'
+import type { Pill } from '../studio/PillChoice.vue'
+import SearchPick from '../studio/SearchPick.vue'
 import FilterPopover from '../studio/FilterPopover.vue'
 import SortMenu from '../SortMenu.vue'
 import { useModelName } from '../../composables/useModelName'
@@ -17,58 +20,74 @@ const props = defineProps<{
   choices: { models: readonly string[]; chats: readonly { id: string; title: string }[] }
   /** What this place fixes, so it isn't offered: a gallery's chat, Favourites' ☆. */
   locked?: readonly (keyof MediaQuery)[] | undefined
+  /** What this place opens on (the picker: your uploads): not counted as a filter, and Clear goes back to it. */
+  rest?: Partial<MediaQuery> | undefined
+  /** The chat this was opened from: the Chat filter offers it first, as "This chat". */
+  here?: string | null | undefined
 }>()
 const query = defineModel<MediaQuery>('query', { required: true })
 const open = (field: keyof MediaQuery): boolean => !props.locked?.includes(field)
 const modelName = useModelName()
 
-interface Choice {
-  id: string
-  label: string
-}
-const SOURCES: readonly Choice[] = [
+// Where a picture came from, as one row: what made it (Source) and where it is kept (From) were two rows that
+// could contradict each other
+const FROM: readonly Pill[] = [
   { id: 'all', label: 'Any' },
   { id: 'generated', label: 'Generated' },
   { id: 'upload', label: 'Uploaded' },
-]
-const ORIGINS: readonly Choice[] = [
-  { id: 'all', label: 'Anywhere' },
-  { id: 'chat', label: 'Chats' },
   { id: 'library', label: 'Library' },
   { id: 'orphan', label: 'Orphaned' },
 ]
-const WHEN: readonly Choice[] = [
-  { id: 'all', label: 'Any time' },
+const from = computed({
+  get: () => (query.value.origin !== 'all' ? query.value.origin : query.value.source),
+  set: (id: string) => {
+    const made = id === 'generated' || id === 'upload'
+    query.value.source = made ? id : 'all'
+    query.value.origin = made ? 'all' : id
+  },
+})
+const WHEN: readonly Pill[] = [
+  { id: 'all', label: 'Any' },
   { id: 'today', label: 'Today' },
-  { id: 'week', label: 'Past week' },
-  { id: 'month', label: 'Past month' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
   { id: 'older', label: 'Older' },
 ]
-const PROVIDERS: readonly Choice[] = [
+const PROVIDERS: readonly Pill[] = [
   { id: 'all', label: 'Any' },
   { id: 'venice', label: 'Venice' },
   { id: 'openrouter', label: 'OpenRouter' },
   { id: 'pollo', label: 'Pollo' },
 ]
-const COSTS: readonly Choice[] = [
+const COSTS: readonly Pill[] = [
   { id: 'all', label: 'Any' },
-  { id: 'free', label: 'Free / unknown' },
-  { id: 'low', label: 'Under $0.05' },
-  { id: 'mid', label: '$0.05 – $0.50' },
-  { id: 'high', label: 'Over $0.50' },
+  { id: 'free', label: 'Free' },
+  { id: 'low', label: '< $0.05' },
+  { id: 'mid', label: '$0.05–0.50' },
+  { id: 'high', label: '> $0.50' },
 ]
-const SHAPES: readonly Choice[] = [
+const SHAPES: readonly Pill[] = [
   { id: 'all', label: 'Any' },
-  { id: 'portrait', label: 'Portrait' },
-  { id: 'square', label: 'Square' },
-  { id: 'landscape', label: 'Landscape' },
+  { id: 'portrait', label: 'Portrait', icon: 's-portrait' },
+  { id: 'square', label: 'Square', icon: 's-square' },
+  { id: 'landscape', label: 'Landscape', icon: 's-landscape' },
 ]
-const LENGTHS: readonly Choice[] = [
+const LENGTHS: readonly Pill[] = [
   { id: 'all', label: 'Any' },
-  { id: 'short', label: 'Up to 5s' },
+  { id: 'short', label: '≤ 5s' },
   { id: 'medium', label: '6–10s' },
-  { id: 'long', label: 'Over 10s' },
+  { id: 'long', label: '> 10s' },
 ]
+const models = computed(() => [
+  { id: '', label: 'Any' },
+  ...props.choices.models.map(m => ({ id: m, label: modelName(m) })),
+])
+// "This chat" first when opened from one, then Any, then every chat with media, newest first
+const chats = computed(() => [
+  ...(props.here ? [{ id: props.here, label: 'This chat' }] : []),
+  { id: '', label: 'Any' },
+  ...props.choices.chats.filter(c => c.id !== props.here).map(c => ({ id: c.id, label: c.title })),
+])
 // ⇅: newest first until picked otherwise; each order starts the way most wanted (longest, priciest, A–Z).
 // Length is a video's only.
 const DATE: SortOption = { by: 'date', label: 'Date', first: 'desc', words: ['oldest first', 'newest first'] }
@@ -77,24 +96,11 @@ const COST: SortOption = { by: 'cost', label: 'Cost', first: 'desc', words: ['ch
 const NAME: SortOption = { by: 'name', label: 'Name', words: ['A–Z', 'Z–A'] }
 const sorts = computed<SortOption[]>(() => (props.tab === 'video' ? [DATE, LENGTH, COST, NAME] : [DATE, COST, NAME]))
 
-const active = computed(() => filtersSet(query.value))
+const active = computed(() => filtersSet(query.value, props.rest))
 function clear(): void {
   const { q, sort, favsOnly } = query.value
-  Object.assign(query.value, restingQuery(), { q, sort, favsOnly })
+  Object.assign(query.value, restingQuery(), props.rest, { q, sort, favsOnly })
 }
-// The rows, each a select over its choices: [label, field, choices, shown]
-const rows = computed(() =>
-  (
-    [
-      ['Source', 'source', SOURCES, true],
-      ['From', 'origin', ORIGINS, true],
-      ['Provider', 'provider', PROVIDERS, true],
-      ['Cost', 'cost', COSTS, true],
-      ['Shape', 'shape', SHAPES, true],
-      ['Length', 'length', LENGTHS, props.tab === 'video'],
-    ] as const
-  ).filter(r => r[3]),
-)
 </script>
 
 <template>
@@ -116,27 +122,19 @@ const rows = computed(() =>
       <svg class="ic"><use href="#s-star" /></svg>
     </button>
     <FilterPopover :active="active" @clear="clear">
-      <FilterRow v-for="[label, field, options] in rows" :key="field" :label="label">
-        <select v-model="query[field]">
-          <option v-for="o in options" :key="o.id" :value="o.id">{{ o.label }}</option>
-        </select>
-      </FilterRow>
+      <FilterRow label="From"><PillChoice v-model="from" :options="FROM" /></FilterRow>
+      <FilterRow label="Provider"><PillChoice v-model="query.provider" :options="PROVIDERS" /></FilterRow>
+      <FilterRow label="Cost"><PillChoice v-model="query.cost" :options="COSTS" /></FilterRow>
+      <FilterRow label="Shape"><PillChoice v-model="query.shape" :options="SHAPES" /></FilterRow>
+      <FilterRow v-if="tab === 'video'" label="Length"
+        ><PillChoice v-model="query.length" :options="LENGTHS"
+      /></FilterRow>
+      <FilterRow label="Date"><PillChoice v-model="query.when" :options="WHEN" /></FilterRow>
       <FilterRow v-if="choices.models.length" label="Model">
-        <select v-model="query.model">
-          <option value="">Any</option>
-          <option v-for="m in choices.models" :key="m" :value="m">{{ modelName(m) }}</option>
-        </select>
+        <SearchPick v-model="query.model" :options="models" label="Model" />
       </FilterRow>
-      <FilterRow v-if="open('chat') && choices.chats.length" label="Chat">
-        <select v-model="query.chat">
-          <option value="">Any</option>
-          <option v-for="c in choices.chats" :key="c.id" :value="c.id">{{ c.title }}</option>
-        </select>
-      </FilterRow>
-      <FilterRow label="Date">
-        <select v-model="query.when">
-          <option v-for="o in WHEN" :key="o.id" :value="o.id">{{ o.label }}</option>
-        </select>
+      <FilterRow v-if="open('chat') && (choices.chats.length || here)" label="Chat">
+        <SearchPick v-model="query.chat" :options="chats" label="Chat" />
       </FilterRow>
     </FilterPopover>
     <slot></slot>

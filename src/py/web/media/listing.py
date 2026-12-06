@@ -175,14 +175,15 @@ def kind_counts(items: list[LibraryEntry]) -> KindCounts:
 
 
 def choices(items: list[LibraryEntry]) -> MediaChoices:
-    """The models and chats present, sorted for a menu."""
+    """The models present, A-Z, and the chats, the one with the newest media first."""
     models = sorted({m for i in items if (m := i.get("model"))})
     chats: dict[str, str] = {}
+    newest: dict[str, str] = {}
     for i in items:
         cid = i.get("conversation_id")
-        if cid and cid not in chats:
-            chats[cid] = i.get("conversation_title") or "Untitled"
-    return {
-        "models": models,
-        "chats": [{"id": cid, "title": title} for cid, title in sorted(chats.items(), key=lambda c: c[1].lower())],
-    }
+        if not cid:
+            continue
+        chats.setdefault(cid, i.get("conversation_title") or "Untitled")
+        newest[cid] = max(newest.get(cid, ""), i.get("created_at") or "")
+    order = sorted(chats, key=lambda cid: newest[cid], reverse=True)
+    return {"models": models, "chats": [{"id": cid, "title": chats[cid]} for cid in order]}

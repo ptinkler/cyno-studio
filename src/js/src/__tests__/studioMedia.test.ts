@@ -97,34 +97,47 @@ describe('StudioMedia selecting', () => {
     await flushPromises()
   })
 
+  type Media = Awaited<ReturnType<typeof mountMedia>>
+  // A filter row by its label; a pill in it by its words (or an icon's name); a searchable list picked by typing
+  const row = (w: Media, label: string) => w.findAll('.frow').find(r => r.find('.flabel').text() === label)
+  const pill = async (w: Media, label: string, text: string) =>
+    row(w, label)
+      ?.findAll('button')
+      .find(b => b.text() === text || b.attributes('aria-label') === text)
+      ?.trigger('click')
+  async function choose(w: Media, label: string, text: string): Promise<void> {
+    const input = row(w, label)?.find('input[role="combobox"]')
+    await input?.trigger('focus')
+    await input?.setValue(text)
+    await input?.trigger('keydown', { key: 'Enter' })
+  }
+
   it('filters from the Filter popover, asking the server again, and clears them together', async () => {
     const w = await mountMedia()
     await w.find('button[aria-label="Filter"]').trigger('click')
-    await w.findAll('select')[1]?.setValue('orphan')
+    await pill(w, 'From', 'Orphaned')
     await flushPromises()
-    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'orphan' })
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'orphan', source: 'all' })
     expect(w.find('.gbadge').text()).toBe('1')
+    await pill(w, 'From', 'Uploaded') // one row: what made it, or where it is kept
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'all', source: 'upload' })
     await w.find('.gclear').trigger('click')
     await flushPromises()
-    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'all' })
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ origin: 'all', source: 'all' })
     expect(w.find('.gbadge').exists()).toBe(false)
   })
 
   it('narrows by provider, cost, shape, model, chat and date (and length on videos), all asked of the server', async () => {
     const w = await mountMedia()
     await w.find('button[aria-label="Filter"]').trigger('click')
-    const row = (label: string) =>
-      w
-        .findAll('.frow')
-        .find(r => r.text().startsWith(label))
-        ?.find('select')
-    expect(row('Length')).toBeUndefined() // pictures have no length
-    await row('Provider')?.setValue('venice')
-    await row('Cost')?.setValue('low')
-    await row('Shape')?.setValue('portrait')
-    await row('Model')?.setValue('venice/chroma')
-    await row('Chat')?.setValue('c1')
-    await row('Date')?.setValue('week')
+    expect(row(w, 'Length')).toBeUndefined() // pictures have no length
+    await pill(w, 'Provider', 'Venice')
+    await pill(w, 'Cost', '< $0.05')
+    await pill(w, 'Shape', 'Portrait')
+    await choose(w, 'Model', 'chroma')
+    await choose(w, 'Chat', 'fox')
+    await pill(w, 'Date', 'Week')
     await flushPromises()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({
       provider: 'venice',
