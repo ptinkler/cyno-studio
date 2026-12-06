@@ -53,7 +53,7 @@ const name = computed(() => {
     @keydown.enter.prevent="emit('pick')"
   >
     <span class="item-row">
-      <span v-tip="none ? undefined : model?.id" class="item-name">{{ none ? 'None' : name }}</span>
+      <span class="item-name">{{ none ? 'None' : name }}</span>
       <span v-if="price" v-tip="price.title" class="item-price">{{ price.t }}</span>
       <button
         v-if="!none"

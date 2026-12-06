@@ -163,8 +163,20 @@ def list_voices(page: int = 1, page_size: int = 50, **filters: str) -> dict[str,
     except (httpx2.HTTPError, ValueError) as e:
         raise VoiceListError(e) from e
     keep = ("voiceId", "voiceName", "sampleAudio", "language", "gender", "age", "voiceStyle", "accent", "engineCode")
-    voices: list[JsonValue] = [{k: v.get(k) for k in keep} for v in as_objects(body.get("data"))]
-    return {"voices": voices, "total": body.get("total", len(voices))}
+    listing = _page_of(body)
+    voices: list[JsonValue] = [{k: v.get(k) for k in keep} for v in as_objects(listing.get("data"))]
+    total = listing.get("total")
+    return {"voices": voices, "total": total if isinstance(total, int) else len(voices)}
+
+
+def _page_of(body: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """A paged list's {data: [...], total}.
+
+    Pollo wraps every reply in {code, message, data}, so the page is usually the envelope's `data`; the spec
+    shows it bare.
+    """
+    inner = body.get("data")
+    return as_object(inner) if isinstance(inner, dict) else body
 
 
 def list_video_styles() -> list[JsonValue]:
