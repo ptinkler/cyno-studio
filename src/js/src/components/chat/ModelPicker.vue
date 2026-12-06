@@ -6,7 +6,7 @@ import { useDropdown } from '../../composables/useDropdown'
 import { useModelList } from '../../composables/useModelList'
 import { usePopPlacement } from '../../composables/usePopPlacement'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { dotBadges, dotColumns, modelBadges } from '../../utils/modelBadges'
+import { dotBadges, modelBadges } from '../../utils/modelBadges'
 import { MODEL_SORTS } from '../../utils/modelTraits'
 import type { ModelSort } from '../../utils/modelTraits'
 import ModelFilterPanel from './ModelFilterPanel.vue'
@@ -81,8 +81,6 @@ const SORT_OPTIONS: readonly SortOption[] = [
 ]
 const asModelSort = (v: string): ModelSort => MODEL_SORTS.find(s => s === v) ?? 'default'
 
-// The dots' columns, from every model listed, so each capability sits in the same place on every row
-const dotCols = computed(() => dotColumns(filtered.value.map(m => modelBadges(m, props.kind))))
 // The picked model's dots, beside the provider on the closed box (named on hover)
 const currentDots = computed(() => (current.value ? dotBadges(modelBadges(current.value, props.kind)) : []))
 
@@ -160,7 +158,7 @@ function onKeydown(event: KeyboardEvent): void {
       <span class="picker-text">
         <span class="picker-label"
           ><svg class="ic sm"><use :href="KIND_ICON[kind]" /></svg>{{ label }}
-          <span class="picker-marks"> <ModelDots v-if="!loading && currentDots.length" :cells="currentDots" /> </span
+          <span class="picker-marks"> <ModelDots v-if="!loading && currentDots.length" :badges="currentDots" /> </span
         ></span>
         <span class="picker-value">
           <template v-if="loading">Loading…</template>
@@ -259,7 +257,6 @@ function onKeydown(event: KeyboardEvent): void {
             :selected="m.id === modelValue"
             :favourite="isFavourite(props.kind, m.id)"
             :show-provider="showProviders"
-            :columns="dotCols"
             @pick="pick(m)"
             @toggle-favourite="toggleFavourite(props.kind, m.id)"
           />
