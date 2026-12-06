@@ -20,7 +20,7 @@
     "gen:api": "openapi-typesafe --default-non-nullable false --output src/api/schema.d.ts"
   },
   "dependencies": {
-    "dompurify": "^3.4.16",
+    "dompurify": "^3.5.1",
     "marked": "^18.2.1",
     "vue": "^3.5.45",
     "vue-router": "^5.5.1"
