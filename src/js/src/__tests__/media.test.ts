@@ -85,7 +85,7 @@ describe('MediaPicker', () => {
   it('offers only images and emits the picked ones', async () => {
     const withVideo = [...ITEMS, libraryEntry({ id: 'lib:v.mp4', kind: 'video', name: 'v.mp4', url: '/v' })]
     stubLibrary(withVideo)
-    const w = await open()
+    const w = await open({ source: 'all' })
     expect(document.querySelector('[role="tablist"]')).toBeNull() // pictures only: no tabs
     const tiles = all('.tile')
     expect(tiles).toHaveLength(2)
@@ -105,7 +105,7 @@ describe('MediaPicker', () => {
   it("shows pictures and videos as tabs and keeps to each kind's cap", async () => {
     const withVideo = [...ITEMS, libraryEntry({ id: 'lib:v.mp4', kind: 'video', name: 'v.mp4', url: '/v' })]
     stubLibrary(withVideo)
-    const w = await open({ kinds: ['image', 'video'], limits: { image: 1, video: 1 } })
+    const w = await open({ kinds: ['image', 'video'], limits: { image: 1, video: 1 }, source: 'all' })
     const tiles = all('.tile')
     expect(tiles).toHaveLength(2)
     tiles[0]?.click()
@@ -128,17 +128,17 @@ describe('MediaPicker', () => {
     w.unmount()
   })
 
-  it("opened from a chat, it shows that chat's pictures, generated ones included", async () => {
+  it('opens on every upload, from any chat', async () => {
     const asked = stubLibrary()
-    const w = await open({ source: 'upload', conversation: 'c' })
+    const w = await open()
     expect(all('.tile')).toHaveLength(1)
-    expect(asked.at(-1)?.get('conversation')).toBe('c')
-    expect(asked.at(-1)?.get('source')).toBeNull()
+    expect(asked.at(-1)?.get('source')).toBe('upload')
+    expect(asked.at(-1)?.get('conversation') ?? '').toBe('')
     w.unmount()
   })
 
   it('single mode swaps the selection', async () => {
-    const w = await open({ multiple: false })
+    const w = await open({ multiple: false, source: 'all' })
     const tiles = all('.tile')
     tiles[0]?.click()
     tiles[1]?.click()
@@ -149,7 +149,7 @@ describe('MediaPicker', () => {
 
   it('an upload shows as a tile, picked, as soon as it is stored', async () => {
     const asked = stubLibrary()
-    const w = await open()
+    const w = await open({ source: 'all' })
     const before = asked.length
     pickFile()
     await flushPromises()
@@ -183,7 +183,7 @@ describe('MediaPicker', () => {
   })
 
   it('a filter change empties the grid at once, before the answer comes', async () => {
-    const w = await open()
+    const w = await open({ source: 'all' })
     expect(all('.tile')).toHaveLength(2)
     one('button[aria-label="Filter"]').click()
     await flushPromises()

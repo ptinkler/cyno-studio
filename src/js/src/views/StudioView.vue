@@ -473,8 +473,6 @@ onMounted(() => {
       :title="pickerTitle"
       :kinds="pickerKinds"
       :limits="pickerLimits"
-      source="upload"
-      :conversation="active"
       @pick="addFromLibrary"
       @close="pickerOpen = false"
     />
