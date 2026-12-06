@@ -9,6 +9,7 @@ are called rather than injected.
 import io
 import json
 import sys
+import wave
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Required, TypedDict, cast
@@ -52,6 +53,17 @@ def png_bytes(size: tuple[int, int] = (8, 8), color: str = "red") -> bytes:
     """A tiny PNG of one colour."""
     buf = io.BytesIO()
     Image.new("RGB", size, color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def wav_bytes(seconds: float, rate: int = 8000) -> bytes:
+    """A silent mono WAV of the given length."""
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"\0\0" * int(rate * seconds))
     return buf.getvalue()
 
 

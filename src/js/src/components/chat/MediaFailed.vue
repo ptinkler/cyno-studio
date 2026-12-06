@@ -6,6 +6,7 @@ import type { MediaCard } from '../../composables/chatConversationsApi'
 import { stepFrom } from '../../utils/mediaVersions'
 import ModelPicker from './ModelPicker.vue'
 import MediaVersionNav from './MediaVersionNav.vue'
+import { modelKindOf } from '../../utils/chatMedia'
 
 // A picture, video or audio that failed: why, and the ways on (nothing retries by itself: the user picks). Back to
 // the version before, try again, again with new words, with another model, see the request, or hide this attempt.
@@ -26,7 +27,12 @@ const emit = defineEmits<{
   dismiss: []
 }>()
 
-const KIND_LABEL: Readonly<Record<string, string>> = { image: 'Image', video: 'Video', audio: 'Audio' }
+const KIND_LABEL: Readonly<Record<string, string>> = {
+  image: 'Image',
+  video: 'Video',
+  audio: 'Audio',
+  transcript: 'Transcript',
+}
 const chatModels = inject(chatModelsKey, { text: [], image: [], video: [], audio: [] })
 const back = (): number | null => stepFrom(props.item, -1, false)
 </script>
@@ -61,8 +67,8 @@ const back = (): number | null => stepFrom(props.item, -1, false)
       </button>
       <ModelPicker
         :model-value="''"
-        :models="chatModels[item.kind] || []"
-        :kind="item.kind"
+        :models="chatModels[modelKindOf(item.kind)]"
+        :kind="modelKindOf(item.kind)"
         :label="KIND_LABEL[item.kind] || 'Video'"
         :allow-none="false"
         trigger-text="Try another model"

@@ -2095,6 +2095,8 @@ export interface components {
         AudioModel: {
             /** Audio Input */
             audio_input?: boolean | null;
+            /** Clip Input */
+            clip_input?: boolean | null;
             /** Created */
             created?: number | null;
             /** Hidden */
@@ -2103,6 +2105,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** No Prompt */
+            no_prompt?: boolean | null;
             /** Options */
             options: string[];
             price?: components["schemas"]["ModelPrice"] | null;
@@ -2960,7 +2964,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "video" | "audio";
+            kind: "image" | "video" | "audio" | "transcript";
             /** Media Id */
             media_id: string;
             /** Message Id */
@@ -3286,7 +3290,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "video" | "audio";
+            kind: "image" | "video" | "audio" | "transcript";
             /** Message Id */
             message_id: number | null;
             /** Model */
@@ -3307,6 +3311,8 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "done" | "error";
+            /** Text */
+            text?: string | null;
             /** Version Shown */
             version_shown?: number | null;
             /** Versions */
@@ -3448,7 +3454,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "video" | "audio";
+            kind: "image" | "video" | "audio" | "transcript";
             /** Model */
             model?: string | null;
             /** Moderated */
@@ -3467,6 +3473,8 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "done" | "error";
+            /** Text */
+            text?: string | null;
             /** Version Shown */
             version_shown?: number | null;
             /** Versions */

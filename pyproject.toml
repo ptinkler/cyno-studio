@@ -12,6 +12,7 @@ dependencies = [
     "fastapi",
     "httpx2",
     "itsdangerous",  # starlette's SessionMiddleware imports it
+    "mutagen",  # audio clip lengths: Pollo speech to text is told the clip's length
     "opencv-python-headless",  # no GUI libraries: only video length and first frame are needed
     "Pillow",
     "pydantic",

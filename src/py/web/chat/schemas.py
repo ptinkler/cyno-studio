@@ -117,7 +117,7 @@ class MediaCard(BaseModel):
     """
 
     id: str
-    kind: Literal["image", "video", "audio"]
+    kind: Literal["image", "video", "audio", "transcript"]
     source: str  # "upload" | "generated"
     status: Literal["pending", "done", "error"]
     file: str | None = (
@@ -131,6 +131,7 @@ class MediaCard(BaseModel):
     moderated: bool | None = None
     cost: float | None = None  # dollars
     credits: int | None = None  # Pollo bills in credits instead
+    text: str | None = None  # a transcript's words (its file is the .srt)
     request: JsonObject | None = None
     response: JsonObject | None = None
     favourite: bool | None = None
@@ -427,7 +428,7 @@ class Generation(BaseModel):
     message_id: int
     conversation_id: str
     conversation_title: str
-    kind: Literal["image", "video", "audio"]
+    kind: Literal["image", "video", "audio", "transcript"]
     prompt: str | None
     model: str | None
     status: Literal["pending", "done", "error"]

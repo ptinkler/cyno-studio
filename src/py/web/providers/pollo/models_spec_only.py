@@ -250,6 +250,7 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
         "video_input": True,
     },
     "videoreframe": {"label": "Video Reframe", "type": "reframe", "options": [], "video_input": True},
+    "speech2text": {"label": "Speech to Text", "type": "transcribe", "options": [], "clip_input": True},
     "video2video": {
         "label": "Video to Video (styles)",
         "type": "video2video",

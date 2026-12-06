@@ -5,7 +5,8 @@ from pathlib import Path
 from PIL import Image
 
 from web.auth import keyctx
-from web.providers.pollo import catalogue, tasks, uploads
+from web.media import clip_length
+from web.providers.pollo import catalogue, cdn, tasks, uploads
 from web.providers.pollo.engine import AUDIO_GENERATORS, IMAGE_GENERATORS, VIDEO_GENERATORS, closest_aspect_ratio
 from web.providers.pollo.engine import audio_generator as get_audio_generator
 from web.providers.pollo.engine import image_generator as get_image_generator
@@ -36,10 +37,13 @@ def submit_audio(
     """
     key = catalogue.generator_key(model_id, AUDIO_GENERATORS)
     image_hosts.take_upload_notes()  # start clean: notes describe this submit only
-    if MODEL_INFO.get(key, {}).get("audio_input"):
+    info = MODEL_INFO.get(key, {})
+    if info.get("audio_input"):
         if not source_audio:
             raise VoiceCloneReferenceRequiredError
         opts["voice_ref_url"] = uploads.upload(source_audio, "audio")
+    if info.get("clip_input") and source_audio:  # speech to text: only Pollo's CDN will do, and it needs the length
+        opts.update(media_url=cdn.upload(source_audio, "clip"), duration_ms=clip_length.clip_ms(source_audio))
     try:
         generator = get_audio_generator(key, api_key=keyctx.provider_key("pollo"), prompt=prompt, **opts)
         generator.get_payload()

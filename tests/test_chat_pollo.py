@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 import web.chat as chat_pkg
 import web.providers.pollo.engine as registry
 from tests import jsonpath as jp
-from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
+from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks, wav_bytes
 from tests.chat_support import (
     FakeAudioGenerator,
     FakeGenerator,
@@ -28,7 +28,7 @@ from web.chat import generation as chat_generation
 from web.chat import helpers as chat_helpers
 from web.chat import polling as chat_polling
 from web.core import request_log
-from web.core.get_task import TaskResult
+from web.core.get_task import TaskReply, TaskResult
 from web.core.metadata import MetadataDB
 from web.providers import openrouter
 from web.providers import pollo as pollo_provider
@@ -61,8 +61,8 @@ class TestPolloImageModels:
         def make_generator(key: str, **kwargs: JsonValue) -> FakeGenerator:
             return FakeGenerator(calls, key, **kwargs)
 
-        def next_statuses(*_args: object, **_kwargs: object) -> list[TaskResult]:
-            return next(calls.statuses)
+        def next_statuses(*_args: object, **_kwargs: object) -> TaskReply:
+            return TaskReply(next(calls.statuses))
 
         def get_public(_client: object, url: str, **_kwargs: object) -> FakeResponse:
             return FakeResponse(None, b"mp4-bytes" if url.endswith(".mp4") else png_bytes(), "image/jpeg")
@@ -76,7 +76,7 @@ class TestPolloImageModels:
 
         monkeypatch.setattr(pollo_submit, "get_image_generator", make_generator)
         monkeypatch.setattr(pollo_submit, "get_video_generator", make_generator)
-        monkeypatch.setattr(pollo_tasks, "get_task_status", next_statuses)
+        monkeypatch.setattr(pollo_tasks, "get_task_reply", next_statuses)
         monkeypatch.setattr(pollo_tasks.net_guard, "get_public", get_public)
         monkeypatch.setattr(pollo_tasks.net_guard, "download_public", download_public)
         monkeypatch.setattr(pollo_uploads.image_hosts, "upload_file", upload)
@@ -539,6 +539,90 @@ class TestPolloImageModels:
         )
         chat_polling.poll_video(conv["id"], msg.id, "pt1", "pollo:t-6")
         assert jp.text(jp.must(db.get_chat_message(msg.id)).media[0], "file").endswith(".webm")
+
+    def test_speech_to_text_transcribes_the_latest_clip_without_a_prompt(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        pollo: PolloCalls,
+    ) -> None:
+        """The attached clip goes to Pollo's CDN with its length; the card is a pending transcript."""
+        self._fake_audio_generator(monkeypatch, chat, pollo, {"media": "https://videocdn/x.wav", "durationMs": 1000})
+
+        def fake_cdn(path: Path, _what: str) -> str:
+            return f"https://videocdn/{path.name}"
+
+        monkeypatch.setattr(pollo_submit.cdn, "upload", fake_cdn)
+        chat_catalogue.seed_models(
+            {"audio": [{"id": "pollo/speech2text", "type": "transcribe", "clip_input": True, "options": []}]},
+            stale=True,
+        )
+        up = jp.text(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/attachments/audio",
+                files={"file": ("talk.wav", wav_bytes(1.0), "audio/wav")},
+            ),
+            "file",
+        )
+        msg = jp.obj(
+            sse_events(
+                client.post(
+                    f"/api/chat/conversations/{conv['id']}/messages",
+                    json={
+                        "content": "",
+                        "attachments": [up],
+                        "mode": "audio",
+                        **SETTINGS,
+                        "audio_model": "pollo/speech2text",
+                    },
+                )
+            )[-1],
+            "message",
+        )
+        item = jp.rows(msg, "media")[-1]
+        assert (item["kind"], item["status"]) == ("transcript", "pending")
+        key, kwargs = pollo.generators[0]
+        assert key == "speech2text"
+        assert kwargs["media_url"] == f"https://videocdn/{up}"
+        assert kwargs["duration_ms"] == 1000
+
+    def test_poller_saves_a_transcript_as_srt_with_its_words_on_the_card(
+        self,
+        chat: None,
+        db: MetadataDB,
+        conv: ConversationOut,
+        monkeypatch: pytest.MonkeyPatch,
+        pollo: PolloCalls,
+    ) -> None:
+        """A finished transcription has no file to fetch: its cues become an .srt and its text goes on the card."""
+        _ = pollo
+        msg = db.add_chat_message(
+            conv["id"],
+            "assistant",
+            media=[
+                {"id": "ps1", "kind": "transcript", "source": "generated", "status": "pending", "job_id": "pollo:t-7"}
+            ],
+        )
+        transcription: dict[str, JsonValue] = {
+            "status": "succeed",
+            "text": "Hello there. Bye.",
+            "utterances": [
+                {"startMs": 0, "endMs": 1200, "text": "Hello there."},
+                {"startMs": 1500, "endMs": 61_000, "text": "Bye."},
+            ],
+        }
+
+        def reply(*_args: object) -> TaskReply:
+            return TaskReply([("transcription", None, None, 2)], transcription)
+
+        monkeypatch.setattr(pollo_tasks, "get_task_reply", reply)
+        chat_polling.poll_video(conv["id"], msg.id, "ps1", "pollo:t-7")
+        item = jp.must(db.get_chat_message(msg.id)).media[0]
+        assert (item["status"], item["text"], item["credits"]) == ("done", "Hello there. Bye.", 2)
+        srt = (chat_pkg.conversation_dir(conv["id"]) / jp.text(item, "file")).read_text("utf-8")
+        assert srt == "1\n00:00:00,000 --> 00:00:01,200\nHello there.\n\n2\n00:00:01,500 --> 00:01:01,000\nBye.\n\n"
 
     def test_audio_mode_needs_a_prompt_and_a_model(
         self,

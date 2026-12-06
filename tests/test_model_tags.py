@@ -70,6 +70,7 @@ class TestVideoTags:
         """Test that pollo audio."""
         assert tags_for("audio", {"type": "speech"}) == ["tts"]
         assert tags_for("audio", {"type": "music"}) == ["music"]
+        assert tags_for("audio", {"type": "transcribe"}) == ["stt"]
 
     def test_venice_families(self) -> None:
         """Test that venice families."""

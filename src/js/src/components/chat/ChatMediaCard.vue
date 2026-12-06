@@ -13,6 +13,8 @@ import MediaInfo from './MediaInfo.vue'
 import MediaVersionNav from './MediaVersionNav.vue'
 import MediaPending from './MediaPending.vue'
 import MediaFailed from './MediaFailed.vue'
+import TranscriptView from './TranscriptView.vue'
+import { useCopy } from '../../composables/useClipboard'
 import PromptBox from './PromptBox.vue'
 import RedoOptions from './RedoOptions.vue'
 import RequestDialog from './RequestDialog.vue'
@@ -59,7 +61,13 @@ const canRemake = (item: MediaCard): boolean =>
 
 // A card's versions (failed attempts too): the bar on the picture steps through them; the one showing is the real
 // one, what the chat sends as context and references from then on
-const NOUN: Record<MediaCard['kind'], string> = { image: 'picture', video: 'video', audio: 'audio' }
+const NOUN: Record<MediaCard['kind'], string> = {
+  image: 'picture',
+  video: 'video',
+  audio: 'audio',
+  transcript: 'transcript',
+}
+const { copiedKey, copy } = useCopy()
 function dismiss(item: MediaCard): void {
   emit('media-hide', { mediaId: item.id, index: shownIndex(item), hidden: true, then: afterHiding(item) })
 }
@@ -90,6 +98,7 @@ const requestItem = ref<MediaCard | null>(null)
         @click="emit('open-media', big(item))"
       />
       <audio v-else-if="item.kind === 'audio'" :src="mediaUrl(item)" class="media-audio" controls></audio>
+      <TranscriptView v-else-if="item.kind === 'transcript'" :text="item.text" />
       <video v-else :src="mediaUrl(item)" controls loop playsinline preload="metadata"></video>
       <div class="top-left">
         <MediaVersionNav
@@ -134,8 +143,18 @@ const requestItem = ref<MediaCard | null>(null)
             <svg class="ic"><use href="#s-film" /></svg>
           </button>
         </template>
+        <button
+          v-if="item.kind === 'transcript' && item.text"
+          v-tip="'Copy the text'"
+          class="overlaybtn"
+          :class="{ on: copiedKey === 'transcript' }"
+          aria-label="Copy the text"
+          @click.stop="copy(item.text, 'transcript')"
+        >
+          <svg class="ic"><use :href="copiedKey === 'transcript' ? '#s-check' : '#s-copy'" /></svg>
+        </button>
         <a
-          v-tip="'Download'"
+          v-tip="item.kind === 'transcript' ? 'Download subtitles (.srt)' : 'Download'"
           :href="mediaUrl(item)"
           :download="item.file"
           class="overlaybtn"
@@ -232,7 +251,8 @@ const requestItem = ref<MediaCard | null>(null)
   cursor: zoom-in;
 }
 /* Audio has no picture to float over: a dark strip holds the controls above the player */
-.media-item.audio .frame {
+.media-item.audio .frame,
+.media-item.transcript .frame {
   min-width: 22rem;
   padding: 2.9333rem 0.5333rem 0.5333rem;
   background: var(--spanel2);

@@ -139,6 +139,8 @@ def list_audio_models() -> list[ModelEntry]:
             "type": meta.get("type"),
             "options": meta.get("options") or [],
             "audio_input": bool(meta.get("audio_input")),  # takes a reference clip (voice cloning)
+            "clip_input": bool(meta.get("clip_input")),  # transcribes the chat's latest audio or video clip
+            "no_prompt": bool(meta.get("clip_input")) or None,  # the clip is the whole input
             "created": None,
             "hidden": meta.get("hidden") or None,
         }
