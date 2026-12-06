@@ -32,12 +32,14 @@ describe('mediaOrigin', () => {
 })
 
 // The picker pages and filters server-side, so the stub answers the way /api/media does: apply the query, then
-// slice. Uploads join the library, as on the server.
-function stubLibrary(rows = ITEMS) {
+// slice. Uploads join the library, as on the server; `again`: the upload is that stored picture, sent again.
+function stubLibrary(rows = ITEMS, again?: string) {
   const library = [...rows]
   const asked: URLSearchParams[] = []
   fakeServer(({ url }) => {
     if (url.endsWith('/api/media/upload')) {
+      const stored = library.find(i => i.id === again)
+      if (stored) return stored
       const item = libraryEntry({ id: `lib:new${String(library.length)}.png`, name: 'new.png', url: '/n' })
       library.unshift(item)
       return item
@@ -159,13 +161,27 @@ describe('MediaPicker', () => {
     w.unmount()
   })
 
-  it('an upload a filter would hide clears the filters, so it shows', async () => {
+  it('an upload shows at the top, picked, and the filters stay as they were', async () => {
     const w = await open({ source: 'generated' })
     expect(all('.tile')).toHaveLength(1)
     pickFile()
     await flushPromises()
-    expect(all('.tile')).toHaveLength(3)
-    expect(document.querySelector('.nbadge')).toBeNull()
+    expect(all('.tile')).toHaveLength(2)
+    expect(all('.tile')[0]?.classList.contains('selected')).toBe(true)
+    expect(one('.nbadge').textContent).toBe('1')
+    w.unmount()
+  })
+
+  it('a picture uploaded again moves to the top instead of showing twice', async () => {
+    const asked = stubLibrary(ITEMS, 'chat:c:g.png')
+    const w = await open({ source: 'all' })
+    const before = asked.length
+    pickFile()
+    await flushPromises()
+    expect(all('.tile')).toHaveLength(2)
+    expect(all('.tile.selected')).toHaveLength(1)
+    expect(all('.tile')[0]?.classList.contains('selected')).toBe(true)
+    expect(asked).toHaveLength(before)
     w.unmount()
   })
 

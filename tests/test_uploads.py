@@ -2,13 +2,21 @@
 
 import asyncio
 import io
+import os
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 from starlette.datastructures import Headers
 
-from web.uploads.files import MAX_IMAGE_UPLOAD_BYTES, image_media_type, read_image_upload, safe_filename
+from web.uploads.files import (
+    MAX_IMAGE_UPLOAD_BYTES,
+    image_media_type,
+    read_image_upload,
+    safe_filename,
+    store_deduped,
+)
 
 
 def _upload(content: bytes, content_type: str) -> UploadFile:
@@ -89,3 +97,11 @@ def test_an_upload_that_lies_about_its_size_is_still_capped() -> None:
     with pytest.raises(HTTPException) as e:
         asyncio.run(read_image_upload(over))
     assert "too large" in e.value.detail
+
+
+def test_uploading_a_stored_picture_again_makes_it_the_newest(tmp_path: Path) -> None:
+    """The library dates an upload by its file: sent again, it is touched, so it lists first."""
+    name = store_deduped(tmp_path, "up_", b"same", "png")
+    os.utime(tmp_path / name, (1000, 1000))
+    assert store_deduped(tmp_path, "up_", b"same", "png") == name
+    assert (tmp_path / name).stat().st_mtime > 1000

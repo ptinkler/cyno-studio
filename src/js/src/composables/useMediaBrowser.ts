@@ -178,19 +178,14 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
     void load()
   }
 
-  // Nothing searched, filtered or reordered: a new upload belongs at the top as it is
-  const atRest = (): boolean => filtersSet(query) === 0 && !query.q.trim() && !query.favsOnly && query.sort === NEWEST
-
-  /** New uploads: shown at the top straight away (the query goes back to resting first if they'd be hidden). */
+  /** New uploads: shown at the top straight away; one uploaded before moves up to the top. */
   function showUploaded(added: readonly LibraryEntry[]): void {
-    const mine = added.filter(i => i.kind === tab.value && !items.value.some(x => x.id === i.id))
-    for (const i of added) if (i.kind === 'image' || i.kind === 'video') counts.value[i.kind]++
-    if (!atRest()) {
-      reset({}, tab.value) // the server lists them already: the resting query brings them first
-      return
-    }
-    items.value = [...mine, ...items.value]
-    total.value += mine.length
+    const mine = added.filter(i => i.kind === tab.value)
+    const ids = new Set(mine.map(i => i.id))
+    const fresh = mine.filter(i => !items.value.some(x => x.id === i.id))
+    for (const i of fresh) if (i.kind === 'image' || i.kind === 'video') counts.value[i.kind]++
+    items.value = [...mine, ...items.value.filter(i => !ids.has(i.id))]
+    total.value += fresh.length
   }
 
   /** Take deleted items out of the grid and the counts straight away. */
