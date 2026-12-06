@@ -28,10 +28,8 @@ const props = withDefaults(
     kinds?: readonly MediaTab[] | undefined
     /** Per-kind caps, e.g. { image: 10, video: 5 } (overrides `max`). */
     limits?: Readonly<Record<string, number>> | null | undefined
-    /** The source filter it opens on ('upload' = your uploads, not generated). */
+    /** The source filter it opens on: your uploads, from every chat (switch in the filters). */
     source?: string | undefined
-    /** The chat it was opened from: it opens on that chat's media (any source). */
-    conversation?: string | null | undefined
   }>(),
   {
     open: false,
@@ -40,8 +38,7 @@ const props = withDefaults(
     max: null,
     kinds: () => ['image'],
     limits: null,
-    source: 'all',
-    conversation: null,
+    source: 'upload',
   },
 )
 const emit = defineEmits<{ pick: [items: LibraryEntry[]]; close: [] }>()
@@ -99,10 +96,7 @@ watch(
   open => {
     if (!open) return
     picked.value = new Map()
-    browser.reset(
-      props.conversation ? { chat: props.conversation } : { source: props.source },
-      props.kinds[0] ?? 'image',
-    )
+    browser.reset({ source: props.source }, props.kinds[0] ?? 'image')
   },
 )
 

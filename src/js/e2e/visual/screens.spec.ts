@@ -120,6 +120,10 @@ for (const choice of THEMES) {
       await imageReply(page, 'a quiet harbour')
       await page.getByRole('button', { name: 'Add references — pick from your media or upload' }).click()
       const picker = page.getByRole('dialog', { name: 'Attach images' })
+      await expect(picker.getByText('Nothing matches these filters.')).toBeVisible() // it opens on uploads: none yet
+      await picker.getByRole('button', { name: 'Filter', exact: true }).click()
+      await picker.locator('.pop select').first().selectOption('generated')
+      await picker.getByRole('button', { name: 'Filter', exact: true }).click()
       await expect(picker.locator('.media-grid .tile')).toHaveCount(1)
       await picker.locator('.media-grid .tile').first().click()
       await shoot(page, `media-picker-${choice}`)
