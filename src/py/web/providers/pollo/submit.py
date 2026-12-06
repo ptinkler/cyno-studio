@@ -121,6 +121,8 @@ _SRC_VIDEO_NEEDS = {
     "extend": "Extending",
     "video_edit": "Editing",
     "upscale": "Upscaling",
+    "reframe": "Reframing",
+    "interpolate": "Frame interpolation",
 }
 
 
@@ -142,6 +144,8 @@ def _source_video_options(typ: str, req: VideoRequest) -> dict[str, JsonValue]:
     kw: dict[str, JsonValue] = {"image_url": None, "resolution": req.resolution}
     if typ in catalogue.TAKES_MODE:  # resolution carries the one pick (scale / language); mode the rest
         kw["mode"] = req.mode
+    if typ == "reframe":  # the new shape
+        kw["aspect_ratio"] = req.aspect_ratio
     if typ == "extend":  # extend lets the user pick added duration + audio (+ Runway Aleph's mode)
         kw.update(length=req.duration, generate_audio=req.generate_audio, mode=req.mode)
     if typ in ("video_edit", "extend") and req.refs:  # reference pictures guiding the edit

@@ -249,6 +249,8 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
         "modes": ["fast", "pro"],
         "video_input": True,
     },
+    "videoreframe": {"label": "Video Reframe", "type": "reframe", "options": [], "video_input": True},
+    "frameinterpolation": {"label": "Frame Interpolation", "type": "interpolate", "options": [], "video_input": True},
     "byteplusenhance": {"label": "ByteDance Video Enhance", "type": "upscale", "options": [], "video_input": True},
     "byteplusenhancepro": {
         "label": "ByteDance Video Enhance Pro",

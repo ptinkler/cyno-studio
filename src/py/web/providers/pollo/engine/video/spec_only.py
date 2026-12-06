@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from web.core.config import POLLO_GENERATION_BASE
+
 if TYPE_CHECKING:
     from web.providers.pollo.engine.video.types import VideoRow
 
@@ -781,6 +783,20 @@ SPEC_ONLY_VIDEO_MODELS: dict[str, VideoRow] = {
         "HAS_SEED": True,
         "MAX_IMAGES": 4,
         "builder": "extend",
+    },
+    # Video tools found by probing the free estimate endpoints (2026-12-06); the spec has no body for them
+    "videoreframe": {
+        "V1_URL": f"{POLLO_GENERATION_BASE}/video-reframe",
+        "VALID_RATIOS": ("16:9", "9:16", "1:1", "4:5", "5:4"),
+        "VALID_RESOLUTIONS": ("720p", "1080p"),
+        "DEFAULT_RESOLUTION": "720p",
+        "builder": "reframe",
+    },
+    "frameinterpolation": {
+        "V1_URL": f"{POLLO_GENERATION_BASE}/frame-interpolation",
+        "VALID_RESOLUTIONS": ("24 fps", "30 fps", "48 fps", "60 fps"),
+        "DEFAULT_RESOLUTION": "60 fps",
+        "builder": "interpolate",
     },
     # ByteDance video enhance: {video, scale}; the scale rides the resolution picker
     "byteplusenhance": {

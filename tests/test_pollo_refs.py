@@ -193,3 +193,33 @@ def test_runway_aleph_extend_takes_mode_and_pictures_but_no_length() -> None:
         "runwayalephextend", prompt="", image_url=None, video_url="https://v/s.mp4", mode="pro", images=pics
     )
     assert body == {"input": {"video": "https://v/s.mp4", "mode": "pro", "images": pics[:4]}}
+
+
+def test_reframe_sends_the_chosen_shape(monkeypatch: pytest.MonkeyPatch, provider_keys: dict[str, str | None]) -> None:
+    """Reframing takes no prompt and sends the composer's aspect ratio as the new shape."""
+    provider_keys["pollo"] = "K"
+    captured: dict[str, Payload] = {}
+
+    def fake_upload(path: Path, what: str = "image") -> str:
+        return f"https://h/{what}/{path.name}"
+
+    def fake_submit(gen: PolloGenerator) -> str:
+        captured["p"] = gen.get_payload()
+        return "task4"
+
+    monkeypatch.setattr(pollo_uploads, "upload", fake_upload)
+
+    monkeypatch.setattr(pollo_tasks, "submit_task", fake_submit)
+    pollo.submit_video(
+        VideoRequest("pollo/videoreframe", "", source_video=Path("/x/src.mp4"), aspect_ratio="1:1", resolution="1080p")
+    )
+    assert captured["p"] == {"input": {"video": "https://h/video/src.mp4", "aspectRatio": "1:1", "resolution": "1080p"}}
+
+
+def test_frame_interpolation_sends_the_picked_frame_rate() -> None:
+    """The frame rate rides the resolution picker as "N fps"; an unknown pick falls back to 60."""
+    url = "https://v/s.mp4"
+    body = eng.video_payload("frameinterpolation", prompt="", image_url=None, video_url=url, resolution="24 fps")
+    assert body == {"input": {"video": url, "fps": 24}}
+    body = eng.video_payload("frameinterpolation", prompt="", image_url=None, video_url=url, resolution="4K")
+    assert body["input"]["fps"] == 60

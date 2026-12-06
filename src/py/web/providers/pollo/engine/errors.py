@@ -89,6 +89,8 @@ class VideoAction(StrEnum):
     BGREMOVE = "Background removal"
     SUBTITLE = "Subtitle removal"
     FACESWAP = "Face swap"
+    REFRAME = "Reframing"
+    INTERPOLATE = "Frame interpolation"
     MOTION = "This model"
 
 

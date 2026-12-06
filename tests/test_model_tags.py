@@ -52,7 +52,13 @@ class TestVideoTags:
 
     def test_pollo_video_tools(self) -> None:
         """Test that pollo video tools."""
-        for typ, tag in (("bgremove", "bg_remove"), ("subtitle_remove", "subtitle_remove"), ("faceswap", "face_swap")):
+        for typ, tag in (
+            ("bgremove", "bg_remove"),
+            ("subtitle_remove", "subtitle_remove"),
+            ("faceswap", "face_swap"),
+            ("reframe", "reframe"),
+            ("interpolate", "interpolate"),
+        ):
             assert tags_for("video", {"type": typ, "frame_images": ["first_frame"]}) == [tag]
 
     def test_image_tool(self) -> None:
