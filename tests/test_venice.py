@@ -853,7 +853,7 @@ class TestVideoFamiliesInChat:
         )
         return [_attach(client, conv, "a.png", "red"), _attach(client, conv, "b.png", "blue")]
 
-    def test_reference_model_gets_attached_chosen_and_character_images(
+    def test_reference_model_gets_the_attached_images_only(
         self,
         client: TestClient,
         conv: ConversationOut,
@@ -862,7 +862,7 @@ class TestVideoFamiliesInChat:
         venice: FakeVenice,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Test that reference model gets attached, chosen and character images."""
+        """Video mode sends what is attached to the prompt, not the chat's other pictures."""
         self._load_catalogue(client, chat, monkeypatch)
         self._queue(venice)
         ups = self._chosen_and_attached(client, conv, chat, db)
@@ -872,15 +872,14 @@ class TestVideoFamiliesInChat:
             "they dance",
             attachments=ups,
             mode="video",
-            ref_choices={"on": ["pin.png"], "off": []},
             video_model="venice/wan-3-0-reference-to-video",
         )
         body = venice.body("/video/queue")
         assert body["model"] == "wan-3-0-reference-to-video"
-        assert len(seq(body, "reference_image_urls")) == 3
+        assert len(seq(body, "reference_image_urls")) == 2
         item = obj(ev[-1], "message", "media", 0)
-        assert dig(item, "params", "refs") == [*ups, "pin.png"]
-        assert dig(item, "params", "refs_used") == 3
+        assert dig(item, "params", "refs") == ups
+        assert dig(item, "params", "refs_used") == 2
 
     def test_first_and_last_frame_from_two_attachments(
         self,

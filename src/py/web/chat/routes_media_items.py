@@ -21,7 +21,6 @@ from web.chat.generation import (
     failure_fields,
     image_context,
     is_conversational,
-    param_characters,
     run_image_generation,
     submit_video_generation,
     take_log,
@@ -362,7 +361,6 @@ def _regen_image_context(r: _Regen) -> list[dict[str, JsonValue]] | None:
         msg.content if msg else "",
         None if r.params.get("direct") is True else r.prompt,
         [ref for ref in refs if isinstance(ref, str)] if isinstance(refs, list) else [],
-        param_characters(r.params),
     )
     return image_context(r.conv_id, history, ask, conversation_instructions(r.conv_id), image_model=r.model)
 

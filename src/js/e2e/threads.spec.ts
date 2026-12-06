@@ -10,7 +10,7 @@ const row = (page: Page, title: string) => sidebar(page).locator('.nrow', { hasT
 async function chat(page: Page, prompt: string): Promise<void> {
   await newThread(page)
   await pickModel(page, 'Chat', 'Venice: Mock Chat')
-  await setMode(page, 'Chat')
+  await setMode(page, 'Auto')
   await send(page, prompt)
   await expect(replies(page).last()).toContainText(`You said: ${prompt}`)
 }

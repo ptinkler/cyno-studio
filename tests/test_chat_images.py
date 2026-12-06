@@ -15,12 +15,11 @@ from fastapi.testclient import TestClient
 import web.chat as chat_pkg
 from tests import jsonpath as jp
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
-from tests.chat_support import ChatImageSpy, ImageApiSpy, StreamSpy
+from tests.chat_support import ChatImageSpy, FakeStream, ImageApiSpy, StreamSpy, loads_object
 from tests.errors import server_disconnected
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
 from web.chat import tools as chat_tools
-from web.chat.constants import AUTO_REFS
 from web.core import request_log
 from web.core.metadata import MetadataDB
 from web.providers import ImageRequest, openrouter
@@ -113,151 +112,84 @@ class TestConsistencyReferences:
         )
         return got, jp.obj(ev[-1], "message", "media", 0)
 
-    def test_recent_images_go_without_the_model_asking(
+    def test_no_pictures_go_unless_the_model_names_them(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The chat model needn't set anything: the latest images are the references."""
-        self._prior_images(chat, db, conv, 1)
-        got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "the same woman, now turned around"})
-        assert len(jp.must(got.input_images)) == 1
-        assert jp.dig(item, "params", "refs") == ["g0.png"]
-
-    def test_every_image_switched_off_sends_none(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """How a prompt opts out."""
+        """Nothing goes by itself: not even the newest picture."""
         self._prior_images(chat, db, conv, 2)
-        choices = {"on": [], "off": ["g0.png", "g1.png"]}
-        got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "something new"}, ref_choices=choices)
+        got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "something new"})
         assert got.input_images is None
         assert jp.dig(item, "params", "refs") == []
+
+    def test_the_named_pictures_go_in_the_models_order(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Old or new, the ones it names, as it orders them; a name given twice goes once."""
+        self._prior_images(chat, db, conv, 3)
+        args: dict[str, JsonValue] = {"prompt": "next scene", "references": ["g2", "g0", "g2"]}
+        got, item = self._run(client, conv, chat, monkeypatch, args)
+        assert jp.dig(item, "params", "refs") == ["g2.png", "g0.png"]
+        assert len(jp.must(got.input_images)) == 2
 
     def test_prompt_is_passed_verbatim(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The model's prompt reaches the image model unchanged."""
         self._prior_images(chat, db, conv, 1)
-        replies = iter(
-            [
-                tool_chunks("generate_image", {"prompt": "exactly what the model wrote"}, text="Next."),
-                text_chunks("Done."),
-            ]
-        )
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        got = ImageApiSpy()
-        monkeypatch.setattr(openrouter, "generate_image", got)
-        sse_events(
-            client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "continue", **SETTINGS})
-        )
+        args: dict[str, JsonValue] = {"prompt": "exactly what the model wrote", "references": ["g0"]}
+        got, _item = self._run(client, conv, chat, monkeypatch, args)
         assert got.prompt == "exactly what the model wrote"
         assert len(jp.must(got.input_images)) == 1
 
-    def test_only_the_most_recent_go_by_themselves(
+    def test_a_model_that_takes_no_pictures_gets_none(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The AUTO_REFS most recent, newest first."""
-        self._prior_images(chat, db, conv, AUTO_REFS + 2)
-        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "next scene"})
-        assert jp.dig(item, "params", "refs") == [f"g{i}.png" for i in range(AUTO_REFS + 1, 1, -1)]
-
-    def test_first_image_in_chat_has_no_refs(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that first image in chat has no refs."""
-        got, _item = self._run(client, conv, chat, monkeypatch, {"prompt": "Linh"})
-        assert got.input_images is None
-
-    def test_skipped_for_image_models_without_reference_support(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that skipped for image models without reference support."""
+        """Named anyway, the call is refused with the reason."""
         chat_catalogue.seed_models(
             {"text": [], "video": [], "image": [{"id": "i/model", "input_modalities": ["text"]}]}
         )
         self._prior_images(chat, db, conv, 1)
-        got, _item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"})
+        stream = FakeStream(tool_chunks("generate_image", {"prompt": "next", "references": ["g0"]}), text_chunks("ok"))
+        monkeypatch.setattr(openrouter, "stream_chat", stream)
+        got = ImageApiSpy()
+        monkeypatch.setattr(openrouter, "generate_image", got)
+        sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "go", **SETTINGS}))
         assert got.input_images is None
+        answer = loads_object(jp.text(stream.calls[1].messages[-1], "content"))
+        assert answer == {"ok": False, "error": "The selected model takes no pictures"}
 
-    def test_chosen_images_go_ahead_of_the_recent_ones(
+    def test_the_chat_model_sees_each_picture_tagged_with_its_id(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """An image switched on in the References bar keeps its place even when it is old."""
-        self._prior_images(chat, db, conv, 3)
-        got, item = self._run(
-            client, conv, chat, monkeypatch, {"prompt": "next scene"}, ref_choices={"on": ["g0.png"], "off": []}
-        )
-        assert jp.dig(item, "params", "refs") == ["g0.png", "g2.png", "g1.png"]
-        assert len(jp.must(got.input_images)) == 3
+        """The tag goes right before the picture, so the model can name it."""
+        self._prior_images(chat, db, conv, 1)
+        seen = StreamSpy(lambda: text_chunks("ok"))
+        monkeypatch.setattr(openrouter, "stream_chat", seen)
+        sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "go", **SETTINGS}))
+        parts = jp.seq(seen.messages[0][-1], "content")
+        tag = next(i for i, p in enumerate(parts) if jp.dig(p, "text") == "[picture id: g0]")
+        assert jp.dig(parts[tag + 1], "type") == "image_url"
 
-    def test_a_switched_off_image_never_goes(
+    def test_image_mode_sends_only_the_attached_pictures(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that the newest image, switched off, is left out and the others still go."""
-        self._prior_images(chat, db, conv, 3)
-        choices = {"on": [], "off": ["g2.png"]}
-        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"}, ref_choices=choices)
-        assert jp.dig(item, "params", "refs") == ["g1.png", "g0.png"]
-
-    def test_the_same_picture_under_two_names_goes_once(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A copy of an image (same bytes, another file) is not sent twice."""
+        """Pictures earlier in the chat don't go in Image mode; what is attached to the prompt does."""
         self._prior_images(chat, db, conv, 2)
-        folder = chat_pkg.conversation_dir(conv["id"])
-        (folder / "g1.png").write_bytes((folder / "g0.png").read_bytes())
-        _got, item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"})
-        assert jp.dig(item, "params", "refs") == ["g1.png"]
-
-    def test_ref_keys_match_for_the_same_picture_only(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
-    ) -> None:
-        """The References bar asks which refs are one picture; a path that leaves the chat's folder is no file."""
-        self._prior_images(chat, db, conv, 2)
-        folder = chat_pkg.conversation_dir(conv["id"])
-        (folder / "copy.png").write_bytes((folder / "g0.png").read_bytes())
-        refs = ["g0.png", "copy.png", "g1.png", "../../etc/passwd", "missing.png"]
-        r = client.post(f"/api/chat/conversations/{conv['id']}/ref-keys", json={"refs": refs})
-        keys = jp.obj(r, "keys")
-        assert keys["g0.png"] == keys["copy.png"] != keys["g1.png"]
-        assert keys["../../etc/passwd"] == "../../etc/passwd"
-        assert keys["missing.png"] == "missing.png"
-
-    def test_chosen_upload_is_a_reference_in_image_mode(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Image mode sends no chat images of its own; the ones switched on go."""
-        (chat_pkg.conversation_dir(conv["id"]) / "u.png").write_bytes(png_bytes())
-        db.add_chat_message(
-            conv["id"],
-            "user",
-            "this is Linh",
-            media=[{"id": "u1", "kind": "image", "source": "upload", "status": "done", "file": "u.png"}],
+        up = jp.text(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/attachments",
+                files={"file": ("a.png", png_bytes(color="rgb(3,3,3)"), "image/png")},
+            ),
+            "file",
         )
-        db.add_chat_message(conv["id"], "assistant", "Nice photo.")
         monkeypatch.setattr(openrouter, "generate_image", ImageApiSpy())
         ev = sse_events(
             client.post(
                 f"/api/chat/conversations/{conv['id']}/messages",
-                json={
-                    "content": "Linh at the beach",
-                    **SETTINGS,
-                    "mode": "image",
-                    "ref_choices": {"on": ["u.png", "nope.png"], "off": []},
-                },
+                json={"content": "Linh at the beach", **SETTINGS, "mode": "image", "attachments": [up]},
             )
         )
-        assert jp.dig(ev[-1], "message", "media", 0, "params", "refs") == ["u.png"]
-
-    def test_chosen_images_ignored_for_image_models_without_reference_support(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A model that takes no references gets none, chosen or not."""
-        chat_catalogue.seed_models(
-            {"text": [], "video": [], "image": [{"id": "i/model", "input_modalities": ["text"]}]}
-        )
-        self._prior_images(chat, db, conv, 1)
-        got, _item = self._run(client, conv, chat, monkeypatch, {"prompt": "next"}, ref_choices={"on": ["g0.png"]})
-        assert got.input_images is None
+        assert jp.dig(ev[-1], "message", "media", 0, "params", "refs") == [up]
 
     def test_history_replays_the_prompt_the_model_sent(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -377,23 +309,6 @@ class TestConversationalImageModels:
         assert last["role"] == "user"
         assert jp.dig(last, "content", -1) == {"type": "text", "text": "Linh and Marcus high-five"}
         assert len(got.messages) == 3
-
-    def test_a_character_without_photos_is_described_with_the_newest_message(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that her description goes only when her photos don't, and at the end, not as a system message."""
-        self._setup(chat, db, conv, with_prior_image=False)
-        linh = db.create_character("Linh", "Short black hair")
-        db.update_conversation(conv["id"], character_ids=[linh.id])
-        got = self._fake_chat_image(chat, monkeypatch)
-        sse_events(
-            client.post(
-                f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "draw Linh", "mode": "image", **SETTINGS},
-            )
-        )
-        assert not any(m["role"] == "system" for m in got.messages)
-        assert "Short black hair" in json.dumps(got.messages[-1])
 
     def test_image_context_fits_the_image_models_window(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch

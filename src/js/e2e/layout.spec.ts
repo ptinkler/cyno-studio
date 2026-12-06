@@ -23,7 +23,7 @@ test.describe('a phone-sized window', () => {
     await pickModel(page, 'Chat', 'Venice: Mock Chat')
     await page.getByRole('button', { name: 'Collapse inspector' }).click()
     await expect(page.locator('.side.right')).toHaveClass(/collapsed/)
-    await setMode(page, 'Chat')
+    await setMode(page, 'Auto')
     await send(page, 'hello from a small screen')
     await expect(replies(page).last()).toContainText('You said: hello from a small screen')
     const box = await replies(page).last().boundingBox()

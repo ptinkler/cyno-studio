@@ -6,16 +6,12 @@ export type Mode = 'auto' | 'text' | 'image' | 'video' | 'audio'
 
 export const MODES: readonly { id: Mode; label: string }[] = [
   { id: 'auto', label: 'Auto' },
-  { id: 'text', label: 'Chat' },
   { id: 'image', label: 'Image' },
   { id: 'video', label: 'Video' },
   { id: 'audio', label: 'Audio' },
 ]
 
 export const isMode = (value: unknown): value is Mode => MODES.some(m => m.id === value)
-
-// The most recent chat images sent as references by themselves (mirrors AUTO_REFS in web/chat/constants.py)
-export const AUTO_REFS = 6
 
 // --- The option objects ----------------------------------------------------------------------------------------
 // Each is described once, by field and kind of value; its type and its reader of stored (untrusted) JSON follow.

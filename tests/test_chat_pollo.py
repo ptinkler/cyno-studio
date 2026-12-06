@@ -192,7 +192,7 @@ class TestPolloImageModels:
             conv,
             chat,
             monkeypatch,
-            {"prompt": "same cat, in a hat"},
+            {"prompt": "same cat, in a hat", "references": ["p1"]},
             [[("succeed", None, "https://cdn/x.png", 3)]],
             pollo,
         )
@@ -616,7 +616,7 @@ class TestPolloImageModels:
             [
                 tool_chunks(
                     "generate_video",
-                    {"prompt": "it walks", "aspect_ratio": "9:16"},
+                    {"prompt": "it walks", "aspect_ratio": "9:16", "references": ["p1"]},
                     text="Rolling.",
                 ),
                 text_chunks("x"),
@@ -629,7 +629,6 @@ class TestPolloImageModels:
                 json={
                     "content": "animate it",
                     "mode": "auto",
-                    "ref_choices": {"on": ["img_prev.png"], "off": []},
                     **self.VIDEO,
                 },
             )

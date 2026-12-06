@@ -53,13 +53,6 @@ export function useComposerSettings(models: Catalogues) {
   const clipDuration = ref<number | null>(null)
   // Speech / music settings; '' / null = the model's own default
   const audioOpts = reactive(prefs.audioOpts)
-  // This prompt's reference picks: images switched on (sent first) or off (never sent), as chat filenames or
-  // "char:<id>/<file>", and the attached characters left out. They start each prompt on automatic.
-  const refChoices = reactive<{ on: string[]; off: string[]; characters_off: number[] }>({
-    on: [],
-    off: [],
-    characters_off: [],
-  })
 
   watch(
     [() => ({ ...selected }), mode, () => ({ ...imageOpts }), () => ({ ...videoOpts }), () => ({ ...audioOpts })],
@@ -155,17 +148,10 @@ export function useComposerSettings(models: Catalogues) {
     if (audio && known('audio', audio)) selected.audio = audio
   }
 
-  function resetRefChoices(): void {
-    refChoices.on = []
-    refChoices.off = []
-    refChoices.characters_off = []
-  }
-
   // A chat's own models and settings, restored when it's opened
   function applyChat(conv: Pick<Conversation, 'text_model' | 'image_model' | 'video_model' | 'settings'>): void {
     applyChatModels(conv)
     const settings = conv.settings
-    resetRefChoices()
     if (!settings) return
     if (isMode(settings.mode)) mode.value = settings.mode
     Object.assign(imageOpts, imageOptsFrom(settings.image_options))
@@ -231,7 +217,6 @@ export function useComposerSettings(models: Catalogues) {
       image_options: { aspect_ratio: imageOpts.aspect_ratio || null, resolution: imageOpts.resolution || null },
       video_options: videoSettings(videoInfo.value, videoOpts, clipDuration.value),
       audio_options: audioSettings(audioInfo.value, audioOpts),
-      ref_choices: { on: [...refChoices.on], off: [...refChoices.off], characters_off: [...refChoices.characters_off] },
     }
   }
 
@@ -255,8 +240,6 @@ export function useComposerSettings(models: Catalogues) {
     imageOpts,
     videoOpts,
     audioOpts,
-    refChoices,
-    resetRefChoices,
     textInfo,
     imageInfo,
     videoInfo,

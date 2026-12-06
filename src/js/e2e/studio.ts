@@ -4,7 +4,7 @@ import { expect } from './fixtures'
 // Driving the Studio like a user: pick models, switch mode, write and send.
 
 type PickerKind = 'Chat' | 'Image' | 'Video' | 'Audio'
-type Mode = 'Auto' | 'Chat' | 'Image' | 'Video' | 'Audio'
+type Mode = 'Auto' | 'Image' | 'Video' | 'Audio'
 
 export const picker = (page: Page, kind: PickerKind): Locator =>
   page.locator('.side .picker-btn', { has: page.locator('.picker-label', { hasText: new RegExp(`^${kind}`) }) })

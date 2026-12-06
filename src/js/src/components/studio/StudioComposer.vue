@@ -5,7 +5,6 @@ import type { CreditEstimate } from '../../composables/useStudioPrompt'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { Mode } from '../../composables/composerPrefs'
 import { fmtCost, creditsToUsd } from '../../utils/format'
-import type { CastChip, PlannedRef } from '../../composables/useRefPlan'
 import { buildRefItems } from '../../utils/refItems'
 import type { RefItem, RefMode } from '../../utils/refItems'
 import { useMentionEditor } from '../../composables/useMentionEditor'
@@ -32,14 +31,6 @@ const props = withDefaults(
     audioInput?: boolean | undefined
     /** The selected video model's reference-to-video config (image/video/audio refs the prompt mentions as [@name]), or null. */
     refMode?: RefMode | null | undefined
-    /** Other references the next message may carry (pins, recent chat images, characters). */
-    planned?: readonly PlannedRef[] | undefined
-    /** The attached characters, each in this prompt or left out. */
-    cast?: readonly CastChip[] | undefined
-    /** The reference picks differ from automatic. */
-    picked?: boolean | undefined
-    /** The References part of the attachment strip is folded away. */
-    refsHidden?: boolean | undefined
   }>(),
   {
     modes: () => [],
@@ -55,10 +46,6 @@ const props = withDefaults(
     videoInput: false,
     audioInput: false,
     refMode: null,
-    planned: () => [],
-    cast: () => [],
-    picked: false,
-    refsHidden: false,
   },
 )
 const emit = defineEmits<{
@@ -70,11 +57,6 @@ const emit = defineEmits<{
   clear: []
   library: []
   enhance: []
-  'toggle-plan': [ref: string]
-  'toggle-character': [id: number]
-  'send-none': []
-  automatic: []
-  'toggle-refs': []
 }>()
 
 const drag = ref(false)
@@ -150,20 +132,11 @@ defineExpose({ focusPrompt })
         :unused="unused"
         :insertable="refByKey"
         :media-mode="canAdd"
-        :planned="planned"
-        :cast="cast"
-        :picked="picked"
-        :refs-hidden="refsHidden"
         @library="emit('library')"
         @insert="insertAtt"
         @remove="a => emit('remove', a)"
         @clear="emit('clear')"
         @remove-unused="removeUnused"
-        @toggle-plan="ref => emit('toggle-plan', ref)"
-        @toggle-character="id => emit('toggle-character', id)"
-        @send-none="emit('send-none')"
-        @automatic="emit('automatic')"
-        @toggle-refs="emit('toggle-refs')"
       />
 
       <div

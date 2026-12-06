@@ -1,6 +1,7 @@
 """Chat turns: streaming, tool rounds, context, stalls, estimates and charges."""
 
 import json
+import re
 import threading
 import time as _t
 from collections.abc import Iterator
@@ -197,13 +198,20 @@ class TestTurns:
             ),
             "file",
         )
-        rounds = iter(
-            [
-                tool_chunks("generate_image", {"prompt": "make it blue"}),
-                text_chunks("Done."),
-            ]
-        )
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
+        replies = iter([text_chunks("Done.")])
+
+        def stream_chat(
+            model: str, messages: list[dict[str, JsonValue]], options: StreamOptions | None = None
+        ) -> Iterator[ChatChunk]:
+            # The model names the attachment by the tag it sees in front of it
+            tag = re.search(r"\[picture id: (\w+)\]", json.dumps(messages))
+            if tag and not done:
+                done.append(tag[1])
+                return iter(tool_chunks("generate_image", {"prompt": "make it blue", "references": [tag[1]]}))
+            return iter(next(replies))
+
+        done: list[str] = []
+        monkeypatch.setattr(openrouter, "stream_chat", stream_chat)
         images = FakeImages(cost=None)
         monkeypatch.setattr(openrouter, "generate_image", images)
         sse_events(
@@ -594,10 +602,11 @@ class TestContext:
         last = msgs[-1]
         assert last["role"] == "user"
         kinds = [jp.dig(p, "type") for p in jp.seq(last, "content")]
-        assert kinds == ["text", "image_url", "text"]
+        assert kinds == ["text", "text", "image_url", "text"]
         assert "images from the previous reply" in jp.text(last, "content", 0, "text")
-        assert jp.text(last, "content", 1, "image_url", "url").startswith("data:image/jpeg;base64,")  # the preview
-        assert jp.text(last, "content", 2, "text") == "what is she wearing?"
+        assert jp.text(last, "content", 1, "text") == "[picture id: g1.png]"
+        assert jp.text(last, "content", 2, "image_url", "url").startswith("data:image/jpeg;base64,")  # the preview
+        assert jp.text(last, "content", 3, "text") == "what is she wearing?"
         # the image appears in history as the tool call that made it
         assert jp.dig(msgs[-3], "tool_calls", 0, "function", "name") == "generate_image"
         assert msgs[-2]["role"] == "tool"
@@ -1041,7 +1050,7 @@ class TestNoDoubleCharges:
 
 
 class TestVideoFrames:
-    """A video's start and end pictures are the ones the user switched on, in that order; none means words alone."""
+    """A video's start and end pictures are the ones the chat model names, in that order; none means words alone."""
 
     def _send(
         self,
@@ -1067,21 +1076,19 @@ class TestVideoFrames:
             for n in ("a.png", "b.png")
         ]
         db.add_chat_message(conv["id"], "assistant", "ok", media=media)
-        rounds = iter([tool_chunks("generate_video", {"prompt": "she leaves"}), text_chunks("Rolling.")])
+        args: dict[str, JsonValue] = {"prompt": "she leaves", **({"references": list[JsonValue](on)} if on else {})}
+        rounds = iter([tool_chunks("generate_video", args), text_chunks("Rolling.")])
         monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
         monkeypatch.setattr(openrouter, "submit_video", FakeVideoSubmit("job"))
         ev = sse_events(
-            client.post(
-                f"/api/chat/conversations/{conv['id']}/messages",
-                json={"content": "go", **SETTINGS, "ref_choices": {"on": on, "off": []}},
-            )
+            client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "go", **SETTINGS})
         )
         return jp.obj(ev[-1], "message", "media", 0, "params")
 
-    def test_the_pictures_switched_on_are_start_then_end(
+    def test_the_pictures_named_are_start_then_end(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that the first picture switched on starts the video and the second ends it."""
+        """Test that the first picture named starts the video and the second ends it."""
         params = self._send(client, conv, chat, db, monkeypatch, ["b.png", "a.png"])
         assert (params["first_frame"], params["last_frame"]) == ("b.png", "a.png")
 

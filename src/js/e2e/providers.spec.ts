@@ -33,7 +33,7 @@ test('a failed Pollo job says why', async ({ page, mock }) => {
 test('an OpenRouter chat streams its reply', async ({ page }) => {
   await withAllProviders(page)
   await pickModel(page, 'Chat', 'OpenRouter: Mock Router Chat')
-  await setMode(page, 'Chat')
+  await setMode(page, 'Auto')
   await send(page, 'hello there')
   await expect(replies(page).last()).toContainText('You said: hello there')
 })

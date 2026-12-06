@@ -6,9 +6,6 @@ from web.media.kinds import IMAGE_EXTS
 __all__ = ["IMAGE_EXTS"]  # re-exported for the chat package
 
 MAX_TOOL_ROUNDS = 4
-# The most recent chat images sent as references by themselves. Attachments, images switched on in the
-# composer and characters' images come on top; the image model's own maximum trims the whole list.
-AUTO_REFS = 6
 MODELS_CACHE_TTL = 30 * 60
 CHAT_ROUND_SECONDS = 300  # cap on one LLM call (long stories stream for a while)
 # Seconds between video status checks (the end-to-end tests poll faster); a floor so a typo can't hammer a provider

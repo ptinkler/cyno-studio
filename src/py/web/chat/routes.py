@@ -401,7 +401,8 @@ class _Fork:
         self.src, self.dst, self.char_map = src, dst, char_map
 
     def media_item(self, item: dict[str, JsonValue]) -> dict[str, JsonValue]:
-        item = {**item, "id": uuid.uuid4().hex[:8]}
+        # The id stays: the chat model knows each picture by it, and the branch's history still names them
+        item = {**item, "id": item.get("id") or uuid.uuid4().hex[:8]}
         if item.get("status") == "pending":
             # Its poller keeps updating the original chat only
             return {
