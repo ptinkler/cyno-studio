@@ -9,7 +9,7 @@ the public spec):
      source of truth for a model's FEATURES — whether it has a reference-to-
      video branch, the refs cap, allowed ref types, durations, resolutions,
      ratios. This script extracts those and diffs them against our registry
-     (src/py/web/providers/pollo/engine/video/models.py VIDEO_MODELS + pollo/models.py MODEL_INFO)
+     (VIDEO_MODELS in src/py/web/providers/pollo/engine/video/ + MODEL_INFO in pollo/models*.py)
      so you never hand-find a model's feature set again.
 
   2. ENABLED ON YOUR KEY?  (--key / POLLO_API_KEY) The free estimate probe
@@ -45,7 +45,14 @@ import httpx2
 
 from scripts.probe_pollo_models import probe_estimate
 from web.jsonutil import as_int, as_list, as_object, as_objects, as_str, body_of
-from web.providers.pollo.engine.video import VIDEO_MODELS
+from web.providers.pollo.engine import (
+    AUDIO_MODELS,
+    IMAGE_MODELS,
+    VIDEO_MODELS,
+    audio_model_url,
+    image_model_url,
+    video_model_url,
+)
 from web.providers.pollo.models import MODEL_INFO
 
 if TYPE_CHECKING:
@@ -190,28 +197,41 @@ def _docs_feature(spec: Spec, path: str, op: Spec) -> DocFeature:
     }
 
 
+_V1 = "/v1/generation/"
+
+
 def parse_docs(spec: Spec) -> dict[str, DocFeature]:
-    """{last path segment's model slug -> feature dict} for every POST generation path."""
+    """{endpoint (the v1 path after /generation/) -> feature dict} for every v1 POST generation path.
+
+    Keyed by the whole endpoint, not the model slug: one slug can serve several
+    endpoints (Seedance 2.5's video and video-extend). Legacy paths are skipped.
+    """
     out: dict[str, DocFeature] = {}
     for path, methods in as_object(spec.get("paths")).items():
         method_ops = as_object(methods)
-        if "/generation/" not in path or "post" not in method_ops:
+        if not path.startswith(_V1) or path.endswith("/estimate") or "post" not in method_ops:
             continue
-        # .../<provider>/<model-slug>/video  (slug is the identifying segment)
-        parts = [p for p in path.split("/") if p]
-        slug = parts[-2] if parts[-1] in ("video", "image", "audio") else parts[-1]
-        out[slug] = _docs_feature(spec, path, as_object(method_ops["post"]))
+        out[path.removeprefix(_V1)] = _docs_feature(spec, path, as_object(method_ops["post"]))
     return out
+
+
+def _endpoint(url: str) -> str:
+    """A model URL's endpoint, as parse_docs keys it."""
+    return url.split(_V1, 1)[-1]
 
 
 def _our_models() -> dict[str, OurModel]:
-    """Our video registry keyed by Pollo model slug (MODEL)."""
-    out: dict[str, OurModel] = {}
-    for key, cfg in VIDEO_MODELS.items():
-        slug = cfg.get("MODEL")
-        if slug:
-            out[slug] = {"key": key, "info": MODEL_INFO.get(key, {}), "cfg": cfg}
-    return out
+    """Our video registry keyed by endpoint."""
+    return {
+        _endpoint(video_model_url(key)): {"key": key, "info": MODEL_INFO.get(key, {}), "cfg": cfg}
+        for key, cfg in VIDEO_MODELS.items()
+    }
+
+
+def _other_endpoints() -> set[str]:
+    """The image and audio endpoints we register (the audit table covers video only)."""
+    urls = [image_model_url(k) for k in IMAGE_MODELS] + [audio_model_url(k) for k in AUDIO_MODELS]
+    return {_endpoint(u) for u in urls}
 
 
 def _refs_mismatches(rm: RefMode, doc_refs: DocRefs) -> list[str]:
@@ -254,8 +274,10 @@ def _enablement(keys: list[str], api_key: str) -> dict[str, str]:
 REMOVE: Final = _Remove.REMOVE
 _REPO = Path(__file__).resolve().parent.parent  # repo root
 _PY = _REPO / "src" / "py"
-MODELS_FILE = _PY / "web" / "providers" / "pollo" / "models.py"
-ENGINE_FILE = _PY / "web" / "providers" / "pollo" / "engine" / "video" / "models.py"
+_POLLO = _PY / "web" / "providers" / "pollo"
+# A model's rows live in the first file of each pair that has its block.
+MODELS_FILES = (_POLLO / "models.py", _POLLO / "models_spec_only.py")
+ENGINE_FILES = (_POLLO / "engine" / "video" / "models.py", _POLLO / "engine" / "video" / "spec_only.py")
 # A hide we may clear is one justified by enablement; a deliberate hide is kept.
 _ENABLEMENT_HIDE = re.compile(r"enabled|403|404|unavailable|access", re.IGNORECASE)
 # Only for these does the free estimate speak for the model itself. A media-input model (edit, extend, motion,
@@ -396,6 +418,16 @@ def apply_edits(path: str, edits: Mapping[str, Mapping[str, EditValue]], warning
     return n
 
 
+def apply_edits_to(paths: tuple[Path, ...], edits: Edits, warnings: list[str]) -> int:
+    """Apply each model's edits to the first file that holds its block."""
+    texts = {p: p.read_text(encoding="utf-8").split("\n") for p in paths}
+    by_file: dict[Path, Edits] = {}
+    for key, fields in edits.items():
+        home = next((p for p in paths if _block_range(texts[p], key)), paths[0])
+        by_file.setdefault(home, {})[key] = fields
+    return sum(apply_edits(str(p), e, warnings) for p, e in by_file.items())
+
+
 def _plan_hidden(info: ModelInfo, verdict: str | None, today: str) -> str | _Remove | None:
     """The `hidden` edit the enablement probe calls for, if any."""
     hide = info.get("hidden")
@@ -445,13 +477,13 @@ def plan_writes(
     engine_edits: Edits = {}
     notes: list[str] = []
     today = datetime.now().astimezone().date().isoformat()
-    for slug, o in ours.items():
+    for endpoint, o in ours.items():
         # Enablement → hidden (needs the probe)
         hidden = _plan_hidden(o["info"], enabled.get(o["key"]), today)
         if hidden is not None:
             models_edits.setdefault(o["key"], {})["hidden"] = hidden
         # Features → ref_mode (+ engine HAS_REFS), merged so curated keys survive
-        d = docs.get(slug)
+        d = docs.get(endpoint)
         _plan_refs(o, d["refs"] if d else None, (models_edits, engine_edits), notes)
     return models_edits, engine_edits, notes
 
@@ -460,7 +492,7 @@ def _write(ours: Mapping[str, OurModel], docs: Mapping[str, DocFeature], enabled
     """Apply the mechanical fixes to our source, then report; you review the diff."""
     models_edits, engine_edits, notes = plan_writes(ours, docs, enabled)
     warnings: list[str] = []
-    n = apply_edits(str(MODELS_FILE), models_edits, warnings) + apply_edits(str(ENGINE_FILE), engine_edits, warnings)
+    n = apply_edits_to(MODELS_FILES, models_edits, warnings) + apply_edits_to(ENGINE_FILES, engine_edits, warnings)
     for w in warnings:
         write(f"  ! {w}")
     if notes:
@@ -491,24 +523,24 @@ def main() -> int:
         _write(ours, docs, enabled)
         return 0
 
-    write(f"\n{'model (our key)':26} {'slug':22} docs enabled refs            notes")
+    write(f"\n{'model (our key)':26} {'endpoint':44} docs enabled refs            notes")
     write("-" * 110)
-    for slug, o in sorted(ours.items(), key=lambda kv: kv[1]["key"]):
-        d = docs.get(slug)
+    for endpoint, o in sorted(ours.items(), key=lambda kv: kv[1]["key"]):
+        d = docs.get(endpoint)
         refs = d["refs"] if d else None
         refs_s = f"{refs['max']}:{','.join(refs['types'])}"[:15] if refs else "-"
         notes = "; ".join(_mismatches(o, d))
         if o["info"].get("hidden"):
             notes = (notes + "; " if notes else "") + "hidden in UI"
-        write(f"{o['key']:26} {slug:22} {'Y' if d else '-':4} {enabled.get(o['key'], '?'):7} {refs_s:15} {notes}")
+        write(f"{o['key']:26} {endpoint:44} {'Y' if d else '-':4} {enabled.get(o['key'], '?'):7} {refs_s:15} {notes}")
 
     # Models documented but absent from our registry — candidates to add.
-    missing = sorted(set(docs) - set(ours))
+    missing = sorted(set(docs) - set(ours) - _other_endpoints())
     if missing:
         write("\nIn docs, not in our registry (candidates to add):")
-        for slug in missing:
-            r = docs[slug]["refs"]
-            write(f"  {slug:28} {docs[slug]['path']}" + (f"  refs max {r['max']}" if r else ""))
+        for endpoint in missing:
+            r = docs[endpoint]["refs"]
+            write(f"  {endpoint:60}" + (f"  refs max {r['max']}" if r else ""))
     write(f"\n{len(ours)} models in registry, {len(docs)} documented, {len(missing)} documented-but-missing.")
     if enabled:
         write(f"{sum(1 for v in enabled.values() if v == 'ENABLED')}/{len(enabled)} enabled on this key.")

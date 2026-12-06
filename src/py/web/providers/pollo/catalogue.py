@@ -113,6 +113,7 @@ def list_video_models() -> list[ModelEntry]:
                 "video_input": bool(meta.get("video_input")),
                 "modes": meta.get("modes") or None,
                 "generate_audio": "generate_audio" in meta.get("options", []),
+                "needs_image": not spec.TEXT_TO_VIDEO,  # no text-to-video branch
                 "created": None,
                 "hidden": meta.get("hidden") or None,
             }

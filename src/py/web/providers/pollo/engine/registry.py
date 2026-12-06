@@ -59,6 +59,7 @@ class ModelSpec:
     VALID_RESOLUTIONS: tuple[str, ...] = ()
     ACCEPTS_IMAGES: bool = True
     MAX_IMAGES: int = 0
+    TEXT_TO_VIDEO: bool = True  # False: a prompt alone isn't enough (image or references needed)
 
     def __call__(self, **kwargs: JsonValue) -> PolloGenerator:
         """Create a runtime generator for this model."""
@@ -139,6 +140,7 @@ def _video_spec(model_id: str) -> ModelSpec:
         VALID_RATIOS=tuple(c["VALID_RATIOS"]),
         VALID_LENGTHS=tuple(c["VALID_LENGTHS"]),
         VALID_RESOLUTIONS=tuple(c["VALID_RESOLUTIONS"]),
+        TEXT_TO_VIDEO=c["TEXT_TO_VIDEO"],
     )
 
 

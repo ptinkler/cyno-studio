@@ -4419,6 +4419,8 @@ export interface components {
             modes?: string[] | null;
             /** Name */
             name: string;
+            /** Needs Image */
+            needs_image?: boolean | null;
             /** No Prompt */
             no_prompt?: boolean | null;
             price?: components["schemas"]["ModelPrice"] | null;

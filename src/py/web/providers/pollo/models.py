@@ -6,6 +6,8 @@ Lengths, ratios, and resolutions live with the model endpoints in
 
 from typing import TypedDict
 
+from web.providers.pollo.models_spec_only import SPEC_ONLY_MODEL_INFO
+
 
 class RefLimits(TypedDict, total=False):
     """Per-type caps on reference files in the Reference-To-Video branch."""
@@ -71,7 +73,7 @@ _WAN_30_REFS: RefMode = {
 # branches. "hide_options" lists options the ref branch lacks (web_search
 # and image_tail never exist there). "max_length_with_video" caps duration
 # when a video ref is present; "exclusive" ref types can't be combined.
-MODEL_INFO: dict[str, ModelInfo] = {
+CORE_MODEL_INFO: dict[str, ModelInfo] = {
     # https://docs.pollo.ai
     "pollo20": {
         "label": "Pollo 2.0",
@@ -566,3 +568,4 @@ MODEL_INFO: dict[str, ModelInfo] = {
     "imageupscale": {"label": "Image Upscale", "type": "image", "tool": "upscale", "options": []},
     "imagebgremove": {"label": "Image Background Remover", "type": "image", "tool": "bgremove", "options": []},
 }
+MODEL_INFO: dict[str, ModelInfo] = {**CORE_MODEL_INFO, **SPEC_ONLY_MODEL_INFO}

@@ -72,6 +72,7 @@ class VideoModel(ModelBase):
     no_prompt: bool | None = None
     audio_input: bool | None = None  # takes an audio track (lip sync)
     video_input: bool | None = None  # works on a source video
+    needs_image: bool | None = None  # no text-to-video mode: an image or references are needed
     reference_images: bool | None = None
     type: str | None = None  # Pollo's family
     family: str | None = None  # Venice's family

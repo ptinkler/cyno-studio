@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from web.core.config import POLLO_GENERATION_BASE
+from web.providers.pollo.engine.video.spec_only import SPEC_ONLY_VIDEO_MODELS
 
 if TYPE_CHECKING:
     from web.providers.pollo.engine.video.types import VideoCfg, VideoRow
@@ -48,6 +49,8 @@ _V1_VIDEO_DEFAULTS: VideoRow = {
     # dispatch + endpoint
     "builder": "generic",
     "endpoint": "video",
+    # no image branch: a source image goes in as the only reference
+    "IMAGE_AS_REF": False,
     # Kling post-processing flags (ignored by the generic builder)
     "RESOLUTION_IS_MODE": False,
     "MODE_ON_TEXT": True,
@@ -68,7 +71,7 @@ _UPSCALE_SCALES = ("original", "2x", "4x", "hd", "4K")
 _UPSCALE_MODES = ("standard", "face", "denoise", "sharpen", "anime")
 
 # model_id -> overrides of the defaults above (plus PROVIDER/MODEL)
-VIDEO_MODELS: dict[str, VideoRow] = {
+CORE_VIDEO_MODELS: dict[str, VideoRow] = {
     "pollo20": {
         "PROVIDER": "pollo-ai",
         "MODEL": "pollo-v2",
@@ -725,6 +728,7 @@ VIDEO_MODELS: dict[str, VideoRow] = {
         "builder": "lipsync",
     },
 }
+VIDEO_MODELS: dict[str, VideoRow] = {**CORE_VIDEO_MODELS, **SPEC_ONLY_VIDEO_MODELS}
 
 
 def cfg(model_id: str) -> VideoCfg:

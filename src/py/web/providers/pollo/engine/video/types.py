@@ -46,6 +46,7 @@ class VideoRow(TypedDict, total=False):
     RESOLUTION_IS_MODE: bool
     MODE_ON_TEXT: bool
     TEXT_TO_VIDEO: bool
+    IMAGE_AS_REF: bool
     IMAGE_TAIL_NEEDS_PRO: bool
     NO_AUDIO_WITH_IMAGE_TAIL: bool
 
@@ -77,6 +78,7 @@ class VideoCfg(TypedDict):
     RESOLUTION_IS_MODE: bool
     MODE_ON_TEXT: bool
     TEXT_TO_VIDEO: bool
+    IMAGE_AS_REF: bool
     IMAGE_TAIL_NEEDS_PRO: bool
     NO_AUDIO_WITH_IMAGE_TAIL: bool
     PROVIDER: NotRequired[str]

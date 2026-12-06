@@ -110,6 +110,47 @@ AUDIO_MODELS: dict[str, AudioRow] = {
         "MAX_PROMPT": 5000,
         "HAS_DURATION": True,
     },
+    # Added 2026-12 from the spec, never run
+    "elevenv4": {
+        "PROVIDER": "elevenlabs",
+        "MODEL": "eleven-v4",
+        "endpoint": "text2speech",
+        "builder": "speech",
+        "MAX_PROMPT": 10000,
+        "NEEDS_VOICE": True,
+    },
+    "elevenv4turbo": {
+        "PROVIDER": "elevenlabs",
+        "MODEL": "eleven-v4-turbo",
+        "endpoint": "text2speech",
+        "builder": "speech",
+        "MAX_PROMPT": 10000,
+        "NEEDS_VOICE": True,
+    },
+    "sunov6": {
+        "PROVIDER": "suno",
+        "MODEL": "suno-v6",
+        "endpoint": "text2music",
+        "builder": "music",
+        "MAX_PROMPT": 5000,
+        "HAS_DURATION": True,
+    },
+    "sunov6mini": {
+        "PROVIDER": "suno",
+        "MODEL": "suno-v6-mini",
+        "endpoint": "text2music",
+        "builder": "music",
+        "MAX_PROMPT": 5000,
+        "HAS_DURATION": True,
+    },
+    "sunov6wild": {
+        "PROVIDER": "suno",
+        "MODEL": "suno-v6-wild",
+        "endpoint": "text2music",
+        "builder": "music",
+        "MAX_PROMPT": 5000,
+        "HAS_DURATION": True,
+    },
 }
 
 

@@ -21,6 +21,11 @@ class TestVideoTags:
         m: ModelEntry = {"type": "img2vid", "generate_audio": True, "frame_images": ["first_frame", "last_frame"]}
         assert tags_for("video", m) == ["img2vid", "text2vid", "first_last", "audio"]
 
+    def test_pollo_model_needing_an_image_is_not_text2vid(self) -> None:
+        """A Pollo model with no text-to-video branch loses the Text→Video tag."""
+        m: ModelEntry = {"type": "img2vid", "needs_image": True, "frame_images": ["first_frame"]}
+        assert tags_for("video", m) == ["img2vid"]
+
     def test_pollo_motion_models_are_not_img2vid(self) -> None:
         # the first_frame is a reference image, not "animate this image"
         """Test that pollo motion models are not img2vid."""

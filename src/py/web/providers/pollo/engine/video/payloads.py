@@ -109,14 +109,26 @@ def _process_inputs(c: VideoCfg, image_url: str | None, **kw: JsonValue) -> Inpu
     }
 
 
+def _branch_refs(c: VideoCfg, image_url: str | None, s: Inputs) -> list[dict[str, JsonValue]] | None:
+    """The refs to send; a model with no image branch takes the image as its one ref."""
+    refs = s["refs"]
+    if image_url and not refs and c["IMAGE_AS_REF"]:
+        ref: dict[str, JsonValue] = {"url": image_url, "type": "image"}
+        refs = [ref]
+    if s["is_text_only"] and not refs and not c["TEXT_TO_VIDEO"]:
+        raise TextToVideoUnsupportedError(c.get("MODEL", ""))
+    return refs
+
+
 def _generic_payload(c: VideoCfg, prompt: str, image_url: str | None, s: Inputs, **_: JsonValue) -> Payload:
-    refs, is_text_only = s["refs"], s["is_text_only"]
+    refs, is_text_only = _branch_refs(c, image_url, s), s["is_text_only"]
     attrs: dict[str, JsonValue] = {"prompt": prompt}
     if refs:
         attrs["refs"] = refs
     elif not is_text_only:
         attrs["image"] = image_url
-    attrs["duration"] = s["length"]
+    if c["VALID_LENGTHS"]:  # a few (MiniMax Video-01, Luma Ray 1.6) take no duration
+        attrs["duration"] = s["length"]
     if s["resolution"]:  # some models (Sora 2) have no resolution field
         attrs["resolution"] = s["resolution"]
     # Only send aspectRatio when the model actually offers one (a few, e.g.
