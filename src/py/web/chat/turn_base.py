@@ -70,8 +70,10 @@ class TurnBase:
         self.history = branch_to(self.db.get_chat_messages(conv_id), message_id)[:-1]
         self.instructions = conversation_instructions(conv_id)
         conv = self.db.get_conversation(conv_id)
-        self.characters: list[Character] = []  # attached (to the chat, or by its defaults); the only ones a turn uses
-        if self._characters_usable():  # attached ones stay attached, just unused, otherwise
+        # Attached to the chat (or by its defaults). Only the chat model sees them; it decides how to use them.
+        # Image, Video and Audio mode send just what the user wrote and attached.
+        self.characters: list[Character] = []
+        if self.s.mode not in ("image", "video", "audio"):
             self.characters = characters.load(effective_ids(conv, "character"), self.db)
         self.content: str = ""
         # What this reply has already cost (its pictures, when only the words
@@ -134,31 +136,6 @@ class TurnBase:
 
     def _emit_media(self, item: dict[str, JsonValue]) -> None:
         self.emit(MediaEvent(type="media", message_id=self.message_id, item=MediaCard.model_validate(item)))
-
-    @property
-    def cast(self) -> list[Character]:
-        """The attached characters in this prompt: all of them but those the user switched off."""
-        off = set(self.s.ref_choices.characters_off)
-        return [c for c in self.characters if c.id not in off]
-
-    def _characters_usable(self) -> bool:
-        """Return whether this turn's selected models can use characters.
-
-        In Auto mode, the chat model must support tools and the image model
-        must accept references. Video mode requires a reference-capable model.
-        """
-        if self.s.mode == "text":
-            return True
-        if self.s.mode == "video":
-            # Only video models that take reference images (Venice's refs→video)
-            info = model_info("video", self.s.video_model) or {}
-            return bool(info.get("reference_images") or info.get("family") == "motion")
-        if not self.s.image_model or not self._accepts_refs():
-            return False
-        if self.s.mode == "auto":
-            info = model_info("text", self.s.text_model)
-            return info is None or bool(info.get("supports_tools"))
-        return True
 
     def _accepts_refs(self) -> bool:
         info = model_info("image", self.s.image_model)

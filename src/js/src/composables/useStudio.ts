@@ -34,7 +34,7 @@ export function useStudio({
   settings: ComposerSettings
   showToast: ShowToast
 }) {
-  const { selected, mode, turnSettings, resetRefChoices, applyDefaults } = settings
+  const { selected, mode, turnSettings, applyDefaults } = settings
 
   const modelsLoading = ref(true)
   const providers = reactive({ openrouter: true, venice: false })
@@ -164,7 +164,7 @@ export function useStudio({
 
   const { runTurn, send, retry, editMessage, resendMessage, stop } = useStudioTurns({
     state: { ...state, streamingId, draft, lane, sendingIds, canSend },
-    composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, resetRefChoices },
+    composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings },
     thread: { openThread, ensureThread, messageIndex },
     polling,
     refreshAfterBilling,

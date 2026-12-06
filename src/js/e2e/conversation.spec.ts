@@ -9,7 +9,7 @@ const prompts = (page: Page) => page.locator('.msg-user .bubble')
 async function startChat(page: Page): Promise<void> {
   await newThread(page)
   await pickModel(page, 'Chat', 'Venice: Mock Chat')
-  await setMode(page, 'Chat')
+  await setMode(page, 'Auto')
 }
 
 async function turn(page: Page, prompt: string, count: number): Promise<void> {

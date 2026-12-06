@@ -601,26 +601,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/conversations/{conv_id}/ref-keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Api Ref Keys
-         * @description Tell identical reference pictures apart from different ones (a character's image that is also in the chat).
-         */
-        post: operations["api_ref_keys_api_chat_conversations__conv_id__ref_keys_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/chat/conversations/{conv_id}/retry": {
         parameters: {
             query?: never;
@@ -2732,14 +2712,6 @@ export interface components {
              * @enum {string}
              */
             mode?: "auto" | "text" | "image" | "video" | "audio";
-            /**
-             * @default {
-             *       "characters_off": [],
-             *       "off": [],
-             *       "on": []
-             *     }
-             */
-            ref_choices?: components["schemas"]["RefChoices"];
             /** Text Model */
             text_model?: string | null;
             /** Video Model */
@@ -3656,45 +3628,6 @@ export interface components {
             ip: string | null;
         };
         /**
-         * RefChoices
-         * @description The composer's reference picks: chat files or "char:" refs.
-         */
-        RefChoices: {
-            /**
-             * Characters Off
-             * @default []
-             */
-            characters_off?: number[];
-            /**
-             * Off
-             * @default []
-             */
-            off?: string[];
-            /**
-             * On
-             * @default []
-             */
-            on?: string[];
-        };
-        /**
-         * RefDigests
-         * @description Each reference's content key: the same picture has the same key wherever it is kept.
-         */
-        RefDigests: {
-            /** Keys */
-            keys: {
-                [key: string]: string;
-            };
-        };
-        /**
-         * RefDigestsIn
-         * @description Reference images (chat files or "char:" refs) to compare.
-         */
-        RefDigestsIn: {
-            /** Refs */
-            refs: string[];
-        };
-        /**
          * RefLimits
          * @description Per-type caps on reference files in the Reference-To-Video branch.
          */
@@ -3815,14 +3748,6 @@ export interface components {
              * @enum {string}
              */
             mode?: "auto" | "text" | "image" | "video" | "audio";
-            /**
-             * @default {
-             *       "characters_off": [],
-             *       "off": [],
-             *       "on": []
-             *     }
-             */
-            ref_choices?: components["schemas"]["RefChoices"];
             /** Text Model */
             text_model?: string | null;
             /** Video Model */
@@ -3860,14 +3785,6 @@ export interface components {
              * @enum {string}
              */
             mode?: "auto" | "text" | "image" | "video" | "audio";
-            /**
-             * @default {
-             *       "characters_off": [],
-             *       "off": [],
-             *       "on": []
-             *     }
-             */
-            ref_choices?: components["schemas"]["RefChoices"];
             /** Text Model */
             text_model?: string | null;
             /** Video Model */
@@ -3928,14 +3845,6 @@ export interface components {
              * @enum {string}
              */
             mode?: "auto" | "text" | "image" | "video" | "audio";
-            /**
-             * @default {
-             *       "characters_off": [],
-             *       "off": [],
-             *       "on": []
-             *     }
-             */
-            ref_choices?: components["schemas"]["RefChoices"];
             /** Text Model */
             text_model?: string | null;
             /** Video Model */
@@ -5672,43 +5581,6 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_ref_keys_api_chat_conversations__conv_id__ref_keys_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conv_id: string;
-            };
-            cookie?: {
-                user_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefDigestsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RefDigests"];
                 };
             };
             /** @description Validation Error */

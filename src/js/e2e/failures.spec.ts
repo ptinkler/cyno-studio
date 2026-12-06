@@ -22,7 +22,7 @@ for (const { model, message } of imageFailures) {
 test('a chat stream cut halfway says so', async ({ page }) => {
   await newThread(page)
   await pickModel(page, 'Chat', 'Venice: Mock Chat (drops)')
-  await setMode(page, 'Chat')
+  await setMode(page, 'Auto')
   await send(page, 'tell me a story')
   await expect(replies(page).last()).toContainText(/connection to Venice dropped/)
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import type { Mode } from '../composables/composerPrefs'
 import CharacterPicker from '../components/characters/CharacterPicker.vue'
 import CharacterEditor from '../components/characters/CharacterEditor.vue'
@@ -208,19 +208,13 @@ describe('useChatCharacters reloads for the open chat', () => {
     const fetchCharacters = vi.fn(({ conversationId }: { conversationId?: string }) =>
       Promise.resolve(conversationId ? [character({ id: 1, name: 'Ad hoc', conversation_id: conversationId })] : []),
     )
-    vi.doMock('../composables/useCharacters', () => ({ chatImageModelTakesCharacters: () => true, fetchCharacters }))
+    vi.doMock('../composables/useCharacters', () => ({ fetchCharacters }))
     const { nextTick } = await import('vue')
     const { useChatCharacters } = await import('../composables/useChatCharacters')
     const convId = ref<string | null>(null)
     const c = useChatCharacters({
       convId,
-      settings: {
-        mode: ref<Mode>('auto'),
-        selected: { text: '', image: '', video: '', audio: '' },
-        textInfo: computed(() => undefined),
-        imageInfo: computed(() => undefined),
-        videoInfo: computed(() => undefined),
-      },
+      settings: { mode: ref<Mode>('auto') },
       ensureConversation: vi.fn(),
       showToast: vi.fn(),
     })

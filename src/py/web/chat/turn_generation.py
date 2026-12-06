@@ -13,14 +13,11 @@ from web.chat.errors import (
 from web.chat.generation import (
     ImageAsk,
     ImageResult,
-    RefLimits,
     dedupe,
     exchange_fields,
     failure_fields,
     image_context,
     is_conversational,
-    plan_refs,
-    ref_key,
     run_image_generation,
     submit_video_generation,
     take_log,
@@ -28,7 +25,6 @@ from web.chat.generation import (
 from web.chat.helpers import new_media, saved_media
 from web.chat.models import VideoTurnOptions
 from web.chat.turn_history import HistoryTurn
-from web.core.metadata.models import Character
 from web.providers import openrouter
 from web.types import JsonValue
 
@@ -37,25 +33,23 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ImageSpec:
-    """An image to generate: the prompt, its shape, the reference images and the characters in it."""
+    """An image to generate: the prompt, its shape and the reference images."""
 
     prompt: str
     aspect_ratio: str | None
     ref_files: list[str]
-    chars: list[Character] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)  # references left out: more than the model takes
     resolution: str | None = None  # None: the model's default (the chat model never picks one)
 
 
 @dataclass(frozen=True)
 class VideoSpec:
-    """A video to generate: the prompt, its length and shape, and the images, references and characters in it."""
+    """A video to generate: the prompt, its length and shape, and the pictures and references it uses."""
 
     prompt: str
     duration: int | None
     aspect_ratio: str | None
     first_frame: str | None
-    chars: list[Character] = field(default_factory=list)
     last_frame: str | None = None
     attached: list[str] = field(default_factory=list)
     ref_items: Sequence[Mapping[str, JsonValue]] | None = None
@@ -75,13 +69,10 @@ class GenerationTurn(HistoryTurn):
         }
         if spec.dropped:
             params["refs_dropped"] = spec.dropped  # more than the image model takes
-        if spec.chars:
-            params["characters"] = [c.id for c in spec.chars]  # described in the prompt at generation time
-            params["character_names"] = [c.name for c in spec.chars]  # for display
         return params
 
     def _conversation_for_image(
-        self, prompt: str, ref_files: list[str], chars: list[Character], params: dict[str, JsonValue]
+        self, prompt: str, ref_files: list[str], params: dict[str, JsonValue]
     ) -> list[dict[str, JsonValue]]:
         """The conversation sent to a conversational image model, like the Gemini app.
 
@@ -89,7 +80,7 @@ class GenerationTurn(HistoryTurn):
         """
         direct = self.s.mode == "image"
         params.update(context=True, direct=direct)
-        ask = ImageAsk(self.content, None if direct else prompt, ref_files, chars)
+        ask = ImageAsk(self.content, None if direct else prompt, ref_files)
         return image_context(self.conv_id, self.history, ask, self.instructions, image_model=self.s.image_model)
 
     def _store_images(
@@ -110,7 +101,7 @@ class GenerationTurn(HistoryTurn):
         prompt = spec.prompt
         params = self._image_params(spec)
         context = (
-            self._conversation_for_image(prompt, spec.ref_files, spec.chars, params)
+            self._conversation_for_image(prompt, spec.ref_files, params)
             if is_conversational(self.s.image_model)
             else None
         )
@@ -129,7 +120,7 @@ class GenerationTurn(HistoryTurn):
     def _generate_video(self, spec: VideoSpec) -> None:
         if not self.s.video_model:
             raise ModelNotSelectedError("video")
-        prompt, chars, ref_items = spec.prompt, spec.chars, spec.ref_items
+        prompt, ref_items = spec.prompt, spec.ref_items
         opts = spec.options or VideoTurnOptions()
         duration, aspect_ratio, resolution = fit_video_params(
             self.s.video_model, spec.duration, spec.aspect_ratio, opts.resolution
@@ -149,9 +140,7 @@ class GenerationTurn(HistoryTurn):
         }
         if ref_items:
             params["ref_items"] = ref_items
-        if chars:
-            params["characters"] = [c.id for c in chars]
-        inputs = self._video_inputs(first_frame, spec.last_frame, spec.attached, chars)
+        inputs = self._video_inputs(first_frame, spec.last_frame, spec.attached)
         params.update(inputs)
         item = new_media("video", "generated", prompt=prompt, model=self.s.video_model, params=params)
         self._add_media(item)
@@ -167,26 +156,18 @@ class GenerationTurn(HistoryTurn):
         polling.start_video_poller(self.conv_id, self.message_id, str(item["id"]), job["id"])
 
     def _video_inputs(
-        self, first_frame: str | None, last_frame: str | None, attached: list[str], chars: list[Character]
+        self, first_frame: str | None, last_frame: str | None, attached: list[str]
     ) -> dict[str, JsonValue]:
         """The extra inputs the video model's family takes (Venice).
 
-        These are reference images (attached ones, the frame, characters' images and the chosen ones), a last
-        frame, or the chat's latest video.
+        These are reference images (the pictures given, the frame first), a last frame, or the chat's latest video.
         """
         info = model_info("video", self.s.video_model) or {}
         out: dict[str, JsonValue] = {}
         if info.get("reference_images") or info.get("family") == "motion":
-            lead = dedupe([*attached, *([first_frame] if first_frame else [])])
-            # Attachments go first, then the chat images switched on; the model's maximum trims the rest
-            chosen = [f for f in self._chosen_images() if f not in lead]
-            limits = RefLimits(
-                after=len(lead),
-                max_refs=info.get("max_refs"),
-                choices=self.s.ref_choices,
-                key=ref_key(self.conv_id),
-            )
-            out["refs"], _ = plan_refs([*lead, *chosen], chars, limits)
+            refs = dedupe([*([first_frame] if first_frame else []), *attached])
+            most = info.get("max_refs")
+            out["refs"] = list[JsonValue](refs[:most] if most else refs)
         if last_frame and "last_frame" in (info.get("frame_images") or []):
             out["last_frame"] = last_frame
         if info.get("video_input"):

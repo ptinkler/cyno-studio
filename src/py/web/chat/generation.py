@@ -1,6 +1,6 @@
 """Building the model request and running generation.
 
-Covers the chat-title helper, conversation and history shaping, reference planning, moderation handling, and
+Covers the chat-title helper, conversation and history shaping, picture tags, moderation handling, and
 the image and video submit primitives shared by turns and media retries.
 """
 
@@ -8,11 +8,9 @@ import json
 import re
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
-
-from fastapi import HTTPException
 
 from web import characters, providers
 from web.chat import context_fit
@@ -20,15 +18,12 @@ from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import CHAT_PREVIEW_SIZE, IMAGE_EXTS, TITLE_SECONDS
 from web.chat.errors import EmptyPromptError
 from web.chat.helpers import branch_to, conversation_dir, effective_ids
-from web.chat.models import RefChoices
 from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
 from web.core import request_log
 from web.core.metadata import get_db
 from web.core.metadata.models import Character, ChatMessage
 from web.jsonutil import as_list, as_object, as_objects
 from web.media import thumbs
-from web.media.digest import file_digest
-from web.media.paths import chat_file
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter, pollo, stream_chat
 from web.types import JsonValue, VideoJob
 from web.uploads.files import file_to_data_url, is_blank_image
@@ -43,6 +38,11 @@ CARRIED_LABEL: dict[str, JsonValue] = {
     "type": "text",
     "text": "[The images from the previous reply, attached so you can see them]",
 }
+
+
+def picture_tag(item_id: str) -> str:
+    """How a picture is named to the chat model: it passes the id in `references` to use the picture."""
+    return f"[picture id: {item_id}]"
 
 
 # Reasoning models wrap their thinking in these; it is never part of the answer.
@@ -153,74 +153,35 @@ def clean_title(text: str) -> str | None:
     return line
 
 
-def characters_note(attached: list[Character]) -> str:
-    """What the chat model is told about the attached characters ('' when there are none)."""
+def character_picture_id(char: Character, n: int) -> str:
+    """The id the chat model knows a character's nth picture by (from 1)."""
+    return f"c{char.id}-{n}"
+
+
+def character_pictures(char: Character) -> list[tuple[str, str]]:
+    """A character's pictures that exist: (the id the chat model knows it by, its reference)."""
+    return [
+        (character_picture_id(char, n), characters.image_ref(char.id, f))
+        for n, f in enumerate(char.images, 1)
+        if (characters.char_dir(char.id) / f).is_file()
+    ]
+
+
+def characters_parts(attached: list[Character], *, vision: bool) -> list[dict[str, JsonValue]]:
+    """What the chat model is told about the attached characters: who they are, and their tagged pictures."""
     if not attached:
-        return ""
-    return "Characters in this chat:\n" + characters.cast_list(attached)
-
-
-@dataclass(frozen=True)
-class RefLimits:
-    """Which reference images go with a generation, and how many.
-
-    `after` is how many of the leading chat images are attachments and so go first (None = no such lead);
-    `max_refs` is what the model takes at most (None = unknown); `choices` are the user's switches from the
-    composer.
-    """
-
-    after: int | None = None
-    max_refs: int | None = None
-    choices: RefChoices | None = None
-    # A ref's content key: refs with the same key are the same picture and only the first goes (None = by name)
-    key: Callable[[str], str] | None = None
-
-
-def plan_refs(chat_refs: list[str], chars: list[Character], limits: RefLimits) -> tuple[list[str], list[str]]:
-    """The reference images to send, and those left out because the model takes fewer (`limits.max_refs`).
-
-    They're sent in priority order, so the model's maximum keeps the important ones: the first `after` chat
-    images (attachments), the ones the user switched on in the composer, each character's main image, the other
-    chat images (the recent ones), then the characters' other images. Images the user switched off never go.
-    """
-    after, max_refs, choices = limits.after, limits.max_refs, limits.choices
-    key: Callable[[str], str] = limits.key or str
-    on: list[str] = choices.on if choices else []
-    # Switching one off switches off every copy of the same picture
-    off_keys: set[str] = {key(r) for r in choices.off} if choices else set()
-    off = {r for r in [*chat_refs, *characters.reference_refs(chars)] if key(r) in off_keys}
-    kept = [r for r in dedupe(chat_refs) if r not in off]
-    lead = kept if after is None else [r for r in dedupe(chat_refs[:after]) if r not in off]
-    split = min(len(lead), len(kept))
-    every = characters.reference_refs(chars, skip=off)
-    mains = characters.reference_refs(chars, per_character=1, skip=off)
-    candidates = set(kept) | set(every)
-    ordered = dedupe_by(kept[:split] + [r for r in on if r in candidates] + mains + kept[split:] + every, key)
-    if max_refs is None:
-        return ordered, []
-    return ordered[:max_refs], ordered[max_refs:]
-
-
-def param_characters(params: Mapping[str, JsonValue]) -> list[Character]:
-    """The characters a media item was made with (deleted ones drop out)."""
-    ids = as_list(params.get("characters"))
-    wanted = [i for i in ids if isinstance(i, int) and not isinstance(i, bool)]
-    if not ids or len(wanted) != len(ids):  # anything but whole-number ids means the params are not ours
         return []
-    return characters.load(wanted, get_db())
-
-
-def ref_key(conv_id: str) -> Callable[[str], str]:
-    """A reference's content key: one picture has one key, in a chat or in a character."""
-
-    def key(ref: str) -> str:
-        try:
-            path = characters.ref_path(ref) or chat_file(conv_id, ref)
-        except HTTPException:  # not a file name: it stands for itself
-            return ref
-        return file_digest(path) or ref
-
-    return key
+    parts: list[dict[str, JsonValue]] = [
+        {"type": "text", "text": "Characters in this chat:\n" + characters.cast_list(attached)}
+    ]
+    for char in attached:
+        for pid, ref in character_pictures(char):
+            parts.append({"type": "text", "text": f"{picture_tag(pid)} {char.name}"})
+            path = characters.ref_path(ref)
+            if vision and path:
+                picture = thumbs.make_thumb(path, CHAT_PREVIEW_SIZE) or path
+                parts.append({"type": "image_url", "image_url": {"url": file_to_data_url(picture)}})
+    return parts
 
 
 def _ref_file(conv_id: str, ref: str) -> Path:
@@ -259,7 +220,7 @@ def conversation(
             if parts:
                 messages.append({"role": "user", "content": parts})
         elif msg.role == "assistant":
-            carried += [p for p in (pixels(i) for i in msg.media if i["kind"] == "image") if p]
+            carried += [p for i in msg.media if i["kind"] == "image" for p in _tagged(i, pixels(i))]
             messages += _assistant_messages(msg, as_tool_calls=as_tool_calls)
     if carried:  # history ended on an assistant message
         messages.append({"role": "user", "content": [CARRIED_LABEL, *carried]})
@@ -292,11 +253,30 @@ def _pixels_for(conv_dir: Path, files: set[str]) -> Callable[[dict[str, JsonValu
     return pixels
 
 
+def _tagged(item: dict[str, JsonValue], picture: dict[str, JsonValue] | None) -> list[dict[str, JsonValue]]:
+    """A picture's pixels with its tag in front (nothing when it doesn't go as pixels)."""
+    item_id = item.get("id")
+    if not picture:
+        return []
+    return [{"type": "text", "text": picture_tag(item_id)}, picture] if isinstance(item_id, str) else [picture]
+
+
 def _user_parts(
     msg: ChatMessage, pixels: Callable[[dict[str, JsonValue]], dict[str, JsonValue] | None]
 ) -> list[dict[str, JsonValue]]:
     parts: list[dict[str, JsonValue]] = [{"type": "text", "text": msg.content}] if msg.content else []
-    return parts + [pixels(item) or {"type": "text", "text": "[user attached an image]"} for item in msg.media]
+    for item in msg.media:
+        parts += _tagged(item, pixels(item)) or [{"type": "text", "text": _unseen(item)}]
+    return parts
+
+
+def _unseen(item: dict[str, JsonValue]) -> str:
+    """An attachment that doesn't go as pixels, said in words (a picture keeps its tag, so it can still be named)."""
+    item_id = item.get("id")
+    if item.get("kind") == "image":
+        tag = f"{picture_tag(item_id)} " if isinstance(item_id, str) else ""
+        return f"{tag}[user attached an image]"
+    return f"[user attached a {item.get('kind') or 'file'}]"
 
 
 def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[str, JsonValue]]:
@@ -393,25 +373,13 @@ def _tool_call_turn(conv_id: str, reply_text: str, prompt: str, refs: list[str])
     return messages
 
 
-def _attach_character_images(messages: list[dict[str, JsonValue]], conv_id: str, refs: list[str]) -> None:
-    """Image mode: the user's message is last; their characters' images go with it."""
-    paths = [_ref_file(conv_id, f) for f in refs if f.startswith(characters.REF_PREFIX)]
-    if not paths or not messages or messages[-1]["role"] != "user":
-        return
-    content = messages[-1]["content"]
-    if isinstance(content, list):
-        extra = [{"type": "image_url", "image_url": {"url": file_to_data_url(p)}} for p in paths if p.is_file()]
-        messages[-1] = {**messages[-1], "content": [*content, *extra]}
-
-
 @dataclass(frozen=True)
 class ImageAsk:
-    """What is asked of an image model: the reply so far, the prompt (None in Image mode), references, characters."""
+    """What is asked of an image model: the reply so far, the prompt (None in Image mode) and the references."""
 
     reply_text: str
     prompt: str | None
     refs: list[str]
-    chars: list[Character] = field(default_factory=list)
 
 
 def image_context(
@@ -424,10 +392,10 @@ def image_context(
 ) -> list[dict[str, JsonValue]]:
     """Build the conversation context sent to an image model.
 
-    For tool calls, append the chat reply, prompt, and requested references.
+    For tool calls, append the chat reply, the prompt and the references the chat model chose.
     In Image mode (`ask.prompt` is None), the user's message is already last.
     """
-    reply_text, prompt, refs, chars = ask.reply_text, ask.prompt, ask.refs, ask.chars
+    reply_text, prompt, refs = ask.reply_text, ask.prompt, ask.refs
     info = model_info("image", image_model) or {}
     window = info.get("context_length") or IMAGE_MODEL_CONTEXT
     messages = conversation(conv_id, history, vision=True, context_length=window)
@@ -435,17 +403,6 @@ def image_context(
         messages.insert(0, {"role": "system", "content": instructions})
     if prompt is not None:
         messages.extend(_tool_call_turn(conv_id, reply_text, prompt, refs))
-    elif chars:
-        _attach_character_images(messages, conv_id, refs)
-    # Who the photos show, and only the characters whose photos don't go, with the newest message: the start
-    # stays cacheable
-    shown = [r for r in refs if _ref_file(conv_id, r).is_file()]  # numbered as they're attached
-    labels = characters.photo_labels(chars, shown) if prompt is not None else ""
-    block = "\n\n".join(b for b in (labels, characters.describe(characters.without_photos(chars, refs))) if b)
-    last = messages[-1] if messages else None
-    content = last.get("content") if last and last.get("role") == "user" else None
-    if block and isinstance(content, list):
-        messages[-1] = {**messages[-1], "content": [*content, {"type": "text", "text": block}]}
     return messages
 
 
@@ -484,18 +441,6 @@ def is_conversational(image_model: str | None) -> bool:
 def dedupe(files: list[str]) -> list[str]:
     """Remove duplicate filenames while preserving their original order."""
     return list(dict.fromkeys(files))
-
-
-def dedupe_by(refs: list[str], key: Callable[[str], str]) -> list[str]:
-    """Keep the first of each picture: refs with the same `key` (content) are one."""
-    seen: set[str] = set()
-    out: list[str] = []
-    for ref in refs:
-        k = key(ref)
-        if k not in seen:
-            seen.add(k)
-            out.append(ref)
-    return out
 
 
 def _history_tool_call(item: dict[str, JsonValue]) -> dict[str, JsonValue]:
@@ -616,10 +561,7 @@ def run_image_generation(
     conv_dir = conversation_dir(conv_id)
     ref_values = params.get("refs")
     ref_names = [ref for ref in ref_values if isinstance(ref, str)] if isinstance(ref_values, list) else []
-    ref_names = [ref for ref in ref_names if _ref_file(conv_id, ref).is_file()]  # numbered as they're sent
-    refs = [_ref_file(conv_id, ref) for ref in ref_names]
-    if context is None:
-        prompt = characters.with_characters(prompt, param_characters(params), ref_names)
+    refs = [path for path in (_ref_file(conv_id, ref) for ref in ref_names) if path.is_file()]
     request_log.forget_last()
     # An unset ratio ("Ratio: auto") becomes the model's own auto value when it
     # has one, so it stays automatic instead of falling back to 16:9.
@@ -666,9 +608,6 @@ def _text_param(params: Mapping[str, JsonValue], key: str) -> str | None:
 def _submit_video(conv_id: str, model: str, prompt: str, params: dict[str, JsonValue]) -> VideoJob:
     first_frame = _text_param(params, "first_frame")
     frame = _ref_file(conv_id, first_frame) if first_frame else None
-    refs = params.get("refs")
-    sent = [r for r in refs if isinstance(r, str)] if isinstance(refs, list) else []
-    prompt = characters.with_characters(prompt, param_characters(params), sent)
     # An unset ratio uses the model's own auto value when it has one (matching
     # the image path); animating an image still derives the ratio from the frame.
     aspect_ratio = _text_param(params, "aspect_ratio") or (None if frame else auto_ratio("video", model))

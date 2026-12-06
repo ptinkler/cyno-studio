@@ -26,7 +26,7 @@ async function settled(page: Page): Promise<void> {
 async function chatReply(page: Page): Promise<void> {
   await newThread(page)
   await pickModel(page, 'Chat', 'Venice: Mock Chat')
-  await setMode(page, 'Chat')
+  await setMode(page, 'Auto')
   await send(page, 'Describe a lighthouse at dusk.')
   await expect(replies(page).last()).toContainText('You said: Describe a lighthouse at dusk.')
   await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
