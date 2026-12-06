@@ -183,6 +183,8 @@ def store_deduped(directory: Path, prefix: str, content: bytes, ext: str, elsewh
         else:
             directory.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
+    # Uploaded again, it is the newest upload: the library dates uploads by their file's time
+    os.utime(path)
     return name
 
 

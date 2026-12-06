@@ -63,6 +63,8 @@ onBeforeUnmount(() => {
   right: 0;
   z-index: var(--z-popover);
   min-width: 18rem;
+  width: max-content;
+  max-width: min(30rem, calc(100vw - 2rem));
   display: flex;
   flex-direction: column;
   gap: 0.2rem;

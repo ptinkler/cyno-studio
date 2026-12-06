@@ -78,15 +78,15 @@ def test_sorting_either_way_with_unknowns_last() -> None:
 
 
 def test_choices_list_models_and_chats_once_each() -> None:
-    """Test that the filter menu offers each model and chat once, sorted."""
+    """The filter menu offers each model once, A-Z, and each chat once, the one with the newest media first."""
     items = [
-        _item("a", model="venice/z", conversation_id="c2", conversation_title="Zebra"),
-        _item("b", model="pollo/a", conversation_id="c1", conversation_title="Apple"),
-        _item("c", model="venice/z", conversation_id="c2", conversation_title="Zebra"),
+        _item("a", model="venice/z", conversation_id="c2", conversation_title="Zebra", created_at="2026-01-01"),
+        _item("b", model="pollo/a", conversation_id="c1", conversation_title="Apple", created_at="2026-02-01"),
+        _item("c", model="venice/z", conversation_id="c2", conversation_title="Zebra", created_at="2026-03-01"),
     ]
     got = choices(items)
     assert got["models"] == ["pollo/a", "venice/z"]
-    assert got["chats"] == [{"id": "c1", "title": "Apple"}, {"id": "c2", "title": "Zebra"}]
+    assert got["chats"] == [{"id": "c2", "title": "Zebra"}, {"id": "c1", "title": "Apple"}]
 
 
 def test_provider_and_cost_filters() -> None:

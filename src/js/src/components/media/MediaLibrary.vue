@@ -206,19 +206,11 @@ async function favourite(entry: LibraryEntry): Promise<void> {
   else closeViewer()
 }
 
-// An empty tab gives way to the other one when that has something (a gallery of videos opens on Videos)
-function showFilledTab(): void {
-  if (items.value.length || liveShown.value.length) return
-  const other = tab.value === 'image' ? 'video' : 'image'
-  if (counts.value[other] || props.live.some(i => i.kind === other)) tab.value = other
-}
 watch(tab, clearPicked)
-watch(() => props.live.length, showFilledTab)
-// Once, when the first answer is in (whichever ask brought it): after that a tab the user opens stays open
-const stopOpening = watch(loading, now => {
-  if (now) return
-  stopOpening()
-  showFilledTab()
+// This tab is empty but the other isn't: said so, rather than switching tabs by itself
+const otherHas = computed(() => {
+  const other = tab.value === 'image' ? 'video' : 'image'
+  return counts.value[other] > 0 || props.live.some(i => i.kind === other)
 })
 onMounted(load)
 defineExpose({ refresh: browser.refresh })
@@ -263,7 +255,9 @@ defineExpose({ refresh: browser.refresh })
         <template v-else>{{
           filterCount || query.q
             ? 'Nothing matches these filters.'
-            : (emptyText ?? `No ${tab === 'video' ? 'videos' : 'pictures'} yet.`)
+            : otherHas
+              ? `No ${tab === 'video' ? 'videos' : 'pictures'} here: the ${tab === 'video' ? 'pictures' : 'videos'} are on their tab.`
+              : (emptyText ?? `No ${tab === 'video' ? 'videos' : 'pictures'} yet.`)
         }}</template>
       </div>
       <MediaGrid

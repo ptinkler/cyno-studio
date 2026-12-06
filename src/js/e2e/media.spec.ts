@@ -28,9 +28,10 @@ test('a generated image is in the Media library, and its filters narrow it down'
   const bar = page.locator('.mbar')
   await bar.getByRole('button', { name: 'Filter', exact: true }).click()
   const pop = bar.getByRole('dialog', { name: 'Filters' })
-  await pop.getByLabel('Source').selectOption('upload')
+  const from = pop.getByRole('group', { name: 'From' })
+  await from.getByRole('button', { name: 'Uploaded', exact: true }).click()
   await expect(tiles).toHaveCount(0)
-  await pop.getByLabel('Source').selectOption('generated')
+  await from.getByRole('button', { name: 'Generated', exact: true }).click()
   await expect(tiles).toHaveCount(1)
   await bar.getByRole('button', { name: 'Filter', exact: true }).click()
 

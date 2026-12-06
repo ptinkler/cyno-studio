@@ -4,18 +4,18 @@ defineProps<{ label: string }>()
 </script>
 
 <template>
-  <label class="frow">
+  <div class="frow" role="group" :aria-label="label">
     <span class="flabel">{{ label }}</span>
-    <slot></slot>
-  </label>
+    <div class="fctl"><slot></slot></div>
+  </div>
 </template>
 
 <style scoped>
 .frow {
-  display: flex;
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 1.2rem;
+  gap: 0.8rem;
   min-height: 2rem;
   font-size: 0.8667rem;
 }
@@ -25,8 +25,8 @@ defineProps<{ label: string }>()
   text-transform: none;
   letter-spacing: normal;
 }
-/* Every row's dropdown the same width, so they line up down the popover */
-.frow :slotted(select) {
-  width: 11rem;
+.fctl {
+  display: flex;
+  min-width: 0;
 }
 </style>

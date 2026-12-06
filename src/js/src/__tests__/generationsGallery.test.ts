@@ -106,16 +106,16 @@ describe('thread gallery', () => {
     expect(w.find('.tile.state').exists()).toBe(false)
   })
 
-  it('opens on Videos when the chat made only videos', async () => {
+  it('stays on Pictures when the chat made only videos, and says where they are', async () => {
     const empty = { ...page([]), counts: { image: 0, video: 2 } }
     vi.mocked(media.fetchMediaPage).mockResolvedValueOnce(empty)
     const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
     await flushPromises()
-    expect(lastQuery()).toMatchObject({ conversation: 'c1', kind: 'video' })
-    expect(w.text()).not.toContain('Nothing made in this thread yet.')
+    expect(lastQuery()).toMatchObject({ conversation: 'c1', kind: 'image' })
+    expect(w.text()).toContain('No pictures here: the videos are on their tab.')
   })
 
-  it('a refresh while the first page comes does not leave it loading, and still opens on Videos', async () => {
+  it('a refresh while the first page comes does not leave it loading', async () => {
     const videos = { ...page([]), counts: { image: 0, video: 2 } }
     const answers: ((value: typeof videos) => void)[] = []
     vi.mocked(media.fetchMediaPage).mockImplementation(async () => new Promise(done => answers.push(done)))
@@ -137,7 +137,6 @@ describe('thread gallery', () => {
     answers[2]?.(videos)
     await flushPromises()
     expect(w.text()).not.toContain('Loading')
-    expect(lastQuery()).toMatchObject({ kind: 'video' })
   })
 
   it('a new thread with nothing saved yet does not show the whole library', () => {

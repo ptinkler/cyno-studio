@@ -455,6 +455,7 @@ onMounted(() => {
       :title="pickerTitle"
       :kinds="pickerKinds"
       :limits="pickerLimits"
+      :chat="active"
       @pick="addFromLibrary"
       @close="pickerOpen = false"
     />
