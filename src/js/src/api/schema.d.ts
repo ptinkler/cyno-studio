@@ -1691,7 +1691,7 @@ export interface paths {
         put?: never;
         /**
          * Api Import Media
-         * @description Copy a library item to a chat or character.
+         * @description Copy a library item, or a character's picture, to a chat or character.
          *
          *     Chat imports return a file name for attachment; character imports add an
          *     image to the selected character.
