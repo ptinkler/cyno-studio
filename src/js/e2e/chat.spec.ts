@@ -4,7 +4,7 @@ import { newThread, pickModel, replies, send, setMode } from './studio'
 test('a chat reply streams in', async ({ page, mock }) => {
   await newThread(page)
   await pickModel(page, 'Chat', 'Venice: Mock Chat')
-  await setMode(page, 'Chat')
+  await setMode(page, 'Auto')
   await send(page, 'hello there')
   await expect(replies(page).last()).toContainText('You said: hello there')
   const [call] = await mock.requests('/chat/completions')

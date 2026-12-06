@@ -15,11 +15,10 @@ import web.characters as characters_mod
 import web.chat as chat_pkg
 import web.core.config as config
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
+from tests.chat_support import FakeStream, loads_object
 from tests.jsonpath import dig, flag, integer, must, obj, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
-from web.chat import generation as chat_generation
-from web.chat import turn_base as chat_turn_base
 from web.core.metadata import MetadataDB
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter
 from web.types import ChatChunk, JsonValue, VideoJob
@@ -241,101 +240,36 @@ class TestManagement:
 
 
 class TestInChat:
-    """Tests for in chat."""
+    """Only the chat model sees the attached characters; it names the pictures it wants by id."""
 
     def _attach(self, client: TestClient, conv: ConversationOut, *chars: CharacterOut) -> None:
         client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [c["id"] for c in chars]})
 
-    def test_chat_model_is_told_the_cast_and_the_tool_takes_no_names(
+    def test_chat_model_sees_each_character_and_their_tagged_pictures(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that the chat model reads the attached characters and generate_image has no characters argument."""
-        linh = _make(client)
+        """The cast and each picture, tagged with its id, lead the first message; the tool takes ids."""
+        linh = _make(client, images=2)
         self._attach(client, conv, linh)
         seen = _capture_chat(monkeypatch)
         sse_events(_post(client, conv, "hi"))
-        system = " ".join(_system_texts(seen))
-        assert "Linh: Short black hair, red scarf" in system
+        first = next(m for m in seen.messages if dig(m, "role") == "user")
+        parts = seq(first, "content")
+        texts = [dig(p, "text") for p in parts]
+        assert texts[0] == "Characters in this chat:\n- Linh: Short black hair, red scarf"
+        assert texts[1] == f"[picture id: c{linh['id']}-1] Linh"
+        assert dig(parts[2], "type") == "image_url"
+        assert texts[3] == f"[picture id: c{linh['id']}-2] Linh"
+        assert texts[-1] == "hi"
         image_tool = _find_tool(seen.tools, "generate_image")
+        assert dig(image_tool, "function", "parameters", "properties", "references", "type") == "array"
         assert dig(image_tool, "function", "parameters", "properties", "characters") is None
 
-    def test_a_switched_off_character_is_not_in_the_note(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that a character switched off for this prompt is left out of what the chat model reads."""
-        linh, bao = _make(client), _make(client, name="Bao", description="Tall", images=1)
-        self._attach(client, conv, linh, bao)
-        seen = _capture_chat(monkeypatch)
-        sse_events(_post(client, conv, "hi", ref_choices={"on": [], "off": [], "characters_off": [linh["id"]]}))
-        system = " ".join(_system_texts(seen))
-        assert "Short black hair" not in system
-        assert "Tall" in system
-
-    def test_every_attached_character_goes_with_the_image(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that every attached character's images go without the model naming anyone, and no pasted description."""
-        linh, bao = _make(client, images=2), _make(client, name="Bao", description="Tall", images=1)
-        self._attach(client, conv, linh, bao)
-        replies = iter([tool_chunks("generate_image", {"prompt": "A beach"}, text="Here."), text_chunks("Done.")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        got = _capture_images(monkeypatch)
-        item = _item(sse_events(_post(client, conv, "go")))
-        assert item["prompt"] == "A beach"  # stored as the model wrote it
-        # Their photos show them: no description pasted on, just who is in which picture (mains first)
-        assert got.prompt == "A beach\n\nReference images: Linh = 1, 3; Bao = 2"
-        assert dig(item, "params", "characters") == [linh["id"], bao["id"]]
-        assert len(must(got.input_images)) == 3
-
-    def test_a_switched_off_character_does_not_go(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that a character switched off for this prompt sends neither images nor description."""
-        linh, bao = _make(client, images=2), _make(client, name="Bao", description="Tall", images=1)
-        self._attach(client, conv, linh, bao)
-        replies = iter([tool_chunks("generate_image", {"prompt": "A beach"}), text_chunks("Done.")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        got = _capture_images(monkeypatch)
-        choices = {"on": [], "off": [], "characters_off": [linh["id"]]}
-        item = _item(sse_events(_post(client, conv, "go", ref_choices=choices)))
-        assert "Linh" not in got.prompt
-        assert got.prompt == "A beach\n\nReference images: Bao = 1"  # his photo goes, so no description
-        assert dig(item, "params", "characters") == [bao["id"]]
-        assert dig(item, "params", "refs") == [f"char:{bao['id']}/{f}" for f in bao["images"]]
-
-    def test_the_model_has_no_say_over_the_references(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that a leftover no_references argument changes nothing: what is sent is the user's choice."""
-        linh = _make(client, images=2)
-        self._attach(client, conv, linh)
-        args = {"prompt": "Linh at the beach", "source_image": "no_references"}
-        replies = iter([tool_chunks("generate_image", args), text_chunks("Done.")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        got = _capture_images(monkeypatch)
-        item = _item(sse_events(_post(client, conv, "Linh at the beach")))
-        assert dig(item, "params", "refs") == [f"char:{linh['id']}/{f}" for f in linh["images"]]
-        assert len(must(got.input_images)) == 2
-
-    def test_image_mode_uses_every_attached_character(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that image mode uses every attached character."""
-        linh, bao = _make(client), _make(client, name="Bao", images=1)
-        self._attach(client, conv, linh, bao)
-        got = _capture_images(monkeypatch)
-        ev = sse_events(_post(client, conv, "both at the park", mode="image"))
-        assert _params(ev)["refs"] == [
-            f"char:{linh['id']}/{linh['images'][0]}",
-            f"char:{bao['id']}/{bao['images'][0]}",
-        ]
-        assert got.prompt == "both at the park\n\nReference images: Linh = 1; Bao = 2"  # their photos go
-
-    def test_chosen_images_come_before_the_character_mains(
+    def test_the_pictures_the_model_names_go_in_its_order_with_its_prompt(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """An image the user switched on leads the characters' mains (see TestReferenceCaps for fewer slots)."""
-        linh = _make(client)
+        """A chat picture and a character's picture, by id: both go, in that order, and nothing is added."""
+        linh = _make(client, images=2)
         self._attach(client, conv, linh)
         (chat_pkg.conversation_dir(conv["id"]) / "g.png").write_bytes(png_bytes(color="blue"))
         db.add_chat_message(conv["id"], "user", "x")
@@ -347,22 +281,95 @@ class TestInChat:
                 {"id": "g", "kind": "image", "source": "generated", "status": "done", "file": "g.png", "prompt": "p"}
             ],
         )
-        replies = iter([tool_chunks("generate_image", {"prompt": "Linh"}), text_chunks("ok")])
+        args = {"prompt": "A beach", "references": ["g", f"c{linh['id']}-2"]}
+        replies = iter([tool_chunks("generate_image", args), text_chunks("Done.")])
         monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        _capture_images(monkeypatch)
-        ev = sse_events(_post(client, conv, "go", ref_choices={"on": ["g.png"], "off": []}))
-        assert _params(ev)["refs"] == ["g.png", f"char:{linh['id']}/{linh['images'][0]}"]
+        got = _capture_images(monkeypatch)
+        item = _item(sse_events(_post(client, conv, "go")))
+        assert got.prompt == "A beach"
+        assert dig(item, "params", "refs") == ["g.png", f"char:{linh['id']}/{linh['images'][1]}"]
+        assert "characters" not in obj(item, "params")
+        assert len(must(got.input_images)) == 2
 
-    def test_character_refs_are_shared_round_robin(self, chat: None, client: TestClient) -> None:
-        """Test that character refs are shared round robin."""
-        a, b = _make(client, name="A", images=3), _make(client, name="B", images=3)
+    def test_no_references_sends_no_pictures(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Attached characters go nowhere by themselves: the model didn't name any picture."""
+        self._attach(client, conv, _make(client, images=2))
+        replies = iter([tool_chunks("generate_image", {"prompt": "A beach"}), text_chunks("Done.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
+        got = _capture_images(monkeypatch)
+        item = _item(sse_events(_post(client, conv, "go")))
+        assert got.prompt == "A beach"
+        assert got.input_images is None
+        assert dig(item, "params", "refs") == []
 
-        refs = characters_mod.reference_refs(characters_mod.load([a["id"], b["id"]]), 3)
-        assert refs == [
-            f"char:{a['id']}/{a['images'][0]}",
-            f"char:{b['id']}/{b['images'][0]}",
-            f"char:{a['id']}/{a['images'][1]}",
+    @pytest.mark.parametrize(
+        ("references", "error"),
+        [
+            (["nope"], "No picture with id nope in this chat"),
+            ("g", "references must be a list of picture ids"),
+            (["g", "h"], "The selected model takes at most 1 pictures; 2 were named"),
+        ],
+    )
+    def test_a_bad_reference_is_an_error_the_model_reads(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        db: MetadataDB,
+        monkeypatch: pytest.MonkeyPatch,
+        references: JsonValue,
+        error: str,
+    ) -> None:
+        """Nothing is made, and the tool's answer says why, as it is."""
+        chat_catalogue.seed_models(
+            {
+                "text": [],
+                "video": [],
+                "image": [{"id": "i/model", "input_modalities": ["text", "image"], "max_refs": 1}],
+            }
+        )
+        for name in ("g", "h"):
+            (chat_pkg.conversation_dir(conv["id"]) / f"{name}.png").write_bytes(png_bytes(color=_next_colour()))
+        db.add_chat_message(conv["id"], "user", "x")
+        media: list[dict[str, JsonValue]] = [
+            {"id": n, "kind": "image", "source": "generated", "status": "done", "file": f"{n}.png", "prompt": "p"}
+            for n in ("g", "h")
         ]
+        db.add_chat_message(conv["id"], "assistant", "", media=media)
+        stream = FakeStream(
+            tool_chunks("generate_image", {"prompt": "A beach", "references": references}), text_chunks("Sorry.")
+        )
+        monkeypatch.setattr(openrouter, "stream_chat", stream)
+        got = _capture_images(monkeypatch)
+        sse_events(_post(client, conv, "go"))
+        assert got.sent_prompt is None
+        answer = stream.calls[1].messages[-1]
+        assert dig(answer, "role") == "tool"
+        assert dig(loads_object(text(answer, "content")), "error") == error
+
+    def test_the_tool_tells_the_model_the_new_pictures_id(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """So the model can name a picture it just made in its next call."""
+        stream = FakeStream(tool_chunks("generate_image", {"prompt": "A beach"}), text_chunks("Done."))
+        monkeypatch.setattr(openrouter, "stream_chat", stream)
+        _capture_images(monkeypatch)
+        item = _item(sse_events(_post(client, conv, "go")))
+        answer = loads_object(text(stream.calls[1].messages[-1], "content"))
+        assert dig(answer, "picture_id") == item["id"]
+
+    def test_image_mode_sends_only_what_is_attached(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No model in between: attached characters don't go, and the prompt is the user's words."""
+        self._attach(client, conv, _make(client), _make(client, name="Bao", images=1))
+        got = _capture_images(monkeypatch)
+        ev = sse_events(_post(client, conv, "both at the park", mode="image"))
+        assert got.prompt == "both at the park"
+        assert got.input_images is None
+        assert "characters" not in _params(ev)
 
     def test_video_mode_does_not_use_characters(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
@@ -380,41 +387,23 @@ class TestInChat:
         sse_events(_post(client, conv, "Linh dancing", mode="video"))
         assert sent[-1] == "Linh dancing"
 
-    def test_image_model_without_references_does_not_use_characters(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that image model without references does not use characters."""
-        chat_catalogue.seed_models(
-            {"text": [], "video": [], "image": [{"id": "i/model", "input_modalities": ["text"]}]}
-        )
-        linh = _make(client)
-        self._attach(client, conv, linh)
-        got = _capture_images(monkeypatch)
-        sse_events(_post(client, conv, "Linh on a bike", mode="image"))
-        assert got.prompt == "Linh on a bike"
-        # Still attached, for when a model that can use it is picked again
-        assert must(db.get_conversation(conv["id"])).character_ids == [linh["id"]]
-
-    def test_chat_model_without_tools_is_not_told_in_auto(
+    def test_an_image_model_without_references_gets_no_references_argument(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that chat model without tools is not told in auto."""
+        """A model that takes no pictures is not offered any to name."""
         chat_catalogue.seed_models(
-            {
-                "image": [],
-                "video": [],
-                "text": [{"id": "t/model", "supports_tools": False, "input_modalities": ["text"]}],
-            },
+            {"text": [], "video": [], "image": [{"id": "i/model", "input_modalities": ["text"]}]}
         )
         self._attach(client, conv, _make(client))
         seen = _capture_chat(monkeypatch)
         sse_events(_post(client, conv, "hi"))
-        assert not any("Linh" in system for system in _system_texts(seen))
+        image_tool = _find_tool(seen.tools, "generate_image")
+        assert dig(image_tool, "function", "parameters", "properties", "references") is None
 
     def test_chat_mode_tells_the_chat_model(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that chat mode tells the chat model."""
+        """Words only (Redo text) still knows the cast."""
         self._attach(client, conv, _make(client))
         seen = _capture_chat(monkeypatch)
         sse_events(_post(client, conv, "hi", mode="text"))
@@ -463,141 +452,6 @@ class TestUseByName:
         assert "characters" not in _params(ev)
         assert must(db.get_conversation(conv["id"])).character_ids == []
 
-    def test_an_attached_character_goes_without_being_named(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that an attached character goes with the image though the prompt never names her."""
-        linh = _make(client)
-        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [linh["id"]]})
-        replies = iter([tool_chunks("generate_image", {"prompt": "A woman reading in a café"}), text_chunks("Done.")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        _capture_images(monkeypatch)
-        ev = sse_events(_post(client, conv, "go"))
-        assert _params(ev)["characters"] == [linh["id"]]
-
-
-def _pin_media(n: int) -> list[dict[str, JsonValue]]:
-    """``n`` generated-image media items, p0 to p{n-1}."""
-    return [
-        {
-            "id": f"p{i}",
-            "kind": "image",
-            "source": "generated",
-            "status": "done",
-            "file": f"p{i}.png",
-            "prompt": "x",
-        }
-        for i in range(n)
-    ]
-
-
-class TestReferenceCaps:
-    """What the user picked and the characters all go, in priority order; only the image model's maximum trims it."""
-
-    def test_chosen_images_and_characters_all_go_mains_first(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that with no model maximum every chosen image and character image goes, the mains early."""
-        linh, bao = _make(client, images=5), _make(client, name="Bao", images=4)
-        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [linh["id"], bao["id"]]})
-        # 4 chosen chat images and 9 character images: the slider's number go in all
-        db.add_chat_message(conv["id"], "user", "pics")
-        for i in range(8):
-            (chat_pkg.conversation_dir(conv["id"]) / f"p{i}.png").write_bytes(png_bytes(color=f"rgb({i * 20},90,90)"))
-        db.add_chat_message(conv["id"], "assistant", "ok", media=_pin_media(8))
-        got = _capture_images(monkeypatch)
-        choices = {"on": [f"p{i}.png" for i in range(4)], "off": []}
-        ev = sse_events(_post(client, conv, "both", mode="image", ref_choices=choices))
-        refs = [text(r) for r in seq(_params(ev), "refs")]
-        assert len(refs) == 4 + 5 + 4
-        assert refs[:4] == ["p0.png", "p1.png", "p2.png", "p3.png"]
-        assert refs[4:6] == [
-            f"char:{linh['id']}/{linh['images'][0]}",
-            f"char:{bao['id']}/{bao['images'][0]}",
-        ]  # the mains
-        assert len(must(got.input_images)) == len(refs)
-
-    def test_every_chosen_chat_image_goes(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that images switched on are not capped (only the recent ones that go by themselves are)."""
-        db.add_chat_message(conv["id"], "user", "pics")
-        for i in range(8):
-            (chat_pkg.conversation_dir(conv["id"]) / f"p{i}.png").write_bytes(png_bytes(color=f"rgb({i * 20},90,90)"))
-        db.add_chat_message(conv["id"], "assistant", "ok", media=_pin_media(8))
-        monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], None)))
-        choices = {"on": [f"p{i}.png" for i in range(8)], "off": []}
-        ev = sse_events(_post(client, conv, "go", mode="image", ref_choices=choices))
-        assert len(seq(_params(ev), "refs")) == 8
-
-    def _pins(self, chat: None, db: MetadataDB, conv: ConversationOut, n: int) -> None:
-        db.add_chat_message(conv["id"], "user", "pics")
-        for i in range(n):
-            (chat_pkg.conversation_dir(conv["id"]) / f"p{i}.png").write_bytes(png_bytes(color=f"rgb({i * 20},90,90)"))
-        db.add_chat_message(conv["id"], "assistant", "ok", media=_pin_media(n))
-
-    def _send_image(
-        self,
-        client: TestClient,
-        conv: ConversationOut,
-        chat: None,
-        monkeypatch: pytest.MonkeyPatch,
-        max_refs: int,
-        **settings: JsonValue,
-    ) -> dict[str, JsonValue]:
-        real = chat_catalogue.model_info
-
-        def fake_info(kind: str, mid: str | None) -> chat_catalogue.ModelInfo | None:
-            if kind == "image":
-                return {"input_modalities": ["text", "image"], "max_refs": max_refs}
-            return real(kind, mid)
-
-        # model_info is read in both the turn (ref caps) and generation (modality) modules
-        monkeypatch.setattr(chat_turn_base, "model_info", fake_info)
-        monkeypatch.setattr(chat_generation, "model_info", fake_info)
-        monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], None)))
-        return _params(sse_events(_post(client, conv, "go", mode="image", **settings)))
-
-    def test_a_model_maximum_keeps_room_for_chat_images(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Chosen chat images first, then each character's main image, then their other images."""
-        a, b = _make(client, name="A", images=3), _make(client, name="B", images=3)
-        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [a["id"], b["id"]]})
-        self._pins(chat, db, conv, 2)
-        chosen: dict[str, JsonValue] = {"on": ["p0.png", "p1.png"], "off": []}
-        params = self._send_image(client, conv, chat, monkeypatch, max_refs=4, ref_choices=chosen)
-
-        def ref(c: CharacterOut, i: int) -> str:
-            return f"char:{c['id']}/{c['images'][i]}"
-
-        assert params["refs"] == ["p0.png", "p1.png", ref(a, 0), ref(b, 0)]
-        assert params["refs_dropped"] == [ref(a, 1), ref(b, 1), ref(a, 2), ref(b, 2)]
-
-    def test_composer_picks_switch_references_on_and_off(
-        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that composer picks switch references on and off."""
-        a = _make(client, name="A", images=3)
-        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [a["id"]]})
-        self._pins(chat, db, conv, 2)
-
-        def ref(i: int) -> str:
-            return f"char:{a['id']}/{a['images'][i]}"
-
-        choices: dict[str, JsonValue] = {
-            "on": [ref(2), "p0.png", "p1.png", "not-a-candidate.png"],
-            "off": [ref(0), "p1.png"],
-        }
-        params = self._send_image(client, conv, chat, monkeypatch, max_refs=2, ref_choices=choices)
-        # The ones switched on go first; switched-off ones never go
-        assert params["refs"] == [ref(2), "p0.png"]
-        assert params["refs_dropped"] == [ref(1)]
-        # Per prompt: not kept with the chat
-        assert (
-            dig(client.get(f"/api/chat/conversations/{conv['id']}"), "conversation", "settings", "ref_choices") is None
-        )
-
 
 class TestNoDuplicateImages:
     """A character keeps one copy of a picture, and a picture taken from a chat is linked, not copied."""
@@ -638,36 +492,3 @@ class TestNoDuplicateImages:
         db.create_character("Saved")
         info = client.get(f"/api/chat/conversations/{conv['id']}/delete-info")
         assert dig(info, "characters") == ["Throwaway"]
-
-
-class TestDescriptionOnlyWithoutPhotos:
-    """A character's description is pasted onto the prompt only when no photo of theirs goes with it."""
-
-    def test_images_switched_off_send_the_description(
-        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that with her images switched off her description goes instead, and only hers."""
-        linh, bao = _make(client, images=1), _make(client, name="Bao", description="Tall", images=1)
-        client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [linh["id"], bao["id"]]})
-        replies = iter([tool_chunks("generate_image", {"prompt": "A beach"}), text_chunks("Done.")])
-        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
-        got = _capture_images(monkeypatch)
-        off = [f"char:{linh['id']}/{f}" for f in linh["images"]]
-        sse_events(_post(client, conv, "go", ref_choices={"on": [], "off": off}))
-        assert "Linh: Short black hair" in got.prompt
-        assert "Reference images: Bao = 1" in got.prompt  # his photo goes: labelled, not described
-        assert "Bao: Tall" not in got.prompt
-
-    def test_the_chat_model_is_told_the_cast_as_plain_information(self, chat: None, db: MetadataDB) -> None:
-        """Test that the chat model's note lists the cast without the image model's instructions."""
-        linh = db.create_character("Linh", "Short black hair, red scarf")
-        note = chat_generation.characters_note([linh])
-        assert note == "Characters in this chat:\n- Linh: Short black hair, red scarf"
-
-
-def test_photo_labels_number_the_pictures_as_sent(chat: None, db: MetadataDB) -> None:
-    """Test that each character is matched to the numbers of their pictures, counting every reference sent."""
-    linh, bao = db.create_character("Linh"), db.create_character("Bao")
-    refs = ["scene.png", f"char:{linh.id}/a.png", f"char:{bao.id}/b.png", f"char:{linh.id}/c.png"]
-    assert characters_mod.photo_labels([linh, bao], refs) == "Reference images: Linh = 2, 4; Bao = 3"
-    assert characters_mod.photo_labels([linh, bao], ["scene.png"]) == ""

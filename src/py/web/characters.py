@@ -128,73 +128,9 @@ def copy_to_conversation(char: Character, conversation_id: str, db: MetadataDB |
     return _updated(db, copy.id, images=files)
 
 
-def describe(chars: list[Character]) -> str:
-    """The characters as a prompt block ('' for none)."""
-    if not chars:
-        return ""
-    lines = [f"- {c.name}: {c.description.strip()}" if c.description.strip() else f"- {c.name}" for c in chars]
-    return (
-        "Characters (keep each one's appearance consistent with this description and the reference images):\n"
-        + "\n".join(lines)
-    )
-
-
 def cast_list(chars: list[Character]) -> str:
     """The characters as plain lines, name and description ('' for none)."""
     return "\n".join(f"- {c.name}: {c.description.strip()}" if c.description.strip() else f"- {c.name}" for c in chars)
-
-
-def without_photos(chars: list[Character], refs: list[str]) -> list[Character]:
-    """The characters none of whose reference images are among `refs`: only their description can show them."""
-    sent = {r.split("/", 1)[0] for r in refs if r.startswith(REF_PREFIX)}
-    return [c for c in chars if f"{REF_PREFIX}{c.id}" not in sent]
-
-
-def photo_labels(chars: list[Character], refs: list[str]) -> str:
-    """Which of the reference images (numbered from 1, in the order sent) show which character ('' for none).
-
-    So with two or more people the model knows who is who, from facts rather than a description.
-    """
-    spots = [
-        f"{c.name} = {', '.join(str(i) for i, r in enumerate(refs, 1) if r.startswith(f'{REF_PREFIX}{c.id}/'))}"
-        for c in chars
-        if any(r.startswith(f"{REF_PREFIX}{c.id}/") for r in refs)
-    ]
-    return f"Reference images: {'; '.join(spots)}" if spots else ""
-
-
-def with_characters(prompt: str, chars: list[Character], refs: list[str]) -> str:
-    """The prompt with which reference images show whom, and the descriptions of the characters without photos.
-
-    Those whose photos go are shown by them, and by the writer's own words: pasting their description too
-    repeats it, and clashes with the scene when the story has changed how they look.
-    """
-    extra = [b for b in (photo_labels(chars, refs), describe(without_photos(chars, refs))) if b]
-    return "\n\n".join([prompt, *extra])
-
-
-def reference_refs(
-    chars: list[Character],
-    limit: int | None = None,
-    per_character: int | None = None,
-    skip: set[str] | frozenset[str] | tuple[str, ...] = (),
-) -> list[str]:
-    """Return character image references up to the requested limits.
-
-    Images are interleaved by character so each gets one before any gets two.
-    """
-    refs: list[str] = []
-    files = {
-        c.id: [f for f in c.images if (char_dir(c.id) / f).is_file() and image_ref(c.id, f) not in skip] for c in chars
-    }
-    rounds = MAX_IMAGES if per_character is None else min(per_character, MAX_IMAGES)
-    for i in range(rounds):
-        for c in chars:
-            if i < len(files[c.id]):
-                refs.append(image_ref(c.id, files[c.id][i]))
-                if limit is not None and len(refs) >= limit:
-                    return refs
-    return refs
 
 
 def delete_for_conversation(conv_id: str, db: MetadataDB | None = None) -> None:

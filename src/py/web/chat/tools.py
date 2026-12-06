@@ -1,6 +1,6 @@
 """The system and title prompts and the tool schemas the chat model is given.
 
-The tools are generate_* and create_*; this also has the helper that adds the `characters` argument.
+The tools are generate_*; the helpers add the choices and the `references` argument the selected models take.
 """
 
 from collections.abc import Mapping
@@ -99,4 +99,21 @@ def with_choices(
             "enum": list[JsonValue](durations),
             "description": "Length in seconds. Leave out for the model's default.",
         }
+    return {**tool, "function": {**fn, "parameters": {**params, "properties": properties}}}
+
+
+REFERENCES_HOW = (
+    'Ids of pictures from this chat or its characters, from their "[picture id: …]" tags, e.g. ["a3f9c2e1", "c12-1"]. '
+    "Leave out to send none."
+)
+
+
+def with_references(tool: Mapping[str, JsonValue], what: str) -> dict[str, JsonValue]:
+    """A generate_* tool that takes pictures by id: `what` says what the model does with them."""
+    fn = as_object(tool["function"])
+    params = as_object(fn["parameters"])
+    properties = {
+        **as_object(params["properties"]),
+        "references": {"type": "array", "items": {"type": "string"}, "description": f"{what} {REFERENCES_HOW}"},
+    }
     return {**tool, "function": {**fn, "parameters": {**params, "properties": properties}}}

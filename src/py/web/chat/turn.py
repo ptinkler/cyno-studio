@@ -24,7 +24,6 @@ from web.chat.errors import (
     ToolImageRequiredError,
     VideoInputRequiredError,
 )
-from web.chat.generation import RefLimits, plan_refs, ref_key
 from web.chat.helpers import shown_message
 from web.chat.schemas import DoneEvent, ErrorEvent, TitleEvent
 from web.chat.turn_generation import ImageSpec, VideoSpec
@@ -95,25 +94,16 @@ class Turn(ToolsTurn):
             return self._direct_image_tool(user, prompt, info)
         if not prompt:
             raise PromptRequiredError("image")
-        chars = self.cast
-        dropped: list[str] = []
-        refs = [
+        # Exactly the pictures the user attached, as many as the model takes
+        attached = [
             file
             for media in (user.media if user else [])
             if media.get("kind") == "image" and isinstance((file := media.get("file")), str)
         ]
-        if self._accepts_refs():
-            limits = RefLimits(
-                after=len(refs),
-                max_refs=self._max_refs(),
-                choices=self.s.ref_choices,
-                key=ref_key(self.conv_id),
-            )
-            refs, dropped = plan_refs(refs + self._chosen_images(), chars, limits)
+        most = self._max_refs() if self._accepts_refs() else 0
+        refs, dropped = (attached, []) if most is None else (attached[:most], attached[most:])
         opts = self.s.image_options
-        self._generate_image(
-            ImageSpec(prompt, opts.aspect_ratio, refs, chars=chars, dropped=dropped, resolution=opts.resolution)
-        )
+        self._generate_image(ImageSpec(prompt, opts.aspect_ratio, refs, dropped=dropped, resolution=opts.resolution))
         return None
 
     def _direct_image_tool(self, user: ChatMessage | None, prompt: str, info: ModelInfo) -> None:
@@ -158,7 +148,6 @@ class Turn(ToolsTurn):
             self.s.video_options.duration,
             self.s.video_options.aspect_ratio,
             frames[0] if frames else None,
-            chars=self.cast,
             last_frame=frames[1] if len(frames) > 1 else None,
             attached=frames,
             ref_items=ref_items,

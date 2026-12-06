@@ -24,7 +24,3 @@ export const hideChatMediaVersion = (messageId: number, mediaId: string, index: 
 // Favourite (★) a generation: a bookmark that surfaces it in the Favourites gallery (images + videos)
 export const favouriteChatMedia = (messageId: number, mediaId: string, favourite: boolean) =>
   api.post(`/api/chat/messages/${id(messageId)}/media/${enc(mediaId)}/favourite`, { favourite })
-
-// Which of these references are one picture (a character's image that is also in the chat): same key, same picture
-export const fetchRefKeys = (convId: string, refs: string[]) =>
-  api.post(`/api/chat/conversations/${enc(convId)}/ref-keys`, { refs })

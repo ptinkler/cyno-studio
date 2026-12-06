@@ -852,7 +852,7 @@ class TestFork:
         assert msgs[0]["parent_id"] is None
         img = obj(msgs[1], "media", 0)
         assert img["file"] == "fox.png"
-        assert img["id"] != "f1"
+        assert img["id"] == "f1"  # the chat model knows the picture by it, in the branch too
         assert client.get(f"/api/chat/media/{new_id}/fox.png").status_code == 200
         # The original is untouched
         orig = rows(client.get(f"/api/chat/conversations/{conv['id']}"), "messages")

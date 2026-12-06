@@ -119,14 +119,6 @@ class AudioOptions(BaseModel):
     duration: int | None = None
 
 
-class RefChoices(BaseModel):
-    """The composer's reference picks: chat files or "char:" refs."""
-
-    on: list[str] = []  # sent ahead of the automatic picks
-    off: list[str] = []  # never sent
-    characters_off: list[int] = []  # attached characters left out of this prompt: no images, no description
-
-
 class ComposerSettings(BaseModel):
     """What the composer remembers per chat, so reopening the chat restores it.
 
@@ -149,9 +141,6 @@ class ComposerSettings(BaseModel):
 
 class TurnSettings(ComposerSettings):
     """Model, history, and media-generation settings for a chat turn."""
-
-    # This prompt's picks only: not remembered with the chat, the composer starts each one on automatic
-    ref_choices: RefChoices = RefChoices()
 
     text_model: str | None = None
     image_model: str | None = None

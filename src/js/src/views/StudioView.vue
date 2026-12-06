@@ -24,7 +24,6 @@ import { useStudioRoutes } from '../composables/useStudioRoutes'
 import StudioSidebar from '../components/studio/StudioSidebar.vue'
 import StudioInspector from '../components/studio/StudioInspector.vue'
 import StudioComposer from '../components/studio/StudioComposer.vue'
-import { useRefPlan } from '../composables/useRefPlan'
 import StudioFeed from '../components/studio/StudioFeed.vue'
 import StudioGenerations from '../components/studio/StudioGenerations.vue'
 import MediaLibrary from '../components/media/MediaLibrary.vue'
@@ -146,7 +145,6 @@ const {
   characterIds,
   charEditor,
   characterNames,
-  attachedCharacters,
   characterSupport,
   loadCharacters,
   setCharacters,
@@ -157,13 +155,6 @@ const {
   spend,
   balances,
 } = studio
-const refPlan = useRefPlan({
-  convId: active,
-  messages,
-  characters: computed(() => (characterSupport.value.ok ? attachedCharacters.value : [])),
-  attached: computed(() => attachments.value.flatMap(a => a.file ?? [])),
-  settings,
-})
 
 const { theme, dataTheme, setTheme } = useStudioTheme()
 const { threadView, chatMessages, composerModes } = useThreadView({ route, activeKind, draft, lane, messages, mode })
@@ -410,10 +401,6 @@ onMounted(() => {
           :sending="sending"
           :can-send="canSend"
           :attachments="attachments"
-          :planned="refPlan.planned.value"
-          :cast="refPlan.castChips.value"
-          :picked="refPlan.picked.value"
-          :refs-hidden="refPlan.hidden.value"
           :uploading="uploading"
           :enhancing="enhancing"
           :estimate="estimate"
@@ -425,11 +412,6 @@ onMounted(() => {
           @files="addFiles"
           @remove="removeAttachment"
           @clear="[...attachments].forEach(removeAttachment)"
-          @toggle-plan="refPlan.toggle"
-          @toggle-character="refPlan.toggleCharacter"
-          @send-none="refPlan.sendNone"
-          @automatic="refPlan.automatic"
-          @toggle-refs="refPlan.hidden.value = !refPlan.hidden.value"
           @library="pickerOpen = true"
           @enhance="enhanceDraft"
         />

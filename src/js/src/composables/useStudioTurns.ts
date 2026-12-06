@@ -38,7 +38,6 @@ interface TurnHooks {
     clearAttachments: () => void
     turnSettings: () => TurnSettingsBody
     /** Back to automatic: a prompt's reference picks last for that prompt only. */
-    resetRefChoices: () => void
   }
   thread: {
     openThread: (id: string) => Promise<boolean>
@@ -57,7 +56,7 @@ const isSent = (a: Attachment): a is Attachment & { file: string } => a.file !==
 // `thread` and `used` are the pieces a turn calls back into.
 export function useStudioTurns({ state, composer, thread, polling, refreshAfterBilling, showToast }: TurnHooks) {
   const { threads, active, activeThread, messages, streamingId, draft, lane, sending, sendingIds, canSend } = state
-  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, resetRefChoices } = composer
+  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings } = composer
   const { openThread, ensureThread, messageIndex } = thread
   const aborts = new Map<string, AbortController>() // thread id -> AbortController of its live turn
 
@@ -230,7 +229,6 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     // Don't wait for the whole reply: once runTurn has started (chat turns are
     // then guarded by `sending`) a gallery send can go again straight away.
     const body = { ...turnSettings(), content, attachments: sent.map(a => a.file), lane: lane.value }
-    resetRefChoices()
     const turn = runTurn(sendChatMessage, id, body, tempUser)
     await Promise.race([turn, new Promise(resolve => setTimeout(resolve, SEND_HANDOFF_MS))])
   }
@@ -255,7 +253,6 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
     // Redone in place: the response keeps its place (its words and media get new versions), so nothing is cut
     const body = { ...turnSettings(), message_id: msg.id }
-    resetRefChoices()
     await runTurn(retryChatMessage, active.value, body, null)
   }
 
@@ -266,7 +263,6 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     const shown = messages.value[i]
     if (shown) shown.content = content
     const body = { ...turnSettings(), message_id: msg.id, content }
-    resetRefChoices()
     await runTurn(editChatMessage, active.value, body, null)
   }
 

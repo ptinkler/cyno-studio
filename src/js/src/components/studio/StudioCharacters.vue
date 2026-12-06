@@ -27,9 +27,7 @@ defineEmits<{
 
 <template>
   <InspectorSection title="Characters">
-    <p v-if="!props.support.ok" class="warn">{{ props.support.reason }}</p>
     <CharacterPicker
-      v-else
       :model-value="characterIds"
       :characters="characters"
       create-label="New character (this thread)"
@@ -38,11 +36,13 @@ defineEmits<{
       @create="$emit('create')"
     />
     <div v-if="names" class="attached">{{ names }}</div>
+    <p v-if="!props.support.ok" class="warn">{{ props.support.reason }}</p>
   </InspectorSection>
 </template>
 
 <style scoped>
 .warn {
+  margin-top: 0.5333rem;
   font-size: 0.8rem;
   color: var(--smuted);
   line-height: 1.5;

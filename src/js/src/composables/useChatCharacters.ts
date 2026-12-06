@@ -1,11 +1,10 @@
 import { computed, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { Character } from './charactersApi'
-import type { ImageModel, TextModel, VideoModel } from './chatModelsApi'
 import type { Mode } from './composerPrefs'
 import type { ComposerSettings } from './useComposerSettings'
 import { patchConversation } from './useChat'
-import { chatImageModelTakesCharacters, fetchCharacters } from './useCharacters'
+import { fetchCharacters } from './useCharacters'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
 
@@ -24,44 +23,16 @@ export interface CharacterSeed {
   preview: string
 }
 
-interface BlockerContext {
-  mode: Mode
-  selected: { image: string }
-  textInfo: TextModel | undefined
-  imageInfo: ImageModel | undefined
-  videoInfo: VideoModel | undefined
-}
-
-// Why the current mode and models can't use characters, or null if they can
-// (mirrors Turn._characters_usable in web/chat/turn.py). Unknown models (catalogue still
-// loading) count as able, like on the server.
-function videoBlocker(videoInfo: VideoModel | undefined): string | null {
-  // Only video models that take reference images (Venice refs→video, motion control)
-  return videoInfo && (videoInfo.reference_images || videoInfo.family === 'motion')
-    ? null
-    : "This video model doesn't take reference images, so it can't use characters."
-}
-
-function imageBlocker({ mode, selected, textInfo, imageInfo }: BlockerContext): string | null {
-  if (!selected.image) return 'Pick an image model to use characters.'
-  if (imageInfo && !chatImageModelTakesCharacters(imageInfo)) {
-    return `${imageInfo.name} can't take reference images, so it can't use characters.`
-  }
-  if (mode === 'auto' && textInfo && !textInfo.supports_tools) {
-    return `${textInfo.name} can't call tools, so Auto mode can't use characters.`
-  }
-  return null
-}
-
-function characterBlocker(ctx: BlockerContext): string | null {
-  if (ctx.mode === 'text') return null
-  return ctx.mode === 'video' ? videoBlocker(ctx.videoInfo) : imageBlocker(ctx)
+// Only the chat model sees the characters (Auto, and words-only redos). Image, Video and Audio mode send just what
+// is written and attached (mirrors TurnBase in web/chat/turn_base.py).
+function characterBlocker(mode: Mode): string | null {
+  return mode === 'auto' || mode === 'text' ? null : 'Characters are used in Auto. Here only what you attach is sent.'
 }
 
 interface CharacterHooks {
   convId: Ref<string | null>
-  /** The composer settings: the mode and model picks decide whether characters are used. */
-  settings: Pick<ComposerSettings, 'mode' | 'selected' | 'textInfo' | 'imageInfo' | 'videoInfo'>
+  /** The composer settings: the mode decides whether characters are used. */
+  settings: Pick<ComposerSettings, 'mode'>
   ensureConversation: () => Promise<string>
   showToast: ShowToast
 }
@@ -83,13 +54,7 @@ export function useChatCharacters({ convId, settings, ensureConversation, showTo
   const characterNames = computed(() => attachedCharacters.value.map(c => c.name).join(', '))
   // When they can't be used, attached characters stay attached but unused
   const characterSupport = computed(() => {
-    const reason = characterBlocker({
-      mode: settings.mode.value,
-      selected: settings.selected,
-      textInfo: settings.textInfo.value,
-      imageInfo: settings.imageInfo.value,
-      videoInfo: settings.videoInfo.value,
-    })
+    const reason = characterBlocker(settings.mode.value)
     return reason ? { ok: false, reason } : { ok: true, reason: null }
   })
 
