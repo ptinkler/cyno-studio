@@ -25,6 +25,7 @@ from web.jsonutil import as_object
 from web.providers import StreamOptions, VideoRequest, openrouter
 from web.providers.venice import client as venice_client
 from web.providers.venice import jobs as venice_jobs
+from web.providers.venice import text as venice_text
 from web.providers.venice.errors import VeniceError
 from web.types import JsonValue, ModelEntry
 
@@ -729,6 +730,7 @@ class TestText:
         body = venice.body("/chat/completions")
         assert body["prompt_cache_key"] == "c1"  # keeps the chat on one host, whose cache has it
         assert body["model"] == "llama-big"
+        assert body["max_completion_tokens"] == venice_text.REPLY_TOKEN_CAP  # else Venice holds its whole limit
         assert body["venice_parameters"] == {"include_venice_system_prompt": False}
         assert body["stream_options"] == {"include_usage": True}
         assert dig(body, "tools", 0, "function", "name") == "f"

@@ -355,6 +355,34 @@ class TestTurns:
         msgs = jp.rows(client.get(f"/api/chat/conversations/{conv['id']}"), "messages")
         assert [(m["role"], m["content"]) for m in msgs] == [("user", "hi"), ("assistant", "second")]
 
+    def test_redoing_an_earlier_reply_sends_nothing_from_after_it(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Redoing reply 2 of 4 sends prompts 1-2 and reply 1 only: nothing written later reaches the model."""
+        replies = [text_chunks(f"reply {n}") for n in range(1, 5)]
+        stream = FakeStream(*replies, text_chunks("reply 2 again"))
+        monkeypatch.setattr(openrouter, "stream_chat", stream)
+        done = [
+            sse_events(
+                client.post(
+                    f"/api/chat/conversations/{conv['id']}/messages", json={"content": f"prompt {n}", **SETTINGS}
+                )
+            )[-1]
+            for n in range(1, 5)
+        ]
+        sse_events(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/retry",
+                json={"message_id": jp.integer(done[1], "message", "id"), **SETTINGS},
+            )
+        )
+        sent = json.dumps(stream.calls[-1].messages)
+        assert "prompt 1" in sent
+        assert "reply 1" in sent
+        assert "prompt 2" in sent
+        for later in ("reply 2", "prompt 3", "reply 3", "prompt 4", "reply 4"):
+            assert later not in sent
+
     def test_retry_uses_the_selected_mode(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
