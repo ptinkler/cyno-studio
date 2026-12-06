@@ -74,3 +74,18 @@ class TestSetFields:
         """Test that a name that is a method, not a field, is rejected (hasattr alone would let it through)."""
         with pytest.raises(UnknownFieldError):
             set_fields(ChatConversation(), {"to_dict": 1})
+
+
+def test_reply_names_the_model_that_wrote_the_words_shown(db: MetadataDB) -> None:
+    """After Redo text with another chat model, the reply names that model, and the first again when stepped back."""
+    conv = db.create_conversation()
+    reply = db.add_chat_message(conv.id, "assistant", "New words.", model="first/model")
+    versions = (
+        '{"items": [{"content": "Old.", "model": "first/model"}, {"content": "New words.", "model": "second/model"}]'
+    )
+    updated = db.update_chat_message(reply.id, text_versions_json=versions + ', "shown": 1}')
+    assert updated is not None
+    assert updated.to_dict()["model"] == "second/model"
+    stepped = db.update_chat_message(reply.id, text_versions_json=versions + ', "shown": 0}')
+    assert stepped is not None
+    assert stepped.to_dict()["model"] == "first/model"
