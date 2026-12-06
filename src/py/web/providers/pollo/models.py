@@ -375,8 +375,9 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
     },
     # --- Newer frontier models (added 2026-11). lengths/ratios/resolutions
     # fall back to the engine config (video/models.py), so they live in one place. ---
-    "sora2": {"label": "Sora 2", "type": "img2vid", "options": []},
-    "sora2pro": {"label": "Sora 2 Pro", "type": "img2vid", "options": []},
+    # OpenAI shut the Sora API down on 2026-09-24
+    "sora2": {"label": "Sora 2", "type": "img2vid", "options": [], "deprecated": True},
+    "sora2pro": {"label": "Sora 2 Pro", "type": "img2vid", "options": [], "deprecated": True},
     "veo31": {
         "label": "Veo 3.1",
         "type": "img2vid",

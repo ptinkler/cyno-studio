@@ -274,6 +274,22 @@ SPEC_ONLY_IMAGE_MODELS: dict[str, ImageRow] = {
         "MAX_IMAGES": 1,
         "ASPECT_RATIO_WITH_IMAGES": False,
     },
+    # Kling 4.0 Long Image: one tall page; the skill is the kind of page
+    "klingv4longweb": {
+        "PROVIDER": "kling-ai",
+        "MODEL": "kling-v4-long-image",
+        "FIXED": {"skill": "webpage"},
+        "VALID_RESOLUTIONS": ("1K", "2K"),
+        "MAX_IMAGES": 3,
+    },
+    "klingv4longshop": {
+        "PROVIDER": "kling-ai",
+        "MODEL": "kling-v4-long-image",
+        "FIXED": {"skill": "ecommerce"},
+        "VALID_RESOLUTIONS": ("1K", "2K"),
+        "MAX_IMAGES": 3,
+        "NEEDS_IMAGES": True,
+    },
     "topazimageupscale": {
         "PROVIDER": "topaz",
         "MODEL": "topaz-image-upscale",

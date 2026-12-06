@@ -257,5 +257,7 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
         "video_input": True,
     },
     "byteplusenhanceai": {"label": "ByteDance Video Enhance AI", "type": "upscale", "options": [], "video_input": True},
+    "klingv4longweb": {"label": "Kling 4.0 Long Image (web page)", "type": "image", "options": ["images"]},
+    "klingv4longshop": {"label": "Kling 4.0 Long Image (product page)", "type": "image", "options": ["images"]},
     "topazimageupscale": {"label": "Topaz Image Upscale", "type": "image", "tool": "upscale", "options": []},
 }
