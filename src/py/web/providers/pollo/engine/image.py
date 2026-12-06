@@ -8,6 +8,7 @@ from web.core.config import POLLO_GENERATION_BASE
 from web.jsonutil import as_str, as_strings
 from web.providers.pollo.engine._shared import Payload, parse_aspect_ratio
 from web.providers.pollo.engine.errors import SourceImageRequiredError
+from web.providers.pollo.engine.image_spec_only import SPEC_ONLY_IMAGE_MODELS
 
 if TYPE_CHECKING:
     from web.types import JsonValue
@@ -27,6 +28,7 @@ class ImageRow(TypedDict, total=False):
     ACCEPTS_IMAGES: bool
     MAX_IMAGES: int
     ASPECT_RATIO_WITH_IMAGES: bool
+    NEEDS_IMAGES: bool
 
 
 class ImageCfg(TypedDict):
@@ -39,6 +41,7 @@ class ImageCfg(TypedDict):
     ACCEPTS_IMAGES: bool
     MAX_IMAGES: int
     ASPECT_RATIO_WITH_IMAGES: bool
+    NEEDS_IMAGES: bool
     PROVIDER: NotRequired[str]
     MODEL: NotRequired[str]
     V1_URL: NotRequired[str]
@@ -53,9 +56,10 @@ _V1_IMAGE_DEFAULTS: ImageRow = {
     "ACCEPTS_IMAGES": True,
     "MAX_IMAGES": 0,
     "ASPECT_RATIO_WITH_IMAGES": True,
+    "NEEDS_IMAGES": False,  # edit-only: no text-to-image branch
 }
 
-IMAGE_MODELS: dict[str, ImageRow] = {
+CORE_IMAGE_MODELS: dict[str, ImageRow] = {
     "pollojourney": {
         "PROVIDER": "pollo-ai",
         "MODEL": "pollojourney-v8-2-image",
@@ -307,6 +311,7 @@ IMAGE_MODELS: dict[str, ImageRow] = {
         "MAX_IMAGES": 1,
     },
 }
+IMAGE_MODELS: dict[str, ImageRow] = {**CORE_IMAGE_MODELS, **SPEC_ONLY_IMAGE_MODELS}
 
 
 def img_cfg(model_id: str) -> ImageCfg:
@@ -349,9 +354,11 @@ def image_payload(model_id: str, *, prompt: str, image_url: str | None, **kw: Js
     aspect_ratio = as_str(kw.get("aspect_ratio")) or parse_aspect_ratio(c["DEFAULT_RATIO_KEYWORD"])
     resolution = as_str(kw.get("resolution"))
     images = _source_images(c, image_url, kw)
+    if c["NEEDS_IMAGES"] and not images:
+        raise SourceImageRequiredError
     # (value, sent only when) — a value of None is never sent
     candidates: dict[str, tuple[JsonValue, bool]] = {
-        "aspectRatio": (aspect_ratio, not images or c["ASPECT_RATIO_WITH_IMAGES"]),
+        "aspectRatio": (aspect_ratio, bool(c["VALID_RATIOS"]) and (not images or c["ASPECT_RATIO_WITH_IMAGES"])),
         "images": (images or None, True),
         "resolution": (resolution if resolution in c["VALID_RESOLUTIONS"] else None, True),
         "seed": (kw.get("seed") if c["HAS_SEED"] else None, True),

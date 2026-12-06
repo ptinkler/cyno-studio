@@ -144,9 +144,20 @@ def test_unknown_model_warns_and_skips(tmp_path: Path) -> None:
 
 def test_write_targets_exist_and_hold_what_it_edits() -> None:
     """Test that the files --write edits exist (a moved file once broke it silently) and hold those fields."""
-    assert audit.MODELS_FILE.is_file()
-    assert audit.ENGINE_FILE.is_file()
-    assert '"HAS_REFS"' in audit.ENGINE_FILE.read_text(encoding="utf-8")
+    assert all(p.is_file() for p in (*audit.MODELS_FILES, *audit.ENGINE_FILES))
+    assert all('"HAS_REFS"' in p.read_text(encoding="utf-8") for p in audit.ENGINE_FILES)
+
+
+def test_edits_go_to_the_file_holding_the_model(tmp_path: Path) -> None:
+    """A model's edit lands in whichever of the files has its block."""
+    first, second = tmp_path / "a.py", tmp_path / "b.py"
+    first.write_text('X = {\n    "one": {\n        "HAS_REFS": False,\n    },\n}\n', encoding="utf-8")
+    second.write_text('Y = {\n    "two": {\n        "HAS_REFS": False,\n    },\n}\n', encoding="utf-8")
+    warns: list[str] = []
+    n = audit.apply_edits_to((first, second), {"two": {"HAS_REFS": "True"}}, warns)
+    assert (n, warns) == (1, [])
+    assert '"HAS_REFS": True' in second.read_text(encoding="utf-8")
+    assert '"HAS_REFS": False' in first.read_text(encoding="utf-8")
 
 
 def _ours(key: str, info: ModelInfo, cfg: VideoRow | None = None) -> dict[str, OurModel]:

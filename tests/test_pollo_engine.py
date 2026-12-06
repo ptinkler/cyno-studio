@@ -17,6 +17,12 @@ from pydantic import TypeAdapter
 from tests.jsonpath import must
 from web.providers.pollo import engine as eng
 from web.providers.pollo.engine._shared import Payload
+from web.providers.pollo.engine.image import CORE_IMAGE_MODELS
+from web.providers.pollo.engine.image_spec_only import SPEC_ONLY_IMAGE_MODELS
+from web.providers.pollo.engine.video.models import CORE_VIDEO_MODELS
+from web.providers.pollo.engine.video.spec_only import SPEC_ONLY_VIDEO_MODELS
+from web.providers.pollo.models import CORE_MODEL_INFO, MODEL_INFO
+from web.providers.pollo.models_spec_only import SPEC_ONLY_MODEL_INFO
 from web.types import JsonValue
 
 pytestmark = pytest.mark.no_tenant
@@ -79,3 +85,16 @@ def test_engine_payload_matches_golden(kind: str, model_id: str) -> None:
             got = {"error": "ValueError"}
         expected: _Outcome = {"ok": c["ok"]} if "ok" in c else {"error": must(c.get("error"))}
         assert got == expected, f"mismatch: {model_id} {c['kw']}\n got={got}\n want={expected}"
+
+
+def test_every_model_has_its_labels() -> None:
+    """Each engine model has a MODEL_INFO entry, and each entry an engine model."""
+    engine_ids = set(eng.VIDEO_MODELS) | set(eng.IMAGE_MODELS) | set(eng.AUDIO_MODELS)
+    assert engine_ids == set(MODEL_INFO)
+
+
+def test_spec_only_models_do_not_shadow_tested_ones() -> None:
+    """A spec-only row never replaces one of the rows already in use."""
+    assert not set(SPEC_ONLY_VIDEO_MODELS) & set(CORE_VIDEO_MODELS)
+    assert not set(SPEC_ONLY_IMAGE_MODELS) & set(CORE_IMAGE_MODELS)
+    assert not set(SPEC_ONLY_MODEL_INFO) & set(CORE_MODEL_INFO)

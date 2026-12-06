@@ -124,7 +124,9 @@ def _video_tags(m: ModelEntry) -> list[str]:
         (bool(m.get("generate_audio")), "audio"),
     )
     tags.extend(tag for present, tag in conditional if present)
-    return [*tags, *_video_img_tags(m, typ, fam, frames)]
+    tags = [*tags, *_video_img_tags(m, typ, fam, frames)]
+    # Pollo models without a text-to-video branch need an image or references
+    return [t for t in tags if t != "text2vid"] if m.get("needs_image") else tags
 
 
 def _video_img_tags(m: ModelEntry, typ: str, fam: str, frames: list[str]) -> list[str]:
