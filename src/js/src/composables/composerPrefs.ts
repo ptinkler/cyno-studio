@@ -46,7 +46,13 @@ function readShape<S extends Shape>(shape: S, raw: unknown): Partial<ValuesOf<S>
 }
 
 // '' = let the chat model choose (Auto), else the media model's default
-const IMAGE_SHAPE = { aspect_ratio: 'text', resolution: 'text' } as const
+const IMAGE_SHAPE = {
+  aspect_ratio: 'text',
+  resolution: 'text',
+  azimuth: 'amount',
+  elevation: 'amount',
+  zoom: 'amount',
+} as const
 const VIDEO_SHAPE = {
   aspect_ratio: 'text',
   resolution: 'text',
@@ -71,7 +77,13 @@ export type ImageOpts = ValuesOf<typeof IMAGE_SHAPE>
 export type VideoOpts = ValuesOf<typeof VIDEO_SHAPE>
 export type AudioOpts = ValuesOf<typeof AUDIO_SHAPE>
 
-const defaultImageOpts = (): ImageOpts => ({ aspect_ratio: '', resolution: '' })
+const defaultImageOpts = (): ImageOpts => ({
+  aspect_ratio: '',
+  resolution: '',
+  azimuth: null,
+  elevation: null,
+  zoom: null,
+})
 export const defaultVideoOpts = (): VideoOpts => ({
   aspect_ratio: '',
   resolution: '',

@@ -750,6 +750,60 @@
     }
   },
   "image": {
+    "cameraangle": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": ""
+          },
+          "ok": {
+            "input": {
+              "image": "https://img.example/x.png"
+            }
+          }
+        },
+        {
+          "kw": {
+            "azimuth": 90,
+            "elevation": -15,
+            "image_url": "https://img.example/x.png",
+            "prompt": "",
+            "zoom": 3
+          },
+          "ok": {
+            "input": {
+              "azimuth": 90,
+              "elevation": -15,
+              "image": "https://img.example/x.png",
+              "zoom": 3
+            }
+          }
+        },
+        {
+          "kw": {
+            "azimuth": 45,
+            "elevation": 99,
+            "image_url": "https://img.example/x.png",
+            "prompt": "",
+            "zoom": -1
+          },
+          "ok": {
+            "input": {
+              "image": "https://img.example/x.png"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "image_url": null,
+            "prompt": ""
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/camera-angle"
+    },
     "flux11pro": {
       "cases": [
         {

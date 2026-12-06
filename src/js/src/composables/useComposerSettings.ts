@@ -3,7 +3,14 @@ import type { components } from '../api/schema'
 import type { Conversation } from './chatConversationsApi'
 import type { AudioModel, ImageModel, ModelCatalogue, ModelKind, VideoModel } from './chatModelsApi'
 import { isTextModel } from './chatModelsApi'
-import { audioSettings, dropUnsupported, dropUnsupportedMode, ratiosOf, videoSettings } from './composerOptions'
+import {
+  audioSettings,
+  dropUnsupported,
+  dropUnsupportedMode,
+  imageSettings,
+  ratiosOf,
+  videoSettings,
+} from './composerOptions'
 import { MODES, PREFS_KEY, audioOptsFrom, imageOptsFrom, isMode, loadPrefs, videoOptsFrom } from './composerPrefs'
 import type { Mode, PickKind } from './composerPrefs'
 import { readPresets, serverPresets, snapshotKey, storePresets } from './composerPresets'
@@ -215,7 +222,7 @@ export function useComposerSettings(models: Catalogues) {
       image_model: selected.image || null,
       video_model: selected.video || null,
       audio_model: selected.audio || null,
-      image_options: { aspect_ratio: imageOpts.aspect_ratio || null, resolution: imageOpts.resolution || null },
+      image_options: imageSettings(imageInfo.value, imageOpts),
       video_options: videoSettings(videoInfo.value, videoOpts, clipDuration.value),
       audio_options: audioSettings(audioInfo.value, audioOpts),
     }

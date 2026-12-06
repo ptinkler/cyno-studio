@@ -4,6 +4,7 @@ import {
   audioSettings,
   dropUnsupported,
   dropUnsupportedMode,
+  imageSettings,
   ratiosOf,
   videoSettings,
 } from '../composables/composerOptions'
@@ -30,14 +31,14 @@ describe('loadPrefs', () => {
         image: 'pollo/seedream',
         mode: 'telepathy',
         memory: 'lots',
-        imageOpts: { aspect_ratio: 7, resolution: '2K' },
+        imageOpts: { aspect_ratio: 7, resolution: '2K', azimuth: 'left', zoom: 4 },
         videoOpts: { duration: 8, generate_audio: 'yes', extra: true },
       }),
     )
     const prefs = loadPrefs()
     expect(prefs.models).toEqual({ image: 'pollo/seedream' })
     expect(prefs.mode).toBe('auto')
-    expect(prefs.imageOpts).toEqual({ aspect_ratio: '', resolution: '2K' })
+    expect(prefs.imageOpts).toEqual({ aspect_ratio: '', resolution: '2K', azimuth: null, elevation: null, zoom: 4 })
     expect(prefs.videoOpts).toEqual({ ...defaultVideoOpts(), duration: 8 })
   })
 
@@ -80,6 +81,21 @@ describe('audioSettings', () => {
 
   it('sends nothing for an unknown model', () => {
     expect(Object.values(audioSettings(undefined, opts)).every(v => v === null)).toBe(true)
+  })
+})
+
+describe('imageSettings', () => {
+  const opts = { aspect_ratio: '', resolution: '2x', azimuth: 90, elevation: -10, zoom: null }
+
+  it('sends the camera move only to the Camera Angle tool', () => {
+    expect(imageSettings({ tool: 'camera' }, opts)).toEqual({
+      aspect_ratio: null,
+      resolution: '2x',
+      azimuth: 90,
+      elevation: -10,
+      zoom: null,
+    })
+    expect(imageSettings({ tool: 'upscale' }, opts)).toMatchObject({ resolution: '2x', azimuth: null, elevation: null })
   })
 })
 

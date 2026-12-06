@@ -92,6 +92,14 @@ class TurnOptions(BaseModel):
     generate_audio: bool | None = None
 
 
+class ImageTurnOptions(TurnOptions):
+    """Image options carry the camera move for Pollo's Camera Angle tool (unset: Pollo's default)."""
+
+    azimuth: int | None = None  # around the subject, in degrees (0, 30 … 330)
+    elevation: int | None = None  # camera height, -30 … 30
+    zoom: int | None = None  # 0 … 10
+
+
 class VideoTurnOptions(TurnOptions):
     """Video options carry one extra: whether the length was left on Auto.
 
@@ -135,7 +143,7 @@ class ComposerSettings(BaseModel):
     audio_model: str | None = None  # remembered here, not a conversation column
     # The composer's picks, applied in every mode (Auto included). Unset =
     # the chat model's choice (Auto), else the media model's default.
-    image_options: TurnOptions = TurnOptions()
+    image_options: ImageTurnOptions = ImageTurnOptions()
     video_options: VideoTurnOptions = VideoTurnOptions()
     audio_options: AudioOptions = AudioOptions()
 

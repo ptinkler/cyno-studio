@@ -11,7 +11,7 @@ import json
 import logging
 import re
 import threading
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from web.chat import generation
 from web.chat.catalogue import ModelInfo, model_info
@@ -32,6 +32,9 @@ from web.chat.workers import ctx_thread
 from web.core.env import text_env
 from web.core.metadata.models import ChatMessage
 from web.providers import openrouter, provider_for
+
+if TYPE_CHECKING:
+    from web.types import JsonValue
 
 log = logging.getLogger(__name__)
 
@@ -119,7 +122,11 @@ class Turn(ToolsTurn):
         ]
         if not files:
             raise ToolImageRequiredError
-        self._generate_image(ImageSpec(prompt or info.get("name") or "Image tool", None, files[:1]))
+        opts = self.s.image_options
+        camera: dict[str, JsonValue] = opts.model_dump(include={"azimuth", "elevation", "zoom"}, exclude_none=True)
+        name = prompt or info.get("name") or "Image tool"
+        # the resolution picker carries an upscaler's scale
+        self._generate_image(ImageSpec(name, None, files[:1], resolution=opts.resolution, camera=camera or None))
 
     def _direct_video(self) -> None:
         user = self._last_user()

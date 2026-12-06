@@ -1,6 +1,6 @@
 import type { components } from '../api/schema'
-import type { AudioModel, VideoModel } from './chatModelsApi'
-import type { AudioOpts, VideoOpts } from './composerPrefs'
+import type { AudioModel, ImageModel, VideoModel } from './chatModelsApi'
+import type { AudioOpts, ImageOpts, VideoOpts } from './composerPrefs'
 
 // Pure rules for the composer's media options: which ratios and lengths to offer, and how the options become
 // the settings a turn is sent with.
@@ -126,5 +126,22 @@ export function videoSettings(
     duration_auto: !opts.duration,
     generate_audio: info?.generate_audio ? opts.generate_audio : null,
     mode: opts.mode || null,
+  }
+}
+
+// --- Image ---------------------------------------------------------------------------------------------------
+
+/** An image turn's settings; the camera move goes only to Pollo's Camera Angle tool (unset: Pollo's default). */
+export function imageSettings(
+  info: Pick<ImageModel, 'tool'> | undefined,
+  opts: ImageOpts,
+): Schemas['ImageTurnOptions'] {
+  const camera = info?.tool === 'camera'
+  return {
+    aspect_ratio: opts.aspect_ratio || null,
+    resolution: opts.resolution || null,
+    azimuth: camera ? opts.azimuth : null,
+    elevation: camera ? opts.elevation : null,
+    zoom: camera ? opts.zoom : null,
   }
 }

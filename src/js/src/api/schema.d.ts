@@ -2371,7 +2371,7 @@ export interface components {
             /** @default {} */
             audio_options: components["schemas"]["AudioOptions"];
             /** @default {} */
-            image_options: components["schemas"]["TurnOptions"];
+            image_options: components["schemas"]["ImageTurnOptions"];
             /**
              * Mode
              * @default auto
@@ -2786,7 +2786,7 @@ export interface components {
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
-            image_options?: components["schemas"]["TurnOptions"];
+            image_options?: components["schemas"]["ImageTurnOptions"];
             /** Message Id */
             message_id: number;
             /**
@@ -3033,6 +3033,26 @@ export interface components {
             tool?: string | null;
             /** Uncensored */
             uncensored?: boolean | null;
+        };
+        /**
+         * ImageTurnOptions
+         * @description Image options carry the camera move for Pollo's Camera Angle tool (unset: Pollo's default).
+         */
+        ImageTurnOptions: {
+            /** Aspect Ratio */
+            aspect_ratio?: string | null;
+            /** Azimuth */
+            azimuth?: number | null;
+            /** Duration */
+            duration?: number | null;
+            /** Elevation */
+            elevation?: number | null;
+            /** Generate Audio */
+            generate_audio?: boolean | null;
+            /** Resolution */
+            resolution?: string | null;
+            /** Zoom */
+            zoom?: number | null;
         };
         /**
          * ImportFailure
@@ -3828,7 +3848,7 @@ export interface components {
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
-            image_options?: components["schemas"]["TurnOptions"];
+            image_options?: components["schemas"]["ImageTurnOptions"];
             /** Message Id */
             message_id: number;
             /**
@@ -3860,7 +3880,7 @@ export interface components {
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
-            image_options?: components["schemas"]["TurnOptions"];
+            image_options?: components["schemas"]["ImageTurnOptions"];
             /**
              * Instruction
              * @default
@@ -3925,7 +3945,7 @@ export interface components {
             /** Image Model */
             image_model?: string | null;
             /** @default {} */
-            image_options?: components["schemas"]["TurnOptions"];
+            image_options?: components["schemas"]["ImageTurnOptions"];
             /** Lane */
             lane?: string | null;
             /**
@@ -4302,20 +4322,6 @@ export interface components {
         TitleModelIn: {
             /** Title Model */
             title_model?: string | null;
-        };
-        /**
-         * TurnOptions
-         * @description Optional generation settings shared by image and video modes.
-         */
-        TurnOptions: {
-            /** Aspect Ratio */
-            aspect_ratio?: string | null;
-            /** Duration */
-            duration?: number | null;
-            /** Generate Audio */
-            generate_audio?: boolean | null;
-            /** Resolution */
-            resolution?: string | null;
         };
         /**
          * UploadCancelled
