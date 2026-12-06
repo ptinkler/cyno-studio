@@ -40,6 +40,8 @@ export {
   forkConversation,
   deleteChatExchange,
   fetchDeleteInfo,
+  deleteChatBelow,
+  fetchBelowInfo,
   fetchConversationDeleteInfo,
 } from './chatConversationsApi'
 

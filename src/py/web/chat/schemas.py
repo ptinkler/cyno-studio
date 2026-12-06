@@ -158,6 +158,7 @@ class Message(BaseModel):
     has_request: bool  # the reply's request to the chat model was kept (see /messages/{id}/request)
     text_versions: int  # how many earlier wordings the reply (or prompt) has
     text_shown: int  # which of them is shown
+    media_set_aside: bool = False  # the words shown came from a redo that made no picture
     # A prompt: its wording now (0 until first edited). A reply: the wording its words showing came from.
     prompt_version: int | None = None
     prompt_history: list[str] = []  # a prompt's wordings, oldest first (empty until it's first edited)
@@ -291,6 +292,13 @@ class DeleteInfo(BaseModel):
 
     other_versions: int
     other_messages: int
+    media: dict[str, int]  # generated files that would go, by kind
+
+
+class BelowInfo(BaseModel):
+    """What is under a message: what a redo of it deletes, for the confirmation."""
+
+    messages: int
     media: dict[str, int]  # generated files that would go, by kind
 
 

@@ -4,6 +4,7 @@ import type { DialogOptions } from './useDialog'
 // What the "delete this prompt and its reply?" dialog says, from the server's count of what goes with it.
 
 type DeleteInfo = components['schemas']['DeleteInfo']
+type BelowInfo = components['schemas']['BelowInfo']
 
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
@@ -37,6 +38,23 @@ export function deleteDialogOptions(info: DeleteInfo): DialogOptions {
       .filter(Boolean)
       .join(' '),
     confirmLabel: 'Delete',
+    danger: true,
+    ...(mediaLabel ? { checkbox: { label: mediaLabel, checked: true } } : {}),
+  }
+}
+
+// The confirmDialog() options for redoing a response with messages under it: they are deleted first
+export function belowDialogOptions(info: BelowInfo): DialogOptions {
+  const mediaLabel = deleteMediaLabel(info.media).replace(' it made', ' they made')
+  return {
+    title: 'Redo this and delete what follows?',
+    message: [
+      `The ${plural(info.messages, 'message')} after it will be deleted.`,
+      mediaLabel && 'Unticked, those files stay in your Media library.',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    confirmLabel: 'Redo',
     danger: true,
     ...(mediaLabel ? { checkbox: { label: mediaLabel, checked: true } } : {}),
   }

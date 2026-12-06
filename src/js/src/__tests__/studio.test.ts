@@ -27,6 +27,8 @@ vi.mock('../composables/useChat', async importOriginal => ({
   estimateChatCost: vi.fn(() => Promise.resolve({ estimate: null })),
   fetchDeleteInfo: vi.fn(),
   deleteChatExchange: vi.fn(),
+  fetchBelowInfo: vi.fn(),
+  deleteChatBelow: vi.fn(),
   switchChatBranch: vi.fn(),
   forkConversation: vi.fn(),
 }))
@@ -143,6 +145,9 @@ const fetchConversation = vi.mocked(chat.fetchConversation)
 const fetchDeleteInfo = vi.mocked(chat.fetchDeleteInfo)
 const deleteChatExchange = vi.mocked(chat.deleteChatExchange)
 const retryChatMessage = vi.mocked(chat.retryChatMessage)
+const editChatMessage = vi.mocked(chat.editChatMessage)
+const fetchBelowInfo = vi.mocked(chat.fetchBelowInfo)
+const deleteChatBelow = vi.mocked(chat.deleteChatBelow)
 const sendChatMessage = vi.mocked(chat.sendChatMessage)
 const confirmDialog = vi.mocked(dialog.confirmDialog)
 
@@ -297,6 +302,63 @@ describe('useStudio', () => {
     expect(retryChatMessage).toHaveBeenCalledOnce()
     expect(retryChatMessage.mock.calls[0]?.[0]).toBe('c9')
     expect(retryChatMessage.mock.calls[0]?.[1].message_id).toBe(2)
+  })
+
+  describe('redoing a response with turns under it', () => {
+    const turns = [
+      serverMessage({ id: 1, role: 'user', content: 'q1' }),
+      serverMessage({ id: 2, content: 'a1', parent_id: 1 }),
+      serverMessage({ id: 3, role: 'user', content: 'q2', parent_id: 2 }),
+      serverMessage({ id: 4, content: 'a2', parent_id: 3 }),
+    ]
+    async function opened() {
+      fetchConversation.mockResolvedValue({ conversation: openConversation({ id: 'c9' }), messages: turns })
+      fetchBelowInfo.mockResolvedValue({ messages: 2, media: { image: 1 } })
+      deleteChatBelow.mockResolvedValue({ conversation: openConversation({ id: 'c9' }), messages: turns.slice(0, 2) })
+      retryChatMessage.mockResolvedValue(undefined)
+      editChatMessage.mockResolvedValue(undefined)
+      const { studio } = setup()
+      await studio.openThread('c9')
+      return studio
+    }
+
+    it('asks, deletes what is under it, then redoes it', async () => {
+      confirmDialog.mockResolvedValue({ checked: false })
+      const studio = await opened()
+      await studio.retry(defined(studio.messages.value[1]))
+      const opts = defined(confirmDialog.mock.calls[0]?.[0])
+      expect(opts.title).toBe('Redo this and delete what follows?')
+      expect(opts.message).toContain('The 2 messages after it will be deleted.')
+      expect(opts.checkbox?.label).toBe('Also delete the 1 image they made')
+      expect(deleteChatBelow).toHaveBeenCalledWith(2, { deleteMedia: false })
+      expect(studio.messages.value.map(m => m.id)).toEqual([1, 2])
+      expect(retryChatMessage.mock.calls[0]?.[1].message_id).toBe(2)
+    })
+
+    it('said no: nothing is deleted or redone', async () => {
+      confirmDialog.mockResolvedValue(false)
+      const studio = await opened()
+      await studio.retry(defined(studio.messages.value[1]))
+      expect(deleteChatBelow).not.toHaveBeenCalled()
+      expect(retryChatMessage).not.toHaveBeenCalled()
+    })
+
+    it('an edited prompt clears what is under its response', async () => {
+      confirmDialog.mockResolvedValue({ checked: true })
+      const studio = await opened()
+      await studio.editMessage(defined(studio.messages.value[0]), 'q1 again')
+      expect(fetchBelowInfo).toHaveBeenCalledWith(2)
+      expect(deleteChatBelow).toHaveBeenCalledWith(2, { deleteMedia: true })
+      expect(editChatMessage).toHaveBeenCalledOnce()
+    })
+
+    it('the last response is redone without asking', async () => {
+      const studio = await opened()
+      await studio.retry(defined(studio.messages.value[3]))
+      expect(fetchBelowInfo).not.toHaveBeenCalled()
+      expect(confirmDialog).not.toHaveBeenCalled()
+      expect(retryChatMessage).toHaveBeenCalledOnce()
+    })
   })
 
   it('asks before deleting an exchange, naming what goes, and shows the result', async () => {

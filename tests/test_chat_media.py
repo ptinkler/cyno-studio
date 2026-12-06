@@ -256,6 +256,33 @@ class TestEditAndLibrary:
         old = jp.rows(self._switch(client, conv, user_id), "messages")
         assert jp.dig(old[1], "media", 0, "id") == img["id"]
 
+    def test_a_redo_that_makes_no_picture_sets_the_old_one_aside(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The new words are marked to show without the earlier picture; one that makes a picture is not."""
+        rounds = iter(
+            [
+                tool_chunks("generate_image", {"prompt": "a cat"}),
+                text_chunks("Here."),
+                text_chunks("Just words."),
+                tool_chunks("generate_image", {"prompt": "a cat again"}),
+                text_chunks("Another."),
+            ]
+        )
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(rounds)))
+        monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], 0.04)))
+        reply = jp.obj(self._send(client, conv, "draw a cat")[-1], "message")
+        assert reply["media_set_aside"] is False
+
+        def redo() -> dict[str, JsonValue]:
+            done = sse_events(
+                client.post(f"/api/chat/conversations/{conv['id']}/retry", json={"message_id": reply["id"], **SETTINGS})
+            )
+            return jp.obj(done[-1], "message")
+
+        assert redo()["media_set_aside"] is True
+        assert redo()["media_set_aside"] is False
+
     def test_retry_redoes_the_response_in_place(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -771,6 +798,36 @@ class TestDeleteExchange:
         client.delete(f"/api/chat/messages/{a1.id}")
         assert u1.id not in {m.id for m in db.get_chat_messages(conv["id"])}
         assert jp.must(db.get_chat_message(u2.id)).parent_id is None
+
+    def test_a_redo_deletes_everything_under_the_reply_first(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
+    ) -> None:
+        """Below a reply: every later message on every branch, counted for the confirmation; gallery sends stay."""
+        _u1, a1, u2, _a2, _u3, _a3 = self._chat(db, conv)
+        other = db.add_chat_message(conv["id"], "user", "now a dog", parent_id=a1.id)
+        lane = db.add_chat_message(conv["id"], "user", "a gallery picture", lane="gallery")
+        assert jp.decode(client.get(f"/api/chat/messages/{a1.id}/below-info")) == {
+            "messages": 5,
+            "media": {"image": 1},
+        }
+        msgs = jp.rows(client.delete(f"/api/chat/messages/{a1.id}/below"), "messages")
+        assert [m["content"] for m in msgs if not m.get("lane")] == ["draw a fox", "Here!"]
+        ids = {m.id for m in db.get_chat_messages(conv["id"])}
+        assert u2.id not in ids
+        assert other.id not in ids
+        assert lane.id in ids
+        lib = {jp.text(i, "id") for i in jp.rows(client.get("/api/chat/library"), "items") if not i["attached"]}
+        assert "c1" in lib  # its picture kept, in the library
+        assert jp.decode(client.get(f"/api/chat/messages/{a1.id}/below-info")) == {"messages": 0, "media": {}}
+
+    def test_below_waits_for_the_reply_in_progress(
+        self, client: TestClient, conv: ConversationOut, db: MetadataDB
+    ) -> None:
+        """Nothing is deleted while a reply is being written; an unknown message is a 404."""
+        _u1, a1, *_ = self._chat(db, conv)
+        db.add_chat_message(conv["id"], "assistant", "", status="streaming")
+        assert client.delete(f"/api/chat/messages/{a1.id}/below").status_code == 409
+        assert client.get("/api/chat/messages/999999/below-info").status_code == 404
 
     def test_a_reply_without_a_prompt_is_deleted_alone(
         self, client: TestClient, conv: ConversationOut, db: MetadataDB
