@@ -29,6 +29,8 @@ const props = withDefaults(
     videoInput?: boolean | undefined
     /** The selected model takes an audio clip (lip-sync video models, voice-clone audio models). */
     audioInput?: boolean | undefined
+    /** The selected model transcribes a clip (speech to text): audio or video, and no prompt needed. */
+    clipInput?: boolean | undefined
     /** The selected video model's reference-to-video config (image/video/audio refs the prompt mentions as [@name]), or null. */
     refMode?: RefMode | null | undefined
   }>(),
@@ -45,6 +47,7 @@ const props = withDefaults(
     unused: () => new Set<string>(),
     videoInput: false,
     audioInput: false,
+    clipInput: false,
     refMode: null,
   },
 )
@@ -60,9 +63,14 @@ const emit = defineEmits<{
 }>()
 
 const drag = ref(false)
-// Audio mode with a voice-clone model: the only attachment is the reference clip
-// Audio mode on a voice-clone model: a drop zone for the voice to copy, until a clip is attached
-const clipZone = computed(() => props.mode === 'audio' && props.audioInput && !props.attachments.some(a => a.audio))
+// Audio mode on a voice-clone model (the voice to copy) or speech to text (the clip to transcribe): a drop zone,
+// until a clip is attached
+const clipZone = computed(
+  () =>
+    props.mode === 'audio' &&
+    (props.audioInput || props.clipInput) &&
+    !props.attachments.some(a => a.audio || (props.clipInput && a.video)),
+)
 const mediaMode = computed(() => props.mode === 'image' || props.mode === 'video')
 // Where references can be added with the + tile (Auto can make images too)
 const canAdd = computed(() => mediaMode.value || props.mode === 'auto')
@@ -70,11 +78,12 @@ const refsActive = computed(() => !!props.refMode && props.mode === 'video')
 const refItems = computed(() =>
   refsActive.value && props.refMode ? buildRefItems(props.attachments, props.refMode) : [],
 )
-const placeholder = computed(() =>
-  refsActive.value && refItems.value.length
+const placeholder = computed(() => {
+  if (props.mode === 'audio' && props.clipInput) return 'Nothing to type: send to transcribe the clip'
+  return refsActive.value && refItems.value.length
     ? 'Describe what to change… Type @ to add a reference'
-    : 'Describe what you want to create…',
-)
+    : 'Describe what you want to create…'
+})
 function removeUnused(): void {
   for (const attachment of props.attachments) {
     if (props.unused.has(attachment.key)) emit('remove', attachment)
@@ -116,7 +125,19 @@ defineExpose({ focusPrompt })
   <div class="compose" @dragover.prevent="drag = true" @dragleave.prevent="drag = false" @drop.prevent="onDrop">
     <div class="cbox" :class="{ drag }" @click.self="ed?.focus()">
       <DropZone
-        v-if="clipZone"
+        v-if="clipZone && clipInput"
+        class="clipzone"
+        accept="audio/*,video/*"
+        :multiple="false"
+        icon="#s-audio"
+        compact
+        @files="files => emit('files', files)"
+      >
+        Drag & drop the clip to transcribe here
+        <template #hint>Audio or video; without one, the newest clip in this chat is used</template>
+      </DropZone>
+      <DropZone
+        v-else-if="clipZone"
         class="clipzone"
         accept="audio/*"
         :multiple="false"

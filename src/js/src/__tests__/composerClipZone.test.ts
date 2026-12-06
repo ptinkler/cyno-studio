@@ -31,3 +31,19 @@ describe('voice clip drop zone', () => {
     expect(w.emitted('files')).toEqual([[[file]]])
   })
 })
+
+describe('speech-to-text clip drop zone', () => {
+  it('takes audio or video, says what it is for, and needs no prompt', () => {
+    const w = make({ clipInput: true })
+    expect(w.find('.clipzone').text()).toContain('the clip to transcribe')
+    expect(w.find('.clipzone input').attributes('accept')).toBe('audio/*,video/*')
+    expect(w.find('.ed').attributes('data-placeholder')).toBe('Nothing to type: send to transcribe the clip')
+  })
+
+  it('goes once an audio or a video clip is attached', () => {
+    for (const clip of [{ audio: true }, { video: true }]) {
+      const w = make({ clipInput: true, attachments: [attachment({ key: 'c1', ...clip })] })
+      expect(w.find('.clipzone').exists()).toBe(false)
+    }
+  })
+})

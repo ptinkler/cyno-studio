@@ -5,7 +5,7 @@ import ModelBadge from './ModelBadge.vue'
 import ModelDots from './ModelDots.vue'
 import type { Model, ModelKind } from '../../composables/chatModelsApi'
 import { ALL_PROVIDERS, providerOf } from '../../composables/modelTags'
-import { badgeKey, dotBadges, modelBadges } from '../../utils/modelBadges'
+import { dotBadges, modelBadges } from '../../utils/modelBadges'
 
 const props = withDefaults(
   defineProps<{
@@ -16,10 +16,8 @@ const props = withDefaults(
     selected?: boolean | undefined
     favourite?: boolean | undefined
     showProvider?: boolean | undefined
-    /** The list's dot columns (badgeKey order): a model leaves a gap where it lacks one, so columns line up. */
-    columns?: readonly string[] | undefined
   }>(),
-  { model: null, none: false, kind: 'text', selected: false, favourite: false, showProvider: false, columns: () => [] },
+  { model: null, none: false, kind: 'text', selected: false, favourite: false, showProvider: false },
 )
 const emit = defineEmits<{ pick: []; 'toggle-favourite': [] }>()
 
@@ -29,11 +27,6 @@ const badges = computed(() => (props.model ? modelBadges(props.model, props.kind
 const price = computed(() => badges.value.find(b => b.cls === 'price') ?? null)
 const dots = computed(() => dotBadges(badges.value))
 const texts = computed(() => badges.value.filter(b => b.cls === 'duration' || b.cls === 'hidden'))
-// One cell per column of the list: this model's dot there, or an empty gap
-const cells = computed(() => {
-  const byKey = new Map(dots.value.map(b => [badgeKey(b), b]))
-  return props.columns.map(key => byKey.get(key) ?? null)
-})
 const provider = computed(() => providerOf(props.model?.id))
 // "Venice: GLM" under Venice reads "GLM"; a maker's name ("Google: Gemma" under OpenRouter) stays
 const name = computed(() => {
@@ -53,7 +46,7 @@ const name = computed(() => {
     @keydown.enter.prevent="emit('pick')"
   >
     <span class="item-row">
-      <span v-tip="none ? undefined : model?.id" class="item-name">{{ none ? 'None' : name }}</span>
+      <span class="item-name">{{ none ? 'None' : name }}</span>
       <span v-if="price" v-tip="price.title" class="item-price">{{ price.t }}</span>
       <button
         v-if="!none"
@@ -74,7 +67,7 @@ const name = computed(() => {
       <span v-if="showProvider" class="row-provider" :class="provider">{{ ALL_PROVIDERS[provider].label }}</span>
       <span class="item-caps">
         <ModelBadge v-for="b in texts" :key="b.t" :badge="b" />
-        <ModelDots :cells="cells" />
+        <ModelDots :badges="dots" />
       </span>
     </span>
   </div>
@@ -106,7 +99,7 @@ const name = computed(() => {
   align-items: center;
   gap: 0.5333rem;
 }
-/* One line each: the name is cut with … (hover: the model's id), never wrapped */
+/* One line each: the name is cut with …, never wrapped */
 .item-name {
   flex: 1;
   min-width: 0;

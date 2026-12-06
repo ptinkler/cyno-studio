@@ -15,21 +15,11 @@ export interface Badge {
   slug?: string
 }
 
-/** What a badge is, to line its dot up with the same one on other rows. */
-export const badgeKey = (b: Badge): string => b.slug ?? b.cls
-
-// The order of the dots: what the model is (uncensored, privacy), then the picture extras, then capability tags
-const FLAG_KEYS = ['uncensored', 'private', 'anonymized', 'context', 'characters']
+// Values, shown as text; every other badge is a dot
 const TEXT_CLASSES = ['price', 'duration', 'hidden']
 
 /** The badges shown as dots (the rest are values, shown as text). */
 export const dotBadges = (badges: readonly Badge[]): Badge[] => badges.filter(b => !TEXT_CLASSES.includes(b.cls))
-
-/** The dot columns for a list: every one any of these badges uses, in a fixed order. */
-export function dotColumns(lists: readonly (readonly Badge[])[]): string[] {
-  const used = new Set(lists.flatMap(l => l.map(badgeKey)))
-  return [...FLAG_KEYS, ...Object.keys(TAG_LABELS)].filter(k => used.has(k))
-}
 
 type MaybeBadge = Badge | false | null | undefined | 0 | ''
 

@@ -81,6 +81,12 @@ const takesAudio = computed(() => {
   return !!info && 'audio_input' in info && !!info.audio_input
 })
 
+// The picked model transcribes a clip (speech to text)
+const takesClip = computed(() => {
+  const info = settings.activeInfo.value
+  return !!info && 'clip_input' in info && !!info.clip_input
+})
+
 const studio = useStudio({ models, settings, showToast })
 const {
   modelsLoading,
@@ -407,6 +413,7 @@ onMounted(() => {
           :unused="unusedAttachments"
           :video-input="!!activeVideo?.video_input"
           :audio-input="takesAudio"
+          :clip-input="takesClip"
           :ref-mode="activeVideo?.ref_mode ?? null"
           @send="onGenerate"
           @files="addFiles"
