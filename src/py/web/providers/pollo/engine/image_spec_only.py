@@ -290,6 +290,12 @@ SPEC_ONLY_IMAGE_MODELS: dict[str, ImageRow] = {
         "MAX_IMAGES": 3,
         "NEEDS_IMAGES": True,
     },
+    # Found by probing the free estimate endpoint (2026-12-06); the spec has no body for it
+    "cameraangle": {
+        "V1_URL": f"{POLLO_GENERATION_BASE}/camera-angle",
+        "TOOL": "camera",
+        "MAX_IMAGES": 1,
+    },
     "topazimageupscale": {
         "PROVIDER": "topaz",
         "MODEL": "topaz-image-upscale",

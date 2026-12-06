@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import InspectorSection from './InspectorSection.vue'
 import VideoModeField from './VideoModeField.vue'
+import CameraAngleField from './CameraAngleField.vue'
 import { vTip } from '../../directives/tip'
 import { computed } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
@@ -61,6 +62,7 @@ function onDuration(event: Event): void {
         </select>
       </label>
     </div>
+    <CameraAngleField />
   </InspectorSection>
 
   <InspectorSection v-if="showVideoOpts" title="Video options">

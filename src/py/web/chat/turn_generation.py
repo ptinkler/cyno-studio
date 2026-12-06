@@ -40,6 +40,7 @@ class ImageSpec:
     ref_files: list[str]
     dropped: list[str] = field(default_factory=list)  # references left out: more than the model takes
     resolution: str | None = None  # None: the model's default (the chat model never picks one)
+    camera: dict[str, JsonValue] | None = None  # Pollo camera angle's move
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,8 @@ class GenerationTurn(HistoryTurn):
         }
         if spec.dropped:
             params["refs_dropped"] = spec.dropped  # more than the image model takes
+        if spec.camera:
+            params["camera"] = spec.camera
         return params
 
     def _conversation_for_image(

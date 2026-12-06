@@ -568,6 +568,7 @@ def run_image_generation(
     ratio = params.get("aspect_ratio")
     aspect_ratio = ratio if isinstance(ratio, str) else auto_ratio("image", model)
     resolution = params.get("resolution")
+    camera = params.get("camera")
     request = ImageRequest(
         model,
         prompt,
@@ -576,6 +577,7 @@ def run_image_generation(
         ref_paths=refs,
         context=context,
         session_id=conv_id,
+        camera=dict(camera) if isinstance(camera, Mapping) else None,
     )
     images, cost, credit_cost, sent = providers.generate_image(request)
     kept = [(data, media_type) for data, media_type in images if not is_blank_image(data)]

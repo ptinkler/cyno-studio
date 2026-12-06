@@ -41,6 +41,7 @@ class ImageRequest:
     ref_paths: list[Path] = field(default_factory=list)
     context: list[dict[str, JsonValue]] | None = None
     session_id: str | None = None
+    camera: dict[str, JsonValue] | None = None  # Pollo camera angle's move: azimuth, elevation, zoom
 
 
 @dataclass(frozen=True)

@@ -21,7 +21,7 @@ from web.providers.pollo.errors import (
     VoiceCloneReferenceRequiredError,
 )
 from web.providers.pollo.models import MODEL_INFO
-from web.providers.specs import VideoRequest
+from web.providers.specs import ImageRequest, VideoRequest
 from web.types import JsonValue
 from web.uploads import hosts as image_hosts
 
@@ -79,33 +79,27 @@ def _submit_ref_video_job(key: str, req: VideoRequest) -> dict[str, JsonValue]:
     return tasks.job(generator)
 
 
-def generate_image(
-    model_id: str,
-    prompt: str,
-    aspect_ratio: str | None = None,
-    resolution: str | None = None,
-    ref_paths: list[Path] | None = None,
-) -> tuple[list[tuple[bytes, str]], int | None, dict[str, JsonValue]]:
+def generate_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], int | None, dict[str, JsonValue]]:
     """Generate images on Pollo and wait for the results.
 
     Returns image bytes and media types, credits, and the settings actually
     sent. Reference images are uploaded first because Pollo accepts only URLs.
     """
     generators = IMAGE_GENERATORS
-    key = catalogue.generator_key(model_id, generators)
+    key = catalogue.generator_key(req.model, generators)
     image_hosts.take_upload_notes()  # start clean: notes describe this submit only
-    if aspect_ratio not in generators[key].VALID_RATIOS:
-        aspect_ratio = None  # the generator falls back to 1:1
-    images = [uploads.upload(p) for p in ref_paths or []]
+    aspect_ratio = req.aspect_ratio if req.aspect_ratio in generators[key].VALID_RATIOS else None  # None: 1:1
+    images = [uploads.upload(p) for p in req.ref_paths]
 
     generator = get_image_generator(
         key,
         api_key=keyctx.provider_key("pollo"),
-        prompt=prompt,
+        prompt=req.prompt,
         image_url=None,
         aspect_ratio=aspect_ratio,
-        resolution=resolution,
+        resolution=req.resolution,
         images=images or None,
+        **(req.camera or {}),
     )
     task = tasks.wait(tasks.submit_task(generator))
     sent = tasks.sent_params(generator)

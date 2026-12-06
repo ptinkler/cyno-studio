@@ -84,9 +84,7 @@ def generate_image(
     """
     owner = provider_for(req.model)
     if owner is pollo:
-        images, credit_cost, sent = pollo.generate_image(
-            req.model, req.prompt, aspect_ratio=req.aspect_ratio, resolution=req.resolution, ref_paths=req.ref_paths
-        )
+        images, credit_cost, sent = pollo.generate_image(req)
         return images, None, credit_cost, sent
     if owner is venice:
         images, cost, sent = venice.generate_image(

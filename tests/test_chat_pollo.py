@@ -37,7 +37,7 @@ from web.providers.pollo import tasks as pollo_tasks
 from web.providers.pollo import uploads as pollo_uploads
 from web.providers.pollo.engine._shared import Payload
 from web.providers.pollo.engine.registry import ModelSpec, PolloGenerator
-from web.providers.specs import CostQuery
+from web.providers.specs import CostQuery, ImageRequest
 from web.types import CreditEstimate, JsonValue
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -239,7 +239,7 @@ class TestPolloImageModels:
             [("error", "HTTP 502", None, None)],
             [("succeed", None, "https://cdn/x.png", 2)],
         )
-        images, credit_cost, _sent = pollo_provider.generate_image("pollo/nanobanana2", "x")
+        images, credit_cost, _sent = pollo_provider.generate_image(ImageRequest("pollo/nanobanana2", "x"))
         assert len(images) == 1
         assert credit_cost == 2
 
@@ -519,6 +519,46 @@ class TestPolloImageModels:
         r = client.post(f"/api/chat/conversations/{conv['id']}/messages", json=body)
         assert r.status_code == 200  # an empty message is fine for a tool…
         assert "needs an image" in jp.text(sse_events(r)[-1], "message", "error")  # …but it must have an image
+
+    def test_camera_angle_sends_the_picked_move_and_an_upscaler_its_scale(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        pollo: PolloCalls,
+    ) -> None:
+        """An image tool gets the composer's resolution (an upscaler's scale) and Camera Angle its move."""
+        chat_catalogue.seed_models(
+            {
+                "image": [
+                    {"id": "pollo/cameraangle", "name": "Pollo: Camera Angle", "tool": "camera", "no_prompt": True}
+                ]
+            },
+            stale=True,
+        )
+        pollo.report([("succeed", None, "https://cdn/a.png", 5)])
+        up = jp.text(
+            client.post(
+                f"/api/chat/conversations/{conv['id']}/attachments",
+                files={"file": ("a.png", png_bytes(), "image/png")},
+            ),
+            "file",
+        )
+        options = {"azimuth": 90, "elevation": -10, "resolution": "2x"}
+        body = {"content": "", "attachments": [up], "mode": "image", **SETTINGS, "image_model": "pollo/cameraangle"}
+        msg = jp.obj(
+            sse_events(
+                client.post(f"/api/chat/conversations/{conv['id']}/messages", json={**body, "image_options": options})
+            )[-1],
+            "message",
+        )
+        key, kwargs = pollo.generators[0]
+        assert key == "cameraangle"
+        assert (kwargs["azimuth"], kwargs["elevation"], kwargs["resolution"]) == (90, -10, "2x")
+        assert "zoom" not in kwargs  # left on Pollo's default
+        card = jp.rows(msg, "media")[-1]
+        assert jp.dig(card, "params", "camera") == {"azimuth": 90, "elevation": -10}
 
     def test_poller_keeps_the_result_extension(
         self,

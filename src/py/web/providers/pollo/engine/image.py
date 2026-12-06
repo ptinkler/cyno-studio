@@ -329,7 +329,7 @@ def image_model_url(model_id: str) -> str:
 
 
 def _tool_payload(c: ImageCfg, image_url: str | None, **kw: JsonValue) -> Payload:
-    """An image tool: {image} (+ upscale's integer scale from "2x"-style values)."""
+    """An image tool: {image} (+ upscale's integer scale from "2x"-style values, + the camera's move)."""
     image = image_url or next(iter(as_strings(kw.get("images"))), None)
     if not image:
         raise SourceImageRequiredError
@@ -337,7 +337,27 @@ def _tool_payload(c: ImageCfg, image_url: str | None, **kw: JsonValue) -> Payloa
     if c.get("TOOL") == "upscale":
         scale = str(kw.get("resolution") or "2x")
         attrs["scale"] = int(scale[:-1]) if scale in c["VALID_RESOLUTIONS"] else 2
+    if c.get("TOOL") == "camera":
+        attrs.update(_camera_move(kw))
     return {"input": attrs}
+
+
+# Camera angle's moves and what Pollo takes: azimuth in 30-degree steps, elevation and zoom in a range
+_AZIMUTHS = range(0, 360, 30)
+_CAMERA_RANGES = {"elevation": (-30, 30), "zoom": (0, 10)}
+
+
+def _camera_move(kw: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """The picked moves; one left unset (or out of range) is left to Pollo's default."""
+    move: dict[str, JsonValue] = {}
+    azimuth = kw.get("azimuth")
+    if isinstance(azimuth, int) and not isinstance(azimuth, bool) and azimuth in _AZIMUTHS:
+        move["azimuth"] = azimuth
+    for name, (lo, hi) in _CAMERA_RANGES.items():
+        value = kw.get(name)
+        if isinstance(value, int) and not isinstance(value, bool) and lo <= value <= hi:
+            move[name] = value
+    return move
 
 
 def _source_images(c: ImageCfg, image_url: str | None, kw: dict[str, JsonValue]) -> list[str]:
