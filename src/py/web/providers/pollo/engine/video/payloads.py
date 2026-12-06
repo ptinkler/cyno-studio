@@ -15,6 +15,7 @@ from web.providers.pollo.engine.errors import (
     LipsyncPromptRequiredError,
     ReferenceImageRequiredError,
     SourceVideoRequiredError,
+    StyleRequiredError,
     TextToVideoUnsupportedError,
     UnknownBuilderError,
     VideoAction,
@@ -314,6 +315,19 @@ def _interpolate_payload(c: VideoCfg, _prompt: str, _image_url: str | None, s: I
     return {"input": {"video": kw["video_url"], "fps": int(pick.split()[0])}}
 
 
+def _restyle_payload(_c: VideoCfg, prompt: str, _image_url: str | None, _s: Inputs, **kw: JsonValue) -> Payload:
+    """Video to video: {video, style, prompt?}; the style is a code from Pollo's style list, sent as the mode."""
+    if not kw.get("video_url"):
+        raise SourceVideoRequiredError(VideoAction.RESTYLE)
+    style = as_str(kw.get("mode"))
+    if not style:
+        raise StyleRequiredError
+    attrs: dict[str, JsonValue] = {"video": kw["video_url"], "style": style}
+    if prompt:
+        attrs["prompt"] = prompt
+    return {"input": attrs}
+
+
 _BUILDERS: dict[str, Builder] = {
     "generic": _generic_payload,
     "kling": _kling_payload,
@@ -327,6 +341,7 @@ _BUILDERS: dict[str, Builder] = {
     "motion": _motion_payload,
     "reframe": _reframe_payload,
     "interpolate": _interpolate_payload,
+    "restyle": _restyle_payload,
 }
 
 

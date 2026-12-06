@@ -9,6 +9,7 @@ import types
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import httpx2
 import pytest
 
 import web.providers.pollo as pollo
@@ -18,6 +19,7 @@ from web.chat.turn import Turn
 from web.core.metadata.models import ChatMessage
 from web.jsonutil import as_object
 from web.providers import VideoRequest
+from web.providers.pollo import catalogue as pollo_catalogue
 from web.providers.pollo import engine as eng
 from web.providers.pollo import tasks as pollo_tasks
 from web.providers.pollo import uploads as pollo_uploads
@@ -223,3 +225,34 @@ def test_frame_interpolation_sends_the_picked_frame_rate() -> None:
     assert body == {"input": {"video": url, "fps": 24}}
     body = eng.video_payload("frameinterpolation", prompt="", image_url=None, video_url=url, resolution="4K")
     assert body["input"]["fps"] == 60
+
+
+def test_video_to_video_sends_the_picked_style() -> None:
+    """The style rides the mode; the prompt is optional and a missing style is refused."""
+    url = "https://v/s.mp4"
+    body = eng.video_payload("video2video", prompt="", image_url=None, video_url=url, mode="anime")
+    assert body == {"input": {"video": url, "style": "anime"}}
+    with pytest.raises(ValueError, match="Pick a style"):
+        eng.video_payload("video2video", prompt="p", image_url=None, video_url=url)
+
+
+def test_video_styles_keep_code_label_and_cover(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pollo's style list is cut down to what the picker shows; entries without a code are skipped."""
+    data: list[JsonValue] = [
+        {"id": 1, "code": "anime", "label": "Anime", "img": "a.png", "coverWebp": "a.webp", "isVip": False},
+        {"id": 2, "code": "", "label": "Broken"},
+    ]
+
+    def fake_get(url: str, **_kw: object) -> httpx2.Response:
+        assert url.endswith("/config/video/video2video/styles")
+        return httpx2.Response(200, json={"code": "SUCCESS", "data": data}, request=httpx2.Request("GET", url))
+
+    monkeypatch.setattr(pollo_catalogue.httpx2, "get", fake_get)
+    assert pollo.list_video_styles() == [{"code": "anime", "label": "Anime", "img": "a.webp"}]
+
+
+def test_catalogue_marks_the_style_model(provider_keys: dict[str, str | None]) -> None:
+    """Video to video picks a style, takes no first frame and carries the restyle tag's type."""
+    provider_keys["pollo"] = "K"
+    model = {m["id"]: m for m in pollo.list_models("video")}["pollo/video2video"]
+    assert (model["styles"], model["type"], model["frame_images"]) == (True, "video2video", [])

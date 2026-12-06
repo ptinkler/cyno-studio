@@ -58,6 +58,7 @@ class TestVideoTags:
             ("faceswap", "face_swap"),
             ("reframe", "reframe"),
             ("interpolate", "interpolate"),
+            ("video2video", "restyle"),
         ):
             assert tags_for("video", {"type": typ, "frame_images": ["first_frame"]}) == [tag]
 

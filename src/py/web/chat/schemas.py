@@ -483,6 +483,20 @@ class Voice(BaseModel):
     engine_code: str | None
 
 
+class VideoStyle(BaseModel):
+    """One of Pollo's video-to-video styles: the code sent, its name and a cover picture."""
+
+    code: str
+    label: str | None
+    img: str | None
+
+
+class VideoStyleList(BaseModel):
+    """Every video-to-video style."""
+
+    styles: list[VideoStyle]
+
+
 class VoiceList(BaseModel):
     """A page of voices and how many there are in all."""
 

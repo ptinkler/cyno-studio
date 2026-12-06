@@ -22,7 +22,14 @@ The package is a facade over its modules:
 - ``cost``: credit estimates
 """
 
-from web.providers.pollo.catalogue import is_configured, is_pollo, is_pollo_job, list_models, list_voices
+from web.providers.pollo.catalogue import (
+    is_configured,
+    is_pollo,
+    is_pollo_job,
+    list_models,
+    list_video_styles,
+    list_voices,
+)
 from web.providers.pollo.cost import estimate_cost
 from web.providers.pollo.errors import PolloError
 from web.providers.pollo.submit import generate_image, submit_audio, submit_video
@@ -41,6 +48,7 @@ __all__ = [
     "is_pollo",
     "is_pollo_job",
     "list_models",
+    "list_video_styles",
     "list_voices",
     "submit_audio",
     "submit_video",

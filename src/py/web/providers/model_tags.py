@@ -41,6 +41,7 @@ TAGS: dict[str, str] = {
     "face_swap": "Face swap",
     "reframe": "Reframe",
     "interpolate": "Frame interpolation",
+    "restyle": "Video restyle",
     "audio": "Makes audio",
     # audio
     "tts": "Text→Speech",
@@ -79,6 +80,7 @@ _POLLO_TYPE_TAGS = {
     "faceswap": ("face_swap",),
     "reframe": ("reframe",),
     "interpolate": ("interpolate",),
+    "video2video": ("restyle",),
     "motion": ("motion",),
     "lipsync": ("lipsync",),
     "ref": ("ref2vid",),
@@ -105,6 +107,7 @@ _EDIT_TYPES = {
     "lipsync",
     "reframe",
     "interpolate",
+    "video2video",
 }
 _VENICE_EDIT_FAMS = {"video", "motion", "upscale", "reference"}
 

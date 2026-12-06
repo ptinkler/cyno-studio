@@ -1590,6 +1590,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/video/styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Video Styles
+         * @description Pollo's video-to-video styles, for the Style picker.
+         */
+        get: operations["api_video_styles_api_chat_video_styles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keys": {
         parameters: {
             query?: never;
@@ -4435,6 +4455,8 @@ export interface components {
             reference_images?: boolean | null;
             /** Resolutions */
             resolutions?: string[] | null;
+            /** Styles */
+            styles?: boolean | null;
             /** Tags */
             tags: string[];
             /** Type */
@@ -4443,6 +4465,26 @@ export interface components {
             uncensored?: boolean | null;
             /** Video Input */
             video_input?: boolean | null;
+        };
+        /**
+         * VideoStyle
+         * @description One of Pollo's video-to-video styles: the code sent, its name and a cover picture.
+         */
+        VideoStyle: {
+            /** Code */
+            code: string;
+            /** Img */
+            img: string | null;
+            /** Label */
+            label: string | null;
+        };
+        /**
+         * VideoStyleList
+         * @description Every video-to-video style.
+         */
+        VideoStyleList: {
+            /** Styles */
+            styles: components["schemas"]["VideoStyle"][];
         };
         /**
          * VideoTurnOptions
@@ -4465,6 +4507,8 @@ export interface components {
             duration_auto?: boolean;
             /** Generate Audio */
             generate_audio?: boolean | null;
+            /** Mode */
+            mode?: string | null;
             /** Resolution */
             resolution?: string | null;
         };
@@ -7460,6 +7504,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VeniceBalances"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_video_styles_api_chat_video_styles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoStyleList"];
                 };
             };
             /** @description Validation Error */

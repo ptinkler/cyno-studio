@@ -798,6 +798,7 @@ SPEC_ONLY_VIDEO_MODELS: dict[str, VideoRow] = {
         "DEFAULT_RESOLUTION": "60 fps",
         "builder": "interpolate",
     },
+    "video2video": {"V1_URL": f"{POLLO_GENERATION_BASE}/video2video", "builder": "restyle"},
     # ByteDance video enhance: {video, scale}; the scale rides the resolution picker
     "byteplusenhance": {
         "PROVIDER": "bytedance",

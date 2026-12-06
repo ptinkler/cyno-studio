@@ -38,6 +38,15 @@ export function dropUnsupported(
   if (durations && isUnsupported(opts.duration, durations)) opts.duration = ''
 }
 
+/** Drop a mode the model doesn't offer; a style (Pollo's list, loaded later) is kept only while the model stays. */
+export function dropUnsupportedMode(
+  opts: { mode: string },
+  info: Pick<VideoModel, 'modes' | 'styles'>,
+  modelChanged: boolean,
+): void {
+  if (info.styles ? modelChanged : isUnsupported(opts.mode, info.modes ?? [])) opts.mode = ''
+}
+
 /** A pick was made (not auto) and the model doesn't offer it. */
 const isUnsupported = (pick: string | number | undefined, offered: readonly (string | number)[]): boolean =>
   !!pick && !offered.map(String).includes(String(pick))
@@ -116,5 +125,6 @@ export function videoSettings(
     duration: opts.duration ? Number(opts.duration) : clipDuration,
     duration_auto: !opts.duration,
     generate_audio: info?.generate_audio ? opts.generate_audio : null,
+    mode: opts.mode || null,
   }
 }

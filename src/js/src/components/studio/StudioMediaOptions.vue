@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InspectorSection from './InspectorSection.vue'
+import VideoModeField from './VideoModeField.vue'
 import { vTip } from '../../directives/tip'
 import { computed } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
@@ -79,6 +80,7 @@ function onDuration(event: Event): void {
         </select>
       </label>
     </div>
+    <VideoModeField />
     <!-- A card each: a hairline between rows is invisible against the card's
          own fill, and these are two unrelated settings. -->
     <div class="card">
