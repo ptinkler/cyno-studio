@@ -182,9 +182,13 @@ class GenerationTurn(HistoryTurn):
         if not self.s.audio_model:
             raise ModelNotSelectedError("audio")
         params = audio_params(self.s.audio_options)
-        if (model_info("audio", self.s.audio_model) or {}).get("audio_input"):
+        info = model_info("audio", self.s.audio_model) or {}
+        if info.get("audio_input"):
             params["source_audio"] = self._latest_audio()  # the clip to clone the voice from
-        item = new_media("audio", "generated", prompt=prompt, model=self.s.audio_model, params=params)
+        if info.get("clip_input"):
+            params["source_audio"] = self._latest_clip()  # the clip to transcribe (audio or video)
+        kind = "transcript" if info.get("clip_input") else "audio"
+        item = new_media(kind, "generated", prompt=prompt, model=self.s.audio_model, params=params)
         self._add_media(item)
         try:
             job = submit_audio_generation(self.conv_id, self.s.audio_model, prompt, params)

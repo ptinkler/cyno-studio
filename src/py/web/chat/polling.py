@@ -19,7 +19,9 @@ from web.chat.generation import MODERATION
 from web.chat.helpers import add_message_cost, chat_root, conversation_dir
 from web.chat.workers import with_owner_keys
 from web.core.metadata import MetadataDB, get_db
+from web.jsonutil import as_objects
 from web.media.kinds import AUDIO_SUFFIXES, IMAGE_SUFFIXES, VIDEO_SUFFIXES
+from web.media.srt import to_srt
 from web.media.thumbs import THUMB_SIZE, make_thumb
 from web.providers import provider_for_job
 from web.types import JsonValue
@@ -75,6 +77,10 @@ def _record_completed(
     job: Mapping[str, JsonValue],
 ) -> None:
     """Download a finished job's file and mark its card done (or errored if the download fails)."""
+    transcript = job.get("transcript")
+    if isinstance(transcript, Mapping):
+        _record_transcript(db, target, transcript, job.get("credits"))
+        return
     kind = item.get("kind")
     name = _result_name(kind if isinstance(kind, str) else None, job)
     try:
@@ -92,6 +98,18 @@ def _record_completed(
     if msg:
         add_message_cost(target.message_id, cost)
     log.info("video %s saved as %s", target.job_id, name)
+
+
+def _record_transcript(
+    db: MetadataDB, target: _PollTarget, transcript: Mapping[str, JsonValue], charged: JsonValue
+) -> None:
+    """Save a transcript as an .srt beside the chat's files, and put its words on the card."""
+    text = transcript.get("text")
+    text = text if isinstance(text, str) else ""
+    name = f"stt_{uuid.uuid4().hex[:12]}.srt"
+    (conversation_dir(target.conv_id) / name).write_text(to_srt(as_objects(transcript.get("cues")), text), "utf-8")
+    db.update_chat_media_item(target.message_id, target.media_id, status="done", file=name, text=text, credits=charged)
+    log.info("transcript %s saved as %s", target.job_id, name)
 
 
 def _record_failed(

@@ -327,6 +327,51 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/bytedance/seed-audio-1-0/ref2audio"
     },
+    "speech2text": {
+      "cases": [
+        {
+          "kw": {
+            "duration_ms": 61000,
+            "media_url": "https://videocdn.pollo.ai/x.mp3",
+            "prompt": ""
+          },
+          "ok": {
+            "input": {
+              "durationMs": 61000,
+              "media": "https://videocdn.pollo.ai/x.mp3"
+            }
+          }
+        },
+        {
+          "kw": {
+            "duration_ms": 1,
+            "media_url": "https://videocdn.pollo.ai/x.mp4",
+            "prompt": "ignored"
+          },
+          "ok": {
+            "input": {
+              "durationMs": 1,
+              "media": "https://videocdn.pollo.ai/x.mp4"
+            }
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "duration_ms": 1000,
+            "prompt": ""
+          }
+        },
+        {
+          "error": "ValueError",
+          "kw": {
+            "media_url": "https://videocdn.pollo.ai/x.mp3",
+            "prompt": ""
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/speech2text"
+    },
     "sunov45plus": {
       "cases": [
         {

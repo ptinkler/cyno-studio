@@ -12,3 +12,7 @@ export const bigView = (item: MediaCard, message: { id: number | string }, convI
   message_id: typeof message.id === 'number' ? message.id : null,
   conversation_id: convId,
 })
+
+/** The model list a card's kind picks from: a transcript is made by an audio model (speech to text). */
+export const modelKindOf = (kind: MediaCard['kind']): Exclude<MediaCard['kind'], 'transcript'> =>
+  kind === 'transcript' ? 'audio' : kind

@@ -5,6 +5,7 @@ API Docs: https://docs.pollo.ai/task/get-task-status?playground=open
 
 import logging
 from http import HTTPStatus
+from typing import NamedTuple
 
 import httpx2
 
@@ -22,23 +23,42 @@ TaskResult = tuple[str, str | None, str | None, int | None]
 CLOUDFLARE_MESSAGE = "Cloudflare blocked the request — check your VPN or switch regions."
 
 
+class TaskReply(NamedTuple):
+    """A task's status: one result per generation, and a speech-to-text task's transcription."""
+
+    results: list[TaskResult]
+    transcription: dict[str, JsonValue] | None = None
+
+
 def get_task_status(task_id: str, api_key: str) -> list[TaskResult]:
     """Return one status result per task generation.
 
     Return a single ``("error", ...)`` or ``("cloudflare_blocked", ...)`` result
     when the status cannot be read.
     """
+    return get_task_reply(task_id, api_key).results
+
+
+def get_task_reply(task_id: str, api_key: str) -> TaskReply:
+    """The task's results; a transcription task has its `transcription` instead of generations."""
     url = f"{POLLO_TASK_BASE}/{task_id}/status"
     response = httpx2.request("GET", url, headers={"x-api-key": api_key}, timeout=POLLO_API_TIMEOUT)
     if is_cloudflare_block(response):
-        return [("cloudflare_blocked", CLOUDFLARE_MESSAGE, None, None)]
+        return TaskReply([("cloudflare_blocked", CLOUDFLARE_MESSAGE, None, None)])
     if response.status_code != HTTPStatus.OK:
-        return [("error", _error_message(response), None, None)]
+        return TaskReply([("error", _error_message(response), None, None)])
     try:
         data = as_object(as_object(body_of(response)).get("data"))
     except ValueError:
-        return [("error", "Invalid JSON response", None, None)]
+        return TaskReply([("error", "Invalid JSON response", None, None)])
+    transcription = data.get("transcription")
+    if isinstance(transcription, dict):
+        return TaskReply([("transcription", None, None, _credit(data.get("credit")))], transcription)
+    return TaskReply(_generation_results(task_id, data))
 
+
+def _generation_results(task_id: str, data: dict[str, JsonValue]) -> list[TaskResult]:
+    """One result per generation in a status reply's data."""
     # Generations come under "generations" or, in another response shape, "result"
     generations = as_objects(data.get("generations")) or as_objects(data.get("result"))
     if not generations:

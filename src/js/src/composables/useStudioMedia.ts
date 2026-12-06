@@ -14,6 +14,7 @@ import {
 } from './useChat'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
+import { modelKindOf } from '../utils/chatMedia'
 
 type Schemas = components['schemas']
 
@@ -62,7 +63,7 @@ export function useStudioMedia({
   const modelFor = (msg: UiMessage, mediaId: string, asked: string | null | undefined): string | null | undefined => {
     if (asked) return asked
     const kind = msg.media.find(i => i.id === mediaId)?.kind
-    return kind ? selected[kind] : undefined
+    return kind ? selected[modelKindOf(kind)] : undefined
   }
 
   // Cards whose regenerate request is in flight: a double click on "Try

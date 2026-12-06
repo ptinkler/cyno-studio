@@ -10,6 +10,8 @@ from web.providers.pollo.engine._shared import Payload, to_float, to_int
 from web.providers.pollo.engine.errors import (
     AudioPromptRequiredError,
     AudioPromptTooLongError,
+    ClipLengthUnknownError,
+    ClipRequiredError,
     StyleTitleMismatchError,
     VoiceReferenceRequiredError,
     VoiceRequiredError,
@@ -31,6 +33,7 @@ class AudioRow(TypedDict, total=False):
     HAS_TUNING: bool
     HAS_DURATION: bool
     NEEDS_REF: bool
+    URL: str
 
 
 class AudioCfg(TypedDict):
@@ -45,6 +48,7 @@ class AudioCfg(TypedDict):
     HAS_TUNING: bool
     HAS_DURATION: bool
     NEEDS_REF: bool
+    URL: str  # the endpoint, when it isn't /<provider>/<model>/<endpoint>
 
 
 _AUDIO_DEFAULTS: AudioRow = {
@@ -53,6 +57,7 @@ _AUDIO_DEFAULTS: AudioRow = {
     "HAS_TUNING": False,  # speed / volume / pitch (Seed Audio)
     "HAS_DURATION": False,
     "NEEDS_REF": False,  # a reference voice clip (voice cloning)
+    "URL": "",
 }
 
 # model_id -> overrides (plus PROVIDER / MODEL / endpoint / builder)
@@ -151,6 +156,14 @@ AUDIO_MODELS: dict[str, AudioRow] = {
         "MAX_PROMPT": 5000,
         "HAS_DURATION": True,
     },
+    # Speech to text (Seed ASR): a clip on Pollo's CDN in, a transcript out
+    "speech2text": {
+        "PROVIDER": "bytedance",
+        "MODEL": "seed-asr",
+        "endpoint": "speech2text",
+        "builder": "transcribe",
+        "URL": f"{POLLO_GENERATION_BASE}/speech2text",
+    },
 }
 
 
@@ -163,7 +176,7 @@ def cfg(model_id: str) -> AudioCfg:
 def audio_model_url(model_id: str) -> str:
     """Return the generation endpoint for an audio model."""
     c = cfg(model_id)
-    return f"{POLLO_GENERATION_BASE}/{c['PROVIDER']}/{c['MODEL']}/{c['endpoint']}"
+    return c["URL"] or f"{POLLO_GENERATION_BASE}/{c['PROVIDER']}/{c['MODEL']}/{c['endpoint']}"
 
 
 def _clamp(value: JsonValue, lo: float, hi: float) -> float:
@@ -222,9 +235,21 @@ def _music_payload(c: AudioCfg, prompt: str, **kw: JsonValue) -> Payload:
     return {"input": attrs}
 
 
+def _transcribe_payload(**kw: JsonValue) -> Payload:
+    """Speech to text: {media, durationMs}; the prompt is not used."""
+    media, length = kw.get("media_url"), kw.get("duration_ms")
+    if not media:
+        raise ClipRequiredError
+    if not isinstance(length, int) or isinstance(length, bool) or length < 1:
+        raise ClipLengthUnknownError
+    return {"input": {"media": media, "durationMs": length}}
+
+
 def audio_payload(model_id: str, *, prompt: str, **kw: JsonValue) -> Payload:
-    """Build and validate a speech or music generation request body."""
+    """Build and validate a speech, music or transcription request body."""
     c = cfg(model_id)
+    if c["builder"] == "transcribe":
+        return _transcribe_payload(**kw)
     prompt = (prompt or "").strip()
     if not prompt:
         raise AudioPromptRequiredError

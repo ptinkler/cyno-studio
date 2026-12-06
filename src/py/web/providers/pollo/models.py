@@ -46,6 +46,7 @@ class ModelInfo(TypedDict, total=False):
     audio_input: bool
     modes: list[str]
     styles: bool  # the mode is a style code from Pollo's style list
+    clip_input: bool  # works on the chat's latest audio or video clip (speech to text)
     deprecated: bool
     note: str
     tool: str

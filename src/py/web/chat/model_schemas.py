@@ -88,6 +88,8 @@ class AudioModel(ModelBase):
 
     options: list[str]  # which inputs the UI offers
     audio_input: bool | None = None  # takes a reference clip (voice cloning)
+    clip_input: bool | None = None  # transcribes the chat's latest audio or video clip
+    no_prompt: bool | None = None  # the clip is the whole input
     type: str | None = None
 
 

@@ -58,9 +58,13 @@ class HistoryTurn(TurnBase):
         """
         return self._latest_media_file("audio")
 
-    def _latest_media_file(self, kind: str) -> str | None:
+    def _latest_clip(self) -> str | None:
+        """The most recent audio or video (this turn first, then history): the clip speech to text transcribes."""
+        return self._latest_media_file("audio", "video")
+
+    def _latest_media_file(self, *kinds: str) -> str | None:
         for item in [*reversed(self.media), *(i for m in reversed(self.history) for i in reversed(m.media))]:
-            if item["kind"] == kind and item.get("status") == "done" and isinstance((file := item.get("file")), str):
+            if item["kind"] in kinds and item.get("status") == "done" and isinstance((file := item.get("file")), str):
                 return file
         return None
 

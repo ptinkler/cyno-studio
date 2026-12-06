@@ -46,6 +46,7 @@ TAGS: dict[str, str] = {
     # audio
     "tts": "Text→Speech",
     "music": "Music",
+    "stt": "Speech→Text",
     # image
     "text2img": "Text→Image",
     "image_edit": "Image edit",
@@ -67,7 +68,7 @@ def tags_for(kind: str, m: ModelEntry) -> list[str]:
     return list(dict.fromkeys(build(m))) if build else []
 
 
-_AUDIO_TYPE_TAGS = {"speech": ("tts",), "music": ("music",)}
+_AUDIO_TYPE_TAGS = {"speech": ("tts",), "music": ("music",), "transcribe": ("stt",)}
 
 # Pollo's `type` and Venice's `family` → capability tags (table-driven so the
 # function stays simple). "standard" / img-animation is handled in the helper.

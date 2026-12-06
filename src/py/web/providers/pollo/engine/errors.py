@@ -54,6 +54,22 @@ class StyleTitleMismatchError(PayloadError):
         super().__init__("Style and title go together (lyrics mode) — give both or neither")
 
 
+class ClipRequiredError(PayloadError):
+    """Speech to text was called without a clip."""
+
+    def __init__(self) -> None:
+        """Build the fixed message."""
+        super().__init__("Speech to text needs an audio or video clip: attach one")
+
+
+class ClipLengthUnknownError(PayloadError):
+    """The clip's length couldn't be read, and Pollo must be told it."""
+
+    def __init__(self) -> None:
+        """Build the fixed message."""
+        super().__init__("Couldn't read the clip's length")
+
+
 class AudioPromptRequiredError(PayloadError):
     """An audio request has no prompt."""
 

@@ -159,7 +159,7 @@ class Turn(ToolsTurn):
     def _direct_audio(self) -> None:
         user = self._last_user()
         prompt = (user.content if user else "").strip()
-        if not prompt:
+        if not prompt and not (model_info("audio", self.s.audio_model) or {}).get("clip_input"):
             raise PromptRequiredError("audio")
         self._generate_audio(prompt)
 

@@ -11,7 +11,7 @@ import httpx2
 from web.auth import keyctx
 from web.core import net_guard, request_log
 from web.core.env import number_env
-from web.core.get_task import TaskResult, get_task_status
+from web.core.get_task import TaskResult, get_task_reply
 from web.jsonutil import as_object, as_objects, body_of
 from web.providers.pollo import catalogue, uploads
 from web.providers.pollo.engine import ERROR_STATUSES, SUCCESS_STATUSES
@@ -27,6 +27,7 @@ from web.providers.pollo.errors import (
     SubmitRefusedError,
     VideoNotReadyError,
 )
+from web.providers.pollo.transcripts import transcript_state
 from web.types import JsonValue
 
 POLL_INTERVAL = number_env("CYNO_POLLO_POLL_SECONDS", 4, minimum=0.1)  # an image task's status checks
@@ -134,13 +135,22 @@ def _task_state(task_id: str) -> dict[str, JsonValue]:
     not a verdict on the generation.
     """
     try:
-        results = get_task_status(task_id, keyctx.provider_key("pollo") or "")
+        reply = get_task_reply(task_id, keyctx.provider_key("pollo") or "")
     except (httpx2.HTTPError, ValueError) as e:  # retry network/VPN hiccups
         return {"status": "transient", "error": f"Pollo: {e}"}
+    results = reply.results
     status, fail_msg = results[0][0], results[0][1]
     if status == "cloudflare_blocked" or (status == "error" and (fail_msg or "").startswith("HTTP ")):
         return {"status": "transient", "error": f"Pollo: {fail_msg}"}
-    if status in ERROR_STATUSES:
+    if reply.transcription is not None:
+        return transcript_state(reply.transcription, results[0][3])
+    return _generations_state(results)
+
+
+def _generations_state(results: list[TaskResult]) -> dict[str, JsonValue]:
+    """A media task's state from its generations: failed, still running, or completed with the files."""
+    fail_msg = results[0][1]
+    if results[0][0] in ERROR_STATUSES:
         # A failed generation isn't billed, even though Pollo still reports
         # the job's `credit` price with the verdict — so no credits are
         # recorded. The results go back as the response, so the request view
