@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref, nextTick, watch } from 'vue'
 import { marked } from 'marked'
 import { vSafeHtml } from '../../directives/safeHtml'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
@@ -100,6 +100,27 @@ const hasPendingMedia = computed(() => props.message.media.some(m => m.status ==
 const canRewordNow = computed(() => props.canReword && !hasPendingMedia.value)
 const textBox = ref<{ text: string } | null>(null) // while the Edit text box is open
 const hasMedia = computed(() => props.message.media.length > 0)
+// A redo sets the pictures aside until it makes one of its own (its pending card shows); one that makes none leaves
+// them aside, a click away (the server marks those words so). The arrows on a new picture step back to the old.
+const mediaMarks = (): string =>
+  JSON.stringify(props.message.media.map(m => [m.id, m.versions?.length ?? 0, m.file ?? null, m.status]))
+const marksAtStart = ref<string | null>(null)
+watch(
+  streaming,
+  now => {
+    marksAtStart.value = now ? mediaMarks() : null
+  },
+  { immediate: true },
+)
+const setAside = computed(() =>
+  marksAtStart.value !== null ? mediaMarks() === marksAtStart.value : !!props.message.media_set_aside,
+)
+const showAnyway = ref(false)
+watch(setAside, aside => {
+  if (aside) showAnyway.value = false
+})
+const mediaAside = computed(() => hasMedia.value && setAside.value && !showAnyway.value)
+const showsMedia = computed(() => hasMedia.value && !mediaAside.value)
 
 // The bar under the words: Copy, Redo text, the wordings' ‹ ›. A reply with no pictures also keeps its
 // whole-reply controls and the models · cost here (one row); otherwise those go under the pictures.
@@ -127,7 +148,7 @@ const showRequest = computed(
   () => !streaming.value && !isUser.value && props.message.has_request && typeof props.message.id === 'number',
 )
 const showTextBar = computed(
-  () => !hasMedia.value || showCopy.value || showRequest.value || showRedoText.value || showWordings.value,
+  () => !showsMedia.value || showCopy.value || showRequest.value || showRedoText.value || showWordings.value,
 )
 const modelRequest = ref<{ request: unknown; response: unknown; error: string } | null>(null)
 async function viewRequest(): Promise<void> {
@@ -181,7 +202,7 @@ const hasReplyControls = computed(
     !!props.message.forks?.length ||
     !!props.message.cost,
 )
-const showFoot = computed(() => hasMedia.value && (streaming.value || hasReplyControls.value || !!modelsLine.value))
+const showFoot = computed(() => showsMedia.value && (streaming.value || hasReplyControls.value || !!modelsLine.value))
 
 const editing = ref(false)
 const editText = ref('')
@@ -322,7 +343,7 @@ const { copiedKey, copy } = useCopy()
         </div>
 
         <!-- Controls for the words sit under the words, not under the pictures -->
-        <div v-if="showTextBar" class="act-row text-bar" :class="{ fades: hasMedia }">
+        <div v-if="showTextBar" class="act-row text-bar" :class="{ fades: showsMedia }">
           <button
             v-if="showCopy"
             v-tip="'Copy reply'"
@@ -371,8 +392,17 @@ const { copiedKey, copy } = useCopy()
             title="Text versions"
             @step="stepText"
           />
+          <button
+            v-if="mediaAside && !streaming"
+            v-tip="'Show the earlier pictures'"
+            class="iconbtn"
+            aria-label="Show the earlier pictures"
+            @click="showAnyway = true"
+          >
+            <svg class="ic"><use href="#s-image" /></svg>
+          </button>
           <ReplyControls
-            v-if="!hasMedia"
+            v-if="!showsMedia"
             :message="message"
             :streaming="streaming"
             :can-retry="canRetry"
@@ -384,7 +414,7 @@ const { copiedKey, copy } = useCopy()
             @branch="id => emit('branch', id)"
             @open-chat="id => emit('open-chat', id)"
           />
-          <span v-if="!hasMedia && (modelsLine || message.cost)" class="meta-info">
+          <span v-if="!showsMedia && (modelsLine || message.cost)" class="meta-info">
             <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
             <template v-if="modelsLine && message.cost"> · </template>
             <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
@@ -402,7 +432,7 @@ const { copiedKey, copy } = useCopy()
           @cancel="textBox = null"
         />
 
-        <div v-if="hasMedia" class="media-grid" :class="{ single: message.media.length === 1 }">
+        <div v-if="showsMedia" class="media-grid" :class="{ single: message.media.length === 1 }">
           <ChatMediaCard
             v-for="item in message.media"
             :key="item.id"

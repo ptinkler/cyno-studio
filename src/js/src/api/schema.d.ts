@@ -1097,6 +1097,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/messages/{message_id}/below": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Api Delete Below
+         * @description Delete every message under this one, before it is redone; the chat now ends with it.
+         *
+         *     Generated media moves to the library unless `delete_media` is true.
+         */
+        delete: operations["api_delete_below_api_chat_messages__message_id__below_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/messages/{message_id}/below-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Below Info
+         * @description What is under this message (every branch of it): what redoing it deletes, for the confirmation.
+         */
+        get: operations["api_below_info_api_chat_messages__message_id__below_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/messages/{message_id}/cancel": {
         parameters: {
             query?: never;
@@ -2102,6 +2144,18 @@ export interface components {
             user: components["schemas"]["SessionUser"] | null;
         };
         /**
+         * BelowInfo
+         * @description What is under a message: what a redo of it deletes, for the confirmation.
+         */
+        BelowInfo: {
+            /** Media */
+            media: {
+                [key: string]: number;
+            };
+            /** Messages */
+            messages: number;
+        };
+        /**
          * BlockedCounts
          * @description How many chat generations a content filter blocked.
          */
@@ -2435,6 +2489,11 @@ export interface components {
             lane: string | null;
             /** Media */
             media: components["schemas"]["MediaCard"][];
+            /**
+             * Media Set Aside
+             * @default false
+             */
+            media_set_aside?: boolean;
             /** Mode */
             mode: string | null;
             /** Model */
@@ -3916,6 +3975,11 @@ export interface components {
             lane: string | null;
             /** Media */
             media: components["schemas"]["MediaCard"][];
+            /**
+             * Media Set Aside
+             * @default false
+             */
+            media_set_aside?: boolean;
             /** Mode */
             mode: string | null;
             /** Model */
@@ -6536,6 +6600,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShownBranch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_delete_below_api_chat_messages__message_id__below_delete: {
+        parameters: {
+            query?: {
+                delete_media?: boolean;
+            };
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShownBranch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_below_info_api_chat_messages__message_id__below_info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BelowInfo"];
                 };
             };
             /** @description Validation Error */
