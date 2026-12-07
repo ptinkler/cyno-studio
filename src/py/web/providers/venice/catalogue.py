@@ -4,7 +4,7 @@ import contextlib
 import re
 from collections.abc import Mapping
 
-from web.jsonutil import as_number, as_object, as_str
+from web.jsonutil import as_int, as_number, as_object, as_str
 from web.providers.venice.types import (
     Entry,
     ImageEntry,
@@ -97,6 +97,17 @@ def edit_model_for(image_id: str, edit_ids: set[str]) -> str | None:
     return None
 
 
+# Models that take fewer images in one request than Venice lists (its `maxImages` says 10 for each of them)
+IMAGE_LIMITS = {
+    "abliteration-abliterated-model-large-flash": 4,  # docs.abliteration.ai: "Images in the request history: 4"
+}
+
+
+def max_images(m: Model) -> int | None:
+    """How many images a text model takes in one request (None when Venice doesn't say)."""
+    return IMAGE_LIMITS.get(m.id) or as_int(m.capabilities.get("maxImages")) or None
+
+
 def text_entry(m: Model) -> TextEntry:
     """One catalogue row for a Venice text model."""
     caps = m.capabilities
@@ -110,6 +121,7 @@ def text_entry(m: Model) -> TextEntry:
         "context_length": m.context_length,
         "input_modalities": ["text", "image"] if caps.get("supportsVision") else ["text"],
         "supports_tools": bool(caps.get("supportsFunctionCalling")),
+        "max_images": max_images(m) if caps.get("supportsVision") else None,
         "uncensored": uncensored_flag(m),
         "privacy": privacy_level(m),
         "prompt_price": prompt_price,

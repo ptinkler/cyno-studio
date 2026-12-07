@@ -643,6 +643,36 @@ class TestContext:
         """Test that every image in the history goes as a picture, where it appears, so nothing shifts."""
         assert self._pixels_sent(client, conv, chat, db, monkeypatch) == 8
 
+    def test_a_model_with_an_image_limit_gets_the_newest_as_pixels_and_the_rest_by_tag(
+        self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a model taking 3 pictures sees the newest 3; the 5 older are named by tag, nothing else."""
+        chat_catalogue.seed_models(
+            {
+                "image": [],
+                "video": [],
+                "text": [
+                    {"id": "t/model", "supports_tools": True, "input_modalities": ["text", "image"], "max_images": 3}
+                ],
+            },
+        )
+        for i in range(8):
+            db.add_chat_message(conv["id"], "user", f"draw {i}")
+            db.add_chat_message(conv["id"], "assistant", "ok", media=[self._img(chat, conv, f"g{i}.png")])
+        stream = self._capture(chat, monkeypatch)
+        sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "next", **SETTINGS}))
+        parts = [
+            p for m in stream.calls[-1].messages if isinstance(jp.dig(m, "content"), list) for p in jp.seq(m, "content")
+        ]
+        texts = [jp.text(p, "text") for p in parts if jp.dig(p, "type") == "text"]
+        assert sum(jp.dig(p, "type") == "image_url" for p in parts) == 3
+        assert [f"[picture id: g{i}.png]" for i in range(5, 8)] == [t for t in texts if t.startswith("[picture id:")][
+            -3:
+        ]
+        assert [t for t in texts if t.endswith("[picture not shown]")] == [
+            f"[picture id: g{i}.png] [picture not shown]" for i in range(5)
+        ]
+
     def test_no_pixels_for_text_only_models(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
     ) -> None:

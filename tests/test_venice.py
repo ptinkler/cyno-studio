@@ -25,7 +25,9 @@ from web.jsonutil import as_object
 from web.providers import StreamOptions, VideoRequest, openrouter
 from web.providers.venice import client as venice_client
 from web.providers.venice import jobs as venice_jobs
+from web.providers.venice.catalogue import text_entry
 from web.providers.venice.errors import VeniceError
+from web.providers.venice.types import parse_model
 from web.types import JsonValue, ModelEntry
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -288,6 +290,19 @@ class TestCatalogue:
         assert m["input_modalities"] == ["text", "image"]
         assert m["prompt_price"] == pytest.approx(1e-6)
         assert m["completion_price"] == pytest.approx(4e-6)
+
+    def test_text_models_carry_the_images_they_take(self) -> None:
+        """Test that the listed image count is used, except where the model's own docs say fewer."""
+
+        def entry(model_id: str, caps: dict[str, JsonValue]) -> ModelEntry:
+            raw: dict[str, JsonValue] = {"id": model_id, "model_spec": {"name": model_id, "capabilities": caps}}
+            return text_entry(must(parse_model(raw))).public
+
+        vision: dict[str, JsonValue] = {"supportsVision": True, "maxImages": 10}
+        assert entry("llama-big", vision)["max_images"] == 10
+        assert entry("abliteration-abliterated-model-large-flash", vision)["max_images"] == 4  # Venice lists 10
+        assert entry("llama-big", {"supportsVision": True})["max_images"] is None  # no number listed
+        assert entry("text-only", {"maxImages": 10})["max_images"] is None  # no vision
 
     def test_image_models_pair_with_their_edit_twins(self, venice: FakeVenice) -> None:
         """Test that image models pair with their edit twins."""
