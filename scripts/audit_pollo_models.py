@@ -12,10 +12,12 @@ the public spec):
      (VIDEO_MODELS in src/py/web/providers/pollo/engine/video/ + MODEL_INFO in pollo/models*.py)
      so you never hand-find a model's feature set again.
 
-  2. ENABLED ON YOUR KEY?  (--key / POLLO_API_KEY) The free estimate probe
-     (scripts/probe_pollo_models.py) says which models actually answer for your
+  2. ENABLED ON YOUR KEY?  (--key / POLLO_API_KEY) The probe
+     (scripts/probe_pollo_models.py) submits each model for real on an account
+     holding 0 credits, so nothing is charged, and says which answer for your
      key. This is the real show/hide signal: show = enabled, hide = 403/404,
-     regardless of whether the model is documented.
+     regardless of whether the model is documented. It refuses to run while the
+     account holds credits.
 
 Usage:
     # Feature diff only (fetches the ~10 MB spec, or pass a saved copy):
@@ -43,7 +45,7 @@ from typing import TYPE_CHECKING, Final, Literal, TypedDict, cast
 
 import httpx2
 
-from scripts.probe_pollo_models import probe_estimate
+from scripts import probe_pollo_models as probe
 from web.jsonutil import as_int, as_list, as_object, as_objects, as_str, body_of
 from web.providers.pollo.engine import (
     AUDIO_MODELS,
@@ -269,8 +271,8 @@ def _mismatches(ours: OurModel, docs: DocFeature | None) -> list[str]:
 
 
 def _enablement(keys: list[str], api_key: str) -> dict[str, str]:
-    """Live estimate probe (reuses probe_pollo_models) -> {our_key: verdict}."""
-    return {k: probe_estimate(k, api_key)[0] for k in keys}
+    """The zero-balance probe (probe_pollo_models) -> {our_key: verdict}."""
+    return {k: r["verdict"] for k, r in probe.scan(api_key, set(keys), echo=False).items()}
 
 
 # ── --write: safe, surgical edits to our source (you review the git diff) ──
