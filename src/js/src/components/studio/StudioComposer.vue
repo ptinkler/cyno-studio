@@ -131,7 +131,9 @@ defineExpose({ focusPrompt })
         :multiple="false"
         icon="#s-audio"
         compact
+        library
         @files="files => emit('files', files)"
+        @library="emit('library')"
       >
         Drag & drop the clip to transcribe here
         <template #hint>Audio or video; without one, the newest clip in this chat is used</template>
@@ -143,7 +145,9 @@ defineExpose({ focusPrompt })
         :multiple="false"
         icon="#s-audio"
         compact
+        library
         @files="files => emit('files', files)"
+        @library="emit('library')"
       >
         Drag & drop the voice to copy here
         <template #hint>An audio clip of the voice; without one, the newest audio in this chat is used</template>

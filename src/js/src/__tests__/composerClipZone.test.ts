@@ -47,3 +47,12 @@ describe('speech-to-text clip drop zone', () => {
     }
   })
 })
+
+describe('clip drop zone click', () => {
+  it('opens the media library instead of the file chooser', async () => {
+    const w = make({ clipInput: true })
+    expect(w.find('.clipzone').text()).toContain('choose from your media')
+    await w.find('.clipzone').trigger('click')
+    expect(w.emitted('library')).toHaveLength(1)
+  })
+})

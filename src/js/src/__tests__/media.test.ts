@@ -61,6 +61,7 @@ function stubLibrary(rows = ITEMS, again?: string) {
     const counts = {
       image: library.filter(i => i.kind === 'image').length,
       video: library.filter(i => i.kind === 'video').length,
+      audio: library.filter(i => i.kind === 'audio').length,
     }
     return { items, total: hits.length, offset, choices: { models: [], chats: [] }, counts, fresh: true }
   })
@@ -109,6 +110,22 @@ describe('MediaPicker', () => {
       [expect.objectContaining({ id: 'lib:a.png' }), expect.objectContaining({ id: 'chat:c:g.png' })],
     ])
     expect(w.emitted('close')).toBeTruthy()
+    w.unmount()
+  })
+
+  it('for a clip, offers only video and sound tabs, a sound tile, and one pick', async () => {
+    const sound = libraryEntry({ id: 'lib:s.wav', kind: 'audio', name: 's.wav', url: '/s', prompt: 'Hello there' })
+    stubLibrary([...ITEMS, sound])
+    const w = await open({ kinds: ['video', 'audio'], multiple: false, source: 'all' })
+    expect(all('[role="tab"]').map(t => t.textContent.trim().replace(/\s+\d+$/, ''))).toEqual(['Videos', 'Sound'])
+    expect(one('.dropzone').textContent).toContain('Drag & drop videos or sound clips here')
+    all('[role="tab"]')[1]?.click()
+    await flushPromises()
+    expect(one('.tile .sound-name').textContent).toBe('Hello there')
+    all('.tile')[0]?.click()
+    await flushPromises()
+    one('.actions .btn-primary').click()
+    expect(w.emitted('pick')?.[0]).toEqual([[expect.objectContaining({ id: 'lib:s.wav' })]])
     w.unmount()
   })
 

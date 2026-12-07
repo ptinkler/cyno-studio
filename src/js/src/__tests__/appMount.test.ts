@@ -40,7 +40,7 @@ const ANSWERS: readonly (readonly [RegExp, unknown])[] = [
   [/\/api\/characters/, { characters: [] }],
   [
     /\/api\/media/,
-    { items: [], total: 0, offset: 0, choices: { models: [], chats: [] }, counts: { image: 0, video: 0 } },
+    { items: [], total: 0, offset: 0, choices: { models: [], chats: [] }, counts: { image: 0, video: 0, audio: 0 } },
   ],
   [/\/api\/auth\/providers/, { providers: [], open_signup: false, dev_login: false, user: null }],
   [/\/api\/keys/, { keys: {} }],

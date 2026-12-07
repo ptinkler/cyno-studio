@@ -164,7 +164,10 @@ const {
 
 const { theme, dataTheme, setTheme } = useStudioTheme()
 const { threadView, chatMessages, composerModes } = useThreadView({ route, activeKind, draft, lane, messages, mode })
-const { pickerOpen, pickerKinds, pickerLimits, pickerTitle } = useAttachmentPicker({ settings, attachments })
+const { pickerOpen, pickerKinds, pickerLimits, pickerTitle, pickerMultiple } = useAttachmentPicker({
+  settings,
+  attachments,
+})
 
 // Always-visible generation queue (polls across all threads; survives navigation).
 const genQueue = useGenQueue()
@@ -462,8 +465,9 @@ onMounted(() => {
       :title="pickerTitle"
       :kinds="pickerKinds"
       :limits="pickerLimits"
+      :multiple="pickerMultiple"
       :chat="active"
-      characters
+      :characters="pickerKinds.includes('image')"
       @pick="addFromLibrary"
       @close="pickerOpen = false"
     />

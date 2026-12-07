@@ -1,9 +1,10 @@
-"""Video lengths: read lazily, remembered in memory and in the media cache."""
+"""Video and sound lengths: read lazily, remembered in memory and in the media cache."""
 
 import threading
 from pathlib import Path
 
 from web.media import cache as media_cache
+from web.media.clip_length import clip_ms
 from web.media.paths import LibraryEntry, item_path
 from web.media.video import video_seconds
 
@@ -70,9 +71,12 @@ def duration_known(path: Path) -> bool:
     return bool(known and known[0] == mtime_ns)
 
 
+TIMED = ("video", "audio")
+
+
 def known_duration(path: Path, kind: str | None) -> float | None:
     """The length if it's already been read; never opens the file."""
-    if kind != "video":
+    if kind not in TIMED:
         return None
     try:
         mtime_ns = path.stat().st_mtime_ns
@@ -82,18 +86,21 @@ def known_duration(path: Path, kind: str | None) -> float | None:
     return known[1] if known and known[0] == mtime_ns else None
 
 
-def _read_duration(path: Path) -> tuple[int, float | None] | None:
+def _read_duration(path: Path, kind: str | None) -> tuple[int, float | None] | None:
     """Open the file and read its length (the slow part); None if it's gone."""
     try:
         mtime_ns = path.stat().st_mtime_ns
+        if kind == "audio":
+            ms = clip_ms(path)
+            return mtime_ns, round(ms / 1000, 1) if ms else None
         return mtime_ns, video_seconds(str(path), mtime_ns)
     except OSError:
         return None
 
 
-def _unread_video_path(item: LibraryEntry) -> Path | None:
-    """The file of a video item whose length isn't known yet, else None."""
-    if item.get("kind") != "video" or item.get("duration") is not None:
+def _unread_path(item: LibraryEntry) -> Path | None:
+    """The file of a video or sound item whose length isn't known yet, else None."""
+    if item.get("kind") not in TIMED or item.get("duration") is not None:
         return None
     path = item_path(item)
     return None if path is None or duration_known(path) else path
@@ -108,7 +115,7 @@ def _remember_durations(read: list[tuple[str, int, float | None]]) -> None:
 
 
 def fill_durations(items: list[LibraryEntry], *, everything: bool = False) -> None:
-    """Fill missing video durations in items, subject to a read budget.
+    """Fill missing video and sound durations in items, subject to a read budget.
 
     The budget keeps a page of previously unseen videos from making one
     request slow; ``everything`` lifts it (a list filtered or sorted by length needs them all).
@@ -118,11 +125,11 @@ def fill_durations(items: list[LibraryEntry], *, everything: bool = False) -> No
     for item in items:
         if budget <= 0:
             break
-        path = _unread_video_path(item)
+        path = _unread_path(item)
         if path is None:
             continue
         budget -= 1
-        got = _read_duration(path)
+        got = _read_duration(path, item.get("kind"))
         if got is None:
             continue
         item["duration"] = got[1]

@@ -26,6 +26,7 @@ import web.media.index as index_mod
 import web.media.paths as paths_mod
 import web.media.thumbs as thumbs_mod
 import web.media.video as video_mod
+from tests.chat_fixtures import wav_bytes
 from tests.jsonpath import flag, integer, obj, rows, seq, text
 from tests.stubs import stub
 from web.core import metadata
@@ -149,6 +150,18 @@ class TestListing:
     def test_rejects_non_images(self, client: TestClient) -> None:
         """Test that rejects non images."""
         assert client.post("/api/media/upload", files={"file": ("a.txt", b"x", "text/plain")}).status_code == 400
+
+    def test_sound_is_uploaded_listed_timed_and_attached(self, client: TestClient, conv: ChatConversation) -> None:
+        """A sound clip goes in the library under its own tab, with its length and no picture, and into a chat."""
+        item = obj(client.post("/api/media/upload", files={"file": ("talk.wav", wav_bytes(2.0), "audio/wav")}))
+        assert item["kind"] == "audio"
+        page = obj(client.get("/api/media?kind=audio"))
+        assert [r["id"] for r in rows(page, "items")] == [item["id"]]
+        assert rows(page, "items")[0]["duration"] == 2.0
+        assert obj(page["counts"])["audio"] == 1
+        assert client.get(text(item, "thumb_url")).status_code == 404
+        body = {"media_id": item["id"], "target": "chat", "conversation_id": conv.id}
+        assert text(obj(client.post("/api/media/import", json=body)), "file").endswith(".wav")
 
     @pytest.mark.parametrize("media_id", ["lib:../x.png", "proj:nope:a.png", "chat:abc:..", "zzz:1"])
     def test_bad_ids(self, client: TestClient, media_id: str) -> None:
@@ -360,7 +373,7 @@ class TestListing:
         # Each tab's count follows the other filters: a chat's tabs count that chat only
         _upload(client, "elsewhere.png", _png("navy"))
         mine = obj(client.get(f"/api/media?conversation={conv.id}&kind=video"))["counts"]
-        assert mine == {"image": len([i for i in here if i["kind"] == "image"]), "video": 0}
+        assert mine == {"image": len([i for i in here if i["kind"] == "image"]), "video": 0, "audio": 0}
 
 
 class TestListFreshness:

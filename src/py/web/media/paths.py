@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from web.core import config
 from web.core.metadata import current_tenant, get_db
-from web.media.kinds import VIDEO_SUFFIXES
+from web.media.kinds import AUDIO_SUFFIXES, VIDEO_SUFFIXES
 from web.safepath import inside
 from web.types import JsonValue
 from web.uploads.files import (
@@ -86,9 +86,12 @@ def library_file(name: str) -> Path:
 
 
 def library_kind(path: Path | str) -> str | None:
-    """What the library indexes: pictures and videos (not audio)."""
-    if Path(path).suffix.lower() in VIDEO_SUFFIXES:
+    """What the library indexes: pictures, videos and sound."""
+    suffix = Path(path).suffix.lower()
+    if suffix in VIDEO_SUFFIXES:
         return "video"
+    if suffix in AUDIO_SUFFIXES:
+        return "audio"
     return "image" if image_media_type(path) else None
 
 

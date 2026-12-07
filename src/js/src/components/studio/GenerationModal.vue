@@ -105,6 +105,11 @@ onBeforeUnmount(() => {
               <video :src="item.url" controls :loop="loop" playsinline @loadedmetadata="onVideoSize"></video>
               <label class="gm-loop"><input v-model="loop" type="checkbox" /> Loop</label>
             </template>
+            <div v-else-if="item.kind === 'audio'" class="gm-sound">
+              <svg class="ic lg"><use href="#s-audio" /></svg>
+              <audio :src="item.url" controls :loop="loop"></audio>
+              <label class="gm-loop"><input v-model="loop" type="checkbox" /> Loop</label>
+            </div>
             <img v-else :src="item.url" alt="" @load="onImageSize" />
           </div>
 
@@ -215,6 +220,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* Sound has nothing to show: a speaker over its player */
+.gm-sound {
+  display: grid;
+  place-items: center;
+  gap: 1.0667rem;
+  width: min(28rem, 100%);
+  color: var(--smuted);
+}
+.gm-sound audio {
+  width: 100%;
+}
 .gm-back {
   position: fixed;
   inset: 0;
