@@ -6,11 +6,11 @@ import { readStored, writeStored } from '../utils/storage'
 
 // The media library as a page of tiles: the Media page, thread galleries, Favourites and the media picker all browse
 // it this way. One tab
-// (pictures or videos), the toolbar's search, order and filters, and server-side paging. A change of query empties
+// (pictures, videos or sound), the toolbar's search, order and filters, and server-side paging. A change of query empties
 // the grid at once (so it's plain something is happening); the server may answer from a list it is still rebuilding
 // (`fresh: false`), and then the same page is asked for again shortly, quietly, to bring in anything new.
 
-export type MediaTab = 'image' | 'video'
+export type MediaTab = 'image' | 'video' | 'audio'
 
 /** What the toolbar sets: the search, the order and every filter ('all' / '' = any). */
 export interface MediaQuery {
@@ -68,11 +68,11 @@ interface BrowserOptions {
 
 export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}) {
   const stored = rememberTab ? readStored(rememberTab) : null
-  const tab = ref<MediaTab>(stored === 'video' ? 'video' : 'image')
+  const tab = ref<MediaTab>(stored === 'video' || stored === 'audio' ? stored : 'image')
   const query = reactive<MediaQuery>(restingQuery())
   const items = ref<LibraryEntry[]>([])
   const total = ref(0)
-  const counts = ref<Record<MediaTab, number>>({ image: 0, video: 0 })
+  const counts = ref<Record<MediaTab, number>>({ image: 0, video: 0, audio: 0 })
   // The models and chats the filters offer, from the whole library (sent with each page)
   const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }>({ models: [], chats: [] })
   const loading = ref(false)

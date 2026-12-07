@@ -61,6 +61,7 @@ from web.media.sizes import shapes
 from web.media.thumbs import forget_file, thumb_response
 from web.uploads.files import (
     adopt_deduped,
+    read_audio_upload,
     read_image_upload,
     read_video_upload,
     safe_filename,
@@ -183,12 +184,12 @@ def api_library_file(filename: str) -> FileResponse:
 
 @router.post("/upload")
 async def api_upload_media(file: Annotated[UploadFile, File()]) -> LibraryEntry:
-    """Upload an image or video directly to the library.
-
-    Audio uploads remain limited to chats.
-    """
+    """Upload an image, video or sound clip directly to the library."""
     ct = file.content_type or ""
-    content, ext = await (read_video_upload(file) if ct.startswith("video/") else read_image_upload(file))
+    if ct.startswith("audio/"):
+        content, ext = await read_audio_upload(file)
+    else:
+        content, ext = await (read_video_upload(file) if ct.startswith("video/") else read_image_upload(file))
     name = store_deduped(library_dir(), "up_", content, ext, media_dirs())
     path = library_dir() / name
     item = library_entry(path, mtime_iso(path))
@@ -388,8 +389,8 @@ def api_import_media(data: ImportMedia) -> ImportedFile | characters.CharacterIn
     ext = path.suffix.lower()
 
     if data.target == "chat":
-        if kind not in ("image", "video"):  # videos can be reference-to-video refs
-            raise HTTPException(400, "Only images and videos can be attached")
+        if kind is None:  # videos can be reference-to-video refs, sound a clip to transcribe or a voice to copy
+            raise HTTPException(400, "Only images, videos and sound can be attached")
         conv_id = data.conversation_id or ""
         if not db.get_conversation(conv_id):
             raise HTTPException(404, "Conversation not found")

@@ -27,7 +27,7 @@ async function mountMedia() {
     items: ITEMS,
     total: ITEMS.length,
     choices: CHOICES,
-    counts: { image: 4, video: 0 },
+    counts: { image: 4, video: 0, audio: 0 },
     fresh: true,
   })
   const w = mount(StudioMedia)
@@ -75,7 +75,7 @@ describe('StudioMedia selecting', () => {
       items: ITEMS,
       total: ITEMS.length,
       choices: CHOICES,
-      counts: { image: 4, video: 0 },
+      counts: { image: 4, video: 0, audio: 0 },
       fresh: true,
     })
     await flushPromises()
@@ -85,14 +85,17 @@ describe('StudioMedia selecting', () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('1 file was kept'))
   })
 
-  it('shows pictures and videos on separate tabs, each asked of the server', async () => {
+  it('shows pictures, videos and sound on separate tabs, each asked of the server', async () => {
     localStorage.clear()
     const w = await mountMedia()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'image' })
-    expect(w.findAll('.tabs button').map(b => b.text())).toEqual(['Pictures 4', 'Videos 0'])
+    expect(w.findAll('.tabs button').map(b => b.text())).toEqual(['Pictures 4', 'Videos 0', 'Sound 0'])
     await w.findAll('.tabs button')[1]?.trigger('click')
     await flushPromises()
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'video' })
+    await w.findAll('.tabs button')[2]?.trigger('click')
+    await flushPromises()
+    expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'audio' })
     await w.findAll('.tabs button')[0]?.trigger('click')
     await flushPromises()
   })
@@ -173,7 +176,7 @@ describe('StudioMedia selecting', () => {
       items: [starrable, ...ITEMS],
       total: 5,
       choices: CHOICES,
-      counts: { image: 5, video: 0 },
+      counts: { image: 5, video: 0, audio: 0 },
       fresh: true,
     })
     const w = mount(StudioMedia)

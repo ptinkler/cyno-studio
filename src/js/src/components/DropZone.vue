@@ -18,10 +18,12 @@ const props = withDefaults(
     icon?: string | undefined
     /** A lower box, where it sits over a grid it shouldn't push far down. */
     compact?: boolean | undefined
+    /** A click opens the media library ('library'), which has its own uploads, instead of the file chooser. */
+    library?: boolean | undefined
   }>(),
-  { multiple: true, disabled: false, highlight: false, icon: '#s-image', compact: false },
+  { multiple: true, disabled: false, highlight: false, icon: '#s-image', compact: false, library: false },
 )
-const emit = defineEmits<{ files: [files: File[]] }>()
+const emit = defineEmits<{ files: [files: File[]]; library: [] }>()
 const dragging = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 const lit = computed(() => dragging.value || props.highlight)
@@ -34,7 +36,9 @@ function take(files: Iterable<File>): void {
   if (wanted.length) emit('files', props.multiple ? wanted : wanted.slice(0, 1))
 }
 function choose(): void {
-  if (!props.disabled) input.value?.click()
+  if (props.disabled) return
+  if (props.library) emit('library')
+  else input.value?.click()
 }
 function onPick(): void {
   const el = input.value
@@ -71,7 +75,9 @@ usePasteFiles(take)
       <template v-if="lit">Drop to upload</template>
       <slot v-else></slot>
     </p>
-    <p class="how">or <u>browse</u> · paste with {{ pasteKey }}</p>
+    <p class="how">
+      or <u>{{ library ? 'choose from your media' : 'browse' }}</u> · paste with {{ pasteKey }}
+    </p>
     <p v-if="$slots['hint']" class="hint"><slot name="hint"></slot></p>
   </div>
 </template>

@@ -1816,9 +1816,7 @@ export interface paths {
         put?: never;
         /**
          * Api Upload Media
-         * @description Upload an image or video directly to the library.
-         *
-         *     Audio uploads remain limited to chats.
+         * @description Upload an image, video or sound clip directly to the library.
          */
         post: operations["api_upload_media_api_media_upload_post"];
         delete?: never;
@@ -3269,9 +3267,11 @@ export interface components {
         };
         /**
          * KindCounts
-         * @description How many pictures and videos the library holds (the tabs' counts).
+         * @description How many pictures, videos and sounds the library holds (the tabs' counts).
          */
         KindCounts: {
+            /** Audio */
+            audio: number;
             /** Image */
             image: number;
             /** Video */

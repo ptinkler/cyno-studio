@@ -126,7 +126,8 @@ def test_shape_of_sizes() -> None:
 
 def test_kind_counts() -> None:
     """Test that the tabs count pictures and videos."""
-    assert kind_counts([_item("a"), _item("b", kind="video"), _item("c")]) == {"image": 2, "video": 1}
+    items = [_item("a"), _item("b", kind="video"), _item("c"), _item("d", kind="audio")]
+    assert kind_counts(items) == {"image": 2, "video": 1, "audio": 1}
 
 
 def test_favourites_filter_keeps_starred() -> None:

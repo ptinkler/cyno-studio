@@ -158,7 +158,12 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       :class="{ selected: props.selected.has(item.id) }"
       @click="onTileClick(item, $event)"
     >
-      <span v-if="failed.has(item.id)" class="no-thumb"
+      <!-- Sound has no picture: a speaker and what it says (its prompt) or its file name -->
+      <span v-if="item.kind === 'audio'" class="no-thumb sound"
+        ><svg class="ic lg"><use href="#s-audio" /></svg
+        ><span class="sound-name">{{ item.prompt || item.name }}</span></span
+      >
+      <span v-else-if="failed.has(item.id)" class="no-thumb"
         ><svg class="ic"><use :href="item.kind === 'video' ? '#s-film' : '#s-image'" /></svg
       ></span>
       <img v-else :src="item.thumb_url" alt="" loading="lazy" decoding="async" @error="onThumbError(item, $event)" />
@@ -197,7 +202,7 @@ function onThumbError(item: LibraryEntry, event: Event): void {
           <svg class="ic sm"><use href="#s-trash" /></svg>
         </button>
       </span>
-      <span v-if="item.kind === 'video'" class="duration"
+      <span v-if="item.kind === 'video' || item.kind === 'audio'" class="duration"
         ><svg class="ic sm"><use href="#s-play" /></svg
         ><template v-if="item.duration">{{ fmtDuration(item.duration) }}</template></span
       >
@@ -258,6 +263,22 @@ function onThumbError(item: LibraryEntry, event: Event): void {
   place-items: center;
   height: 100%;
   opacity: 0.5;
+}
+.sound {
+  align-content: center;
+  gap: 0.5333rem;
+  padding: 0.6667rem;
+  opacity: 0.8;
+  color: var(--smuted);
+}
+.sound-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-align: center;
+  word-break: break-word;
 }
 
 .sentinel {

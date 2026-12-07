@@ -14,7 +14,7 @@ const page = (ids: string[], fresh: boolean) => ({
   items: ids.map(id => libraryEntry({ id })),
   total: ids.length,
   choices: { models: [], chats: [] },
-  counts: { image: ids.length, video: 0 },
+  counts: { image: ids.length, video: 0, audio: 0 },
   fresh,
 })
 
