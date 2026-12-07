@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
 import web.api as api_mod
@@ -69,6 +69,18 @@ class TestStaticFile:
     def test_traversal_falls_back_to_index(self, static: Path, path: str) -> None:
         """Test that traversal falls back to index."""
         assert api_mod.static_file(path, static) == static / "index.html"
+
+    @pytest.mark.parametrize("path", ["api", "api/chat/messages/1/below-info"])
+    def test_unknown_api_path_is_a_404_not_the_page(self, static: Path, path: str) -> None:
+        """Test that an unknown /api path is a 404, so a client never reads the SPA page as JSON."""
+        with pytest.raises(HTTPException) as err:
+            api_mod.frontend_response(path, static)
+        assert err.value.status_code == 404
+
+    def test_index_is_revalidated_files_are_not(self, static: Path) -> None:
+        """Test that index.html is sent with no-cache."""
+        assert api_mod.frontend_response("some/page", static).headers["cache-control"] == "no-cache"
+        assert "cache-control" not in api_mod.frontend_response("favicon.ico", static).headers
 
 
 class TestLoginThrottle:
