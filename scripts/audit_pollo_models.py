@@ -112,6 +112,7 @@ class _Args(argparse.Namespace):
 
     spec: str | None = None
     key: str | None = None
+    verdicts: str | None = None
     write: bool = False
 
 
@@ -289,10 +290,14 @@ MODELS_FILES = (_POLLO / "models.py", _POLLO / "models_spec_only.py")
 ENGINE_FILES = (_POLLO / "engine" / "video" / "models.py", _POLLO / "engine" / "video" / "spec_only.py")
 # A hide we may clear is one justified by enablement; a deliberate hide is kept.
 _ENABLEMENT_HIDE = re.compile(r"enabled|403|404|unavailable|access", re.IGNORECASE)
-# Only for these does the free estimate speak for the model itself. A media-input model (edit, extend, motion,
-# upscale, lip-sync, face swap) has its placeholder media refused before enablement is checked, so an ENABLED
-# there means nothing (six edit models answered ENABLED yet 403'd a real generation).
-_ESTIMATE_DECIDES = frozenset({"img2vid"})
+# The docs' refs branch is applied only to these; other types get a note for a human
+_REFS_APPLY = frozenset({"img2vid"})
+# What each probe verdict hides a model with (the probe submits for real, so it speaks for every type)
+_HIDE_FOR = {
+    "DISABLED": "Not enabled for API access on this key (403)",
+    "UNAVAILABLE": "Pollo says it's currently unavailable (400)",
+    "NOT FOUND": "Pollo doesn't serve it to this key (404)",
+}
 # The ref types our frontend and backend understand; the docs also list others (element, file, link)
 _REF_TYPES = ("image", "video", "audio")
 
@@ -440,10 +445,11 @@ def apply_edits_to(paths: tuple[Path, ...], edits: Edits, warnings: list[str]) -
 def _plan_hidden(info: ModelInfo, verdict: str | None, today: str) -> str | _Remove | None:
     """The `hidden` edit the enablement probe calls for, if any."""
     hide = info.get("hidden")
-    if verdict == "ENABLED" and hide and _ENABLEMENT_HIDE.search(hide) and info.get("type") in _ESTIMATE_DECIDES:
+    if verdict == "ENABLED" and hide and _ENABLEMENT_HIDE.search(hide):
         return REMOVE
-    if verdict == "DISABLED" and not hide:
-        return f'"Not enabled for API access on this key (403)"  # audit {today}'
+    reason = _HIDE_FOR.get(verdict or "")
+    if reason and not hide:
+        return f'"{reason}"  # probe {today}'
     return None
 
 
@@ -464,7 +470,7 @@ def _plan_refs(o: OurModel, doc_refs: DocRefs | None, edits: tuple[Edits, Edits]
     """Plan the ref_mode / HAS_REFS edits (img2vid models only) or a note for a human, for one model."""
     models_edits, engine_edits = edits
     key, info = o["key"], o["info"]
-    if doc_refs and info.get("type") not in _ESTIMATE_DECIDES:
+    if doc_refs and info.get("type") not in _REFS_APPLY:
         notes.append(f"{key}: docs show a refs branch but this is a {info.get('type')} model — not auto-applied")
     elif doc_refs:
         cur, merged = _merged_ref_mode(info, doc_refs)
@@ -496,6 +502,11 @@ def plan_writes(
         # Features → ref_mode (+ engine HAS_REFS), merged so curated keys survive
         d = docs.get(endpoint)
         _plan_refs(o, d["refs"] if d else None, (models_edits, engine_edits), notes)
+    # The image and audio models aren't in the docs table, but the probe speaks for them too
+    for key in [*IMAGE_MODELS, *AUDIO_MODELS]:
+        hidden = _plan_hidden(MODEL_INFO.get(key, {}), enabled.get(key), today)
+        if hidden is not None:
+            models_edits.setdefault(key, {})["hidden"] = hidden
     return models_edits, engine_edits, notes
 
 
@@ -514,11 +525,20 @@ def _write(ours: Mapping[str, OurModel], docs: Mapping[str, DocFeature], enabled
     write("Run `ruff format` on them, then review with `git diff` before committing.")
 
 
+def _verdicts(args: _Args, keys: list[str]) -> dict[str, str]:
+    """{our_key: verdict}: from a saved probe run, a fresh probe (--key), or none."""
+    if args.verdicts:
+        saved = as_object(cast("JsonValue", json.loads(Path(args.verdicts).read_text())))
+        return {k: as_str(as_object(v).get("verdict")) or "?" for k, v in saved.items()}
+    return _enablement(keys, args.key) if args.key else {}
+
+
 def main() -> int:
     """Audit the local model catalogue against Pollo's docs and API key."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--spec", help="path to a saved openapi.json (else fetched from docs.pollo.ai)")
     ap.add_argument("--key", default=os.getenv("POLLO_API_KEY"), help="probe live availability (or POLLO_API_KEY)")
+    ap.add_argument("--verdicts", help="a saved probe run (probe_pollo_models --save) instead of probing again")
     ap.add_argument(
         "--write",
         action="store_true",
@@ -528,7 +548,7 @@ def main() -> int:
 
     docs = parse_docs(_load_spec(args.spec))
     ours = _our_models()
-    enabled = _enablement([v["key"] for v in ours.values()], args.key) if args.key else {}
+    enabled = _verdicts(args, [v["key"] for v in ours.values()])
 
     if args.write:
         _write(ours, docs, enabled)

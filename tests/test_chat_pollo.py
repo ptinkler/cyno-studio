@@ -1023,10 +1023,9 @@ class TestPolloImageModels:
         for fn in ("list_text_models", "list_image_models", "list_video_models"):
             monkeypatch.setattr(openrouter, fn, list)
         images = by_id(chat_catalogue.get_models(refresh=True).get("image", []))
-        hidden = {k for k, m in images.items() if m["hidden"]}
-        assert hidden == {"pollo/qwenimageflash"}
         # `hidden` carries the reason, shown in the picker behind "Show hidden"
         assert "unavailable" in jp.text(images["pollo/qwenimageflash"], "hidden")
+        assert "(403)" in jp.text(images["pollo/fluxdev"], "hidden")  # zero-balance probe, 2026-12-07
         assert images["pollo/qwenimage3"]["hidden"] is None  # works since its address was fixed
         assert images["pollo/klingv3image"]["hidden"] is None  # confirmed working
 
