@@ -160,17 +160,19 @@ class MediaChoices(TypedDict):
 
 
 class KindCounts(TypedDict):
-    """How many pictures and videos the library holds (the tabs' counts)."""
+    """How many pictures, videos and sounds the library holds (the tabs' counts)."""
 
     image: int
     video: int
+    audio: int
 
 
 def kind_counts(items: list[LibraryEntry]) -> KindCounts:
-    """Pictures and videos in these items."""
+    """Pictures, videos and sounds in these items."""
     return {
         "image": sum(1 for i in items if i.get("kind") == "image"),
         "video": sum(1 for i in items if i.get("kind") == "video"),
+        "audio": sum(1 for i in items if i.get("kind") == "audio"),
     }
 
 

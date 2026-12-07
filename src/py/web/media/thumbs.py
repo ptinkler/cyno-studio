@@ -44,11 +44,14 @@ def make_thumb(path: Path, size: int = THUMB_SIZE) -> Path | None:
     The thumbnail's shorter side is at most ``size`` pixels. Return ``None``
     when the source cannot be read.
     """
+    kind = library_kind(path)
+    if kind == "audio":
+        return None  # sound has no picture: its tile draws one
     out = thumb_path(path, size)
     if out.is_file():
         return out
     try:
-        if library_kind(path) == "video":
+        if kind == "video":
             frame = first_frame_jpeg(path)
             if not frame:
                 return None

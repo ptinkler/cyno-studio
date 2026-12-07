@@ -12,7 +12,7 @@ import type { LibraryEntry } from '../../composables/mediaApi'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { deleteMedia, deleteMediaMany, downloadMediaMany } from '../../composables/mediaApi'
 import { useMediaBrowser } from '../../composables/useMediaBrowser'
-import type { MediaQuery } from '../../composables/useMediaBrowser'
+import type { MediaQuery, MediaTab } from '../../composables/useMediaBrowser'
 import { TILE_SIZES, useTileSize } from '../../composables/useTileSize'
 import { libraryToGeneration } from '../../utils/libraryItem'
 import { messageOf } from '../../utils/errors'
@@ -152,7 +152,7 @@ async function bulkDelete(): Promise<void> {
 // 🗑 on a tile: one picture or video, after a confirm. Its tile goes at once; deleting it from the viewer closes that.
 async function deleteOne(item: LibraryEntry): Promise<void> {
   const ok = await confirmDialog({
-    title: `Delete this ${item.kind === 'video' ? 'video' : 'picture'}?`,
+    title: `Delete this ${item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'sound clip' : 'picture'}?`,
     message: "This removes the file and can't be undone.",
     confirmLabel: 'Delete',
     danger: true,
@@ -207,11 +207,14 @@ async function favourite(entry: LibraryEntry): Promise<void> {
 }
 
 watch(tab, clearPicked)
-// This tab is empty but the other isn't: said so, rather than switching tabs by itself
-const otherHas = computed(() => {
-  const other = tab.value === 'image' ? 'video' : 'image'
-  return counts.value[other] > 0 || props.live.some(i => i.kind === other)
-})
+// This tab is empty but another isn't: said so, rather than switching tabs by itself
+const KIND_WORDS: Readonly<Record<MediaTab, string>> = { image: 'pictures', video: 'videos', audio: 'sound clips' }
+const others = computed(() =>
+  (['image', 'video', 'audio'] as const).filter(
+    k => k !== tab.value && (counts.value[k] > 0 || props.live.some(i => i.kind === k)),
+  ),
+)
+const othersText = computed(() => others.value.map(k => KIND_WORDS[k]).join(' and '))
 onMounted(load)
 defineExpose({ refresh: browser.refresh })
 </script>
@@ -255,9 +258,9 @@ defineExpose({ refresh: browser.refresh })
         <template v-else>{{
           filterCount || query.q
             ? 'Nothing matches these filters.'
-            : otherHas
-              ? `No ${tab === 'video' ? 'videos' : 'pictures'} here: the ${tab === 'video' ? 'pictures' : 'videos'} are on their tab.`
-              : (emptyText ?? `No ${tab === 'video' ? 'videos' : 'pictures'} yet.`)
+            : others.length
+              ? `No ${KIND_WORDS[tab]} here: the ${othersText} are on ${others.length > 1 ? 'their tabs' : 'their tab'}.`
+              : (emptyText ?? `No ${KIND_WORDS[tab]} yet.`)
         }}</template>
       </div>
       <MediaGrid

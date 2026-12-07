@@ -16,7 +16,7 @@ import DropZone from '../DropZone.vue'
 import { readStored, writeStored } from '../../utils/storage'
 import { messageOf } from '../../utils/errors'
 
-// Pick pictures (and videos, for references to video) from the media library, browsed as on the Media page, or
+// Pick pictures (and videos, for references to video; a clip, for sound models) from the media library, browsed as on the Media page, or
 // upload new ones (drop them anywhere on the dialog, paste them, or click the drop zone): they show, picked, at
 // once. Per-kind caps for references. Emits 'pick' with the chosen items; the caller brings them in where needed.
 const props = withDefaults(
@@ -84,6 +84,7 @@ const kindCount = (kind: string | null): number => [...picked.value.values()].fi
 const NOUNS: Readonly<Record<string, readonly [string, string]>> = {
   image: ['picture', 'pictures'],
   video: ['video', 'videos'],
+  audio: ['sound clip', 'sound clips'],
 }
 const noun = (kind: string, n: number): string => (NOUNS[kind] ?? [kind, kind])[n === 1 ? 0 : 1]
 // "2 pictures picked (up to 10)", or per kind for references: "1 of 4 pictures · 0 of 1 video"
@@ -101,6 +102,7 @@ const summary = computed(() => (props.limits ? limitSummary(props.limits) : coun
 const ACCEPT: Readonly<Record<string, string>> = {
   image: 'image/png,image/jpeg,image/webp,image/gif',
   video: 'video/mp4',
+  audio: 'audio/*',
 }
 const accept = computed(() =>
   props.kinds
@@ -108,8 +110,10 @@ const accept = computed(() =>
     .filter(Boolean)
     .join(','),
 )
-const kindOf = (file: File): MediaTab | null =>
-  file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null
+const PREFIXES = ['image', 'video', 'audio'] as const
+const kindOf = (file: File): MediaTab | null => PREFIXES.find(k => file.type.startsWith(`${k}/`)) ?? null
+// "pictures", "pictures or videos", "videos or sound clips": what this dialog takes
+const takes = computed(() => props.kinds.map(k => noun(k, 2)).join(' or '))
 
 watch(
   () => props.open,
@@ -233,7 +237,7 @@ function confirm(): void {
       >
         <div class="head">
           <h3>{{ title }}</h3>
-          <MediaTabs v-if="kinds.length > 1" v-model="tab" :counts="counts" />
+          <MediaTabs v-if="kinds.length > 1" v-model="tab" :counts="counts" :kinds="kinds" />
           <span class="spacer"></span>
           <button class="iconbtn x" aria-label="Close" @click="emit('close')">
             <svg class="ic"><use href="#s-close" /></svg>
@@ -257,8 +261,8 @@ function confirm(): void {
               filterCount || query.q.trim() || query.favsOnly
                 ? 'Nothing matches these filters.'
                 : query.source === 'upload'
-                  ? 'No uploads yet: drop or paste pictures below.'
-                  : 'Nothing here yet: drop or paste pictures below.'
+                  ? `No uploads yet: drop or paste ${takes} below.`
+                  : `Nothing here yet: drop or paste ${takes} below.`
             }}
           </p>
           <MediaGrid
@@ -278,7 +282,7 @@ function confirm(): void {
 
         <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
           <template v-if="uploading">Uploading {{ uploading }}…</template>
-          <template v-else>Drag & drop {{ kinds.length > 1 ? 'pictures or videos' : 'pictures' }} here</template>
+          <template v-else>Drag & drop {{ takes }} here</template>
         </DropZone>
         <div class="actions">
           <span class="muted">{{ summary }}</span>

@@ -22,7 +22,7 @@ const page = (ids: string[]) => ({
   items: ids.map(id => libraryEntry({ id, name: `${id}.png`, message_id: 1, media_id: id })),
   total: ids.length,
   choices: { models: [], chats: [{ id: 'c1', title: 'Fox chat' }] },
-  counts: { image: ids.length, video: 0 },
+  counts: { image: ids.length, video: 0, audio: 0 },
   fresh: true,
 })
 const lastQuery = () => vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]
@@ -107,7 +107,7 @@ describe('thread gallery', () => {
   })
 
   it('stays on Pictures when the chat made only videos, and says where they are', async () => {
-    const empty = { ...page([]), counts: { image: 0, video: 2 } }
+    const empty = { ...page([]), counts: { image: 0, video: 2, audio: 0 } }
     vi.mocked(media.fetchMediaPage).mockResolvedValueOnce(empty)
     const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
     await flushPromises()
@@ -116,7 +116,7 @@ describe('thread gallery', () => {
   })
 
   it('a refresh while the first page comes does not leave it loading', async () => {
-    const videos = { ...page([]), counts: { image: 0, video: 2 } }
+    const videos = { ...page([]), counts: { image: 0, video: 2, audio: 0 } }
     const answers: ((value: typeof videos) => void)[] = []
     vi.mocked(media.fetchMediaPage).mockImplementation(async () => new Promise(done => answers.push(done)))
     const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
