@@ -84,9 +84,9 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
     return counts
   })
   const providersPresent = computed(() => PROVIDER_IDS.filter(id => providerCounts.value[id]))
-  const showProviders = computed(() => providersPresent.value.length > 1)
+  // The provider filter only when there is a choice; rows always name their provider
   const providerFacet = computed<ProviderFacet[]>(() =>
-    showProviders.value
+    providersPresent.value.length > 1
       ? providersPresent.value.map(id => ({
           id,
           ...ALL_PROVIDERS[id],
@@ -197,7 +197,6 @@ export function useModelList(props: ModelListProps, query: Ref<string>) {
     setSort: (to: ModelSort) => {
       setSort(props.kind, to)
     },
-    showProviders,
     providerFacet,
     tagsPresent,
     selProviders,

@@ -56,7 +56,6 @@ const {
   freeCount,
   sort,
   setSort,
-  showProviders,
   providerFacet,
   tagsPresent,
   selProviders,
@@ -256,7 +255,6 @@ function onKeydown(event: KeyboardEvent): void {
             :kind="props.kind"
             :selected="m.id === modelValue"
             :favourite="isFavourite(props.kind, m.id)"
-            :show-provider="showProviders"
             @pick="pick(m)"
             @toggle-favourite="toggleFavourite(props.kind, m.id)"
           />

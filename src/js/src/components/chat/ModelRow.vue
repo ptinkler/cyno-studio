@@ -15,9 +15,8 @@ const props = withDefaults(
     kind?: ModelKind | undefined
     selected?: boolean | undefined
     favourite?: boolean | undefined
-    showProvider?: boolean | undefined
   }>(),
-  { model: null, none: false, kind: 'text', selected: false, favourite: false, showProvider: false },
+  { model: null, none: false, kind: 'text', selected: false, favourite: false },
 )
 const emit = defineEmits<{ pick: []; 'toggle-favourite': [] }>()
 
@@ -64,7 +63,7 @@ const name = computed(() => {
     <span v-if="none" class="item-sub">Disable {{ kind }} generation</span>
     <span v-else class="item-sub">
       <!-- The provider at the left, faint in its colour; what the model can do from the right, under the price -->
-      <span v-if="showProvider" class="row-provider" :class="provider">{{ ALL_PROVIDERS[provider].label }}</span>
+      <span class="row-provider" :class="provider">{{ ALL_PROVIDERS[provider].label }}</span>
       <span class="item-caps">
         <ModelBadge v-for="b in texts" :key="b.t" :badge="b" />
         <ModelDots :badges="dots" />
@@ -132,6 +131,8 @@ const name = computed(() => {
   align-items: center;
   gap: 0 0.5333rem;
   min-width: 0;
+  /* The last dot centred under the star: star padding + half its icon, less half a dot */
+  padding-right: calc(0.2667rem + 0.8667rem / 2 - 0.5333rem / 2);
 }
 /* Values as short plain words; the dots after them */
 .item-caps :deep(.item-badge) {
