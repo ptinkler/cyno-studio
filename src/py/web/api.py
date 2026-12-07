@@ -359,6 +359,17 @@ def static_file(path: str, static_dir: Path = STATIC_DIR) -> Path:
     return static_dir / "index.html"
 
 
+def frontend_response(path: str, static_dir: Path = STATIC_DIR) -> FileResponse:
+    """The SPA file for `path`. An unknown /api path is a 404, never the SPA page: a client reading JSON would get HTML.
+
+    index.html is always revalidated, so a browser never replays a stale copy of it.
+    """
+    if path == "api" or path.startswith("api/"):
+        raise HTTPException(404, "Not found")
+    file = static_file(path, static_dir)
+    return FileResponse(file, headers={"Cache-Control": "no-cache"} if file.name == "index.html" else None)
+
+
 if STATIC_DIR.is_dir():
     # Serve static assets (js, css, etc.)
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="static-assets")
@@ -366,7 +377,7 @@ if STATIC_DIR.is_dir():
     @app.get("/{path:path}", include_in_schema=False)  # the SPA, not part of the API
     def serve_frontend(path: str) -> FileResponse:
         """Catch-all: serve the Vue SPA index.html for any non-API route."""
-        return FileResponse(static_file(path))
+        return frontend_response(path)
 
 
 if __name__ == "__main__":
