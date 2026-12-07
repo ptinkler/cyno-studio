@@ -52,8 +52,11 @@ def test_date_filter_bands() -> None:
 
 
 def test_length_filter_keeps_videos_of_that_length() -> None:
-    """Test that short / medium / long keep videos in that band, and never pictures."""
-    clips = [_item(n, kind="video", duration=d) for n, d in (("s", 5.04), ("m", 8), ("l", 15))]
+    """Test that each length band keeps the videos in it (up to 5s, 6-10s, 11-20s, 21-30s, past 30s), never pictures."""
+    clips = [
+        _item(n, kind="video", duration=d)
+        for n, d in (("s", 5.04), ("m", 8), ("l", 15), ("r", 20.04), ("x", 25), ("xx", 30.04), ("xxx", 45))
+    ]
     picture = _item("p")
 
     def kept(length: Length) -> list[str]:
@@ -61,7 +64,9 @@ def test_length_filter_keeps_videos_of_that_length() -> None:
 
     assert kept("short") == ["s"]
     assert kept("medium") == ["m"]
-    assert kept("long") == ["l"]
+    assert kept("long") == ["l", "r"]
+    assert kept("longer") == ["x", "xx"]
+    assert kept("longest") == ["xxx"]
 
 
 def test_sorting_either_way_with_unknowns_last() -> None:

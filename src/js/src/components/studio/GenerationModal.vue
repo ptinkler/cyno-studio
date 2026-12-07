@@ -17,11 +17,16 @@ const props = withDefaults(
     lookOnly?: boolean | undefined
     /** Offer Delete (the Media page; a chat's own gallery offers it through canManage). */
     deletable?: boolean | undefined
+    /** Opened from a list: there is an item before / after this one to step to (← →). */
+    canPrev?: boolean | undefined
+    canNext?: boolean | undefined
   }>(),
-  { item: null, canManage: false, theme: '', lookOnly: false, deletable: false },
+  { item: null, canManage: false, theme: '', lookOnly: false, deletable: false, canPrev: false, canNext: false },
 )
 const emit = defineEmits<{
   close: []
+  prev: []
+  next: []
   favourite: [item: GenerationItem]
   'use-image': [pick: ImagePick]
   'use-settings': [item: GenerationItem]
@@ -66,8 +71,21 @@ function onVideoSize(event: Event): void {
 }
 const loop = ref(false) // videos don't autoplay; the user opts into looping
 
+// The arrow keys also seek a playing clip and move a text cursor: they step only when nothing like that has focus
+const keepsArrows = (el: EventTarget | null): boolean =>
+  el instanceof HTMLElement && !!el.closest('video, audio, input, textarea, select, [contenteditable]')
+const plain = (e: KeyboardEvent): boolean => !(e.altKey || e.ctrlKey || e.metaKey)
+const ARROWS: Readonly<Partial<Record<string, 'prev' | 'next'>>> = { ArrowLeft: 'prev', ArrowRight: 'next' }
+function stepOf(event: KeyboardEvent): 'prev' | 'next' | null {
+  if (requestOpen.value || keepsArrows(event.target) || !plain(event)) return null
+  const step = ARROWS[event.key]
+  return step && { prev: props.canPrev, next: props.canNext }[step] ? step : null
+}
 function onKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && props.item) emit('close')
+  if (!props.item) return
+  if (event.key === 'Escape') emit('close')
+  else if (stepOf(event) === 'prev') emit('prev')
+  else if (stepOf(event) === 'next') emit('next')
 }
 onMounted(() => {
   window.addEventListener('keydown', onKey)
@@ -111,6 +129,12 @@ onBeforeUnmount(() => {
               <label class="gm-loop"><input v-model="loop" type="checkbox" /> Loop</label>
             </div>
             <img v-else :src="item.url" alt="" @load="onImageSize" />
+            <button v-if="canPrev" class="overlaybtn gm-nav gm-prev" aria-label="Previous" @click="emit('prev')">
+              <svg class="ic"><use href="#s-chevL" /></svg>
+            </button>
+            <button v-if="canNext" class="overlaybtn gm-nav gm-next" aria-label="Next" @click="emit('next')">
+              <svg class="ic"><use href="#s-chev" /></svg>
+            </button>
           </div>
 
           <div class="gm-side">
@@ -269,6 +293,18 @@ onBeforeUnmount(() => {
   top: 0.6667rem;
   right: 0.8rem;
   z-index: 2;
+}
+.gm-nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+}
+.gm-prev {
+  left: 0.6667rem;
+}
+.gm-next {
+  right: 0.6667rem;
 }
 .gm-media {
   position: relative;

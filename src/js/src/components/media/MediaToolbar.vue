@@ -80,7 +80,9 @@ const LENGTHS: readonly Pill[] = [
   { id: 'all', label: 'Any' },
   { id: 'short', label: '≤ 5s' },
   { id: 'medium', label: '6–10s' },
-  { id: 'long', label: '> 10s' },
+  { id: 'long', label: '11–20s' },
+  { id: 'longer', label: '21–30s' },
+  { id: 'longest', label: '> 30s' },
 ]
 const models = computed(() => [
   { id: '', label: 'Any' },

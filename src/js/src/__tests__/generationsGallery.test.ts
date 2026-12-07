@@ -106,12 +106,31 @@ describe('thread gallery', () => {
     expect(w.find('.tile.state').exists()).toBe(false)
   })
 
-  it('stays on Pictures when the chat made only videos, and says where they are', async () => {
+  it('opens on Videos when the chat made only videos', async () => {
     const empty = { ...page([]), counts: { image: 0, video: 2, audio: 0 } }
     vi.mocked(media.fetchMediaPage).mockResolvedValueOnce(empty)
+    mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
+    await flushPromises()
+    expect(lastQuery()).toMatchObject({ conversation: 'c1', kind: 'video' })
+  })
+
+  it('opens on Videos when the only thing made so far is a video still rendering', async () => {
+    vi.mocked(media.fetchMediaPage).mockResolvedValue({ ...page([]), counts: { image: 0, video: 0, audio: 0 } })
+    const pending = [
+      uiMessage({ id: 7, media: [mediaCard({ id: 'v', kind: 'video', source: 'generated', status: 'pending' })] }),
+    ]
+    const w = mount(StudioGenerations, { props: { messages: pending, convId: 'c1' } })
+    await flushPromises()
+    expect(w.find('[role="tab"][aria-selected="true"]').text()).toContain('Videos')
+  })
+
+  it('stays where the user puts it: an empty Pictures tab picked by hand says where the videos are', async () => {
+    vi.mocked(media.fetchMediaPage).mockResolvedValue({ ...page([]), counts: { image: 0, video: 2, audio: 0 } })
     const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' } })
     await flushPromises()
-    expect(lastQuery()).toMatchObject({ conversation: 'c1', kind: 'image' })
+    await w.findAll('[role="tab"]')[0]?.trigger('click')
+    await flushPromises()
+    expect(lastQuery()).toMatchObject({ kind: 'image' })
     expect(w.text()).toContain('No pictures here: the videos are on their tab.')
   })
 
@@ -153,6 +172,83 @@ describe('thread gallery', () => {
     await flushPromises()
     expect(favouriteWith).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', message_id: 1 }), true)
     expect(w.findAll('.badge.fav')[0]?.classes()).toContain('on')
+  })
+})
+
+describe('viewer stepping', () => {
+  const shown = (): string | undefined =>
+    document.querySelector('.gm-media img')?.getAttribute('src')?.split('/').pop() ?? undefined
+  const press = (key: string, target: EventTarget = window): void => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  }
+  const names = (n: number): string[] => ['a', 'b', 'c', 'd'].slice(0, n)
+
+  async function openFirst(ids = names(3), total = ids.length) {
+    vi.mocked(media.fetchMediaPage).mockResolvedValue({
+      ...page(ids),
+      total,
+      items: ids.map(id => libraryEntry({ id, name: `${id}.png`, url: `/m/${id}.png`, message_id: 1, media_id: id })),
+    })
+    const w = mount(StudioGenerations, { props: { messages: [], convId: 'c1' }, attachTo: document.body })
+    await flushPromises()
+    await w.findAll('.tile')[0]?.trigger('click')
+    await flushPromises()
+    return w
+  }
+
+  it('steps to the next and previous tile from the open viewer, without closing it', async () => {
+    const w = await openFirst()
+    expect(shown()).toBe('a.png')
+    expect(document.querySelector('.gm-prev')).toBeNull() // the first has nothing before it
+    document.querySelector<HTMLElement>('.gm-next')?.click()
+    await flushPromises()
+    expect(shown()).toBe('b.png')
+    document.querySelector<HTMLElement>('.gm-prev')?.click()
+    await flushPromises()
+    expect(shown()).toBe('a.png')
+    w.unmount()
+  })
+
+  it('steps with the arrow keys, but leaves them to a playing clip', async () => {
+    const w = await openFirst()
+    press('ArrowRight')
+    await flushPromises()
+    expect(shown()).toBe('b.png')
+    press('ArrowLeft')
+    await flushPromises()
+    expect(shown()).toBe('a.png')
+    const field = document.createElement('input')
+    document.body.appendChild(field)
+    press('ArrowRight', field) // a text cursor moving, not a step
+    await flushPromises()
+    expect(shown()).toBe('a.png')
+    field.remove()
+    w.unmount()
+  })
+
+  it('has no Next after the last tile when everything is loaded', async () => {
+    const w = await openFirst(names(2))
+    press('ArrowRight')
+    await flushPromises()
+    expect(shown()).toBe('b.png')
+    expect(document.querySelector('.gm-next')).toBeNull()
+    w.unmount()
+  })
+
+  it('asks for the next page when stepping past the last tile loaded', async () => {
+    const w = await openFirst(names(2), 3)
+    vi.mocked(media.fetchMediaPage).mockResolvedValueOnce({
+      ...page(['c']),
+      total: 3,
+      items: [libraryEntry({ id: 'c', name: 'c.png', url: '/m/c.png', message_id: 1, media_id: 'c' })],
+    })
+    press('ArrowRight')
+    await flushPromises()
+    press('ArrowRight') // on b, the last loaded, with one more to come
+    await flushPromises()
+    expect(lastQuery()).toMatchObject({ offset: 2 })
+    expect(shown()).toBe('c.png')
+    w.unmount()
   })
 })
 

@@ -12,6 +12,7 @@ import type { LibraryEntry } from '../../composables/mediaApi'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { deleteMedia, deleteMediaMany, downloadMediaMany } from '../../composables/mediaApi'
 import { useMediaBrowser } from '../../composables/useMediaBrowser'
+import { useViewerStep } from '../../composables/useViewerStep'
 import type { MediaQuery, MediaTab } from '../../composables/useMediaBrowser'
 import { TILE_SIZES, useTileSize } from '../../composables/useTileSize'
 import { libraryToGeneration } from '../../utils/libraryItem'
@@ -79,6 +80,13 @@ function closeViewer(): void {
   viewing.value = null
   viewingEntry.value = null
 }
+const { canPrev, canNext, step } = useViewerStep({
+  items,
+  hasMore,
+  loadMore,
+  open: () => viewingEntry.value,
+  show: view,
+})
 function fromViewer(then: () => void): void {
   closeViewer()
   then()
@@ -215,7 +223,14 @@ const others = computed(() =>
   ),
 )
 const othersText = computed(() => others.value.map(k => KIND_WORDS[k]).join(' and '))
-onMounted(load)
+// A place opens on the first tab that has something (pictures, then videos, then sound), so a gallery of only
+// videos doesn't greet you with an empty pictures tab; after that it stays where you put it
+async function open(): Promise<void> {
+  await load()
+  const has = (k: MediaTab): boolean => counts.value[k] > 0 || props.live.some(i => i.kind === k)
+  if (!has(tab.value)) tab.value = (['image', 'video', 'audio'] as const).find(has) ?? tab.value
+}
+onMounted(open)
 defineExpose({ refresh: browser.refresh })
 </script>
 
@@ -300,6 +315,10 @@ defineExpose({ refresh: browser.refresh })
       :can-manage="managed"
       :theme="theme"
       :deletable="!managed && !!viewingEntry"
+      :can-prev="canPrev"
+      :can-next="canNext"
+      @prev="void step(-1)"
+      @next="void step(1)"
       @delete="deleteFromViewer"
       @close="closeViewer"
       @favourite="viewingEntry && void favourite(viewingEntry)"
