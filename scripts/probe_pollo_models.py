@@ -1,218 +1,215 @@
 #!/usr/bin/env python3
-"""Probe which Pollo models are actually enabled for an API key.
+"""Find which Pollo models are enabled for an API key, by submitting real requests with NO credits on the account.
 
-Pollo gates models per key: a model shown in the picker can still answer 403
-"not enabled for API access" (or 404 "Not found") when you submit. This maps
-that out WITHOUT spending credits or uploading anything, by asking each model's
-free `.../estimate` twin — the same endpoint the composer uses to price a
-request (web/providers/pollo/estimate.py). The estimate takes the real request
-body with placeholder media URLs and returns a price without starting a job.
+Pollo gates models per key: a model can answer 403 "not enabled for API access" when you submit. Nothing free
+tells: price estimates answer even for models the key can't use. A real submit does, and with a balance of 0 it
+can't spend anything: an enabled model refuses for want of credits, a gated one says it isn't enabled. A model
+that costs nothing (speech to text on a short clip) runs, for free.
 
-    estimate accepted (a price came back)  -> ENABLED (at least for pricing)
-    403 / "not enabled for API access"     -> DISABLED for this key
-    404 "Not found"                        -> not available to this key
-    anything else                          -> shown verbatim, decide yourself
+The script checks the balance first and stops unless it is exactly 0, and again afterwards.
 
-Usage (from the repo root; `make` puts src/py on the path):
-    POLLO_API_KEY=sk-... make probe-models                          # motion/recast family
-    make probe-models ARGS="--key sk-... --family motion"
-    make probe-models ARGS="--key sk-... --all-video"               # every video model
-    make probe-models ARGS="--key sk-... --live"                    # GROUND TRUTH: SPENDS CREDITS
+Each model is sent the request its golden test vector proves we build (tests/data/pollo_payloads_golden.json),
+its media swapped for real files Pollo can read: a picture and a sound clip put on Pollo's CDN, and a short
+public video. TTS models get a real voice from Pollo's voice list.
 
-The estimate probe is free but only proves the estimate endpoint is enabled.
-A model can in principle gate generation separately; `--live` submits a real
-job (one per enabled model, so it costs credits and takes time) to confirm.
+    ENABLED      not enough credits (or a free job ran)
+    DISABLED     403 / not enabled for API access
+    NOT FOUND    404: Pollo doesn't serve this endpoint to the key
+    UNKNOWN      any other answer (shown): the request failed before the enablement check
+
+Find a model's verdict with `scan()`; scripts/audit_pollo_models.py --key --write turns them into `hidden`.
+
+Usage (from the repo root):
+    POLLO_API_KEY=sk-... make probe-models
+    make probe-models ARGS="--key sk-... --kind audio"
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
+import tempfile
+import time
+import wave
 from http import HTTPStatus
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import httpx2
+from PIL import Image
 
-from web.providers.pollo.engine import VIDEO_GENERATORS
-from web.providers.pollo.engine import video_generator as get_video_generator
-from web.providers.pollo.estimate import PLACEHOLDERS
+from web.auth import keyctx
+from web.core.config import POLLO_PLATFORM_BASE
+from web.jsonutil import as_object, as_objects, as_str, body_of
+from web.providers.pollo import catalogue, cdn
 from web.providers.pollo.models import MODEL_INFO
 
 if TYPE_CHECKING:
-    from web.providers.pollo.engine.registry import PolloGenerator
     from web.types import JsonValue
 
-
-def write(text: str, *, err: bool = False) -> None:
-    """Write one line of this command's output (stdout, or stderr for progress notes)."""
-    (sys.stderr if err else sys.stdout).write(text + "\n")
-
-
-TIMEOUT = 20
-
-
-def _models(family: str | None, *, all_video: bool) -> list[str]:
-    """The video model keys to probe, in catalogue order."""
-    keys: list[str] = []
-    for key in VIDEO_GENERATORS:
-        info = MODEL_INFO.get(key, {})
-        if all_video or (family and info.get("type") == family):
-            keys.append(key)
-    return keys
+GOLDEN = Path(__file__).resolve().parent.parent / "tests" / "data" / "pollo_payloads_golden.json"
+VIDEO_URL = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"  # Pollo reads it (2026-12-06)
+TIMEOUT = 30
+PAUSE = 0.3  # between submits, to stay clear of rate limits
+KINDS = ("video", "image", "audio")
+SUFFIX_KIND = {
+    **dict.fromkeys((".png", ".jpg", ".jpeg", ".webp"), "image"),
+    ".mp4": "video",
+    **dict.fromkeys((".mp3", ".wav", ".m4a"), "audio"),
+}
 
 
-def _build(key: str, api_key: str) -> PolloGenerator:
-    """Build a video generator for a key using placeholder media.
-
-    This follows the composer's estimate path in ``web/providers/pollo.py``.
-    """
-    info = MODEL_INFO.get(key, {})
-    cls = VIDEO_GENERATORS[key]
-    kw: dict[str, JsonValue] = {"api_key": api_key, "project": "probe", "prompt": "probe"}
-    # A reference/first image when the model takes one; a source video when it
-    # reads one. Motion/recast models take both.
-    if getattr(cls, "ACCEPTS_IMAGES", True):
-        kw["image_url"] = PLACEHOLDERS["image"]
-    if info.get("video_input"):
-        kw["video_url"] = PLACEHOLDERS["video"]
-    if info.get("type") == "lipsync" or info.get("audio_input"):
-        kw["audio_url"] = PLACEHOLDERS["audio"]
-    return get_video_generator(key, **kw)
+def write(text: str) -> None:
+    """One line of output."""
+    sys.stdout.write(text + "\n")
+    sys.stdout.flush()
 
 
-def _classify(status: int, text: str) -> tuple[str, str]:
-    """Classify a probe response as a verdict and note.
+def balance(key: str) -> float | None:
+    """The key's available credits (None when Pollo doesn't say)."""
+    resp = httpx2.get(f"{POLLO_PLATFORM_BASE}/v1/credit/balance", headers={"x-api-key": key}, timeout=TIMEOUT)
+    resp.raise_for_status()
+    body = as_object(body_of(resp))
+    left = as_object(body.get("data")).get("availableCredits", body.get("availableCredits"))
+    return float(left) if isinstance(left, int | float) else None
 
-    A placeholder probe is conclusive only when it returns a price or task ID
-    (ENABLED), or an enablement refusal (DISABLED). Media-input models (motion,
-    edit, faceswap, extend) fetch media before checking enablement, so a fake
-    URL may return a 400 before reaching the 403 check. Those are UNKNOWN here;
-    only a real submit with valid media settles them.
-    """
+
+def _media(folder: Path) -> dict[str, str]:
+    """Real media Pollo can fetch, by kind: a picture and a 2 s tone on its CDN, and a public video."""
+    picture = folder / "probe.png"
+    Image.new("RGB", (768, 768), (180, 120, 90)).save(picture)
+    sound = folder / "probe.wav"
+    frames = io.BytesIO()
+    with wave.open(frames, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\x00\x10" * 32000)
+    sound.write_bytes(frames.getvalue())
+    return {"image": cdn.upload(picture, "picture"), "audio": cdn.upload(sound, "sound"), "video": VIDEO_URL}
+
+
+def _voice() -> str | None:
+    """A real TTS voice id."""
+    voices = as_objects(catalogue.list_voices(page_size=1).get("voices"))
+    return as_str(voices[0].get("voiceId")) if voices else None
+
+
+def swap_media(value: JsonValue, media: dict[str, str], voice: str | None) -> JsonValue:
+    """The golden payload with its placeholder media and voice replaced by real ones."""
+    if isinstance(value, dict):
+        return {k: (voice if k == "voiceId" and voice else swap_media(v, media, voice)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [swap_media(v, media, voice) for v in value]
+    if isinstance(value, str) and value.startswith("http"):
+        kind = SUFFIX_KIND.get(Path(value.split("?")[0]).suffix.lower())
+        return media.get(kind, value) if kind else value
+    return value
+
+
+def classify(status: int, text: str) -> tuple[str, str]:
+    """A verdict and a note from Pollo's answer."""
     low = text.lower()
-    if status == HTTPStatus.UNAUTHORIZED:
-        return "KEY?", "401 — check the API key itself"
-    if status in (403, 404) or "not enabled" in low or "not authorized" in low or "no access" in low:
-        return "DISABLED", f"{status} / not enabled for API access on this key"
-    if status == HTTPStatus.OK:
-        return "ENABLED", "priced the request"
-    # Any other answer (typically a 400 rejecting our fake media) didn't reach
-    # the enablement check — we can't tell without real media.
-    return "UNKNOWN", f"can't confirm without real media (HTTP {status}): {text[:70]}"
-
-
-def probe_estimate(key: str, api_key: str) -> tuple[str, str]:
-    """Ask the model's free estimate endpoint whether it answers; returns (verdict, note)."""
     try:
-        gen = _build(key, api_key)
-        payload = gen.get_payload()
-    except (ValueError, TypeError, KeyError) as e:  # model-specific body construction errors
-        return "N/A", f"can't build a probe request: {e}"
-    url = gen.estimate_url
-    if not url:
-        return "N/A", "no estimate endpoint for this model"
-    try:
-        resp = httpx2.post(
-            url,
-            content=json.dumps(payload),
-            headers={"x-api-key": api_key, "Content-Type": "application/json"},
-            timeout=TIMEOUT,
-        )
-    except httpx2.HTTPError as e:
-        return "ERR", f"not reachable: {e}"
-    return _classify(resp.status_code, resp.text)
-
-
-def _probe_live(key: str, api_key: str) -> tuple[str, str]:
-    """Submit a live probe that may spend credits on enabled models.
-
-    Pollo may reject placeholder URLs even when the model is enabled, which
-    still proves the model itself is not gated by a 403 response.
-    """
-    gen = _build(key, api_key)
-    try:
-        resp = gen.send_request()
-    except (ConnectionError, ValueError, httpx2.HTTPError) as e:
-        return "ERR", str(e)[:140]
-    try:
-        body = cast("JsonValue", resp.json())
+        data = as_object(as_object(cast("JsonValue", json.loads(text))).get("data"))
     except ValueError:
-        return _classify(resp.status_code, resp.text)
-    data = body.get("data") if isinstance(body, dict) else None
-    task_id = data.get("taskId") if isinstance(data, dict) else None
-    if task_id:
-        return "ENABLED", f"accepted, taskId={task_id} (a job was created — may cost credits)"
-    # Only a real taskId or an enablement refusal is conclusive; a media-rejection
-    # 400 means the enablement check wasn't reached (see _classify).
-    return _classify(resp.status_code, resp.text)
+        data = {}
+    if data.get("taskId"):
+        return "ENABLED", f"a job ran (free): {as_str(data.get('taskId'))}"
+    if "not enabled" in low:
+        return "DISABLED", "not enabled for API access"
+    if "credit" in low or "balance" in low or status == HTTPStatus.PAYMENT_REQUIRED:
+        return "ENABLED", "refused: not enough credits"
+    if status == HTTPStatus.NOT_FOUND:
+        return "NOT FOUND", "404"
+    return "UNKNOWN", f"HTTP {status}: {text[:160]}"
+
+
+def probe(url: str, payload: JsonValue, key: str) -> tuple[str, str]:
+    """Submit one request and classify the answer."""
+    try:
+        resp = httpx2.post(url, json=payload, headers={"x-api-key": key}, timeout=TIMEOUT)
+    except httpx2.HTTPError as e:
+        return "ERR", str(e)[:140]
+    return classify(resp.status_code, resp.text)
+
+
+class NonZeroBalanceError(RuntimeError):
+    """The account holds credits, so a submit could be charged: nothing is sent."""
+
+    def __init__(self, credits_left: float | None) -> None:
+        super().__init__(f"the balance is {credits_left!r} credits; this probe runs only on an account with exactly 0")
+
+
+def _requests(models: set[str] | None, kinds: tuple[str, ...]) -> list[tuple[str, str, str, JsonValue]]:
+    """(kind, model, url, golden payload) for each model asked for."""
+    golden = as_object(cast("JsonValue", json.loads(GOLDEN.read_text())))
+    found: list[tuple[str, str, str, JsonValue]] = []
+    for kind in kinds:
+        for model, entry in as_object(golden.get(kind)).items():
+            if models is not None and model not in models:
+                continue
+            cases = as_objects(as_object(entry).get("cases"))
+            payload = next((c["ok"] for c in cases if "ok" in c), None)
+            url = as_str(as_object(entry).get("url"))
+            if payload is not None and url:
+                found.append((kind, model, url, payload))
+    return found
+
+
+def scan(
+    key: str, models: set[str] | None = None, kinds: tuple[str, ...] = KINDS, *, echo: bool = True
+) -> dict[str, dict[str, str]]:
+    """Probe the models (all of these kinds, or only `models`): {model: {kind, label, verdict, note}}.
+
+    Raises NonZeroBalanceError, sending nothing, unless the balance is exactly 0.
+    """
+    before = balance(key)
+    if before != 0:
+        raise NonZeroBalanceError(before)
+    token = keyctx.set_keys({"pollo": key})
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            media = _media(Path(tmp))
+        voice = _voice()
+    finally:
+        keyctx.reset_keys(token)
+    results: dict[str, dict[str, str]] = {}
+    for kind, model, url, payload in _requests(models, kinds):
+        verdict, note = probe(url, swap_media(payload, media, voice), key)
+        label = as_str(MODEL_INFO.get(model, {}).get("label")) or model
+        results[model] = {"kind": kind, "label": label, "verdict": verdict, "note": note}
+        if echo:
+            write(f"  {verdict:9}  {kind:5}  {model:28}  {label:30}  {note}")
+        time.sleep(PAUSE)
+    return results
 
 
 class _Args(argparse.Namespace):
-    """The parsed command line."""
-
     key: str | None = None
-    family: str = "motion"
-    all_video: bool = False
-    live: bool = False
-    yes_bill_me: bool = False
+    kind: str | None = None
 
 
 def main() -> int:
-    """Probe the selected Pollo video models and report their availability."""
+    """Probe every model of the chosen kinds; print one line each and a JSON summary."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--key", default=os.getenv("POLLO_API_KEY"), help="Pollo API key (or set POLLO_API_KEY)")
-    ap.add_argument("--family", default="motion", help="model type to probe (default: motion/recast)")
-    ap.add_argument("--all-video", action="store_true", help="probe every video model, not just one family")
-    ap.add_argument("--live", action="store_true", help="really submit — GROUND TRUTH, SPENDS REAL MONEY when enabled")
-    ap.add_argument(
-        "--yes-bill-me",
-        action="store_true",
-        help="required with --live: you accept that REAL, non-refundable jobs are created and billed",
-    )
+    ap.add_argument("--kind", choices=KINDS, help="only this kind of model (default: all)")
     args = ap.parse_args(namespace=_Args())
-
     if not args.key:
-        ap.error("no API key — pass --key or set POLLO_API_KEY")
-
-    # Hard guard: --live creates REAL generation jobs. Pollo has no cancel/refund,
-    # so every enabled model billed is money spent. Media-input models (motion /
-    # edit / faceswap / extend) can ONLY be tested this way — there is no free
-    # enablement check for them, so DON'T probe them live unless you accept that.
-    if args.live and not args.yes_bill_me:
-        ap.error(
-            "--live SUBMITS REAL JOBS THAT COST REAL MONEY (Pollo can't cancel or refund them). "
-            "Every model that turns out enabled is billed in full. Re-run with --yes-bill-me only if "
-            "you explicitly accept those charges. Prefer the free estimate probe (omit --live); note it "
-            "cannot determine enablement for media-input models — test those one at a time in the app."
-        )
-
-    keys = _models(None if args.all_video else args.family, all_video=args.all_video)
-    if not keys:
-        write(f"No models match family={args.family!r}.")
-        return 1
-
-    mode = "free estimate probe"
-    if args.live:
-        mode = "LIVE submit"
-        write(f"⚠  LIVE: creating real non-refundable jobs for up to {len(keys)} models — every enabled one is BILLED.")
-    scope = "all video models" if args.all_video else f"family={args.family!r}"
-    write(f"Probing {len(keys)} models ({scope}) via {mode}\n")
-    probe = _probe_live if args.live else probe_estimate
-
-    results: list[tuple[str, str, str, str]] = []
-    for key in keys:
-        label = MODEL_INFO.get(key, {}).get("label") or key
-        verdict, note = probe(key, args.key)
-        results.append((verdict, key, label, note))
-        write(f"  {verdict:8}  {key:24}  {label:24}  {note}")
-
-    tally = {v: sum(1 for r in results if r[0] == v) for v in {r[0] for r in results}}
-    summary = ", ".join(f"{n} {v.lower()}" for v, n in sorted(tally.items()))
-    write(f"\n{summary}.")
-    if tally.get("UNKNOWN"):
-        write("UNKNOWN = media-input model; a placeholder can't confirm enablement — test it in-app with real media.")
+        ap.error("no API key: pass --key or set POLLO_API_KEY")
+    try:
+        results = scan(args.key, kinds=(args.kind,) if args.kind else KINDS)
+    except NonZeroBalanceError as e:
+        write(f"STOP: {e}.")
+        return 2
+    verdicts = [r["verdict"] for r in results.values()]
+    tally = ", ".join(f"{verdicts.count(v)} {v.lower()}" for v in sorted(set(verdicts)))
+    write(f"\n{tally}. Balance after: {balance(args.key)!r}.")
+    write(json.dumps(results, indent=1))
     return 0
 
 
