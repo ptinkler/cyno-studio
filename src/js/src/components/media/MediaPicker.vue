@@ -11,6 +11,7 @@ import MediaToolbar from './MediaToolbar.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
 import { uploadMedia } from '../../composables/mediaApi'
 import { restingQuery, useMediaBrowser } from '../../composables/useMediaBrowser'
+import { useViewerStep } from '../../composables/useViewerStep'
 import type { MediaQuery, MediaTab } from '../../composables/useMediaBrowser'
 import DropZone from '../DropZone.vue'
 import { readStored, writeStored } from '../../utils/storage'
@@ -75,6 +76,13 @@ const busy = computed(() => (castView.value ? cast.loading.value : loading.value
 // 👁 on a tile: the same large viewer as the Media page, just to look (a click on the tile still picks it)
 const viewing = ref<LibraryEntry | null>(null)
 const viewed = computed(() => (viewing.value ? libraryToGeneration(viewing.value) : null))
+const { canPrev, canNext, step } = useViewerStep({
+  items,
+  hasMore,
+  loadMore,
+  open: () => viewing.value,
+  show: entry => (viewing.value = entry),
+})
 const dragging = ref(false)
 
 // What's ticked, by id: kept as the items themselves so a pick survives scrolling, searching and filtering
@@ -300,6 +308,10 @@ function confirm(): void {
     v-if="open"
     :item="viewed"
     look-only
+    :can-prev="canPrev"
+    :can-next="canNext"
+    @prev="void step(-1)"
+    @next="void step(1)"
     @close="viewing = null"
     @favourite="
       viewing && void favourite(viewing).then(() => (viewing = items.find(i => i.id === viewing?.id) ?? null))

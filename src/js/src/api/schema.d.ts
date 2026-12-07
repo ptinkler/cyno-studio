@@ -7643,7 +7643,7 @@ export interface operations {
                 cost?: "all" | "free" | "low" | "mid" | "high";
                 when?: "all" | "today" | "week" | "month" | "older";
                 shape?: "all" | "portrait" | "square" | "landscape";
-                length?: "all" | "short" | "medium" | "long";
+                length?: "all" | "short" | "medium" | "long" | "longer" | "longest";
                 favourites?: boolean;
                 sort?: "date" | "length" | "cost" | "name";
                 desc?: boolean;

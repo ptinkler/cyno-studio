@@ -15,13 +15,16 @@ from web.media.paths import LibraryEntry
 from web.media.sizes import Shape
 
 When = Literal["all", "today", "week", "month", "older"]
-Length = Literal["all", "short", "medium", "long"]
+Length = Literal["all", "short", "medium", "long", "longer", "longest"]
 SortBy = Literal["date", "length", "cost", "name"]
 Provider = Literal["all", "venice", "openrouter", "pollo"]
 Cost = Literal["all", "free", "low", "mid", "high"]
 
-SHORT_MAX_S = 5.5  # "up to 5s" (a 5s clip often reads 5.04s)
-MEDIUM_MAX_S = 10.5
+# Each band ends a half second late: a 5s clip often reads 5.04s
+SHORT_MAX_S = 5.5  # up to 5s
+MEDIUM_MAX_S = 10.5  # 6-10s
+LONG_MAX_S = 20.5  # 11-20s
+LONGER_MAX_S = 30.5  # 21-30s; past it is "longest"
 WEEK_DAYS = 7
 MONTH_DAYS = 30
 LOW_MAX_USD = 0.05
@@ -79,7 +82,11 @@ def _length_band(seconds: float | None) -> Length:
         return "all"
     if seconds <= SHORT_MAX_S:
         return "short"
-    return "medium" if seconds <= MEDIUM_MAX_S else "long"
+    if seconds <= MEDIUM_MAX_S:
+        return "medium"
+    if seconds <= LONG_MAX_S:
+        return "long"
+    return "longer" if seconds <= LONGER_MAX_S else "longest"
 
 
 def provider_of(model: str | None) -> Provider | None:

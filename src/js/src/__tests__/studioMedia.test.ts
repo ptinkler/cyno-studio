@@ -22,12 +22,12 @@ vi.mock('../composables/chatMediaApi', async importOriginal => ({
 const CHOICES = { models: ['venice/chroma'], chats: [{ id: 'c1', title: 'Fox chat' }] }
 const ITEMS = ['a', 'b', 'c', 'd'].map(n => libraryEntry({ id: `lib:${n}.png`, name: `${n}.png` }))
 
-async function mountMedia() {
+async function mountMedia(counts = { image: 4, video: 0, audio: 0 }) {
   vi.mocked(media.fetchMediaPage).mockResolvedValue({
     items: ITEMS,
     total: ITEMS.length,
     choices: CHOICES,
-    counts: { image: 4, video: 0, audio: 0 },
+    counts,
     fresh: true,
   })
   const w = mount(StudioMedia)
@@ -157,7 +157,7 @@ describe('StudioMedia selecting', () => {
 
   it('sorts from its ⇅ menu: newest first until picked, then that order, again to reverse', async () => {
     localStorage.setItem('media.tab', JSON.stringify('video'))
-    const w = await mountMedia()
+    const w = await mountMedia({ image: 4, video: 3, audio: 0 })
     expect(vi.mocked(media.fetchMediaPage).mock.calls.at(-1)?.[0]).not.toHaveProperty('sort')
     await w.find('.sort-btn').trigger('click')
     const length = () => w.findAll('.sort-row').find(r => r.text().startsWith('Length'))
