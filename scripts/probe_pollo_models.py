@@ -14,6 +14,7 @@ public video. TTS models get a real voice from Pollo's voice list.
 
     ENABLED      not enough credits (or a free job ran)
     DISABLED     403 / not enabled for API access
+    UNAVAILABLE  400 "currently unavailable": Pollo has switched the model off
     NOT FOUND    404: Pollo doesn't serve this endpoint to the key
     UNKNOWN      any other answer (shown): the request failed before the enablement check
 
@@ -121,6 +122,8 @@ def classify(status: int, text: str) -> tuple[str, str]:
         return "ENABLED", f"a job ran (free): {as_str(data.get('taskId'))}"
     if "not enabled" in low:
         return "DISABLED", "not enabled for API access"
+    if "currently unavailable" in low:
+        return "UNAVAILABLE", "Pollo says it's currently unavailable"
     if "credit" in low or "balance" in low or status == HTTPStatus.PAYMENT_REQUIRED:
         return "ENABLED", "refused: not enough credits"
     if status == HTTPStatus.NOT_FOUND:
@@ -191,6 +194,7 @@ def scan(
 class _Args(argparse.Namespace):
     key: str | None = None
     kind: str | None = None
+    save: str | None = None
 
 
 def main() -> int:
@@ -198,6 +202,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--key", default=os.getenv("POLLO_API_KEY"), help="Pollo API key (or set POLLO_API_KEY)")
     ap.add_argument("--kind", choices=KINDS, help="only this kind of model (default: all)")
+    ap.add_argument("--save", help="also write the verdicts to this JSON file (audit_pollo_models --verdicts reads it)")
     args = ap.parse_args(namespace=_Args())
     if not args.key:
         ap.error("no API key: pass --key or set POLLO_API_KEY")
@@ -209,7 +214,10 @@ def main() -> int:
     verdicts = [r["verdict"] for r in results.values()]
     tally = ", ".join(f"{verdicts.count(v)} {v.lower()}" for v in sorted(set(verdicts)))
     write(f"\n{tally}. Balance after: {balance(args.key)!r}.")
-    write(json.dumps(results, indent=1))
+    if args.save:
+        Path(args.save).write_text(json.dumps(results, indent=1))
+    else:
+        write(json.dumps(results, indent=1))
     return 0
 
 

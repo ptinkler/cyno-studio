@@ -95,6 +95,7 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["generate_audio", "mode"],
     },
     "pollo30": {
+        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Pollo 3.0",
         "type": "img2vid",
         "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
@@ -378,8 +379,20 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
     # --- Newer frontier models (added 2026-11). lengths/ratios/resolutions
     # fall back to the engine config (video/models.py), so they live in one place. ---
     # OpenAI shut the Sora API down on 2026-09-24
-    "sora2": {"label": "Sora 2", "type": "img2vid", "options": [], "deprecated": True},
-    "sora2pro": {"label": "Sora 2 Pro", "type": "img2vid", "options": [], "deprecated": True},
+    "sora2": {
+        "label": "Sora 2",
+        "type": "img2vid",
+        "options": [],
+        "deprecated": True,
+        "hidden": "Pollo says it's currently unavailable (400)",
+    },
+    "sora2pro": {
+        "label": "Sora 2 Pro",
+        "type": "img2vid",
+        "options": [],
+        "deprecated": True,
+        "hidden": "Pollo says it's currently unavailable (400)",
+    },
     "veo31": {
         "label": "Veo 3.1",
         "type": "img2vid",
@@ -387,8 +400,18 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "ref_mode": {"types": ["image"], "max": 3},
     },
     "veo31fast": {"label": "Veo 3.1 Fast", "type": "img2vid", "options": ["generate_audio", "image_tail"]},
-    "veo31lite": {"label": "Veo 3.1 Lite", "type": "img2vid", "options": ["image_tail"]},
-    "hailuo23": {"label": "Hailuo 2.3", "type": "img2vid", "options": []},
+    "veo31lite": {
+        "label": "Veo 3.1 Lite",
+        "type": "img2vid",
+        "options": ["image_tail"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "hailuo23": {
+        "label": "Hailuo 2.3",
+        "type": "img2vid",
+        "options": [],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
     "hailuo03": {
         "label": "Hailuo 03",
         "type": "img2vid",
@@ -396,12 +419,14 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "ref_mode": {"types": ["image", "video", "audio"], "max": 15, "limits": {"image": 9, "video": 3, "audio": 3}},
     },
     "pollo26": {
+        "hidden": "Pollo says it's currently unavailable (400)",  # probe 2026-12-07
         "label": "Pollo 2.6",
         "type": "img2vid",
         "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
         "ref_mode": {"types": ["image", "video", "audio"], "max": 15, "limits": {"image": 9, "video": 3, "audio": 3}},
     },
     "pollo26fast": {
+        "hidden": "Pollo says it's currently unavailable (400)",  # probe 2026-12-07
         "label": "Pollo 2.6 Fast",
         "type": "img2vid",
         "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
@@ -414,7 +439,12 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["generate_audio", "seed", "refs"],
         "ref_mode": {"types": ["video"], "max": 3},
     },
-    "grokvideo15": {"label": "Grok Imagine Video 1.5", "type": "img2vid", "options": []},
+    "grokvideo15": {
+        "label": "Grok Imagine Video 1.5",
+        "type": "img2vid",
+        "options": [],
+        "hidden": "Pollo doesn't serve it to this key (404)",
+    },
     "klingv4": {
         "label": "Kling 4.0",
         "type": "img2vid",
@@ -465,6 +495,7 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["generate_audio", "image_tail"],
     },
     "klingv3turbo": {
+        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Kling 3.0 Turbo",
         "type": "img2vid",
         "options": [],
@@ -488,6 +519,7 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["seed", "images"],
     },
     "seedream": {
+        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Seedream 5.0 Lite",
         "type": "image",
         "options": ["images"],
@@ -508,11 +540,13 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["images"],
     },
     "seedreamflash": {
+        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Seedream 5.0 Flash",
         "type": "image",
         "options": ["images"],
     },
     "seedreampro": {
+        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Seedream 5.0 Pro",
         "type": "image",
         "options": ["images"],
@@ -537,19 +571,59 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
     # in the engine config (image.py). ---
     "nanobananapro": {"label": "Nano Banana Pro", "type": "image", "options": ["images"]},
     "nanobanana21": {"label": "Nano Banana 2.1", "type": "image", "options": ["images"]},
-    "fluxkontextpro": {"label": "Flux Kontext Pro", "type": "image", "options": ["images"]},
-    "fluxkontextmax": {"label": "Flux Kontext Max", "type": "image", "options": ["images"]},
-    "flux2max": {"label": "Flux 2 Max", "type": "image", "options": ["images"]},
+    "fluxkontextpro": {
+        "label": "Flux Kontext Pro",
+        "type": "image",
+        "options": ["images"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "fluxkontextmax": {
+        "label": "Flux Kontext Max",
+        "type": "image",
+        "options": ["images"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "flux2max": {
+        "label": "Flux 2 Max",
+        "type": "image",
+        "options": ["images"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
     "gptimage25": {"label": "GPT Image 2.5", "type": "image", "options": ["images"]},
-    "seedream45": {"label": "Seedream 4.5", "type": "image", "options": ["images"]},
-    "midjourneyv82": {"label": "Midjourney v8.2", "type": "image", "options": ["images"]},
+    "seedream45": {
+        "label": "Seedream 4.5",
+        "type": "image",
+        "options": ["images"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "midjourneyv82": {
+        "label": "Midjourney v8.2",
+        "type": "image",
+        "options": ["images"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
     "grokimage20": {"label": "Grok Imagine Image 2.0", "type": "image", "options": ["images"]},
-    "recraftv3": {"label": "Recraft v3", "type": "image", "options": []},
-    "ideogramv2turbo": {"label": "Ideogram v2 Turbo", "type": "image", "options": []},
+    "recraftv3": {
+        "label": "Recraft v3",
+        "type": "image",
+        "options": [],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "ideogramv2turbo": {
+        "label": "Ideogram v2 Turbo",
+        "type": "image",
+        "options": [],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
     # Added 2026-12 from the spec, never run (the user rarely uses them)
     "minimaxh3image": {"label": "MiniMax H3 Image", "type": "image", "options": ["images"]},
     "minimaxh3imagefast": {"label": "MiniMax H3 Image Fast", "type": "image", "options": ["images"]},
-    "klingimageo1": {"label": "Kling Image O1", "type": "image", "options": ["images"]},
+    "klingimageo1": {
+        "label": "Kling Image O1",
+        "type": "image",
+        "options": ["images"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
     "pollojourney7": {"label": "Pollo Journey 7", "type": "image", "options": ["seed", "images"]},
     "pollojourney81": {"label": "Pollo Journey 8.1", "type": "image", "options": ["seed", "images"]},
     # Audio models. "type": "speech" = text-to-speech ("voice" option: a voice
@@ -565,9 +639,24 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
     },
     "minimaxspeech28hd": {"label": "MiniMax Speech 2.8 HD", "type": "speech", "options": ["voice"]},
     "elevenv3": {"label": "ElevenLabs v3", "type": "speech", "options": ["voice"]},
-    "sunov45plus": {"label": "Suno v4.5+", "type": "music", "options": ["instrumental", "lyrics"]},
-    "sunov5": {"label": "Suno v5", "type": "music", "options": ["instrumental", "lyrics"]},
-    "sunov55": {"label": "Suno v5.5", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
+    "sunov45plus": {
+        "label": "Suno v4.5+",
+        "type": "music",
+        "options": ["instrumental", "lyrics"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "sunov5": {
+        "label": "Suno v5",
+        "type": "music",
+        "options": ["instrumental", "lyrics"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
+    "sunov55": {
+        "label": "Suno v5.5",
+        "type": "music",
+        "options": ["instrumental", "lyrics", "duration"],
+        "hidden": "Not enabled for API access on this key (403)",
+    },
     # Image tools ("tool": source image in, image out; no prompt). The upscale
     # factor rides the resolution picker.
     "imageupscale": {"label": "Image Upscale", "type": "image", "tool": "upscale", "options": []},

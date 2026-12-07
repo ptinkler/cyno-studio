@@ -171,14 +171,26 @@ def _docs(slug: str, refs: DocRefs | None) -> dict[str, DocFeature]:
 EDIT_HIDE = "Not enabled for API access on this key (403)"
 
 
-def test_an_estimate_never_unhides_a_media_input_model() -> None:
-    """Test that ENABLED clears a hide only for img2vid: a video-edit model's estimate can't see its 403 gate."""
+def test_enabled_unhides_an_enablement_hide_but_keeps_a_deliberate_one() -> None:
+    """A model the probe finds enabled comes back, whatever its type; a hide by choice (superseded) stays."""
     edit: ModelInfo = {"label": "Edit", "type": "video_edit", "options": [], "hidden": EDIT_HIDE}
-    image: ModelInfo = {"label": "I2V", "type": "img2vid", "options": [], "hidden": EDIT_HIDE}
-    ours = {"e": _ours("edit", edit)["edit"], "i": _ours("image", image)["image"]}
-    models_edits, _, _ = audit.plan_writes(ours, {}, {"edit": "ENABLED", "image": "ENABLED"})
-    assert "edit" not in models_edits
-    assert models_edits["image"]["hidden"] is audit.REMOVE
+    old: ModelInfo = {"label": "Old", "type": "img2vid", "options": [], "hidden": "Superseded by the Kling 3.0 models"}
+    ours = {"e": _ours("edit", edit)["edit"], "o": _ours("old", old)["old"]}
+    models_edits, _, _ = audit.plan_writes(ours, {}, {"edit": "ENABLED", "old": "ENABLED"})
+    assert models_edits["edit"]["hidden"] is audit.REMOVE
+    assert "old" not in models_edits
+
+
+@pytest.mark.parametrize(
+    ("verdict", "reason"),
+    [("UNAVAILABLE", "currently unavailable (400)"), ("NOT FOUND", "(404)"), ("UNKNOWN", None)],
+)
+def test_unavailable_and_404_hide_too(verdict: str, reason: str | None) -> None:
+    """Pollo switching a model off, or not serving it, hides it as a 403 does; an unclear answer changes nothing."""
+    info: ModelInfo = {"label": "M", "type": "img2vid", "options": []}
+    models_edits, _, _ = audit.plan_writes(_ours("m", info), {}, {"m": verdict})
+    got = models_edits.get("m", {}).get("hidden")
+    assert (reason in str(got)) if reason else got is None
 
 
 def test_a_403_hides_any_model() -> None:
@@ -215,3 +227,12 @@ def test_refs_are_not_applied_to_a_video_edit_model() -> None:
     assert models_edits == {}
     assert engine_edits == {}
     assert any("wanedit" in n and "not auto-applied" in n for n in notes)
+
+
+def test_image_and_audio_models_are_hidden_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The probe's verdicts reach the image and audio models, outside the docs table."""
+    shown: dict[str, ModelInfo] = {k: {"label": k, "type": "", "options": []} for k in ("speech2text", "fluxdev")}
+    monkeypatch.setattr(audit, "MODEL_INFO", shown)
+    models_edits, _, _ = audit.plan_writes({}, {}, {"speech2text": "DISABLED", "fluxdev": "UNAVAILABLE"})
+    assert "(403)" in str(models_edits["speech2text"]["hidden"])
+    assert "(400)" in str(models_edits["fluxdev"]["hidden"])
