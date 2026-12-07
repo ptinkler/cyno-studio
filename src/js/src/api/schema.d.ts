@@ -4288,6 +4288,8 @@ export interface components {
             id: string;
             /** Input Modalities */
             input_modalities: string[];
+            /** Max Images */
+            max_images?: number | null;
             /** Name */
             name: string;
             price?: components["schemas"]["ModelPrice"] | null;

@@ -167,18 +167,25 @@ def character_pictures(char: Character) -> list[tuple[str, str]]:
     ]
 
 
-def characters_parts(attached: list[Character], *, vision: bool) -> list[dict[str, JsonValue]]:
-    """What the chat model is told about the attached characters: who they are, and their tagged pictures."""
+def characters_parts(
+    attached: list[Character], *, vision: bool, max_images: int | None = None
+) -> list[dict[str, JsonValue]]:
+    """What the chat model is told about the attached characters: who they are, and their tagged pictures.
+
+    The first `max_images` pictures go as pixels; any more are named by their tag alone.
+    """
     if not attached:
         return []
     parts: list[dict[str, JsonValue]] = [
         {"type": "text", "text": "Characters in this chat:\n" + characters.cast_list(attached)}
     ]
+    shown = 0
     for char in attached:
         for pid, ref in character_pictures(char):
             parts.append({"type": "text", "text": f"{picture_tag(pid)} {char.name}"})
             path = characters.ref_path(ref)
-            if vision and path:
+            if vision and path and (max_images is None or shown < max_images):
+                shown += 1
                 picture = thumbs.make_thumb(path, CHAT_PREVIEW_SIZE) or path
                 parts.append({"type": "image_url", "image_url": {"url": file_to_data_url(picture)}})
     return parts
@@ -189,26 +196,36 @@ def _ref_file(conv_id: str, ref: str) -> Path:
     return characters.ref_path(ref) or conversation_dir(conv_id) / ref
 
 
+@dataclass(frozen=True)
+class Window:
+    """How much of a chat a model takes: tokens of it, and pictures (None: no set number)."""
+
+    context_length: int | None = None
+    max_images: int | None = None
+
+
 def conversation(
     conv_id: str,
     history: list[ChatMessage],
     *,
     vision: bool,
-    context_length: int | None = None,
+    window: Window | None = None,
     as_tool_calls: bool = False,
 ) -> list[dict[str, JsonValue]]:
     """Convert chat history into OpenRouter messages.
 
     The newest messages that fit `context_length` go (see `context_fit`), every image in them as a picture
-    where it appears, so the request only grows at its end and providers can cache the rest.
+    where it appears, so the request only grows at its end and providers can cache the rest. A model that takes
+    only `window.max_images` pictures gets the newest as pixels; the older ones stay in as their tag alone.
     Shared by the chat model and conversational image models.
 
     `as_tool_calls` (only when tools are offered — providers reject tool
     calls otherwise) records generated media as the tool calls and results
     that produced it; without it, media is summarised in bracketed notes.
     """
-    history = context_fit.fit(history, context_length, vision=vision)
-    pixels = _pixels_for(conversation_dir(conv_id), _image_files(history) if vision else set())
+    window = window or Window()
+    history = context_fit.fit(history, window.context_length, vision=vision)
+    pixels = _pixels_for(conversation_dir(conv_id), _image_keys(history, window.max_images) if vision else set())
     messages: list[dict[str, JsonValue]] = []
     carried: list[dict[str, JsonValue]] = []
     for msg in history:
@@ -220,37 +237,54 @@ def conversation(
             if parts:
                 messages.append({"role": "user", "content": parts})
         elif msg.role == "assistant":
-            carried += [p for i in msg.media if i["kind"] == "image" for p in _tagged(i, pixels(i))]
+            carried += [
+                p
+                for i in msg.media
+                if i["kind"] == "image"
+                for p in _tagged(i, pixels(i)) or (_not_shown(i) if vision else [])
+            ]
             messages += _assistant_messages(msg, as_tool_calls=as_tool_calls)
     if carried:  # history ended on an assistant message
         messages.append({"role": "user", "content": [CARRIED_LABEL, *carried]})
     return messages
 
 
-def _image_files(history: list[ChatMessage]) -> set[str]:
-    """Every finished image in the history, uploaded or generated: they go over as pictures."""
-    return {
-        file
+def _image_key(item: dict[str, JsonValue]) -> JsonValue:
+    """What names one picture in a request: its id (the same file can be two pictures)."""
+    return item.get("id") or item.get("file")
+
+
+def _image_keys(history: list[ChatMessage], limit: int | None) -> set[JsonValue]:
+    """The finished images in the history, uploaded or generated, that go over as pictures: the newest `limit`."""
+    keys = [
+        _image_key(item)
         for msg in history
         for item in msg.media
-        if item.get("kind") == "image"
-        and isinstance((file := item.get("file")), str)
-        and item.get("status", "done") == "done"
-    }
+        if item.get("kind") == "image" and isinstance(item.get("file"), str) and item.get("status", "done") == "done"
+    ]
+    return set(keys if limit is None else keys[max(len(keys) - limit, 0) :])
 
 
-def _pixels_for(conv_dir: Path, files: set[str]) -> Callable[[dict[str, JsonValue]], dict[str, JsonValue] | None]:
+def _pixels_for(conv_dir: Path, keys: set[JsonValue]) -> Callable[[dict[str, JsonValue]], dict[str, JsonValue] | None]:
     """A function giving an image item's pixels as a message part (None if it doesn't go as pixels)."""
 
     def pixels(item: dict[str, JsonValue]) -> dict[str, JsonValue] | None:
         f = item.get("file")
-        if not (isinstance(f, str) and f in files and (conv_dir / f).is_file()):
+        if not (isinstance(f, str) and _image_key(item) in keys and (conv_dir / f).is_file()):
             return None
         # The chat's preview size: fewer tokens, and the same bytes every time, so it stays cacheable
         picture = thumbs.make_thumb(conv_dir / f, CHAT_PREVIEW_SIZE) or conv_dir / f
         return {"type": "image_url", "image_url": {"url": file_to_data_url(picture)}}
 
     return pixels
+
+
+def _not_shown(item: dict[str, JsonValue]) -> list[dict[str, JsonValue]]:
+    """A finished picture that isn't sent as pixels: its tag, so it can still be named."""
+    item_id = item.get("id")
+    if item.get("status", "done") != "done" or not isinstance(item_id, str):
+        return []
+    return [{"type": "text", "text": f"{picture_tag(item_id)} [picture not shown]"}]
 
 
 def _tagged(item: dict[str, JsonValue], picture: dict[str, JsonValue] | None) -> list[dict[str, JsonValue]]:
@@ -398,7 +432,7 @@ def image_context(
     reply_text, prompt, refs = ask.reply_text, ask.prompt, ask.refs
     info = model_info("image", image_model) or {}
     window = info.get("context_length") or IMAGE_MODEL_CONTEXT
-    messages = conversation(conv_id, history, vision=True, context_length=window)
+    messages = conversation(conv_id, history, vision=True, window=Window(window))
     if instructions:
         messages.insert(0, {"role": "system", "content": instructions})
     if prompt is not None:

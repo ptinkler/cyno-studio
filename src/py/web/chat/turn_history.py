@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 
 from web.chat.catalogue import RefMode, model_info
-from web.chat.generation import character_pictures, characters_parts, conversation
+from web.chat.generation import Window, character_pictures, characters_parts, conversation
 from web.chat.helpers import effective_ids
 from web.chat.tools import (
     SYSTEM_PROMPT,
@@ -78,12 +78,20 @@ class HistoryTurn(TurnBase):
         if self.instructions:
             # The user's own custom instructions, verbatim
             messages.append({"role": "system", "content": self.instructions})
-        window = (model_info("text", self.s.text_model) or {}).get("context_length")
+        info = model_info("text", self.s.text_model) or {}
+        # A model that takes few pictures gets the characters' first, then the chat's newest
+        limit = info.get("max_images")
+        cast = characters_parts(self.characters, vision=vision, max_images=limit)
+        left = None if limit is None else limit - sum(p["type"] == "image_url" for p in cast)
         messages += conversation(
-            self.conv_id, self.history, vision=vision, context_length=window, as_tool_calls=as_tool_calls
+            self.conv_id,
+            self.history,
+            vision=vision,
+            window=Window(info.get("context_length"), left),
+            as_tool_calls=as_tool_calls,
         )
         # The characters change only when the chat's cast does, so they go at the start, where they stay cached
-        _with_cast(messages, characters_parts(self.characters, vision=vision))
+        _with_cast(messages, cast)
         if self.rewrite:
             previous, instruction = self.rewrite
             rewrite_turn: list[dict[str, JsonValue]] = [

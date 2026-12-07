@@ -54,6 +54,7 @@ class ModelInfo(TypedDict, total=False):
     family: str
     frame_images: list[str]
     input_modalities: list[str]
+    max_images: int | None  # images it takes in one request (a chat model)
     max_refs: int
     name: str
     no_prompt: bool

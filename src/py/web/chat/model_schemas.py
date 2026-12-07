@@ -44,6 +44,7 @@ class TextModel(ModelBase):
 
     input_modalities: list[str]
     supports_tools: bool
+    max_images: int | None = None  # images it takes in one request (null = no set number)
     context_length: int | None = None
     prompt_price: float | None = None  # dollars per token
     completion_price: float | None = None

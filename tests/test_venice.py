@@ -25,7 +25,9 @@ from web.jsonutil import as_object
 from web.providers import StreamOptions, VideoRequest, openrouter
 from web.providers.venice import client as venice_client
 from web.providers.venice import jobs as venice_jobs
+from web.providers.venice.catalogue import text_entry
 from web.providers.venice.errors import VeniceError
+from web.providers.venice.types import parse_model
 from web.types import JsonValue, ModelEntry
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -288,6 +290,21 @@ class TestCatalogue:
         assert m["input_modalities"] == ["text", "image"]
         assert m["prompt_price"] == pytest.approx(1e-6)
         assert m["completion_price"] == pytest.approx(4e-6)
+
+    def test_text_models_carry_the_images_they_take(self) -> None:
+        """Test that only the models measured to take few pictures carry a count; Venice's own listing is ignored."""
+
+        def entry(model_id: str) -> ModelEntry:
+            caps: dict[str, JsonValue] = {"supportsVision": True, "maxImages": 10}
+            raw: dict[str, JsonValue] = {"id": model_id, "model_spec": {"name": model_id, "capabilities": caps}}
+            return text_entry(must(parse_model(raw))).public
+
+        assert entry("llama-big")["max_images"] is None  # Venice lists 10; nothing measured
+        assert entry("abliteration-abliterated-model-large-flash")["max_images"] == 4
+        assert entry("qwen3-vl-235b-a22b")["max_images"] == 32
+        none = entry("venice-uncensored-role-play")  # lists vision but takes no pictures
+        assert none["input_modalities"] == ["text"]
+        assert none["max_images"] is None
 
     def test_image_models_pair_with_their_edit_twins(self, venice: FakeVenice) -> None:
         """Test that image models pair with their edit twins."""

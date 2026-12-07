@@ -97,9 +97,28 @@ def edit_model_for(image_id: str, edit_ids: set[str]) -> str | None:
     return None
 
 
+# How many images some models take in one request, found by sending each model 41 (2026-12-07). Venice's `maxImages`
+# (10 for nearly all of them) is a per-message cap and says nothing about this, so a model not listed here has no set
+# number: the others took all 41 (GLM 5.3 Flash and Qwen 3.6 Plus took 80).
+IMAGE_LIMITS = {
+    "venice-uncensored-role-play": 0,  # lists vision, takes none: "At most 0 image(s)"
+    "qwen-4-35b-a3b": 3,
+    "abliteration-abliterated-model-large-flash": 4,  # docs.abliteration.ai: "Images in the request history: 4"
+    "mistral-small-3-2-24b-instruct": 5,
+    "xiaomi-mimo-v2-6-flash": 8,
+    "qwen3-6-27b": 30,
+    "qwen3-6-35b-a3b": 30,
+    "google-gemma-4-31b-it": 30,
+    "google-gemma-3-27b-it": 30,
+    "qwen3-vl-235b-a22b": 32,
+}
+
+
 def text_entry(m: Model) -> TextEntry:
     """One catalogue row for a Venice text model."""
     caps = m.capabilities
+    images = IMAGE_LIMITS.get(m.id)
+    vision = bool(caps.get("supportsVision")) and images != 0
     prompt_usd, completion_usd = usd_or_none(m.pricing.get("input")), usd_or_none(m.pricing.get("output"))
     # Venice prices per million tokens; the picker expects per token
     prompt_price = prompt_usd / 1e6 if prompt_usd is not None else None
@@ -108,8 +127,9 @@ def text_entry(m: Model) -> TextEntry:
         "id": PREFIX + m.id,
         "name": f"Venice: {m.name}",
         "context_length": m.context_length,
-        "input_modalities": ["text", "image"] if caps.get("supportsVision") else ["text"],
+        "input_modalities": ["text", "image"] if vision else ["text"],
         "supports_tools": bool(caps.get("supportsFunctionCalling")),
+        "max_images": images if vision else None,
         "uncensored": uncensored_flag(m),
         "privacy": privacy_level(m),
         "prompt_price": prompt_price,
