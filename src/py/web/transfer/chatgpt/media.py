@@ -4,7 +4,9 @@ import uuid
 from pathlib import Path
 
 from web.chat import conversation_dir
+from web.media import scrub
 from web.media.kinds import IMAGE_EXTS, VIDEO_EXTS
+from web.media.scrub.errors import BadMediaError
 from web.transfer.chatgpt.common import MISSING, SOURCE, ImportStats
 from web.transfer.chatgpt.parse import Export
 from web.types import JsonValue
@@ -54,6 +56,10 @@ class ChatMedia:
             prev = self.saved[file_id]
             return {**fields, "kind": prev["kind"], "status": "done", "file": prev["file"]}
         raw = self.export.read(file_id)
+        try:
+            raw = scrub.clean_bytes(raw) if raw is not None else None
+        except BadMediaError:
+            raw = None  # unreadable as a picture: never kept with whatever metadata it carries
         if raw is None:
             self.stats["missing_images"] += 1
             if source == "generated":

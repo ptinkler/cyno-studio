@@ -8,6 +8,7 @@ import httpx2
 from web.auth import keyctx
 from web.core.config import POLLO_API_TIMEOUT, POLLO_PLATFORM_BASE
 from web.jsonutil import as_object, as_str, body_of
+from web.media import scrub
 from web.providers.pollo.errors import UploadFailedError
 
 UPLOAD_TIMEOUT = 300  # a long clip over a slow line
@@ -19,6 +20,7 @@ def upload(path: Path, what: str) -> str:
     POST /file/sign hands back a presigned PUT URL (20 minutes) and the URL the file is then served at.
     """
     kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    scrub.clean_file(path)
     try:
         resp = httpx2.post(
             f"{POLLO_PLATFORM_BASE}/file/sign",

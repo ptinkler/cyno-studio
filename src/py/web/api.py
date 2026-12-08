@@ -48,6 +48,7 @@ from web.core.openapi import event_stream_only
 from web.core.security_headers import SecurityHeadersMiddleware
 from web.media.public import router as public_media_router
 from web.media.routes import router as media_router
+from web.media.scrub import sweep
 from web.transfer.chatgpt import router as chatgpt_import_router
 from web.transfer.export import router as chat_export_router
 from web.types import JsonValue
@@ -81,6 +82,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # Dev: seed the one-click dev account when enabled (no-op otherwise).
     seed_dev_user()
     startup_resume_chat()
+    sweep.start_sweep()  # once: strip the metadata from pictures stored before it was stripped on the way in
     stop_backups = start_backups()
     stop_cleanup = start_cleanup()
     yield

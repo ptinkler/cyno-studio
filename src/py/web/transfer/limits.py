@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from typing import IO
 
+from web.media import scrub
 from web.media.kinds import AUDIO_SUFFIXES, VIDEO_SUFFIXES
 from web.uploads.files import IMAGE_UPLOAD_TYPES
 
@@ -58,3 +59,5 @@ def copy_entry(zf: zipfile.ZipFile, name: str, target: Path, limit: int = MAX_EN
     except (EntryTooLargeError, zipfile.BadZipFile):
         target.unlink(missing_ok=True)
         raise
+    if scrub.is_picture(target):
+        scrub.clean_file(target)
