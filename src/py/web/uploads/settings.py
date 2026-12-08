@@ -1,224 +1,135 @@
-"""Per-user source-media hosting preferences.
+"""Each user's one upload setting: where source files go for a provider (Pollo) that only takes a URL.
 
-Providers like Pollo only accept a URL, so a source image/audio/video the user
-attaches must be hosted somewhere public first. This picks where: a third-party
-temp host (litterbox / uguu / tmpfiles) or self-hosting from this instance. One setting
-covers all media kinds. Stored as plain JSON on the user row (non-secret), over
-an instance-wide default from the environment.
+Empty means the provider's own upload. The setting can hold bucket keys, so it is stored encrypted, like provider
+keys, and never sent back whole: the page sees its kind and host only.
 """
 
 from __future__ import annotations
 
 import contextlib
-import json
 import secrets
-from http import HTTPStatus
-from typing import TYPE_CHECKING, Annotated, TypedDict, cast
+from typing import Annotated, Literal
 
-import httpx2
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from PIL import Image
 from pydantic import BaseModel
 
+from web.auth.user_keys import seal, unseal
 from web.auth.users import require_user
 from web.core import config
-from web.core.env import public_base_url, text_env
 from web.core.metadata import User, current_tenant, get_db
-from web.core.net_guard import UnsafeURLError, get_public
-from web.jsonutil import loads
-from web.media.public import selfhost_url
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
+from web.uploads import hosts, served
+from web.uploads.errors import UploadError
+from web.uploads.target import BadTargetError, BucketTarget, SelfTarget, parse
 
 router = APIRouter(prefix="/api/settings/uploads")
 
-HOSTS = ("litterbox", "uguu", "tmpfiles", "selfhost")
-# Litterbox only keeps files for these spans; we present them as the expiry
-# choices and map to the nearest for other hosts (self-host TTL, tmpfiles secs).
-EXPIRY_OPTIONS = (60, 720, 1440, 4320)  # 1h / 12h / 24h / 72h, in minutes
-# Hosts whose retention the user can actually choose (uguu 3h, tmpfiles 1h: fixed).
-EXPIRY_CONFIGURABLE = ("litterbox", "selfhost")
+# What the old host choices become (the dead ones, uguu and litterbox, go back to the default).
+_OLD_HOSTS = {"tmpfiles": "https://tmpfiles.org/api/v1/upload#expire=3600", "selfhost": "self"}
+
+Kind = Literal["default", "self", "form", "bucket"]
 
 
-class UploadPrefs(TypedDict):
-    """The effective source-media hosting preferences."""
-
-    primary: str
-    backup: str | None
-    expiry_minutes: int
-    selfhost_base: str
-
-
-def _public_base_default() -> str:
-    return (text_env("UPLOAD_SELFHOST_BASE") or public_base_url()).rstrip("/")
+def setting_of(user: User) -> str:
+    """The user's upload setting ("" when unset), old host choices converted."""
+    values = unseal(user.upload_prefs_json)
+    if "target" in values:
+        return values["target"]
+    return _OLD_HOSTS.get(values.get("primary", ""), "")
 
 
-def default_prefs() -> UploadPrefs:
-    """Return the instance-wide upload defaults from the environment.
-
-    Litterbox remains the primary host for large videos, with tmpfiles as backup.
-    """
-    primary = text_env("UPLOAD_PRIMARY", "litterbox")
-    backup = text_env("UPLOAD_BACKUP", "tmpfiles")
-    try:
-        expiry = int(text_env("UPLOAD_EXPIRY_MINUTES", "60"))
-    except ValueError:
-        expiry = 60
-    return {
-        "primary": primary if primary in HOSTS else "litterbox",
-        "backup": backup if backup in HOSTS else None,
-        "expiry_minutes": min(EXPIRY_OPTIONS, key=lambda v: abs(v - expiry)),
-        "selfhost_base": _public_base_default(),
-    }
-
-
-def _sanitize(raw: Mapping[str, object], base: UploadPrefs) -> UploadPrefs:
-    """Merge valid stored preferences over the supplied defaults.
-
-    Invalid values are dropped so a malformed stored blob cannot break uploads.
-    """
-    out = UploadPrefs(**base)
-    primary = raw.get("primary")
-    if isinstance(primary, str) and primary in HOSTS:
-        out["primary"] = primary
-    if "backup" in raw:
-        backup = raw["backup"]
-        out["backup"] = backup if isinstance(backup, str) and backup in HOSTS else None
-    expiry = raw.get("expiry_minutes")
-    if isinstance(expiry, int) and expiry in EXPIRY_OPTIONS:
-        out["expiry_minutes"] = expiry
-    selfhost_base = raw.get("selfhost_base")
-    if isinstance(selfhost_base, str) and selfhost_base.strip():
-        out["selfhost_base"] = selfhost_base.strip().rstrip("/")
-    # A backup equal to the primary is just "no backup".
-    if out["backup"] == out["primary"]:
-        out["backup"] = None
-    return out
-
-
-def resolve_prefs(user: User) -> UploadPrefs:
-    """The effective prefs for a user: their stored choices over the default."""
-    base = default_prefs()
-    blob = user.upload_prefs_json
-    if not blob:
-        return base
-    try:
-        raw = loads(blob)
-    except (ValueError, TypeError):
-        return base
-    return _sanitize(cast("dict[str, object]", raw), base) if isinstance(raw, dict) else base
-
-
-def current_upload_prefs() -> UploadPrefs:
-    """Return upload preferences for the current request.
-
-    Resolve them through the bound tenant, or use instance defaults anonymously.
-    """
+def current_setting() -> str:
+    """The signed-in user's upload setting ("" anonymously or when unset)."""
     uid = current_tenant()
-    if uid:
-        user = get_db().get_user(uid)
-        if user:
-            return resolve_prefs(user)
-    return default_prefs()
-
-
-class UploadPrefsUpdate(BaseModel):
-    """Optional upload-host preferences submitted by a user."""
-
-    primary: str | None = None
-    backup: str | None = None
-    expiry_minutes: int | None = None
-    selfhost_base: str | None = None
+    user = get_db().get_user(uid) if uid else None
+    return setting_of(user) if user else ""
 
 
 class UploadSettings(BaseModel):
-    """A user's upload preferences and the choices the settings page offers."""
+    """What the settings page shows: the setting's kind and host, never the setting itself."""
 
-    prefs: UploadPrefs
-    hosts: list[str]
-    expiry_options: list[int]
-    expiry_configurable: list[str]
-    selfhost_base_default: str
-    public_base_url_set: bool
+    kind: Kind
+    host: str
+    selfhost_base: str
 
 
-def _settings(prefs: UploadPrefs) -> UploadSettings:
-    return UploadSettings(
-        prefs=prefs,
-        hosts=list(HOSTS),
-        expiry_options=list(EXPIRY_OPTIONS),
-        expiry_configurable=list(EXPIRY_CONFIGURABLE),
-        selfhost_base_default=_public_base_default(),
-        public_base_url_set=bool(_public_base_default()),
+def _view(setting: str) -> UploadSettings:
+    target = parse(setting)
+    kind: Kind = (
+        "default"
+        if target is None
+        else "self"
+        if isinstance(target, SelfTarget)
+        else "bucket"
+        if isinstance(target, BucketTarget)
+        else "form"
     )
+    return UploadSettings(kind=kind, host=target.label if target else "", selfhost_base=hosts.selfhost_base())
 
 
 @router.get("")
-async def get_upload_prefs(user: Annotated[User, Depends(require_user)]) -> UploadSettings:
-    """Return the user's upload preferences and available choices."""
-    return _settings(resolve_prefs(user))
+async def get_upload_settings(user: Annotated[User, Depends(require_user)]) -> UploadSettings:
+    """The user's upload setting, described."""
+    return _view(setting_of(user))
+
+
+class UploadSettingUpdate(BaseModel):
+    """A new upload setting ("" for the provider's own upload)."""
+
+    target: str
+
+
+def _checked(setting: str) -> str:
+    try:
+        parse(setting)
+    except BadTargetError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return setting.strip()
 
 
 @router.put("")
-async def set_upload_prefs(data: UploadPrefsUpdate, user: Annotated[User, Depends(require_user)]) -> UploadSettings:
-    """Save the user's upload preferences."""
-    fields: dict[str, object] = {
-        "primary": data.primary,
-        "backup": data.backup,
-        "expiry_minutes": data.expiry_minutes,
-        "selfhost_base": data.selfhost_base,
-    }
-    given = {k: v for k, v in fields.items() if v is not None}
-    merged = _sanitize(given, resolve_prefs(user))
-    get_db().set_user_upload_prefs(user.id, json.dumps(merged))
-    return _settings(merged)
+async def set_upload_settings(
+    data: UploadSettingUpdate, user: Annotated[User, Depends(require_user)]
+) -> UploadSettings:
+    """Save the user's upload setting."""
+    setting = _checked(data.target)
+    get_db().set_user_upload_prefs(user.id, seal({"target": setting}) if setting else None)
+    return _view(setting)
 
 
-class SelfhostTest(BaseModel):
-    """Optional self-host base URL to check."""
+class UploadTest(BaseModel):
+    """A setting to try (the saved one when omitted)."""
 
-    selfhost_base: str | None = None
+    target: str | None = None
 
 
-class SelfhostCheck(BaseModel):
-    """The outcome of a self-host reachability check."""
+class UploadCheck(BaseModel):
+    """How a test upload went."""
 
     ok: bool
     detail: str
 
 
-@router.post("/test-selfhost")
-async def check_selfhost(data: SelfhostTest, user: Annotated[User, Depends(require_user)]) -> SelfhostCheck:
-    """Check that the configured self-host URL can serve media externally.
-
-    Stage a small file, fetch its signed public URL and verify the returned bytes.
-    """
-    base = (data.selfhost_base or resolve_prefs(user)["selfhost_base"] or "").strip()
-    token = secrets.token_hex(8)
-    test_dir = config.ROOT_DIR / "chat" / "__selfhost_test__"
+@router.post("/test")
+def check_upload(data: UploadTest, user: Annotated[User, Depends(require_user)]) -> UploadCheck:
+    """Upload a small grey picture where the setting says and check the link serves it."""
+    setting = _checked(data.target) if data.target is not None else setting_of(user)
+    target = parse(setting)
+    if target is None:
+        return UploadCheck(ok=True, detail="No upload address set: Pollo's own upload is used.")
+    test_dir = config.ROOT_DIR / "chat" / "__upload_test__"  # self-host serves only the media folders
     test_dir.mkdir(parents=True, exist_ok=True)
-    test_file = test_dir / f"{token}.txt"
-    test_file.write_text(token)
+    picture = test_dir / f"{secrets.token_hex(8)}.png"
+    Image.new("RGB", (64, 64), (128, 128, 128)).save(picture)
     try:
-        url = selfhost_url(test_file, base, ttl_seconds=120)
-        with httpx2.Client() as client:
-            resp = get_public(client, url, timeout=10)
-        if resp.status_code != HTTPStatus.OK:
-            return SelfhostCheck(
-                ok=False, detail=f"The URL returned HTTP {resp.status_code} — check the base URL and proxy."
-            )
-        if resp.text.strip() != token:
-            return SelfhostCheck(
-                ok=False, detail="The URL was reachable but served the wrong content (proxy/caching?)."
-            )
-    except UnsafeURLError as e:  # before ValueError, which it subclasses
-        return SelfhostCheck(ok=False, detail=f"Not publicly reachable: {e}. Pollo needs a public https address.")
-    except ValueError as e:
-        return SelfhostCheck(ok=False, detail=str(e))
-    except httpx2.HTTPError as e:
-        return SelfhostCheck(ok=False, detail=f"Couldn't reach the URL: {e}")
+        link = hosts.upload_file(picture, setting, default=lambda _: "")
+        if isinstance(target, SelfTarget):  # jobs skip the check for self-host: this is where it's tested
+            served.served_link(link, picture.stat().st_size, picture.name)
+    except (UploadError, ValueError) as e:
+        return UploadCheck(ok=False, detail=str(e))
     finally:
-        test_file.unlink(missing_ok=True)
+        picture.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
-            test_dir.rmdir()  # remove the staging dir when empty
-    return SelfhostCheck(ok=True, detail=f"Reachable — Pollo can fetch source media from {base}.")
+            test_dir.rmdir()
+    where = "this instance" if isinstance(target, SelfTarget) else target.label
+    return UploadCheck(ok=True, detail=f"Works: {where} took a test picture and serves it.")

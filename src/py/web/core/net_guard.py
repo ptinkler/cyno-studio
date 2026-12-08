@@ -187,6 +187,27 @@ def get_public(
         return httpx2.Response(resp.status_code, headers=kept, content=b"".join(chunks), request=resp.request)
 
 
+def send_public(client: httpx2.Client, request: httpx2.Request, *, max_bytes: int = MAX_PAGE_BYTES) -> httpx2.Response:
+    """Send a built request (a POST or PUT, say) to its public URL, pinned, no redirects; the reply is size-capped.
+
+    Raises:
+        UnsafeURLError: If the URL is unsafe or the reply is over `max_bytes`.
+    """
+    target = request.url
+    ip = public_address(str(target))
+    request.headers["Host"] = target.netloc.decode()
+    request.extensions["sni_hostname"] = target.host
+    request.url = target.copy_with(host=ip)
+    resp = client.send(request, stream=True)
+    try:
+        chunks: list[bytes] = []
+        _read_capped(resp, max_bytes, chunks.append)
+    finally:
+        resp.close()
+    kept = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-encoding", "content-length")}
+    return httpx2.Response(resp.status_code, headers=kept, content=b"".join(chunks), request=resp.request)
+
+
 def download_public(
     client: httpx2.Client,
     url: str,

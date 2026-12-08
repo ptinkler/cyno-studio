@@ -1875,15 +1875,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Upload Prefs
-         * @description Return the user's upload preferences and available choices.
+         * Get Upload Settings
+         * @description The user's upload setting, described.
          */
-        get: operations["get_upload_prefs_api_settings_uploads_get"];
+        get: operations["get_upload_settings_api_settings_uploads_get"];
         /**
-         * Set Upload Prefs
-         * @description Save the user's upload preferences.
+         * Set Upload Settings
+         * @description Save the user's upload setting.
          */
-        put: operations["set_upload_prefs_api_settings_uploads_put"];
+        put: operations["set_upload_settings_api_settings_uploads_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1891,7 +1891,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/settings/uploads/test-selfhost": {
+    "/api/settings/uploads/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -1901,12 +1901,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Check Selfhost
-         * @description Check that the configured self-host URL can serve media externally.
-         *
-         *     Stage a small file, fetch its signed public URL and verify the returned bytes.
+         * Check Upload
+         * @description Upload a small grey picture where the setting says and check the link serves it.
          */
-        post: operations["check_selfhost_api_settings_uploads_test_selfhost_post"];
+        post: operations["check_upload_api_settings_uploads_test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3906,24 +3904,6 @@ export interface components {
             video_options?: components["schemas"]["VideoTurnOptions"];
         };
         /**
-         * SelfhostCheck
-         * @description The outcome of a self-host reachability check.
-         */
-        SelfhostCheck: {
-            /** Detail */
-            detail: string;
-            /** Ok */
-            ok: boolean;
-        };
-        /**
-         * SelfhostTest
-         * @description Optional self-host base URL to check.
-         */
-        SelfhostTest: {
-            /** Selfhost Base */
-            selfhost_base?: string | null;
-        };
-        /**
          * SendMessage
          * @description Turn settings and content for a new user message.
          */
@@ -4334,32 +4314,14 @@ export interface components {
             cancelled: string;
         };
         /**
-         * UploadPrefs
-         * @description The effective source-media hosting preferences.
+         * UploadCheck
+         * @description How a test upload went.
          */
-        UploadPrefs: {
-            /** Backup */
-            backup: string | null;
-            /** Expiry Minutes */
-            expiry_minutes: number;
-            /** Primary */
-            primary: string;
-            /** Selfhost Base */
-            selfhost_base: string;
-        };
-        /**
-         * UploadPrefsUpdate
-         * @description Optional upload-host preferences submitted by a user.
-         */
-        UploadPrefsUpdate: {
-            /** Backup */
-            backup?: string | null;
-            /** Expiry Minutes */
-            expiry_minutes?: number | null;
-            /** Primary */
-            primary?: string | null;
-            /** Selfhost Base */
-            selfhost_base?: string | null;
+        UploadCheck: {
+            /** Detail */
+            detail: string;
+            /** Ok */
+            ok: boolean;
         };
         /**
          * UploadProgress
@@ -4372,21 +4334,27 @@ export interface components {
             received: number;
         };
         /**
+         * UploadSettingUpdate
+         * @description A new upload setting ("" for the provider's own upload).
+         */
+        UploadSettingUpdate: {
+            /** Target */
+            target: string;
+        };
+        /**
          * UploadSettings
-         * @description A user's upload preferences and the choices the settings page offers.
+         * @description What the settings page shows: the setting's kind and host, never the setting itself.
          */
         UploadSettings: {
-            /** Expiry Configurable */
-            expiry_configurable: string[];
-            /** Expiry Options */
-            expiry_options: number[];
-            /** Hosts */
-            hosts: string[];
-            prefs: components["schemas"]["UploadPrefs"];
-            /** Public Base Url Set */
-            public_base_url_set: boolean;
-            /** Selfhost Base Default */
-            selfhost_base_default: string;
+            /** Host */
+            host: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "default" | "self" | "form" | "bucket";
+            /** Selfhost Base */
+            selfhost_base: string;
         };
         /**
          * UploadStarted
@@ -4399,6 +4367,14 @@ export interface components {
             id: string;
             /** Received */
             received: number;
+        };
+        /**
+         * UploadTest
+         * @description A setting to try (the saved one when omitted).
+         */
+        UploadTest: {
+            /** Target */
+            target?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -8010,7 +7986,7 @@ export interface operations {
             };
         };
     };
-    get_upload_prefs_api_settings_uploads_get: {
+    get_upload_settings_api_settings_uploads_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -8041,7 +8017,7 @@ export interface operations {
             };
         };
     };
-    set_upload_prefs_api_settings_uploads_put: {
+    set_upload_settings_api_settings_uploads_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -8052,7 +8028,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UploadPrefsUpdate"];
+                "application/json": components["schemas"]["UploadSettingUpdate"];
             };
         };
         responses: {
@@ -8076,7 +8052,7 @@ export interface operations {
             };
         };
     };
-    check_selfhost_api_settings_uploads_test_selfhost_post: {
+    check_upload_api_settings_uploads_test_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -8087,7 +8063,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SelfhostTest"];
+                "application/json": components["schemas"]["UploadTest"];
             };
         };
         responses: {
@@ -8097,7 +8073,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelfhostCheck"];
+                    "application/json": components["schemas"]["UploadCheck"];
                 };
             };
             /** @description Validation Error */

@@ -13,7 +13,7 @@ from web.core import net_guard, request_log
 from web.core.env import number_env
 from web.core.get_task import TaskResult, get_task_reply
 from web.jsonutil import as_object, as_objects, body_of
-from web.providers.pollo import catalogue, uploads
+from web.providers.pollo import catalogue
 from web.providers.pollo.engine import ERROR_STATUSES, SUCCESS_STATUSES
 from web.providers.pollo.engine.registry import PolloGenerator
 from web.providers.pollo.errors import (
@@ -43,7 +43,7 @@ def job(generator: PolloGenerator, params: dict[str, JsonValue] | None = None) -
     """
     return {
         "id": catalogue.JOB_PREFIX + submit_task(generator),
-        "params": {**(params or sent_params(generator)), **uploads.notice()},
+        "params": params or sent_params(generator),
     }
 
 
