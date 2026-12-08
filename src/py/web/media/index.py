@@ -220,9 +220,9 @@ def _chat_orphans(
     used = _used_files(msgs, lib_items)
     cutoff = time.time() - ORPHAN_GRACE
     items: list[LibraryEntry] = []
-    # Only the current user's conversation folders (titles is tenant-scoped), so
-    # one user's orphan scan never lists another user's files.
-    for conv_id in titles:
+    # Only the current user's chats and the deleted ones of theirs that kept their files (both tenant-scoped),
+    # so one user's orphan scan never lists another user's files.
+    for conv_id in [*titles, *get_db().kept_chat_folders()]:
         if conv_id.startswith("."):  # .deleting-<id>: a deleted chat's files, going
             continue
         items.extend(_orphans_in(root / conv_id, used, cutoff, titles, folders))

@@ -27,6 +27,7 @@ from web.core.metadata.models import (
     ChatMessage,
     ChatSettings,
     ChatSpace,
+    KeptChatFolder,
 )
 
 TENANT_MODELS = (
@@ -39,6 +40,7 @@ TENANT_MODELS = (
     ChatMessage,
     ChatLibraryItem,
     ChatImportSkip,
+    KeptChatFolder,
 )
 
 _tenant: ContextVar[str | None] = ContextVar("tenant_user_id", default=None)

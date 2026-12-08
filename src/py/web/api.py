@@ -33,7 +33,7 @@ from web.auth.oauth import configured_providers, register_providers
 from web.auth.oauth_routes import router as oauth_router
 from web.auth.passwords import hash_password, needs_rehash, spend_verification_time, verify_password
 from web.auth.schemas import AuthStatus, LoginResult, Ok, login_result, session_user
-from web.auth.session import USER_COOKIE, check_secrets, set_user_cookie, signing_key
+from web.auth.session import USER_COOKIE, check_secrets, resolve_user_session, set_user_cookie, signing_key
 from web.auth.signin_requests import router as signin_requests_router
 from web.auth.user_keys import router as keys_router
 from web.auth.users import REQUEST_USER, admin_emails, require_user, resolve_current_user
@@ -197,6 +197,10 @@ class LoginRequest(BaseModel):
 LOGIN_MAX_ATTEMPTS = 10
 LOGIN_WINDOW_SECONDS = 300
 _login_attempts: dict[str, list[float]] = {}
+_known_login_ips: dict[
+    str, set[str]
+] = {}  # the addresses an account has signed in from (so a stranger can't lock it out)
+_MAX_KNOWN_IPS = 5
 _login_lock = threading.Lock()
 
 
@@ -204,6 +208,7 @@ def reset_login_attempts() -> None:
     """Forget every client's recent failed logins (tests, between runs)."""
     with _login_lock:
         _login_attempts.clear()
+        _known_login_ips.clear()
 
 
 # Where a reverse proxy in front of the app connects from: this machine, or a private / link-local network
@@ -263,10 +268,30 @@ def _login_keys(request: Request, email: str) -> tuple[str, str]:
 
 
 def _login_blocked(keys: tuple[str, str]) -> bool:
-    """Whether the client IP or the account has used up its failed logins for now."""
+    """Whether the client IP has used up its failed logins, or the account has (for an address it never signed in from).
+
+    Failures from strangers fill the account's count, so an address the account has signed in from is not held
+    to it: anyone else can't lock the owner out, while a stranger is still held to the cap.
+    """
+    ip_key, account_key = keys
     now = time.time()
     with _login_lock:
-        return any(len(_recent_failures(k, now)) >= LOGIN_MAX_ATTEMPTS for k in keys)
+        if len(_recent_failures(ip_key, now)) >= LOGIN_MAX_ATTEMPTS:
+            return True
+        known = ip_key.removeprefix("ip:") in _known_login_ips.get(account_key, ())
+        return not known and len(_recent_failures(account_key, now)) >= LOGIN_MAX_ATTEMPTS
+
+
+def _remember_login_ip(keys: tuple[str, str]) -> None:
+    """Note that the account signed in from this address."""
+    ip_key, account_key = keys
+    with _login_lock:
+        ips = _known_login_ips.setdefault(account_key, set())
+        if len(ips) >= _MAX_KNOWN_IPS:
+            ips.pop()
+        ips.add(ip_key.removeprefix("ip:"))
+        if len(_known_login_ips) > _MAX_TRACKED_LOGIN_KEYS:
+            _known_login_ips.pop(next(iter(_known_login_ips)))
 
 
 def _record_login_failure(keys: tuple[str, str]) -> None:
@@ -299,13 +324,17 @@ async def api_auth_login(data: LoginRequest, response: Response, request: Reques
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if needs_rehash(user.password_hash):  # transparently upgrade to stronger params
         db.set_user_password(user.id, hash_password(data.password))
+    _remember_login_ip(keys)
     set_user_cookie(response, request, user.id, user.session_version)
     return login_result(user)
 
 
 @app.post("/api/auth/logout")
-async def api_auth_logout(response: Response) -> Ok:
-    """Clear the signed-in user cookie."""
+async def api_auth_logout(response: Response, user_session: Annotated[str | None, Cookie()] = None) -> Ok:
+    """Clear the signed-in user cookie, and refuse that cookie from now on (a copy of it is no good either)."""
+    claim = resolve_user_session(user_session)
+    if claim:
+        get_db().revoke_session(claim.token_id, claim.expires)
     response.delete_cookie(key=USER_COOKIE, samesite="lax")
     return Ok(ok=True)
 

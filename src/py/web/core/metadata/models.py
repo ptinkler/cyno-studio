@@ -46,6 +46,14 @@ class HostedUpload(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
+class RevokedSession(Base):
+    """A login cookie that was signed out, refused until it would have expired anyway."""
+
+    __tablename__ = "revoked_sessions"
+    token_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class SigninRequest(Base):
     """A sign-in the allow-lists refused, kept so the admin can approve it from Settings.
 
@@ -571,6 +579,15 @@ class ChatImportSkip(Base):
     user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     source: Mapped[str] = mapped_column(String(20), primary_key=True)
     import_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class KeptChatFolder(Base):
+    """A deleted chat whose files were kept: who owns the folder, so only they see its files as orphans."""
+
+    __tablename__ = "kept_chat_folders"
+    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
+    conversation_id: Mapped[str] = mapped_column(String(50), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 

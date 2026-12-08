@@ -73,14 +73,45 @@ def admit(email: str | None, *, is_first_user: bool, identity: str = "") -> tupl
     return _admit_by_email(email, is_first_user=is_first_user, admin=admin), admin
 
 
+def access_revoked(user: User) -> bool:
+    """Whether the lists and settings no longer let this user in (they were removed after signing in).
+
+    Local accounts are made on the host, so they stay. Otherwise it is `admit`'s rule again: open signup,
+    an approved or allowed id, or an email on a list; with no list at all, only the owner who bootstrapped.
+    """
+    if user.provider == "local" or open_signup():
+        return False
+    identity = f"{user.provider}:{user.provider_sub}"
+    if identity in allowed_ids() or get_db().signin_approved(identity):
+        return False
+    lists = allowed_emails() | admin_emails()
+    if lists:
+        return (user.email or "").lower() not in lists
+    return not user.is_admin
+
+
+def still_admin(user: User) -> bool:
+    """Whether the user's admin flag still holds: with ADMIN_EMAILS set, only an address on it (or a local account)."""
+    admins = admin_emails()
+    return user.provider == "local" or not admins or (user.email or "").lower() in admins
+
+
 def current_user(user_cookie: str | None) -> User | None:
     """The signed-in User for a user-session cookie (OAuth), or None."""
     claim = resolve_user_session(user_cookie)
     if not claim:
         return None
-    user = get_db().get_user(claim.user_id)
-    # A cookie from before the user signed out their other devices (or changed their password) is dead
-    return user if user and user.session_version == claim.version else None
+    db = get_db()
+    user = db.get_user(claim.user_id)
+    # A cookie from before the user signed out their other devices (or changed their password) is dead, and so
+    # is one that was signed out, or one whose owner was taken off the lists since
+    if not user or user.session_version != claim.version or access_revoked(user) or db.session_revoked(claim.token_id):
+        return None
+    if user.is_admin and not still_admin(user):
+        user.is_admin = (
+            False  # this copy only (it is detached): the row keeps the flag until the address is listed again
+        )
+    return user
 
 
 def resolve_current_user(user_cookie: str | None) -> User | None:

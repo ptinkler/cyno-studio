@@ -144,10 +144,12 @@ def set_user_cookie(response: Response, request: Request, user_id: str, version:
 
 
 class SessionClaim(NamedTuple):
-    """Who a valid login cookie is for, and the session version it was made at."""
+    """Who a valid login cookie is for, the session version it was made at, and which cookie it is."""
 
     user_id: str
     version: int
+    expires: int  # unix time the cookie dies
+    token_id: str  # names this one cookie (its signature), so logging out can retire just it
 
 
 def resolve_user_session(token: str | None) -> SessionClaim | None:
@@ -167,6 +169,6 @@ def resolve_user_session(token: str | None) -> SessionClaim | None:
     try:
         if not hmac.compare_digest(expected, sig_b64) or time.time() > int(exp_s):
             return None
-        return SessionClaim(user_id, int(version))
+        return SessionClaim(user_id, int(version), int(exp_s), sig_b64)
     except (ValueError, TypeError):
         return None

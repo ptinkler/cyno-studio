@@ -1,11 +1,13 @@
 """User accounts (OAuth + local admin) and tenant-ownership claiming."""
 
+import time
 import uuid
 from collections.abc import Mapping
+from datetime import timedelta
 
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase
-from web.core.metadata.models import User
+from web.core.metadata.models import RevokedSession, User
 
 
 class UserMixin(DBBase):
@@ -69,6 +71,19 @@ class UserMixin(DBBase):
             session.refresh(user)
             session.expunge(user)
             return user
+
+    def revoke_session(self, token_id: str, expires: int) -> None:
+        """Refuse this login cookie (which dies at unix time `expires`) from now on, and forget the lapsed ones."""
+        expires_at = local_now() + timedelta(seconds=max(0, expires - time.time()))
+        with self.write_session() as session:
+            session.query(RevokedSession).filter(RevokedSession.expires_at <= local_now()).delete()
+            session.merge(RevokedSession(token_id=token_id, expires_at=expires_at))
+            session.commit()
+
+    def session_revoked(self, token_id: str) -> bool:
+        """Whether this login cookie was signed out."""
+        with self.read_session() as session:
+            return session.get(RevokedSession, token_id) is not None
 
     def count_users(self) -> int:
         """Return the number of registered users."""
