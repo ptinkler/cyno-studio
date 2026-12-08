@@ -5,12 +5,14 @@ import { tagColor, tagLabel } from '../composables/modelTags'
 // What the filter menu can narrow models by beyond their capability tags: uncensored (a capability, like Vision)
 // and Venice's privacy levels (a group of their own). They're filtered like tags, by these slugs.
 export const UNCENSORED_SLUG = 'uncensored'
-export const PRIVACY_SLUGS = ['private', 'anonymized'] as const
+export const PRIVACY_SLUGS = ['e2ee', 'tee', 'private', 'anonymized'] as const
 /** "Hide free models": kept with the ticked tags, but it takes models out rather than asking for a trait. */
 export const HIDE_FREE_SLUG = 'hide_free'
 
 const TRAITS: Readonly<Record<string, { label: string; color: string }>> = {
   [UNCENSORED_SLUG]: { label: 'Uncensored', color: '#ff8a6e' },
+  e2ee: { label: 'E2EE', color: 'var(--badge-e2ee)' },
+  tee: { label: 'TEE', color: 'var(--badge-tee)' },
   private: { label: 'Private', color: '#4fd1a5' },
   anonymized: { label: 'Anonymized', color: '#9aa3b2' },
   [HIDE_FREE_SLUG]: { label: 'No free', color: '#9aa3b2' },

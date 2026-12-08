@@ -2109,7 +2109,7 @@ export interface components {
             options: string[];
             price?: components["schemas"]["ModelPrice"] | null;
             /** Privacy */
-            privacy?: ("private" | "anonymized") | null;
+            privacy?: ("e2ee" | "tee" | "private" | "anonymized") | null;
             /** Tags */
             tags: string[];
             /** Type */
@@ -3022,7 +3022,7 @@ export interface components {
             no_prompt?: boolean | null;
             price?: components["schemas"]["ModelPrice"] | null;
             /** Privacy */
-            privacy?: ("private" | "anonymized") | null;
+            privacy?: ("e2ee" | "tee" | "private" | "anonymized") | null;
             /** Resolutions */
             resolutions?: string[] | null;
             /** Tags */
@@ -4294,7 +4294,7 @@ export interface components {
             name: string;
             price?: components["schemas"]["ModelPrice"] | null;
             /** Privacy */
-            privacy?: ("private" | "anonymized") | null;
+            privacy?: ("e2ee" | "tee" | "private" | "anonymized") | null;
             /** Prompt Price */
             prompt_price?: number | null;
             /** Supports Tools */
@@ -4465,7 +4465,7 @@ export interface components {
             no_prompt?: boolean | null;
             price?: components["schemas"]["ModelPrice"] | null;
             /** Privacy */
-            privacy?: ("private" | "anonymized") | null;
+            privacy?: ("e2ee" | "tee" | "private" | "anonymized") | null;
             ref_mode?: components["schemas"]["RefMode"] | null;
             /** Reference Images */
             reference_images?: boolean | null;

@@ -46,6 +46,12 @@ withDefaults(
 :is(.item-badge, .dot).uncensored {
   --b: var(--badge-uncensored);
 }
+:is(.item-badge, .dot).e2ee {
+  --b: var(--badge-e2ee);
+}
+:is(.item-badge, .dot).tee {
+  --b: var(--badge-tee);
+}
 :is(.item-badge, .dot).private {
   --b: var(--badge-private);
 }

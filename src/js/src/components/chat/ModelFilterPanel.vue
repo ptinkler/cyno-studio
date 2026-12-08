@@ -10,7 +10,7 @@ const props = withDefaults(
     tags?: readonly TagFacet[] | undefined
     selProviders?: readonly Provider[] | undefined
     selTags?: readonly string[] | undefined
-    /** Venice's privacy levels present (private, anonymized). */
+    /** Venice's privacy levels present (e2ee, tee, private, anonymized). */
     privacy?: readonly TagFacet[] | undefined
     /** How many of the models are free (0 hides "Hide free models"). */
     freeCount?: number | undefined

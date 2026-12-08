@@ -387,6 +387,18 @@ describe('ModelPicker provider & tag filters', () => {
     closed.unmount()
   })
 
+  it('shows Venice TEE and E2EE levels as their own dots', async () => {
+    const models = [
+      imageModel({ id: 'venice/enc', name: 'Venice: Enc', privacy: 'e2ee' }),
+      imageModel({ id: 'venice/enclave', name: 'Venice: Enclave', privacy: 'tee' }),
+    ]
+    const w = await openPicker({ models })
+    const item = (name: string) => w.findAll('.picker-item').find(i => i.text().includes(name))
+    expect(item('Enc')?.find('.dot.e2ee').exists()).toBe(true)
+    expect(item('Enclave')?.find('.dot.tee').exists()).toBe(true)
+    w.unmount()
+  })
+
   it('shows Venice privacy levels in the list and on the closed picker', async () => {
     const models = [
       imageModel({ id: 'venice/lustify-v8', name: 'Venice: Lustify', privacy: 'private' }),
