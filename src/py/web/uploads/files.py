@@ -123,7 +123,7 @@ async def _read_upload(file: UploadFile, rule: _UploadRule) -> tuple[bytes, str]
     if rule.check and not rule.check(content):
         raise HTTPException(400, f"File is not a valid {rule.kind}")
     try:
-        return scrub.clean_bytes(content), ext  # never stored with its EXIF (location, camera) or other metadata
+        return scrub.clean_bytes(content, ext), ext  # never stored with its metadata (location, device, times)
     except BadMediaError as e:
         raise HTTPException(400, f"File is not a valid {rule.kind or 'file'}") from e
 

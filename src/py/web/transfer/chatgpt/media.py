@@ -57,9 +57,9 @@ class ChatMedia:
             return {**fields, "kind": prev["kind"], "status": "done", "file": prev["file"]}
         raw = self.export.read(file_id)
         try:
-            raw = scrub.clean_bytes(raw) if raw is not None else None
+            raw = scrub.clean_bytes(raw, _ext(raw, mime)) if raw is not None else None
         except BadMediaError:
-            raw = None  # unreadable as a picture: never kept with whatever metadata it carries
+            raw = None  # unreadable: never kept with whatever metadata it carries
         if raw is None:
             self.stats["missing_images"] += 1
             if source == "generated":
