@@ -397,6 +397,24 @@ class TestPriceOrder:
         assert got["own"] == "private"
         assert got["mixed"] == "anonymized"
 
+    def test_text_privacy_levels(self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that E2EE and TEE capabilities become the text model's privacy level."""
+        both = {"supportsE2EE": True, "supportsTeeAttestation": True}
+        monkeypatch.setitem(
+            MODELS,
+            "text",
+            [
+                {"id": "enc", "model_spec": {"name": "E", "privacy": "private", "capabilities": both}},
+                {
+                    "id": "enclave",
+                    "model_spec": {"name": "T", "privacy": "private", "capabilities": {"supportsTeeAttestation": True}},
+                },
+                {"id": "plain", "model_spec": {"name": "P", "privacy": "private"}},
+            ],
+        )
+        got = {text(m, "id")[7:]: m["privacy"] for m in v.list_models("text")}
+        assert got == {"enc": "e2ee", "enclave": "tee", "plain": "private"}
+
     def test_uncensored_first_then_cheapest(self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that uncensored first then cheapest."""
         monkeypatch.setitem(

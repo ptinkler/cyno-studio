@@ -40,6 +40,8 @@ const textColours = [
   'p-openrouter',
   'badge-uncensored',
   'badge-private',
+  'badge-tee',
+  'badge-e2ee',
   'badge-characters',
   'badge-context',
   'badge-duration',

@@ -30,6 +30,8 @@
   /* Model badges (ModelBadge.vue) */
   --badge-uncensored: #ff8a6e;
   --badge-private: #4fd1a5;
+  --badge-tee: #8da2fb;
+  --badge-e2ee: #b794f6;
   --badge-characters: #e68fd0;
   --badge-context: #5fb0f0;
   --badge-duration: #3fcabf;
@@ -102,6 +104,8 @@
   --p-openrouter: #187266;
   --badge-uncensored: #b5391c;
   --badge-private: #0d7a55;
+  --badge-tee: #3b4fb0;
+  --badge-e2ee: #6b3fb8;
   --badge-characters: #a3358a;
   --badge-context: #1d6fb0;
   --badge-duration: #0b766e;

@@ -35,7 +35,7 @@ class ModelBase(BaseModel):
     created: float | None = None
     hidden: str | None = None  # why it is left out of the pickers unless "Show hidden" is on
     uncensored: bool | None = None  # the provider says it has no content filtering
-    privacy: Literal["private", "anonymized"] | None = None  # Venice's levels
+    privacy: Literal["e2ee", "tee", "private", "anonymized"] | None = None  # Venice's levels
     price: ModelPrice | None = None  # Venice's per-image / per-video quote
 
 

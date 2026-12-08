@@ -27,7 +27,19 @@ const UNCENSORED_TITLE = 'Uncensored: the provider marks this model as having no
 const UNCENSORED: Badge = { t: 'Uncensored', title: UNCENSORED_TITLE, cls: 'uncensored' }
 
 // Venice's privacy levels
-const PRIVACY: Readonly<Record<'private' | 'anonymized', Badge>> = {
+const PRIVACY: Readonly<Record<'e2ee' | 'tee' | 'private' | 'anonymized', Badge>> = {
+  e2ee: {
+    t: 'E2EE',
+    cls: 'e2ee',
+    title:
+      'E2EE: your prompt is encrypted on your device and only decrypted inside a verified secure enclave; not even Venice can read it',
+  },
+  tee: {
+    t: 'TEE',
+    cls: 'tee',
+    title:
+      'TEE: runs inside a hardware-isolated enclave run by an outside partner, so the GPU operator cannot read prompts',
+  },
   private: { t: 'Private', cls: 'private', title: "Private: runs on Venice's own servers and nothing is stored" },
   anonymized: {
     t: 'Anonymized',

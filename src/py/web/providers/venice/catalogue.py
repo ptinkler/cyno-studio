@@ -86,6 +86,14 @@ def privacy_level(*models: Model | None) -> str | None:
     return "anonymized" if "anonymized" in levels else ("private" if levels else None)
 
 
+def text_privacy(m: Model) -> str | None:
+    """A text model's level: ``e2ee`` or ``tee`` when Venice says so, else its plain level."""
+    caps = m.capabilities
+    if caps.get("supportsE2EE"):
+        return "e2ee"
+    return "tee" if caps.get("supportsTeeAttestation") else privacy_level(m)
+
+
 def edit_model_for(image_id: str, edit_ids: set[str]) -> str | None:
     """Find an image model's edit twin among the available inpaint models.
 
@@ -131,7 +139,7 @@ def text_entry(m: Model) -> TextEntry:
         "supports_tools": bool(caps.get("supportsFunctionCalling")),
         "max_images": images if vision else None,
         "uncensored": uncensored_flag(m),
-        "privacy": privacy_level(m),
+        "privacy": text_privacy(m),
         "prompt_price": prompt_price,
         "completion_price": completion_price,
         "created": m.created,
