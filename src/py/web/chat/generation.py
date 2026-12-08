@@ -23,7 +23,7 @@ from web.core import request_log
 from web.core.metadata import get_db
 from web.core.metadata.models import Character, ChatMessage
 from web.jsonutil import as_list, as_object, as_objects
-from web.media import thumbs
+from web.media import scrub, thumbs
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter, pollo, stream_chat
 from web.types import JsonValue, VideoJob
 from web.uploads.files import file_to_data_url, is_blank_image
@@ -620,7 +620,7 @@ def run_image_generation(
     names: list[str] = []
     for data, media_type in kept:
         name = f"img_{uuid.uuid4().hex[:12]}{IMAGE_EXTS.get(media_type, '.png')}"
-        (conv_dir / name).write_bytes(data)
+        (conv_dir / name).write_bytes(scrub.clean_bytes(data))
         names.append(name)
     return names, cost, credit_cost, {**sent, "log": request_log.take_last()}
 

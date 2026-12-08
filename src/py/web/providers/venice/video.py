@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from web.media import scrub
 from web.providers.venice.catalogue import second_options
 from web.providers.venice.errors import (
     FirstAndLastFrameRequiredError,
@@ -26,6 +27,7 @@ from web.types import JsonValue
 def data_url(path: Path) -> str:
     """A local image as a base64 data URL, sent as is (Venice takes the full file)."""
     media_type = mimetypes.guess_type(path.name)[0] or "image/png"
+    scrub.clean_file(path)
     return f"data:{media_type};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 

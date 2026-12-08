@@ -16,7 +16,9 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 
+from web.media import scrub
 from web.media.kinds import AUDIO_EXTS, IMAGE_EXTS
+from web.media.scrub.errors import BadMediaError
 
 _BLANK_MAX_BRIGHTNESS = 4  # an image whose brightest pixel is at most this (of 255) counts as blank
 
@@ -120,7 +122,10 @@ async def _read_upload(file: UploadFile, rule: _UploadRule) -> tuple[bytes, str]
         raise too_large
     if rule.check and not rule.check(content):
         raise HTTPException(400, f"File is not a valid {rule.kind}")
-    return content, ext
+    try:
+        return scrub.clean_bytes(content), ext  # never stored with its EXIF (location, camera) or other metadata
+    except BadMediaError as e:
+        raise HTTPException(400, f"File is not a valid {rule.kind or 'file'}") from e
 
 
 async def read_image_upload(file: UploadFile) -> tuple[bytes, str]:
@@ -143,6 +148,7 @@ def file_to_data_url(path: Path) -> str:
 
     Large images and GIFs are downscaled because several providers reject them.
     """
+    scrub.clean_file(path)
     raw = path.read_bytes()
     mime = mimetypes.guess_type(path.name)[0] or "image/png"
     if len(raw) > MAX_INLINE_IMAGE_BYTES or mime == "image/gif":

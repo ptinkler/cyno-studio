@@ -286,6 +286,8 @@ Code standards, enforced in CI:
 
 All data (videos, source images, chat media, character images, SQLite DB) is stored in `CYNO_HOST_DATA_DIR` on the host. Back this up.
 
+Pictures are never kept or sent with their metadata: EXIF (location, camera, times), XMP, IPTC, comments and embedded thumbnails are stripped losslessly on the way in (uploads, imports, generated results) and again before a picture leaves for a provider or an upload host. A photo stored sideways is redrawn upright, since its orientation tag goes too. Pictures stored before this are cleaned once by a background sweep at startup (`.metadata-swept-v1` beside the database records it).
+
 The database runs in SQLite's WAL mode: readers never wait for the writer, and writers take SQLite's single write lock at the start of each transaction, so concurrent updates are never lost. WAL relies on shared memory between the processes using the file, so **the database folder must be on a local disk, never on NFS or SMB**; the app logs a warning at startup if it finds it on a network filesystem. Media can live on a share: point `CYNO_DB_DIR` (and `CYNO_CACHE_DIR`) at local disk and leave the rest. While the app runs the database has `-wal` and `-shm` files beside it, so don't copy the file by hand: use the app's own backups, or stop the app first.
 
 ## Reverse proxy + VPN deployment (`deploy/compose.yaml`)

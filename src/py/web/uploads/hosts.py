@@ -19,6 +19,7 @@ from pydantic import TypeAdapter
 from web.core import net_guard
 from web.core.clock import local_now
 from web.core.metadata import get_db
+from web.media import scrub
 from web.media.public import selfhost_url
 from web.types import JsonValue
 from web.uploads.settings import UploadPrefs, current_upload_prefs
@@ -266,6 +267,7 @@ def upload_file(filepath: Path, prefs: UploadPrefs | None = None) -> str:
     Try the primary host before the backup. If omitted, ``prefs`` uses the
     current user's resolved preferences; a live cached URL is reused.
     """
+    scrub.clean_file(filepath)  # nothing leaves with its metadata, whatever the host
     resolved = prefs if prefs is not None else current_upload_prefs()
     expiry = resolved.get("expiry_minutes", 60)
     order = _host_order(resolved)
