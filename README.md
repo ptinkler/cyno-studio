@@ -9,7 +9,7 @@ Originally built for rapid on-the-fly D&D resource creation — generating atmos
 - Generate videos from image + prompt via multiple Pollo models
 - Project-based organisation with per-project galleries
 - Credit usage tracking and balance display
-- Source and reference image uploads (stored locally)
+- Source and reference image uploads (stored locally). Pollo only takes links, so a file sent to it goes on Pollo's own upload, or wherever the user's upload address in Settings → Media uploads says: a host that takes a form upload (`https://…`, options after `#`), an S3-compatible bucket (`s3://KEY:SECRET@endpoint/bucket`, short-lived signed links) or this instance (`self`, which must be reachable from the internet). A link is checked by asking for its first byte before Pollo gets it; if the upload fails, the job stops with the reason.
 - Characters: a name, description and reference images, attachable to chats and generations so a character looks the same everywhere (made ad hoc in a chat, or saved and managed on the Characters page)
 - VPN country rotation via Gluetun control API
 - Background job polling with automatic recovery on restart

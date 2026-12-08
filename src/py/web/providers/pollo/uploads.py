@@ -1,20 +1,19 @@
-"""Uploading local files to the public host Pollo needs: it only accepts URLs."""
+"""Hosting local files for Pollo, which only accepts URLs: on Pollo's own upload, or where the user's setting says."""
 
 from collections.abc import Mapping
 from pathlib import Path
 
+from web.providers.pollo import cdn
 from web.providers.pollo.errors import ReferenceFileRequiredError, UploadFailedError
 from web.types import JsonValue
 from web.uploads import hosts as image_hosts
+from web.uploads import settings as upload_settings
 
 
 def upload(path: Path, what: str = "image") -> str:
-    """Upload a local file to the user's configured public host.
-
-    Pollo only accepts URLs; the host and retention follow upload preferences.
-    """
+    """Host a local file for Pollo: on Pollo's own upload, unless the user set an upload address."""
     try:
-        return image_hosts.upload_file(path)
+        return image_hosts.upload_file(path, upload_settings.current_setting(), lambda p: cdn.upload(p, what))
     except ValueError as e:
         raise UploadFailedError(what, e) from e
 
@@ -34,9 +33,3 @@ def upload_ref_item(item: Mapping[str, object]) -> dict[str, JsonValue]:
     if name := item.get("name"):
         ref["name"] = str(name)
     return ref
-
-
-def notice() -> dict[str, JsonValue]:
-    """``upload_notice`` for the media card when a backup upload host was used."""
-    notes = image_hosts.take_upload_notes()
-    return {"upload_notice": "; ".join(notes)} if notes else {}

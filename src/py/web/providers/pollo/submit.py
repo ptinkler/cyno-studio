@@ -23,7 +23,6 @@ from web.providers.pollo.errors import (
 from web.providers.pollo.models import MODEL_INFO
 from web.providers.specs import ImageRequest, VideoRequest
 from web.types import JsonValue
-from web.uploads import hosts as image_hosts
 
 FOLLOW_IMAGE_RATIOS = ("adaptive", "auto")  # values meaning "match the input image"
 
@@ -36,7 +35,6 @@ def submit_audio(
     Returns the job id and settings actually sent, like ``submit_video``.
     """
     key = catalogue.generator_key(model_id, AUDIO_GENERATORS)
-    image_hosts.take_upload_notes()  # start clean: notes describe this submit only
     info = MODEL_INFO.get(key, {})
     if info.get("audio_input"):
         if not source_audio:
@@ -87,7 +85,6 @@ def generate_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], int | No
     """
     generators = IMAGE_GENERATORS
     key = catalogue.generator_key(req.model, generators)
-    image_hosts.take_upload_notes()  # start clean: notes describe this submit only
     aspect_ratio = req.aspect_ratio if req.aspect_ratio in generators[key].VALID_RATIOS else None  # None: 1:1
     images = [uploads.upload(p) for p in req.ref_paths]
 
@@ -106,7 +103,7 @@ def generate_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], int | No
     return (
         [tasks.download_image(u) for u in tasks.task_urls(task)],
         tasks.task_credits(task),
-        {"aspect_ratio": sent["aspect_ratio"], "resolution": sent["resolution"], **uploads.notice()},
+        {"aspect_ratio": sent["aspect_ratio"], "resolution": sent["resolution"]},
     )
 
 
@@ -214,7 +211,6 @@ def submit_video(req: VideoRequest) -> dict[str, JsonValue]:
     ``req.ref_items`` route reference-mode models to their refs branch instead.
     """
     key = catalogue.generator_key(req.model, VIDEO_GENERATORS)
-    image_hosts.take_upload_notes()  # start clean: notes describe this submit only
     typ = MODEL_INFO.get(key, {}).get("type")
     if req.ref_items and MODEL_INFO.get(key, {}).get("ref_mode"):
         return _submit_ref_video_job(key, req)

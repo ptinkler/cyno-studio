@@ -1,14 +1,12 @@
 """Serve self-hosted source media through signed, expiring URLs.
 
-Providers can fetch local uploads from this instance instead of a temp host.
-unauthenticated URL so a provider that only takes a URL (Pollo) can fetch it
-from *this* instance instead of a third-party temp host (catbox/tmpfiles).
+A user whose upload setting is `self` has a provider that only takes a URL (Pollo) fetch a source file from
+*this* instance, through an unauthenticated, signed link.
 
 The token signs the file's path (relative to the data folder, so the server's layout isn't shown to the
 provider) with a key made for this use, so it can't be forged, widened or swapped for a login cookie; the
 route additionally confines reads to the media roots. Links
-expire after the configured TTL — the same short-lived, unguessable exposure
-model as the public temp hosts, but on the instance's own domain.
+expire after a set time, so a link works only briefly and can't be guessed.
 """
 
 from __future__ import annotations

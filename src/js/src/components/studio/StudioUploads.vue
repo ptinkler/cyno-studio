@@ -1,52 +1,39 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
-import {
-  fetchUploadPrefs,
-  saveUploadPrefs,
-  testSelfhost,
-  UPLOAD_HOSTS,
-  EXPIRY_LABELS,
-} from '../../composables/useAccount'
+import { ref, computed, onMounted } from 'vue'
+import { fetchUploadSettings, saveUploadSetting, testUploadSetting } from '../../composables/useAccount'
 
-type Settings = Awaited<ReturnType<typeof fetchUploadPrefs>>
+type Settings = Awaited<ReturnType<typeof fetchUploadSettings>>
 
-const prefs = reactive<Settings['prefs']>({ primary: 'litterbox', backup: null, expiry_minutes: 60, selfhost_base: '' })
-// Fallback mirrors the backend (web/upload_settings.py) so the form behaves
-// sanely before the fetch lands or if it fails — litterbox/selfhost retention
-// is user-settable, so don't default "Keep for" to locked.
-const meta = reactive({
-  expiry_options: [60, 720, 1440, 4320],
-  expiry_configurable: ['litterbox', 'selfhost'],
-  public_base_url_set: false,
-})
+const current = ref<Settings>({ kind: 'default', host: '', selfhost_base: '' })
+const draft = ref('')
 const saving = ref(false)
 const message = ref('')
 const testing = ref(false)
 const testResult = ref<{ ok: boolean; detail: string } | null>(null)
 
-const usesSelfhost = computed(() => prefs.primary === 'selfhost' || prefs.backup === 'selfhost')
-const expiryEditable = computed(() =>
-  [prefs.primary, prefs.backup].some(host => host !== null && meta.expiry_configurable.includes(host)),
-)
+const KIND_LABELS: Record<Settings['kind'], string> = {
+  default: "Pollo's own upload",
+  self: 'this instance (self-host)',
+  form: 'upload address',
+  bucket: 'bucket',
+}
+const now = computed(() => KIND_LABELS[current.value.kind] + (current.value.host ? ` · ${current.value.host}` : ''))
 
 async function load(): Promise<void> {
   try {
-    const loaded = await fetchUploadPrefs()
-    Object.assign(prefs, loaded.prefs)
-    meta.expiry_options = loaded.expiry_options
-    meta.expiry_configurable = loaded.expiry_configurable
-    meta.public_base_url_set = loaded.public_base_url_set
+    current.value = await fetchUploadSettings()
   } catch {
-    /* keep defaults */
+    /* keep the default view */
   }
 }
 
-async function save(): Promise<void> {
+async function save(target: string): Promise<void> {
   saving.value = true
   message.value = ''
+  testResult.value = null
   try {
-    const saved = await saveUploadPrefs({ ...prefs, backup: prefs.backup === '' ? null : prefs.backup })
-    Object.assign(prefs, saved.prefs)
+    current.value = await saveUploadSetting(target)
+    draft.value = ''
     message.value = 'Saved'
   } catch (e) {
     message.value = e instanceof Error ? e.message : String(e)
@@ -59,7 +46,7 @@ async function runTest(): Promise<void> {
   testing.value = true
   testResult.value = null
   try {
-    testResult.value = await testSelfhost(prefs.selfhost_base)
+    testResult.value = await testUploadSetting(draft.value.trim() ? draft.value : null)
   } catch (e) {
     testResult.value = { ok: false, detail: e instanceof Error ? e.message : String(e) }
   } finally {
@@ -74,52 +61,49 @@ onMounted(load)
   <section class="scard">
     <div class="ctitle">Media uploads</div>
     <p class="cnote">
-      Pollo only accepts a URL, so a source image, audio or video you attach is hosted somewhere public first for Pollo
-      to fetch. Choose where. Self-host serves it from this instance instead of a third-party temp host.
+      Pollo only takes a link, so a picture, sound or video you attach is put online for it to fetch: by default on
+      Pollo's own upload. Set an upload address to send it somewhere else instead. If that fails, the job stops with the
+      reason; nothing goes to Pollo's upload in its place.
     </p>
 
     <div class="rows">
       <div class="urow">
-        <label class="ul">Primary host</label>
-        <select v-model="prefs.primary">
-          <option v-for="h in UPLOAD_HOSTS" :key="h.id" :value="h.id">{{ h.label }}</option>
-        </select>
-      </div>
-
-      <div class="urow">
-        <label class="ul">Backup host</label>
-        <select v-model="prefs.backup">
-          <option :value="null">None</option>
-          <option v-for="h in UPLOAD_HOSTS" :key="h.id" :value="h.id" :disabled="h.id === prefs.primary">
-            {{ h.label }}
-          </option>
-        </select>
-      </div>
-
-      <div class="urow">
-        <label class="ul">Keep for</label>
-        <select v-model.number="prefs.expiry_minutes" :disabled="!expiryEditable">
-          <option v-for="m in meta.expiry_options" :key="m" :value="m">{{ EXPIRY_LABELS[m] || m + ' min' }}</option>
-        </select>
-        <span v-if="!expiryEditable" class="hint">Fixed by the selected host</span>
-      </div>
-
-      <div v-if="usesSelfhost" class="urow selfhost">
-        <label class="ul">Self-host URL</label>
-        <input
-          v-model="prefs.selfhost_base"
-          type="url"
-          placeholder="https://your-host.example.com"
-          autocomplete="off"
-        />
-        <button class="btn btn-sm" :disabled="testing || !prefs.selfhost_base" @click="runTest">
-          {{ testing ? 'Testing…' : 'Test' }}
+        <span class="ul">Now</span>
+        <span class="now">{{ now }}</span>
+        <button v-if="current.kind !== 'default'" class="btn btn-sm" :disabled="saving" @click="save('')">
+          Use Pollo's upload
         </button>
       </div>
-      <p v-if="usesSelfhost" class="subnote">
-        The public https address this instance is reachable at — Pollo fetches source media from
-        <code>&lt;url&gt;/api/public-media/…</code> via a signed, expiring link.
-        <span v-if="!meta.public_base_url_set"> (No <code>PUBLIC_BASE_URL</code> set, so this must be filled in.)</span>
+      <div class="urow">
+        <label class="ul" for="upload-target">Upload address</label>
+        <input
+          id="upload-target"
+          v-model="draft"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="https://…, s3://…, or self"
+        />
+        <button class="btn btn-sm" :disabled="testing" @click="runTest">{{ testing ? 'Testing…' : 'Test' }}</button>
+      </div>
+      <ul class="subnote forms">
+        <li>
+          <code>https://host/upload#key=value</code>: a host that takes the file as the form field <code>file</code> and
+          answers with a link. Options after <code>#</code> are sent as form fields and headers, e.g.
+          <code>https://tmpfiles.org/api/v1/upload#expire=600</code>.
+        </li>
+        <li>
+          <code>s3://ACCESS_KEY:SECRET_KEY@endpoint/bucket?region=auto&amp;expires=900</code>: a bucket; Pollo gets a
+          link that works for <code>expires</code> seconds (60–3600).
+        </li>
+        <li>
+          <code>self</code>: this instance serves the file from
+          <code>{{ current.selfhost_base || 'PUBLIC_BASE_URL (not set)' }}</code>, which must be reachable from the
+          internet.
+        </li>
+      </ul>
+      <p class="subnote">
+        Test uploads a small grey picture and checks the link serves it. The address is stored encrypted.
       </p>
       <p v-if="testResult" class="subnote" :class="{ ok: testResult.ok, bad: !testResult.ok }">
         <svg class="ic sm"><use :href="testResult.ok ? '#s-check' : '#s-warn'" /></svg> {{ testResult.detail }}
@@ -127,7 +111,9 @@ onMounted(load)
     </div>
 
     <div class="cactions">
-      <button class="btn btn-primary" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save' }}</button>
+      <button class="btn btn-primary" :disabled="saving || !draft.trim()" @click="save(draft)">
+        {{ saving ? 'Saving…' : 'Save' }}
+      </button>
       <span v-if="message" class="cmsg">{{ message }}</span>
     </div>
   </section>
@@ -152,9 +138,9 @@ onMounted(load)
   letter-spacing: 0;
   font-weight: 400;
 }
-.hint {
-  font-size: 0.8rem;
-  color: var(--sfaint);
+.now {
+  font-size: 0.9rem;
+  color: var(--smuted);
 }
 .subnote {
   font-size: 0.8rem;
@@ -162,9 +148,16 @@ onMounted(load)
   line-height: 1.5;
   margin: 2px 0 0;
 }
+.forms {
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
 .subnote code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.8rem;
+  word-break: break-all;
 }
 .subnote.ok {
   color: var(--ssuccess);

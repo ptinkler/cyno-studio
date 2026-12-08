@@ -64,9 +64,6 @@ function showRefs(event: Event, shown: CardParams): void {
     >
       <svg class="ic sm"><use href="#s-link" /></svg>{{ refsLabel(params, missingRefs) }}
     </span>
-    <span v-if="params.upload_notice" v-tip="params.upload_notice" class="chip caption-warn" tabindex="0"
-      ><svg class="ic sm"><use href="#s-warn" /></svg>backup upload host</span
-    >
   </div>
   <Teleport to="body">
     <div v-if="refsPeek" class="pop refs-peek" :style="{ left: `${refsPeek.x}px`, top: `${refsPeek.y}px` }">
@@ -121,11 +118,6 @@ function showRefs(event: Event, shown: CardParams): void {
   gap: 0.2667rem;
   padding: 1px 0.4667rem;
   white-space: nowrap;
-}
-.chip.caption-warn {
-  color: var(--swarn);
-  border-color: color-mix(in srgb, var(--swarn) 45%, transparent);
-  cursor: help;
 }
 .chip.caption-refs {
   cursor: default;

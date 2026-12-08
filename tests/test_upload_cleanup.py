@@ -12,7 +12,6 @@ from tests.stubs import stub
 from web.core import config, metadata
 from web.core.metadata import MetadataDB
 from web.uploads import cleanup, hosts
-from web.uploads.settings import UploadPrefs
 
 pytest_plugins = ["tests.chat_fixtures"]
 
@@ -60,18 +59,22 @@ def test_nothing_expired_does_nothing() -> None:
 
 
 @pytest.mark.usefixtures("chat")
-def test_upload_records_when_the_host_drops_it(db: MetadataDB, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test that an upload is remembered with the host's real retention (tmpfiles keeps files an hour)."""
+def test_upload_records_an_hour_for_a_form_host(
+    db: MetadataDB, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A form host's link is scrubbed from stored requests after an hour, the longest anything may live."""
     seen: dict[str, datetime] = {}
 
     def record(url: str, at: datetime) -> None:
         seen[url] = at
 
-    monkeypatch.setattr(hosts, "_dispatch", stub(lambda: DEAD))
-    monkeypatch.setattr(hosts, "_served_url", stub(lambda: DEAD))
+    f = tmp_path / "f.png"
+    f.write_bytes(b"x")
+    hosts.clear_url_cache()
+    monkeypatch.setattr(hosts.form, "upload", stub(lambda: DEAD))
+    monkeypatch.setattr(hosts.served, "served_link", stub(lambda: DEAD))
     monkeypatch.setattr(db, "record_hosted_upload", record)
-    prefs = UploadPrefs(primary="tmpfiles", backup=None, expiry_minutes=720, selfhost_base="")
-    assert hosts.upload_file(Path("f"), prefs) == DEAD
+    assert hosts.upload_file(f, "https://litter.example/up", stub(lambda: "")) == DEAD
     assert timedelta(minutes=59) < seen[DEAD] - _now() <= timedelta(minutes=60)
 
 

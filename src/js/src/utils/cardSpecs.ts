@@ -21,7 +21,6 @@ export interface CardParams {
   /** The model was given the conversation, not just the prompt. */
   context: boolean
   /** Set when the file was hosted somewhere other than the first choice. */
-  upload_notice: string
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -41,7 +40,6 @@ export function cardParams(raw: Record<string, unknown> | null | undefined): Car
     last_frame: text(p['last_frame']),
     source_video: text(p['source_video']),
     context: !!p['context'],
-    upload_notice: text(p['upload_notice']),
   }
 }
 

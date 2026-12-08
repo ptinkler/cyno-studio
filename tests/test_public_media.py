@@ -88,3 +88,21 @@ class TestKeysAreSeparate:
         """And the other way."""
         assert client.get(f"/api/public-media/{make_user_session('abc')}").status_code == 404
         assert USER_COOKIE
+
+
+class TestSelfhostUrl:
+    """The link handed to a provider."""
+
+    def test_needs_a_public_address(self, media_file: Path) -> None:
+        """Without a base address there's no link."""
+        with pytest.raises(ValueError, match="public base URL"):
+            public.selfhost_url(media_file, "", ttl_seconds=60)
+
+    def test_serves_character_pictures(self, client: TestClient) -> None:
+        """Character reference pictures are a Pollo source too, so they are served."""
+        folder = config.ROOT_DIR / "characters" / "7"
+        folder.mkdir(parents=True)
+        face = folder / "face.png"
+        face.write_bytes(b"face")
+        token = public.selfhost_url(face, "https://my.box", ttl_seconds=120).rsplit("/", 1)[1]
+        assert client.get(f"/api/public-media/{token}").content == b"face"

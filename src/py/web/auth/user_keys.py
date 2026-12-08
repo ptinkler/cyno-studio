@@ -70,6 +70,16 @@ def _decrypt(blob: str | None) -> dict[str, str]:
         return {}  # secret rotated or corrupt: treat as unset
 
 
+def seal(values: dict[str, str]) -> str:
+    """Store `values` the way provider keys are stored (encrypted, but plaintext JSON in dev)."""
+    return _encrypt(values)
+
+
+def unseal(blob: str | None) -> dict[str, str]:
+    """The string values in a sealed blob, or in an older plaintext JSON one ({} if unreadable)."""
+    return _decrypt(blob)
+
+
 def get_user_keys(user: User) -> dict[str, str]:
     """The user's decrypted {provider: key} (server-side use only)."""
     return _decrypt(getattr(user, "api_keys_json", None))
