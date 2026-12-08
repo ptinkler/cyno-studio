@@ -1,10 +1,11 @@
 """Per-user source-media hosting preferences.
 
-Providers like Pollo only accept a URL, so a source image/audio/video the user
-attaches must be hosted somewhere public first. This picks where: a third-party
-temp host (litterbox / uguu / tmpfiles) or self-hosting from this instance. One setting
-covers all media kinds. Stored as plain JSON on the user row (non-secret), over
-an instance-wide default from the environment.
+Pollo only accepts a URL, so a source image/audio/video the user attaches must
+be hosted somewhere first. This picks where: Pollo's own file storage (the
+default: nothing else to set up, but the link is public and long-lived), a
+third-party temp host (litterbox / uguu / tmpfiles) or self-hosting from this
+instance. One setting covers all media kinds. Stored as plain JSON on the user
+row (non-secret), over an instance-wide default from the environment.
 """
 
 from __future__ import annotations
@@ -32,11 +33,11 @@ if TYPE_CHECKING:
 
 router = APIRouter(prefix="/api/settings/uploads")
 
-HOSTS = ("litterbox", "uguu", "tmpfiles", "selfhost")
+HOSTS = ("pollo", "litterbox", "uguu", "tmpfiles", "selfhost")
 # Litterbox only keeps files for these spans; we present them as the expiry
 # choices and map to the nearest for other hosts (self-host TTL, tmpfiles secs).
 EXPIRY_OPTIONS = (60, 720, 1440, 4320)  # 1h / 12h / 24h / 72h, in minutes
-# Hosts whose retention the user can actually choose (uguu 3h, tmpfiles 1h: fixed).
+# Hosts whose retention the user can actually choose (uguu 3h, tmpfiles 1h: fixed; Pollo keeps files itself).
 EXPIRY_CONFIGURABLE = ("litterbox", "selfhost")
 
 
@@ -56,16 +57,17 @@ def _public_base_default() -> str:
 def default_prefs() -> UploadPrefs:
     """Return the instance-wide upload defaults from the environment.
 
-    Litterbox remains the primary host for large videos, with tmpfiles as backup.
+    Pollo's own storage by default, with no backup: falling back would hand the file to a third party the
+    user never chose.
     """
-    primary = text_env("UPLOAD_PRIMARY", "litterbox")
-    backup = text_env("UPLOAD_BACKUP", "tmpfiles")
+    primary = text_env("UPLOAD_PRIMARY", "pollo")
+    backup = text_env("UPLOAD_BACKUP", "")
     try:
         expiry = int(text_env("UPLOAD_EXPIRY_MINUTES", "60"))
     except ValueError:
         expiry = 60
     return {
-        "primary": primary if primary in HOSTS else "litterbox",
+        "primary": primary if primary in HOSTS else "pollo",
         "backup": backup if backup in HOSTS else None,
         "expiry_minutes": min(EXPIRY_OPTIONS, key=lambda v: abs(v - expiry)),
         "selfhost_base": _public_base_default(),

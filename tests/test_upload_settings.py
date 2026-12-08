@@ -76,6 +76,11 @@ class TestPrefsResolution:
         assert d["backup"] == "litterbox"
         assert d["expiry_minutes"] == 1440
 
+    def test_default_is_pollo_storage_without_backup(self) -> None:
+        """Test that the default is Pollo's own storage, with no third-party host to fall back to."""
+        d = upload_settings.default_prefs()
+        assert (d["primary"], d["backup"]) == ("pollo", None)
+
     def test_unset_user_gets_default(self) -> None:
         """Test that unset user gets default."""
         assert upload_settings.resolve_prefs(_user())["primary"] == upload_settings.default_prefs()["primary"]
@@ -145,6 +150,18 @@ class TestDispatchOrder:
         monkeypatch.setattr(image_hosts, "_upload_to_litterbox", stub(lambda: "L"))
         prefs = _prefs("tmpfiles", "litterbox")
         assert image_hosts.upload_file(Path("f"), prefs) == "L"
+
+    def test_pollo_uploads_to_its_own_storage(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that the Pollo host puts the file in Pollo's own storage."""
+        sent: list[Path] = []
+
+        def upload(p: Path, what: str) -> str:
+            sent.append(p)
+            return "https://videocdn.pollo.ai/x.png"
+
+        monkeypatch.setattr(image_hosts.cdn, "upload", upload)
+        assert image_hosts.upload_file(Path("f"), _prefs("pollo", None)) == "https://videocdn.pollo.ai/x.png"
+        assert sent == [Path("f")]
 
     def test_all_fail_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that all fail raises."""

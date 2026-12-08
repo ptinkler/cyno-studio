@@ -10,7 +10,7 @@ import {
 
 type Settings = Awaited<ReturnType<typeof fetchUploadPrefs>>
 
-const prefs = reactive<Settings['prefs']>({ primary: 'litterbox', backup: null, expiry_minutes: 60, selfhost_base: '' })
+const prefs = reactive<Settings['prefs']>({ primary: 'pollo', backup: null, expiry_minutes: 60, selfhost_base: '' })
 // Fallback mirrors the backend (web/upload_settings.py) so the form behaves
 // sanely before the fetch lands or if it fails — litterbox/selfhost retention
 // is user-settable, so don't default "Keep for" to locked.
@@ -24,6 +24,7 @@ const message = ref('')
 const testing = ref(false)
 const testResult = ref<{ ok: boolean; detail: string } | null>(null)
 
+const usesPollo = computed(() => prefs.primary === 'pollo' || prefs.backup === 'pollo')
 const usesSelfhost = computed(() => prefs.primary === 'selfhost' || prefs.backup === 'selfhost')
 const expiryEditable = computed(() =>
   [prefs.primary, prefs.backup].some(host => host !== null && meta.expiry_configurable.includes(host)),
@@ -72,10 +73,11 @@ onMounted(load)
 
 <template>
   <section class="scard">
-    <div class="ctitle">Media uploads</div>
+    <div class="ctitle">Pollo</div>
     <p class="cnote">
-      Pollo only accepts a URL, so a source image, audio or video you attach is hosted somewhere public first for Pollo
-      to fetch. Choose where. Self-host serves it from this instance instead of a third-party temp host.
+      Source uploads. Pollo only accepts a link, so an image, audio or video you attach is put somewhere it can fetch it
+      from first. By default that is Pollo's own storage: nothing to set up, and no one else gets the file. A temp host
+      or this instance can be used instead.
     </p>
 
     <div class="rows">
@@ -103,6 +105,11 @@ onMounted(load)
         </select>
         <span v-if="!expiryEditable" class="hint">Fixed by the selected host</span>
       </div>
+
+      <p v-if="usesPollo" class="subnote">
+        Pollo's links are public to anyone who has one, name your Pollo account, and stay up for as long as Pollo keeps
+        them (at least hours; Pollo doesn't say).
+      </p>
 
       <div v-if="usesSelfhost" class="urow selfhost">
         <label class="ul">Self-host URL</label>

@@ -18,6 +18,7 @@ export const testSelfhost = (selfhostBase: string | null) =>
   api.post('/api/settings/uploads/test-selfhost', { selfhost_base: selfhostBase })
 
 export const UPLOAD_HOSTS = [
+  { id: 'pollo', label: "Pollo's own storage (default)" },
   { id: 'litterbox', label: 'Litterbox (temp host, up to ~1GB)' },
   { id: 'uguu', label: 'uguu.se (temp host, up to 128MB, 3 hours)' },
   { id: 'tmpfiles', label: 'tmpfiles.org (temp host)' },

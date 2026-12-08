@@ -21,6 +21,7 @@ from web.core.clock import local_now
 from web.core.metadata import get_db
 from web.media import scrub
 from web.media.public import selfhost_url
+from web.providers.pollo import cdn
 from web.types import JsonValue
 from web.uploads.settings import UploadPrefs, current_upload_prefs
 
@@ -156,7 +157,9 @@ _CACHE_MARGIN_FRAC = 0.1
 _CACHE_MARGIN_MAX_S = 300
 _URL_CACHE_MAX = 256  # bound the dict; prune expired first, then oldest
 # Hosts that ignore the requested span and keep files for a fixed time (minutes).
-_FIXED_RETENTION_MIN = {"tmpfiles": 60, "uguu": 180}
+# How long each host keeps a file, where the host decides. Pollo's own storage doesn't say how long it keeps
+# files; a cached link is trusted for a day, and checked again before every reuse.
+_FIXED_RETENTION_MIN = {"tmpfiles": 60, "uguu": 180, "pollo": 1440}
 
 
 def clear_url_cache() -> None:
@@ -298,7 +301,13 @@ def _remember_hosted(url: str, host: str, expiry_minutes: int) -> None:
         log.warning("couldn't record the hosted upload", exc_info=True)
 
 
-_HOST_LABEL = {"litterbox": "Litterbox", "uguu": "uguu.se", "tmpfiles": "tmpfiles.org", "selfhost": "self-host"}
+_HOST_LABEL = {
+    "pollo": "Pollo storage",
+    "litterbox": "Litterbox",
+    "uguu": "uguu.se",
+    "tmpfiles": "tmpfiles.org",
+    "selfhost": "self-host",
+}
 # Fallbacks during the current submit, so the provider can show the user that
 # (and why) the backup host was used. Per thread: each chat turn runs on its own.
 _notes = threading.local()
@@ -341,7 +350,7 @@ def _served_url(host: str, stored: str, filepath: Path) -> str:
 # is checked here instead, and a host that doesn't serve it falls through to
 # the backup. Self-hosting is skipped: this instance can reach itself whatever
 # the outside world sees.
-_VERIFY_HOSTS = ("litterbox", "uguu", "tmpfiles")
+_VERIFY_HOSTS = ("pollo", "litterbox", "uguu", "tmpfiles")
 _VERIFY_TIMEOUT = httpx2.Timeout(15, connect=8)
 
 
@@ -377,6 +386,8 @@ def _verify_served(host: str, url: str, filepath: Path) -> None:
 
 def _dispatch(host: str, filepath: Path, prefs: UploadPrefs) -> str:
     expiry = prefs.get("expiry_minutes", 60)
+    if host == "pollo":
+        return cdn.upload(filepath, "source file")
     if host == "litterbox":
         return _upload_to_litterbox(filepath, expiry)
     if host == "tmpfiles":
