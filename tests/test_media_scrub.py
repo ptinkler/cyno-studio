@@ -179,3 +179,15 @@ def test_sweep_finishes_an_interrupted_write() -> None:
     sweep.sweep()
     assert path.read_bytes() == clean
     assert not scrub.pending_copy(path).exists()
+
+
+def test_sweep_drops_an_incomplete_copy() -> None:
+    """Test that a copy a crash cut short is deleted, never written over the file."""
+    path = config.ROOT_DIR / "chat" / "c1" / "up_a.jpg"
+    path.parent.mkdir(parents=True)
+    original = CASES["jpeg"]()
+    path.write_bytes(original)
+    scrub.partial_copy(path).write_bytes(b"half")
+    sweep.finish_interrupted([config.ROOT_DIR / "chat"])
+    assert path.read_bytes() == original
+    assert not scrub.partial_copy(path).exists()

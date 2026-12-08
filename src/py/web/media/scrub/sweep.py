@@ -44,9 +44,12 @@ def finish_interrupted(roots: list[Path]) -> int:
     for root in roots:
         for spare in _files(root):
             name = spare.name
-            if not (name.startswith(".") and name.endswith(".scrub")):
+            if name.startswith(".") and name.endswith(scrub.PENDING + scrub.PARTIAL):
+                spare.unlink()  # cut short before it was complete: the file itself was never touched
                 continue
-            target = spare.with_name(name[1 : -len(".scrub")])
+            if not (name.startswith(".") and name.endswith(scrub.PENDING)):
+                continue
+            target = spare.with_name(name[1 : -len(scrub.PENDING)])
             if target.is_file():
                 scrub.overwrite_from(target, spare)
                 done += 1

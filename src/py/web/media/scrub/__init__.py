@@ -9,6 +9,7 @@ redrawn upright first, since dropping the EXIF orientation would otherwise turn 
 import io
 import logging
 import os
+import shutil
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 _ORIENTATION = 0x0112
 _NOT_AN_IMAGE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 _lock = threading.Lock()
+PENDING, PARTIAL = ".scrub", ".part"
 
 # file signature -> (Pillow's format name, stripper)
 _FORMATS: tuple[tuple[Callable[[bytes], bool], str, Callable[[bytes], bytes]], ...] = (
@@ -104,20 +106,23 @@ def is_picture(path: Path) -> bool:
 def _overwrite(path: Path, data: bytes) -> None:
     """Replace the file's bytes in place, so every hard link to it is cleaned too, keeping its times.
 
-    A copy of the new bytes waits beside it until the write is done; the sweep finishes a write a crash cut
-    short from that copy.
+    A complete copy of the new bytes waits beside it until the write is done; the sweep finishes a write a
+    crash cut short from that copy.
     """
-    spare = pending_copy(path)
-    spare.write_bytes(data)
-    overwrite_from(path, spare)
+    part = partial_copy(path)
+    with part.open("wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    part.replace(pending_copy(path))  # only a complete copy ever has the pending name
+    overwrite_from(path, pending_copy(path))
 
 
 def overwrite_from(path: Path, spare: Path) -> None:
     """Write `spare`'s bytes over `path` in place, keeping its times, then remove `spare`."""
     st = path.stat()
-    data = spare.read_bytes()
-    with path.open("r+b") as f:
-        f.write(data)
+    with spare.open("rb") as src, path.open("r+b") as f:
+        shutil.copyfileobj(src, f)
         f.truncate()
         f.flush()
         os.fsync(f.fileno())
@@ -126,8 +131,13 @@ def overwrite_from(path: Path, spare: Path) -> None:
 
 
 def pending_copy(path: Path) -> Path:
-    """Where `_overwrite` keeps the new bytes while it writes them."""
-    return path.with_name(f".{path.name}.scrub")
+    """Where `_overwrite` keeps the complete new bytes while it writes them over the file."""
+    return path.with_name(f".{path.name}{PENDING}")
+
+
+def partial_copy(path: Path) -> Path:
+    """Where the new bytes are written first; one left by a crash is incomplete and only deleted."""
+    return path.with_name(f".{path.name}{PENDING}{PARTIAL}")
 
 
 def clean_file(path: Path) -> bool:
