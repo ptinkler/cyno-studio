@@ -20,13 +20,13 @@ from web.uploads.files import file_to_data_url, read_image_upload
 GPS_IFD, ORIENTATION, MAKE = 0x8825, 0x0112, 0x010F
 ROTATED_90 = 6  # EXIF orientation: the camera stored it turned a quarter
 XMP = b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF/></x:xmpmeta>'
-SECRET = b"Pete's phone"
-TRAILER = b"SEFHvendor-trailer" + SECRET
+IDENTIFYING = b"Owner's phone 51.5N"
+TRAILER = b"SEFHvendor-trailer" + IDENTIFYING
 
 
 def _exif(orientation: int = 1) -> Image.Exif:
     exif = Image.Exif()
-    exif[MAKE] = SECRET.decode()
+    exif[MAKE] = IDENTIFYING.decode()
     exif[ORIENTATION] = orientation
     exif.get_ifd(GPS_IFD)[2] = (51.0, 30.0, 0.0)  # latitude
     return exif
@@ -47,13 +47,13 @@ def _saved(fmt: str, img: Image.Image | None = None, **kw: object) -> bytes:
 
 def _png_text() -> PngInfo:
     info = PngInfo()
-    info.add_text("Author", SECRET.decode())
+    info.add_text("Author", IDENTIFYING.decode())
     info.add_itxt("XML:com.adobe.xmp", XMP.decode())
     return info
 
 
 def _assert_clean(data: bytes) -> Image.Image:
-    assert SECRET not in data
+    assert IDENTIFYING not in data
     assert b"Exif" not in data
     assert b"xmpmeta" not in data
     img = Image.open(io.BytesIO(data))
@@ -69,10 +69,10 @@ def _pixels(data: bytes) -> bytes:
 
 
 CASES = {
-    "jpeg": lambda: _saved("JPEG", exif=_exif(), comment=SECRET, xmp=XMP, quality=90) + TRAILER,
+    "jpeg": lambda: _saved("JPEG", exif=_exif(), comment=IDENTIFYING, xmp=XMP, quality=90) + TRAILER,
     "png": lambda: _saved("PNG", exif=_exif(), pnginfo=_png_text()),
     "webp": lambda: _saved("WEBP", exif=_exif(), xmp=XMP, lossless=True),
-    "gif": lambda: _saved("GIF", comment=SECRET),
+    "gif": lambda: _saved("GIF", comment=IDENTIFYING),
 }
 
 
@@ -80,7 +80,7 @@ CASES = {
 def test_metadata_goes_pixels_stay(fmt: str) -> None:
     """Test that EXIF, XMP, text, comments and trailers are removed, and the picture data copied as it is."""
     raw = CASES[fmt]()
-    assert SECRET in raw
+    assert IDENTIFYING in raw
     cleaned = scrub.clean_bytes(raw)
     _assert_clean(cleaned)
     assert _pixels(cleaned) == _pixels(raw)
@@ -98,7 +98,7 @@ def test_animated_gif_keeps_frames_and_loop() -> None:
     """Test that an animated GIF keeps every frame and its loop setting."""
     frames = [_picture(), Image.new("RGB", (32, 16), (200, 0, 0))]
     buf = io.BytesIO()
-    frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], loop=0, duration=100, comment=SECRET)
+    frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], loop=0, duration=100, comment=IDENTIFYING)
     img = _assert_clean(scrub.clean_bytes(buf.getvalue()))
     assert getattr(img, "n_frames", 1) == len(frames)
     assert img.info.get("loop") == 0
@@ -164,7 +164,7 @@ def test_sweep_cleans_stored_pictures_once() -> None:
     assert sweep.sweep() == len(stored)
     for path in stored:
         _assert_clean(path.read_bytes())
-    assert SECRET in elsewhere.read_bytes()
+    assert IDENTIFYING in elsewhere.read_bytes()
     stored[0].write_bytes(CASES["jpeg"]())
     assert sweep.sweep() == 0  # done once
 
