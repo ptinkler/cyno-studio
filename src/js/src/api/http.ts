@@ -1,5 +1,6 @@
 /** The fetch layer under the API clients: session cookie, sign-in prompt on 401, retries on 5xx. */
 import { useAuth } from '../composables/useAuth'
+import { checkServer, fromServer } from './serverReachable'
 
 const BASE_URL = ''
 
@@ -28,6 +29,7 @@ async function fetchOnce(url: string, opts: RequestInit, isLast: boolean): Promi
     useAuth().promptLogin()
     throw new Error(API_KEY_REQUIRED)
   }
+  if (isLast && !fromServer(response)) void checkServer()
   if (response.ok || response.status < HTTP_SERVER_ERROR || isLast) return { response }
   return { error: statusError(response) }
 }
@@ -72,5 +74,6 @@ export async function fetchWithRetry(
     }
   }
 
+  void checkServer()
   throw lastError ?? new Error('Request failed')
 }

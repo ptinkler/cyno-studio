@@ -84,7 +84,12 @@ describe('sendChatMessage', () => {
 
   it('does not retry a failed turn: a second POST would start a second billed turn', async () => {
     const fetchMock = vi.fn(() =>
-      Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ detail: 'No key' }) }),
+      Promise.resolve({
+        ok: false,
+        status: 503,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({ detail: 'No key' }),
+      }),
     )
     vi.stubGlobal('fetch', fetchMock)
     await expect(sendChatMessage('c1', body, vi.fn())).rejects.toThrow('No key')

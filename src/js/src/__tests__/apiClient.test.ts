@@ -10,13 +10,19 @@ import { useAuth } from '../composables/useAuth'
 interface Reply {
   ok: boolean
   status: number
+  headers: Headers
   json: () => Promise<unknown>
 }
 
 type FetchMock = Mock<(url: string, init: RequestInit) => Promise<Reply>>
 
 function respond(body: unknown, init: { ok?: boolean; status?: number } = {}): Reply {
-  return { ok: init.ok ?? true, status: init.status ?? 200, json: () => Promise.resolve(body) }
+  return {
+    ok: init.ok ?? true,
+    status: init.status ?? 200,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: () => Promise.resolve(body),
+  }
 }
 
 function stubFetch(...responses: Reply[]): FetchMock {
