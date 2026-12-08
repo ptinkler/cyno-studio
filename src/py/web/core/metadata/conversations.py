@@ -6,8 +6,7 @@ from datetime import datetime
 
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
-from web.core.metadata.models import ChatConversation, ChatImportSkip, ChatLibraryItem, ChatMessage
-from web.core.metadata.tenant import reset_tenant, set_tenant
+from web.core.metadata.models import ChatConversation, ChatImportSkip, ChatLibraryItem, ChatMessage, KeptChatFolder
 from web.types import JsonValue
 
 
@@ -48,18 +47,21 @@ class ConversationMixin(DBBase):
                 session.expunge(conv)
             return conv
 
-    def conversation_exists_any_tenant(self, conv_id: str) -> bool:
-        """Check whether a conversation id belongs to any tenant.
+    def keep_chat_folder(self, conv_id: str) -> None:
+        """Record that the signed-in user's deleted chat left its files behind, so they stay theirs to see."""
+        with self.write_session() as session:
+            session.merge(KeptChatFolder(conversation_id=conv_id))
+            session.commit()
 
-        Bypasses tenant scope to distinguish another user's conversation from
-        an orphaned chat folder with no corresponding database row.
-        """
-        token = set_tenant(None)  # None disables the per-tenant select filter
-        try:
-            with self.read_session() as session:
-                return session.get(ChatConversation, conv_id) is not None
-        finally:
-            reset_tenant(token)
+    def kept_chat_folders(self) -> list[str]:
+        """The ids of the user's deleted chats whose files were kept."""
+        with self.read_session() as session:
+            return [row[0] for row in session.query(KeptChatFolder.conversation_id).all()]
+
+    def is_kept_chat_folder(self, conv_id: str) -> bool:
+        """Whether this is one of the user's deleted chats whose files were kept."""
+        with self.read_session() as session:
+            return session.get(KeptChatFolder, conv_id) is not None
 
     def list_conversations(self, limit: int | None = 200) -> list[ChatConversation]:
         """Return pinned conversations first, then recently active ones.

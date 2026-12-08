@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 import web.api as api_mod
 import web.auth.users as auth_users
-from web.auth.session import USER_COOKIE, SessionClaim, make_user_session, resolve_user_session, user_secret
+from web.auth.session import USER_COOKIE, make_user_session, resolve_user_session, user_secret
 from web.auth.users import current_user, require_user
 from web.core.metadata import MetadataDB
 
@@ -30,7 +30,9 @@ class TestCookie:
 
     def test_carries_the_user_and_version(self) -> None:
         """Both come back out of a valid cookie."""
-        assert resolve_user_session(make_user_session("abc", 3)) == SessionClaim("abc", 3)
+        claim = resolve_user_session(make_user_session("abc", 3))
+        assert claim is not None
+        assert (claim.user_id, claim.version) == ("abc", 3)
 
     def test_a_cookie_without_a_version_is_refused(self) -> None:
         """Only `<id>.<version>.<expiry>.<signature>` is a login, even signed."""
@@ -87,7 +89,89 @@ class TestSignOutOthers:
             api_mod.app.dependency_overrides.clear()
         assert r.status_code == 200
         cookie = r.cookies[USER_COOKIE]
-        assert resolve_user_session(cookie) == SessionClaim(user.id, 1)
+        claim = resolve_user_session(cookie)
+        assert claim is not None
+        assert (claim.user_id, claim.version) == (user.id, 1)
         stored = db.get_user(user.id)
         assert stored is not None
         assert stored.session_version == 1
+
+
+class TestSignOut:
+    """Logging out retires that cookie, not just the browser's copy of it."""
+
+    def test_a_signed_out_cookie_is_dead_but_other_cookies_are_not(
+        self, client: TestClient, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A copy of the cookie that was logged out no longer signs in; another device's cookie still does."""
+        monkeypatch.setattr(auth_users, "get_db", lambda: db)
+        user = db.ensure_admin("a@x.com")
+        mine = make_user_session(user.id, user.session_version)
+        time.sleep(1.1)  # cookies made in the same second are the same cookie
+        other = make_user_session(user.id, user.session_version)
+        assert current_user(mine) is not None
+        client.cookies.set(USER_COOKIE, mine)
+        assert client.post("/api/auth/logout").status_code == 200
+        assert current_user(mine) is None
+        assert current_user(other) is not None
+
+
+class TestAccessRemoved:
+    """Taking someone off the lists ends sessions they already have."""
+
+    def _oauth_user(self, db: MetadataDB, email: str, *, admin: bool = False) -> str:
+        user = db.upsert_oauth_user(
+            {"provider": "google", "sub": f"sub-{email}", "email": email, "name": "N", "avatar": None}, is_admin=admin
+        )
+        return make_user_session(user.id, user.session_version)
+
+    def test_an_email_taken_off_the_allowlist_is_signed_out(
+        self, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The cookie works while the address is listed, and stops when it is not."""
+        monkeypatch.setattr(auth_users, "get_db", lambda: db)
+        monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com,b@x.com")
+        cookie = self._oauth_user(db, "b@x.com")
+        assert current_user(cookie) is not None
+        monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com")
+        assert current_user(cookie) is None
+
+    def test_open_signup_and_approved_ids_stay_in(self, db: MetadataDB, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Lists don't remove people the settings still let in."""
+        monkeypatch.setattr(auth_users, "get_db", lambda: db)
+        monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com")
+        cookie = self._oauth_user(db, "c@x.com")
+        assert current_user(cookie) is None
+        monkeypatch.setenv("OPEN_SIGNUP", "true")
+        assert current_user(cookie) is not None
+        monkeypatch.delenv("OPEN_SIGNUP")
+        monkeypatch.setenv("ALLOWED_OAUTH_IDS", "google:sub-c@x.com")
+        assert current_user(cookie) is not None
+
+    def test_an_admin_taken_off_admin_emails_is_no_longer_admin(
+        self, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The flag in the row stays, but the request sees an ordinary user."""
+        monkeypatch.setattr(auth_users, "get_db", lambda: db)
+        monkeypatch.setenv("ADMIN_EMAILS", "boss@x.com,b@x.com")
+        cookie = self._oauth_user(db, "b@x.com", admin=True)
+        user = current_user(cookie)
+        assert user is not None
+        assert user.is_admin
+        monkeypatch.setenv("ADMIN_EMAILS", "boss@x.com")
+        monkeypatch.setenv("ALLOWED_EMAILS", "boss@x.com,b@x.com")
+        user = current_user(cookie)
+        assert user is not None
+        assert not user.is_admin
+
+    def test_with_no_lists_the_bootstrapped_owner_stays_and_others_go(
+        self, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No lists and no open signup: only the owner who bootstrapped the instance is let in."""
+        monkeypatch.setattr(auth_users, "get_db", lambda: db)
+        for name in ("ALLOWED_EMAILS", "ADMIN_EMAILS", "OPEN_SIGNUP", "ALLOWED_OAUTH_IDS"):
+            monkeypatch.delenv(name, raising=False)
+        owner = self._oauth_user(db, "o@x.com", admin=True)
+        guest = self._oauth_user(db, "g@x.com")
+        assert current_user(owner) is not None
+        assert current_user(guest) is None

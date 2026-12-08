@@ -97,7 +97,7 @@ export interface paths {
         put?: never;
         /**
          * Api Auth Logout
-         * @description Clear the signed-in user cookie.
+         * @description Clear the signed-in user cookie, and refuse that cookie from now on (a copy of it is no good either).
          */
         post: operations["api_auth_logout_api_auth_logout_post"];
         delete?: never;
@@ -393,7 +393,7 @@ export interface paths {
          * @description Delete a chat.
          *
          *     Its images/videos/uploads go with it unless delete_media=false
-         *     (the files then stay and show up under "Orphaned" in the Media library).
+         *     (the files then stay, remembered as this user's, and show up under "Orphaned" in the Media library).
          */
         delete: operations["api_delete_conversation_api_chat_conversations__conv_id__delete"];
         options?: never;
@@ -4714,7 +4714,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -4725,6 +4727,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

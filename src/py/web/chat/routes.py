@@ -528,7 +528,7 @@ def api_delete_conversation(conv_id: str, *, delete_media: bool = True) -> Delet
     """Delete a chat.
 
     Its images/videos/uploads go with it unless delete_media=false
-    (the files then stay and show up under "Orphaned" in the Media library).
+    (the files then stay, remembered as this user's, and show up under "Orphaned" in the Media library).
     """
     require_conv(conv_id)
     characters.delete_for_conversation(conv_id, get_db())
@@ -539,6 +539,8 @@ def api_delete_conversation(conv_id: str, *, delete_media: bool = True) -> Delet
     if delete_media and folder.exists():
         folder.rename(inside(chat_root(), f".deleting-{conv_id}"))  # out of the way at once
         threading.Thread(target=_empty_trash, daemon=True).start()
+    elif folder.exists():
+        get_db().keep_chat_folder(conv_id)
     return DeletedConversation(deleted=conv_id)
 
 

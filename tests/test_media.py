@@ -172,7 +172,7 @@ class TestListing:
         """Chat files live under a global folder keyed only by the (random) conversation id.
 
         Knowing another user's id must not let you view, delete, or copy their files — only the owning user,
-        or anyone for a truly orphaned folder with no conversation row (see test_delete).
+        (a folder with no conversation row and no kept-files record is nobody's).
         """
         token = metadata.set_tenant("other-user")  # a conversation someone else owns
         try:
@@ -592,10 +592,36 @@ class TestOrphans:
         assert "chat:gone:img_old.png" not in items
         assert items[f"chat:{conv.id}:img_1.png"]["origin"] == "chat"
 
-    def test_delete(self, client: TestClient, orphans: Path) -> None:
-        """Test that delete."""
-        assert client.delete("/api/media/chat:gone:img_old.png").status_code == 200
-        assert not (orphans / "gone" / "img_old.png").exists()
+    def test_a_folder_with_no_owner_is_nobodys(self, client: TestClient, orphans: Path) -> None:
+        """A folder no chat and no kept-files record names can't be viewed or deleted by anyone."""
+        assert client.get("/api/media/thumb/chat:gone:img_old.png").status_code == 404
+        assert client.delete("/api/media/chat:gone:img_old.png").status_code == 404
+        assert (orphans / "gone" / "img_old.png").exists()
+
+    def test_files_kept_when_a_chat_is_deleted_stay_listed_and_deletable(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation, orphans: Path
+    ) -> None:
+        """Deleting a chat but keeping its files leaves them under Orphaned, for their owner."""
+        assert client.delete(f"/api/chat/conversations/{conv.id}?delete_media=false").status_code == 200
+        index_mod.invalidate_list()
+        assert f"chat:{conv.id}:up_lost.png" in _items(client)
+        assert client.delete(f"/api/media/chat:{conv.id}:up_lost.png").status_code == 200
+        assert not (orphans / conv.id / "up_lost.png").exists()
+
+    def test_another_users_kept_files_are_not_theirs(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation, orphans: Path
+    ) -> None:
+        """The kept folder belongs to the user who deleted the chat: no one else lists, views or deletes it."""
+        assert client.delete(f"/api/chat/conversations/{conv.id}?delete_media=false").status_code == 200
+        token = metadata.set_tenant("other-user")
+        try:
+            mid = f"chat:{conv.id}:up_lost.png"
+            assert db.kept_chat_folders() == []
+            assert not db.is_kept_chat_folder(conv.id)
+            assert mid not in [i["id"] for i in index_mod.build_items(db)]
+        finally:
+            metadata.reset_tenant(token)
+        assert (orphans / conv.id / "up_lost.png").exists()
 
 
 class TestImport:

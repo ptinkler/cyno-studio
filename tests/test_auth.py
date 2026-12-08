@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 import web.api as api_mod
@@ -139,6 +140,26 @@ class TestLoginFailureThrottle:
             assert client.post("/api/auth/login", json={"email": "admin@x.com", "password": "no"}).status_code == 401
         blocked = client.post("/api/auth/login", json={"email": "admin@x.com", "password": "longenough1"})
         assert blocked.status_code == 429
+
+    def test_a_stranger_cannot_lock_the_owner_out(
+        self, client: TestClient, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Failures from other addresses fill the account's count; the owner's own address is still let through."""
+        db.create_local_admin("admin@x.com", hash_password("longenough1"), name="Admin")
+        where = {"ip": "203.0.113.1"}
+
+        def from_where(_request: Request) -> str:
+            return where["ip"]
+
+        monkeypatch.setattr(api_mod, "client_ip", from_where)
+        good = {"email": "admin@x.com", "password": "longenough1"}
+        assert client.post("/api/auth/login", json=good).status_code == 200  # the owner's address is now known
+        where["ip"] = "198.51.100.9"
+        for _ in range(api_mod.LOGIN_MAX_ATTEMPTS):
+            assert client.post("/api/auth/login", json={**good, "password": "no"}).status_code == 401
+        assert client.post("/api/auth/login", json=good).status_code == 429  # a stranger stays held
+        where["ip"] = "203.0.113.1"
+        assert client.post("/api/auth/login", json=good).status_code == 200  # the owner is not
 
     def test_an_enormous_password_is_refused_before_hashing(self, client: TestClient) -> None:
         """A password far past any real one is a 422, not work for argon2."""

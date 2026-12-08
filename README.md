@@ -180,7 +180,7 @@ Provider keys (`POLLO_API_KEY`, `OPENROUTER_API_KEY`, `VENICE_API_KEY`) are ente
 Multi-user: each user signs in, gets their own data (chats, projects, media, characters, settings) and their own provider keys — no user sees another's. There is no API key; protection is by login session.
 
 - **Sign-in** — admins (emails in `ADMIN_EMAILS`) use email + password; everyone else uses OAuth (Google/Microsoft/X). An OAuth login with an admin's email resolves to the same account, so only emails the provider verifies count: Google's verified emails, and Microsoft addresses from the tenant named in `MICROSOFT_OAUTH_TENANT`. X gives no email, so an X account is just its X user id (the handle is only a label, since handles can be taken over once released) and has no email.
-- **Who gets in** — fail-closed. With none of `ADMIN_EMAILS`/`ALLOWED_EMAILS`/`OPEN_SIGNUP` set, only admins. `ALLOWED_EMAILS` admits a fixed list (and `ALLOWED_OAUTH_IDS` the same for sign-ins with no email, like X; someone refused is shown the id to send you); `OPEN_SIGNUP=true` admits anyone who authenticates.
+- **Who gets in** — fail-closed. With none of `ADMIN_EMAILS`/`ALLOWED_EMAILS`/`OPEN_SIGNUP` set, only admins. `ALLOWED_EMAILS` admits a fixed list (and `ALLOWED_OAUTH_IDS` the same for sign-ins with no email, like X; someone refused is shown the id to send you); `OPEN_SIGNUP=true` admits anyone who authenticates. The lists are checked on every request, not only at sign-in: taking someone off them ends their session, and an address removed from `ADMIN_EMAILS` stops being admin.
 - **Admin accounts** — created only via the CLI, never through the app (so a visitor can't claim one):
 
   ```bash
