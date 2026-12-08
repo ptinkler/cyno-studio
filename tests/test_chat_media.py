@@ -1373,6 +1373,7 @@ class TestEditAndRewordInPlace:
         back = obj(client.post(f"/api/chat/messages/{msg.id}/text-version", json={"index": 0}))
         assert back["content"] == "Here is your fox."
         assert back["text_shown"] == 0
+        assert after.text_versions[0][0]["prompt_version"] == 0  # the first words say which prompt wording they answer
         # the picture is untouched by switching words
         assert dig(back, "media", 0, "file") == "img_old.png"
         assert must(db.get_chat_message(msg.id)).content == "Here is your fox."

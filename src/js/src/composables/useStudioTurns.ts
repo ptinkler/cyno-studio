@@ -197,7 +197,12 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
   // --- Send / retry / edit / stop --------------------------------------------------------------------------------
 
   // The user's prompt as it shows while the turn starts: replaced by the server's copy on the `start` event.
-  function localPrompt(id: string, content: string, sent: readonly (Attachment & { file: string })[]): UiMessage {
+  function localPrompt(
+    id: string,
+    content: string,
+    sent: readonly (Attachment & { file: string })[],
+    mode: string,
+  ): UiMessage {
     return reactive<UiMessage>({
       id: `tmp-${String(Date.now())}`,
       conversation_id: id,
@@ -206,7 +211,7 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
       content,
       media: sent.map(a => ({ id: a.key, kind: attType(a), source: 'upload', status: 'done', file: a.file })),
       model: null,
-      mode: null,
+      mode,
       lane: lane.value,
       status: 'done',
       error: null,
@@ -231,13 +236,14 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
       return
     }
     const id = await ensureThread()
-    const tempUser = localPrompt(id, content, sent)
+    const settings = turnSettings()
+    const tempUser = localPrompt(id, content, sent, settings.mode)
     messages.value.push(tempUser)
     draft.value = ''
     clearAttachments()
     // Don't wait for the whole reply: once runTurn has started (chat turns are
     // then guarded by `sending`) a gallery send can go again straight away.
-    const body = { ...turnSettings(), content, attachments: sent.map(a => a.file), lane: lane.value }
+    const body = { ...settings, content, attachments: sent.map(a => a.file), lane: lane.value }
     const turn = runTurn(sendChatMessage, id, body, tempUser)
     await Promise.race([turn, new Promise(resolve => setTimeout(resolve, SEND_HANDOFF_MS))])
   }

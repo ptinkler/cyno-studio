@@ -448,9 +448,9 @@ class ChatMessage(Base):
     # always items[shown]; None until the text is first written again.
     text_versions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     model: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # The composer mode the turn ran in (auto/text/image/video), so an edit or
-    # retry reruns it the same way; None on messages from before it was kept
-    mode: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # The composer mode the turn ran in (auto/text/image/video/audio), so an edit or
+    # retry reruns it the same way
+    mode: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
     # None = the chat's branch; 'gallery' = a standalone gallery exchange that
     # sits beside the chat (never its context, branch or version arrows)
     lane: Mapped[str | None] = mapped_column(String(10), nullable=True)
@@ -524,7 +524,7 @@ class ChatMessage(Base):
         """Which wording of the prompt this is about.
 
         For a prompt: the wording it has now (0 until it's first edited). For a reply: the wording its words
-        showing were written from (None for words from before prompts kept their wordings).
+        showing were written from (None until the reply is first written again).
         """
         items, shown = self.text_versions
         if self.role == "user":

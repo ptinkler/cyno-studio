@@ -85,7 +85,7 @@ class NewMessage(TypedDict, total=False):
     model: str | None
     status: str  # "done" unless given
     parent_id: int | _AppendParent | None
-    mode: str | None
+    mode: str
     lane: str | None
 
 
@@ -155,7 +155,7 @@ class MessageMixin(DBBase):
                 content=content,
                 media_json=json.dumps(media) if media else None,
                 model=fields.get("model"),
-                mode=fields.get("mode"),
+                mode=fields.get("mode", "auto"),
                 lane=lane,
                 status=fields.get("status", "done"),
             )

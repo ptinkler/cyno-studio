@@ -151,7 +151,7 @@ class Message(BaseModel):
     content: str
     media: list[MediaCard]
     model: str | None
-    mode: str | None  # the composer mode the turn ran in; null on older messages
+    mode: str  # the composer mode the turn ran in
     lane: str | None  # null = the chat's branch; "gallery" = a standalone gallery exchange
     status: str  # "streaming" | "done" | "error"
     error: str | None

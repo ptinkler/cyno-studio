@@ -2515,7 +2515,7 @@ export interface components {
              */
             media_set_aside?: boolean;
             /** Mode */
-            mode: string | null;
+            mode: string;
             /** Model */
             model: string | null;
             /** Parent Id */
@@ -4014,7 +4014,7 @@ export interface components {
              */
             media_set_aside?: boolean;
             /** Mode */
-            mode: string | null;
+            mode: string;
             /** Model */
             model: string | null;
             /** Parent Id */
