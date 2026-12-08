@@ -11,7 +11,12 @@ async function loadAuth(status: Record<string, unknown>) {
     vi.fn((url: string, opts?: { method?: string }) => {
       calls.push([url, opts?.method ?? 'GET'])
       const body = url === '/api/auth/status' ? status : url === '/api/auth/login' ? { id: 7, email: 'a@b.c' } : {}
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve(body),
+      })
     }),
   )
   const { useAuth } = await import('../composables/useAuth')

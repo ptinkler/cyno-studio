@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import type { components } from '../api/schema'
 import type { RequestBody, ResponseOf } from '../api/paths'
 import { errorMessage, readJson } from '../api/json'
+import { serverReady } from '../api/serverReachable'
 
 type SessionUser = components['schemas']['SessionUser']
 
@@ -54,7 +55,7 @@ async function checkStatus(): Promise<void> {
   }
 }
 
-void checkStatus()
+void serverReady.then(checkStatus)
 
 export function useAuth() {
   async function login(email: string, password: string): Promise<void> {
