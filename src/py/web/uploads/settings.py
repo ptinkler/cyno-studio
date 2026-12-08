@@ -24,18 +24,12 @@ from web.uploads.target import BadTargetError, BucketTarget, SelfTarget, parse
 
 router = APIRouter(prefix="/api/settings/uploads")
 
-# What the old host choices become (the dead ones, uguu and litterbox, go back to the default).
-_OLD_HOSTS = {"tmpfiles": "https://tmpfiles.org/api/v1/upload#expire=3600", "selfhost": "self"}
-
 Kind = Literal["default", "self", "form", "bucket"]
 
 
 def setting_of(user: User) -> str:
-    """The user's upload setting ("" when unset), old host choices converted."""
-    values = unseal(user.upload_prefs_json)
-    if "target" in values:
-        return values["target"]
-    return _OLD_HOSTS.get(values.get("primary", ""), "")
+    """The user's upload setting ("" when unset)."""
+    return unseal(user.upload_prefs_json).get("target", "")
 
 
 def current_setting() -> str:

@@ -1,7 +1,5 @@
 """Where a user's source uploads go: the one setting, how it is stored and shown, and the old choices it replaces."""
 
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -63,26 +61,16 @@ def _user(blob: str | None) -> User:
     return User(id="u1", upload_prefs_json=blob)
 
 
-class TestOldChoices:
-    """Settings saved before the one setting existed."""
+class TestStored:
+    """Reading what is stored."""
 
-    @pytest.mark.parametrize(
-        ("primary", "setting"),
-        [
-            ("tmpfiles", "https://tmpfiles.org/api/v1/upload#expire=3600"),
-            ("selfhost", "self"),
-            ("litterbox", ""),
-            ("uguu", ""),
-        ],
-    )
-    def test_converted(self, primary: str, setting: str) -> None:
-        """A tmpfiles choice becomes its address, self-host `self`, the dead hosts the default."""
-        old = json.dumps({"primary": primary, "backup": "tmpfiles", "expiry_minutes": 60})
-        assert upload_settings.setting_of(_user(old)) == setting
-
-    def test_new_setting_read_back(self) -> None:
+    def test_saved_setting_read_back(self) -> None:
         """A saved setting comes back as it was."""
         assert upload_settings.setting_of(_user(user_keys.seal({"target": BUCKET}))) == BUCKET
+
+    def test_nothing_stored_is_the_default(self) -> None:
+        """No setting: the provider's own upload."""
+        assert upload_settings.setting_of(_user(None)) == ""
 
 
 class TestApi:

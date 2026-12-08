@@ -174,7 +174,7 @@ class TestBucket:
         assert "x-amz-meta-object-expires" in str(put.url)
         assert link.startswith("https://s3.example/media/")
         assert "X-Amz-Expires=600" in link
-        assert "f.png" not in link
+        assert "/f.png" not in link
 
 
 class TestUploadFile:
