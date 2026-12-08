@@ -93,7 +93,7 @@ def blocked_reason(conv_id: str, item: MediaItem) -> str | None:
     if item.get("status") == "error":
         return "moderated" if item.get("moderated") else None
     file = as_str(item.get("file"))
-    if item.get("kind") == "image" and item.get("status", "done") == "done" and file:
+    if item.get("kind") == "image" and item.get("status") == "done" and file:
         path = chat_dir(conv_id) / file
         if path.is_file() and is_blank_file(path):
             return "black"

@@ -59,19 +59,13 @@ export function storePresets(presets: readonly StoredPreset[]): void {
   setPresets(presets.map(p => ({ ...p }))).catch(() => undefined)
 }
 
-/**
- * The server's presets, or null to keep this browser's: when it has never saved any, the cached ones are uploaded
- * (a one-off move from browser-only presets); when it can't be reached, the cache stands.
- */
-export async function serverPresets(cached: readonly StoredPreset[]): Promise<StoredPreset[] | null> {
+/** The server's presets (none when it has never saved any), or null when it can't be reached: the cache stands. */
+export async function serverPresets(): Promise<StoredPreset[] | null> {
   try {
     const { presets } = await fetchSettings()
-    if (Array.isArray(presets)) {
-      const list = presetsFrom(presets)
-      writeStored(PRESETS_KEY, list)
-      return list
-    }
-    if (cached.length) storePresets(cached)
+    const list = Array.isArray(presets) ? presetsFrom(presets) : []
+    writeStored(PRESETS_KEY, list)
+    return list
   } catch {
     /* signed out or offline */
   }

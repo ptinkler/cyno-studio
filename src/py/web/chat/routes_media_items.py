@@ -69,7 +69,7 @@ def api_favourite_media(message_id: int, media_id: str, data: FavouriteMedia) ->
     db = get_db()
     msg = db.get_chat_message(message_id)
     item = find_media(msg, media_id)
-    if not item or not item.get("file") or item.get("status", "done") != "done":
+    if not item or not item.get("file") or item.get("status") != "done":
         raise HTTPException(404, "Generation not found")
     return shown_message(_require_message(db.update_chat_media_item(message_id, media_id, favourite=data.favourite)))
 
@@ -187,7 +187,6 @@ def _replace_item(
     The worker fills them in on the same item. The new one goes last, whichever was showing.
     """
     versions, _ = slots.all_versions(item)
-    spent = slots.spent(item)
     blank: dict[str, JsonValue] = dict.fromkeys(_RESULT_FIELDS)
     fresh: dict[str, JsonValue] = {
         **item,
@@ -198,15 +197,11 @@ def _replace_item(
         "params": rerun.params,
         "versions": versions,
         "version_shown": len(versions),
-        "spent": spent,
     }
     msg = get_db().update_chat_media_item(
         message_id,
         media_id,
-        **{
-            k: fresh[k]
-            for k in (*_RESULT_FIELDS, "status", "model", "prompt", "params", "versions", "version_shown", "spent")
-        },
+        **{k: fresh[k] for k in (*_RESULT_FIELDS, "status", "model", "prompt", "params", "versions", "version_shown")},
         moderated=False,
         hidden=None,
         call=None,
@@ -246,14 +241,13 @@ def api_show_media_version(message_id: int, media_id: str, data: ShowMediaVersio
             raise HTTPException(400, "No such version")
         chosen = versions.pop(data.index)
         fields: dict[str, JsonValue] = {k: chosen.get(k) for k in slots.VERSION_FIELDS}
-        fields.update(status=chosen.get("status") or "done", moderated=bool(chosen.get("moderated")))
+        fields.update(moderated=bool(chosen.get("moderated")))
         updated = db.update_chat_media_item(
             message_id,
             media_id,
             **fields,
             versions=cast("JsonValue", versions),
             version_shown=data.index,
-            spent=slots.spent(item),
         )
         if not updated:
             raise HTTPException(404, "Message not found")

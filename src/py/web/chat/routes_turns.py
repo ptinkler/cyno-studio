@@ -211,23 +211,28 @@ def api_retry(conv_id: str, data: RetryMessage) -> StreamingResponse:
     """
     require_text_provider(data.mode)
     conv = require_conv(conv_id)
-    msg = _require_rewordable(get_db().get_chat_message(data.message_id), conv_id, "")
+    db = get_db()
+    msg = _require_rewordable(db.get_chat_message(data.message_id), conv_id, "")
+    parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
     with start_lock:
         require_idle(conv_id, msg.lane)
-        return _rerun_in_place(conv, data, msg, None)
+        return _rerun_in_place(conv, data, msg, None, (parent.prompt_version or 0) if parent else 0)
 
 
 def _rerun_in_place(
-    conv: ChatConversation, data: TurnSettings, msg: ChatMessage, prompt: ChatMessage | None
+    conv: ChatConversation, data: TurnSettings, msg: ChatMessage, prompt: ChatMessage | None, answered: int
 ) -> StreamingResponse:
-    """Run a response's turn again on the same message (under `start_lock`); `prompt` is sent when it was edited."""
+    """Run a response's turn again on the same message (under `start_lock`); `prompt` is sent when it was edited.
+
+    `answered` is the prompt wording the response's words answer now.
+    """
     db = get_db()
     if (db.get_chat_message(msg.id) or msg).status == "streaming":
         raise HTTPException(409, "Wait for the reply to finish first")
     previous = msg.content or ""
     parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
     items: list[dict[str, JsonValue]] = msg.text_versions[0] or (
-        [{"content": previous, "model": msg.model}] if previous.strip() else []
+        [{"content": previous, "model": msg.model, "prompt_version": answered}] if previous.strip() else []
     )
     after = _reword_finisher(
         msg.id, previous, items, (data.text_model, parent.prompt_version or 0 if parent else 0), pictures=msg.media
@@ -268,7 +273,7 @@ def api_edit(conv_id: str, data: EditMessage) -> StreamingResponse:
         reply = _response_to(prompt)
         if reply:
             _require_rewordable(reply, conv_id, "")
-            return _rerun_in_place(conv, data, reply, prompt)
+            return _rerun_in_place(conv, data, reply, prompt, msg.prompt_version or 0)
         remember_settings(conv, data)
         return _start_turn(conv_id, data, prompt, parent_id=prompt.id, lane=prompt.lane)
 
@@ -443,11 +448,13 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
     # The words being replaced were paid for too (and stay as a version you
     # can switch back to), so the reply's cost keeps everything spent on it.
     spent = msg.cost or 0.0
-    items: list[dict[str, JsonValue]] = msg.text_versions[0]
-    if not items:  # first rewrite: the words it has become version 1
-        items = [{"content": previous, "model": msg.model}]
     message_id = msg.id
     parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
+    items: list[dict[str, JsonValue]] = msg.text_versions[0]
+    if not items:  # first rewrite: the words it has become version 1
+        items = [
+            {"content": previous, "model": msg.model, "prompt_version": (parent.prompt_version or 0) if parent else 0}
+        ]
     after = _reword_finisher(
         message_id, previous, items, (settings.text_model, parent.prompt_version or 0 if parent else 0)
     )

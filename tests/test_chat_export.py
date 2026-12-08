@@ -58,7 +58,7 @@ def _chat_with_branches(client: TestClient, db: MetadataDB) -> ConversationOut:
                 "status": "done",
                 "file": "img_fox.png",
                 "credits": 5,
-                "versions": [{"file": "img_old.png", "credits": 3}],
+                "versions": [{"file": "img_old.png", "status": "done", "credits": 3}],
             }
         ],
     )
@@ -187,7 +187,9 @@ class TestImport:
                     "status": "done",
                     "file": "img_own.png",
                     "params": {"refs": ["img_own.png", f"char:{char.id}/{image}", f"char:{char.id}/gone.png"]},
-                    "versions": [{"file": "img_v1.png", "params": {"refs": [f"char:{char.id}/{image}"]}}],
+                    "versions": [
+                        {"file": "img_v1.png", "status": "done", "params": {"refs": [f"char:{char.id}/{image}"]}}
+                    ],
                 }
             ],
         )

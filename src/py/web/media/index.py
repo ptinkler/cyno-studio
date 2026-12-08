@@ -76,7 +76,7 @@ class _ChatRecords:
     ) -> None:
         """Record a file in a chat; with `replace`, this (older) record becomes the row."""
         file = as_str(item.get("file"))
-        if not file or item.get("status", "done") != "done" or item.get("kind") == "transcript":
+        if not file or item.get("status") != "done" or item.get("kind") == "transcript":
             return  # a transcript (.srt) is no picture, video or sound for the library
         if not self.folders.file(chat_dir(conv_id) / file):
             return

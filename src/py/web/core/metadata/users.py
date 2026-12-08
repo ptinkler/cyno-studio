@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase
 from web.core.metadata.models import User
-from web.core.metadata.tenant import TENANT_MODELS
 
 
 class UserMixin(DBBase):
@@ -99,19 +98,6 @@ class UserMixin(DBBase):
             session.refresh(user)
             session.expunge(user)
             return user
-
-    def claim_orphans(self, user_id: str) -> int:
-        """Assign all unowned tenant rows to this user.
-
-        Used during setup or after an import; without a tenant bound, all rows
-        are visible.
-        """
-        count = 0
-        with self.write_session() as session:
-            for model in TENANT_MODELS:
-                count += session.query(model).filter(model.user_id.is_(None)).update({model.user_id: user_id}) or 0
-            session.commit()
-        return count
 
     def set_user_api_keys(self, user_id: str, api_keys_json: str | None) -> None:
         """Store the user's (encrypted) provider keys blob."""

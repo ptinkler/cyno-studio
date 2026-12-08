@@ -2515,7 +2515,7 @@ export interface components {
              */
             media_set_aside?: boolean;
             /** Mode */
-            mode: string | null;
+            mode: string;
             /** Model */
             model: string | null;
             /** Parent Id */
@@ -3574,8 +3574,11 @@ export interface components {
             prompt_version?: number | null;
             request?: components["schemas"]["JsonObject"] | null;
             response?: components["schemas"]["JsonObject"] | null;
-            /** Status */
-            status?: ("done" | "error") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "error";
         };
         /**
          * MessageRequest
@@ -4011,7 +4014,7 @@ export interface components {
              */
             media_set_aside?: boolean;
             /** Mode */
-            mode: string | null;
+            mode: string;
             /** Model */
             model: string | null;
             /** Parent Id */

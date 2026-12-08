@@ -58,8 +58,7 @@ class LibraryEntry(TypedDict):
 def library_dir() -> Path:
     """Return the current user's media library directory."""
     # Read config at call time so tests can redirect ROOT_DIR. Per-user
-    # (<data>/library/<user_id>/) so one user's uploads never show to another;
-    # the shared legacy folder is the admin's, migrated by provision_admin.
+    # (<data>/library/<user_id>/) so one user's uploads never show to another.
     base = config.ROOT_DIR / "library"
     uid = current_tenant()
     return base / uid if uid else base

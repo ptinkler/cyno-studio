@@ -293,7 +293,7 @@ def _messages(data: Mapping[str, JsonValue]) -> list["NativeMessage"]:
                 "content": _str(m.get("content")) or "",
                 "media": [_obj(i) for i in media if isinstance(i, dict)] if isinstance(media, list) else [],
                 "model": _str(m.get("model")),
-                "mode": _str(m.get("mode")),
+                "mode": _str(m.get("mode")) or "auto",
                 "lane": _str(m.get("lane")),
                 # A reply mid-stream when exported won't finish here
                 "status": "error" if status == "streaming" else status,

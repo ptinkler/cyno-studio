@@ -55,7 +55,7 @@ class NativeMessage(TypedDict):
     content: str
     media: list[dict[str, JsonValue]]
     model: str | None
-    mode: str | None
+    mode: str
     lane: str | None
     status: str
     error: str | None

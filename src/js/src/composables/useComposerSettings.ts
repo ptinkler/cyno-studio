@@ -172,7 +172,7 @@ export function useComposerSettings(models: Catalogues) {
 
   // --- Presets -----------------------------------------------------------------------------------------------
   const presets = ref<StoredPreset[]>(readPresets())
-  void serverPresets(presets.value).then(list => {
+  void serverPresets().then(list => {
     if (list) presets.value = list
   })
   const snapshot = (): Snapshot => ({

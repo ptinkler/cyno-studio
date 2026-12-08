@@ -11,9 +11,9 @@ import pytest
 from fastapi import UploadFile
 from starlette.datastructures import Headers
 
+from tests.migrations import run_migration
 from web.core import config
 from web.media import scrub
-from web.media.scrub import sweep
 from web.uploads.files import read_video_upload
 
 if TYPE_CHECKING:
@@ -138,10 +138,10 @@ def test_unreadable_video_upload_is_refused() -> None:
         asyncio.run(read_video_upload(upload))
 
 
-def test_sweep_cleans_stored_video() -> None:
-    """Test that the sweep cleans video stored before cleaning existed."""
+def test_migration_cleans_stored_video() -> None:
+    """Test that migration 0044 cleans video stored before cleaning existed."""
     path = config.ROOT_DIR / "chat" / "c1" / "vid_a.mp4"
     path.parent.mkdir(parents=True)
     _video(path)
-    assert sweep.sweep() == 1
+    run_migration("0044_strip_stored_media_metadata.py")
     _assert_clean(path)

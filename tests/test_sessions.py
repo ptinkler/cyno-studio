@@ -32,10 +32,9 @@ class TestCookie:
         """Both come back out of a valid cookie."""
         assert resolve_user_session(make_user_session("abc", 3)) == SessionClaim("abc", 3)
 
-    def test_a_cookie_made_before_versions_counts_as_version_zero(self) -> None:
-        """Existing logins (`<id>.<expiry>.<signature>`) keep working until a version is raised."""
-        old = _signed(f"abc.{int(time.time()) + 60}")
-        assert resolve_user_session(old) == SessionClaim("abc", 0)
+    def test_a_cookie_without_a_version_is_refused(self) -> None:
+        """Only `<id>.<version>.<expiry>.<signature>` is a login, even signed."""
+        assert resolve_user_session(_signed(f"abc.{int(time.time()) + 60}")) is None
 
     def test_the_version_cannot_be_edited(self) -> None:
         """It is covered by the signature: lowering it to dodge a revocation fails."""
