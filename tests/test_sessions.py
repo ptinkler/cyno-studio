@@ -119,7 +119,7 @@ class TestSignOut:
 class TestAccessRemoved:
     """Taking someone off the lists ends sessions they already have."""
 
-    def _oauth_user(self, db: MetadataDB, email: str, *, admin: bool = False) -> str:
+    def _cookie_for(self, db: MetadataDB, email: str, *, admin: bool = False) -> str:
         user = db.upsert_oauth_user(
             {"provider": "google", "sub": f"sub-{email}", "email": email, "name": "N", "avatar": None}, is_admin=admin
         )
@@ -131,7 +131,7 @@ class TestAccessRemoved:
         """The cookie works while the address is listed, and stops when it is not."""
         monkeypatch.setattr(auth_users, "get_db", lambda: db)
         monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com,b@x.com")
-        cookie = self._oauth_user(db, "b@x.com")
+        cookie = self._cookie_for(db, "b@x.com")
         assert current_user(cookie) is not None
         monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com")
         assert current_user(cookie) is None
@@ -140,7 +140,7 @@ class TestAccessRemoved:
         """Lists don't remove people the settings still let in."""
         monkeypatch.setattr(auth_users, "get_db", lambda: db)
         monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com")
-        cookie = self._oauth_user(db, "c@x.com")
+        cookie = self._cookie_for(db, "c@x.com")
         assert current_user(cookie) is None
         monkeypatch.setenv("OPEN_SIGNUP", "true")
         assert current_user(cookie) is not None
@@ -154,7 +154,7 @@ class TestAccessRemoved:
         """The flag in the row stays, but the request sees an ordinary user."""
         monkeypatch.setattr(auth_users, "get_db", lambda: db)
         monkeypatch.setenv("ADMIN_EMAILS", "boss@x.com,b@x.com")
-        cookie = self._oauth_user(db, "b@x.com", admin=True)
+        cookie = self._cookie_for(db, "b@x.com", admin=True)
         user = current_user(cookie)
         assert user is not None
         assert user.is_admin
@@ -171,7 +171,7 @@ class TestAccessRemoved:
         monkeypatch.setattr(auth_users, "get_db", lambda: db)
         for name in ("ALLOWED_EMAILS", "ADMIN_EMAILS", "OPEN_SIGNUP", "ALLOWED_OAUTH_IDS"):
             monkeypatch.delenv(name, raising=False)
-        owner = self._oauth_user(db, "o@x.com", admin=True)
-        guest = self._oauth_user(db, "g@x.com")
+        owner = self._cookie_for(db, "o@x.com", admin=True)
+        guest = self._cookie_for(db, "g@x.com")
         assert current_user(owner) is not None
         assert current_user(guest) is None
