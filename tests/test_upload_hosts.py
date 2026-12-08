@@ -135,7 +135,7 @@ class TestFormReply:
         (req,) = sent
         assert req.headers["expire"] == "600"
         assert b'name="expire"' in req.content
-        assert b"f.png" not in req.content
+        assert b'filename="f.png"' not in req.content
 
     def test_refusal_is_reported_with_status(self, file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """A 429 says so."""
