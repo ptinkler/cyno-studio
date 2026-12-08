@@ -9,7 +9,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from web.providers.pollo.models import ModelInfo
+    from web.providers.pollo.models import ModelInfo, RefMode
+
+_HAPPYWAN_REFS: RefMode = {
+    "types": ["image", "video", "audio"],
+    "max": 70,
+    "limits": {"image": 50, "video": 10, "audio": 10},
+}
 
 SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
     "klingv1": {
@@ -261,6 +267,18 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
     },
     "wan27lora": {"label": "Wan 2.7 LoRA", "type": "img2vid", "options": ["seed"]},
     "wan22lora": {"label": "Wan 2.2 LoRA", "type": "img2vid", "options": ["seed"]},
+    "happywan": {
+        "label": "HappyWan",
+        "type": "img2vid",
+        "options": ["generate_audio", "image_tail", "refs"],
+        "ref_mode": _HAPPYWAN_REFS,
+    },
+    "happywanprime": {
+        "label": "HappyWan Prime",
+        "type": "img2vid",
+        "options": ["generate_audio", "image_tail", "refs"],
+        "ref_mode": _HAPPYWAN_REFS,
+    },
     "happyhorse10video": {
         "label": "HappyHorse 1.0",
         "type": "img2vid",

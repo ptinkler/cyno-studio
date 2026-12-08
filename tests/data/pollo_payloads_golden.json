@@ -7203,6 +7203,212 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/alibaba/happyhorse-1-5/video"
     },
+    "happywan": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "adaptive",
+              "duration": 5,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "generateAudio": true,
+              "image": "https://img.example/x.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "duration": 8,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "generateAudio": false,
+              "image": "https://img.example/x.png",
+              "imageTail": "https://img.example/t.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "refs": [
+              {
+                "type": "image",
+                "url": "https://r.example/1.png"
+              }
+            ]
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "adaptive",
+              "duration": 5,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "refs": [
+                {
+                  "type": "image",
+                  "url": "https://r.example/1.png"
+                }
+              ],
+              "resolution": "480p"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/alibaba/happywan/video"
+    },
+    "happywanprime": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "adaptive",
+              "duration": 5,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "generateAudio": true,
+              "image": "https://img.example/x.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "duration": 8,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "generateAudio": false,
+              "image": "https://img.example/x.png",
+              "imageTail": "https://img.example/t.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "refs": [
+              {
+                "type": "image",
+                "url": "https://r.example/1.png"
+              }
+            ]
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "adaptive",
+              "duration": 5,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "refs": [
+                {
+                  "type": "image",
+                  "url": "https://r.example/1.png"
+                }
+              ],
+              "resolution": "480p"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/alibaba/happywan-prime/video"
+    },
     "hedracharv3": {
       "cases": [
         {
