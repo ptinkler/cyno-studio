@@ -61,8 +61,7 @@ def item_charge(item: dict[str, JsonValue], key: str) -> float:
 
     A replaced picture (Edit / Redo on a card) moves into `versions` and was
     paid for, so it still counts. Failed generations aren't billed, so a failed
-    item or version counts nothing — nor do the failed attempts kept in `spent`
-    (older records stored a reported-but-unbilled Pollo price on them).
+    item or version counts nothing.
     """
     replaced = item.get("versions")
     earlier = [v for v in (replaced if isinstance(replaced, list) else []) if isinstance(v, dict)]
@@ -402,31 +401,6 @@ class MessageMixin(DBBase):
             for m in msgs:
                 session.expunge(m)
             return msgs
-
-    def truncate_chat(self, conversation_id: str, after_id: int) -> list[dict[str, JsonValue]]:
-        """Delete messages after ``after_id`` and preserve generated media.
-
-        Their generated media is moved to the library first. Uploaded
-        attachments are user inputs and are not retained; earlier library
-        items from before chat branches were introduced remain.
-
-        Returns the detached media items.
-        """
-        with self.write_session() as session:
-            msgs = (
-                session.query(ChatMessage)
-                .filter(
-                    ChatMessage.conversation_id == conversation_id,
-                    ChatMessage.id > after_id,
-                )
-                .all()
-            )
-            detached: list[dict[str, JsonValue]] = []
-            for msg in msgs:
-                detached += _move_media_to_library(session, msg)
-                session.delete(msg)
-            session.commit()
-            return detached
 
     def _chat_exchange_plan(
         self, session: Session, conversation_id: str, user_message_id: int

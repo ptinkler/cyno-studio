@@ -8,7 +8,10 @@ const card = (over: Partial<MediaCard> = {}): MediaCard =>
   mediaCard({
     id: 'm1',
     file: 'c.png',
-    versions: [{ file: 'a.png' }, { status: 'error', error: 'nope', hidden: true }],
+    versions: [
+      { file: 'a.png', status: 'done' },
+      { status: 'error', error: 'nope', hidden: true },
+    ],
     version_shown: 2,
     ...over,
   })

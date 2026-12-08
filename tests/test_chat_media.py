@@ -348,13 +348,13 @@ class TestEditAndLibrary:
         self, chat: None, db: MetadataDB, conv: ConversationOut, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Test that pending video finishes into library."""
-        db.add_chat_message(conv["id"], "user", "waves")
+        prompt = db.add_chat_message(conv["id"], "user", "waves")
         msg = db.add_chat_message(
             conv["id"],
             "assistant",
             media=[{"id": "v1", "kind": "video", "source": "generated", "status": "pending", "job_id": "gen-vid-1"}],
         )
-        db.truncate_chat(conv["id"], after_id=msg.id - 1)
+        db.delete_chat_below(conv["id"], prompt.id)
         assert db.get_chat_message(msg.id) is None
         monkeypatch.setattr(openrouter, "get_video", stub(lambda: {"status": "completed", "usage": {"cost": 0.3}}))
 
@@ -374,12 +374,13 @@ class TestEditAndLibrary:
         """Test that startup resumes library videos."""
         started = PollerStarts()
         monkeypatch.setattr(chat_polling, "start_video_poller", started)
-        msg = db.add_chat_message(
+        prompt = db.add_chat_message(conv["id"], "user", "waves")
+        db.add_chat_message(
             conv["id"],
             "assistant",
             media=[{"id": "v2", "kind": "video", "source": "generated", "status": "pending", "job_id": "gen-vid-2"}],
         )
-        db.truncate_chat(conv["id"], after_id=msg.id - 1)
+        db.delete_chat_below(conv["id"], prompt.id)
         chat_pkg.startup_resume_chat()
         assert started.jobs == [(conv["id"], 0, "v2", "gen-vid-2")]
 
@@ -387,12 +388,13 @@ class TestEditAndLibrary:
         self, client: TestClient, conv: ConversationOut, db: MetadataDB
     ) -> None:
         """Test that deleting conversation removes its library items."""
-        msg = db.add_chat_message(
+        prompt = db.add_chat_message(conv["id"], "user", "a picture")
+        db.add_chat_message(
             conv["id"],
             "assistant",
             media=[{"id": "i2", "kind": "image", "source": "generated", "status": "done", "file": "x.png"}],
         )
-        db.truncate_chat(conv["id"], after_id=msg.id - 1)
+        db.delete_chat_below(conv["id"], prompt.id)
         client.delete(f"/api/chat/conversations/{conv['id']}")
         assert db.get_chat_library_item("i2") is None
 
@@ -1049,7 +1051,7 @@ class TestFork:
                     "source": "generated",
                     "status": "done",
                     "file": "new.png",
-                    "versions": [{"file": "old.png", "prompt": "fox"}],
+                    "versions": [{"file": "old.png", "status": "done", "prompt": "fox"}],
                     "version_shown": 1,
                 }
             ],
@@ -1281,7 +1283,7 @@ class TestEditAndRewordInPlace:
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
     ) -> None:
         """Swapping which picture is live doesn't change what the chat spent."""
-        msg = self._reply(db, conv, credits=5, versions=[{"file": "img_a.png", "credits": 3}])
+        msg = self._reply(db, conv, credits=5, versions=[{"file": "img_a.png", "status": "done", "credits": 3}])
         before = db.get_chat_spend(conv["id"])
         client.post(f"/api/chat/messages/{msg.id}/media/m1/version", json={"index": 0})
         assert db.get_chat_spend(conv["id"]) == before
@@ -1289,9 +1291,15 @@ class TestEditAndRewordInPlace:
     def test_a_failed_attempt_never_counts(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
     ) -> None:
-        """Failures aren't billed: an older record's failed-attempt credits stay out of spend."""
+        """Failures aren't billed: a failed attempt's credits stay out of spend."""
         msg = self._reply(
-            db, conv, file=None, status="error", error="nope", credits=4, versions=[{"file": "img_a.png", "credits": 3}]
+            db,
+            conv,
+            file=None,
+            status="error",
+            error="nope",
+            credits=4,
+            versions=[{"file": "img_a.png", "status": "done", "credits": 3}],
         )
         out = client.post(f"/api/chat/messages/{msg.id}/media/m1/version", json={"index": 0})
         assert dig(out, "media", 0, "file") == "img_a.png"
@@ -1302,7 +1310,7 @@ class TestEditAndRewordInPlace:
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
     ) -> None:
         """Test that a pending card can't be switched."""
-        msg = self._reply(db, conv, status="pending", versions=[{"file": "img_a.png"}])
+        msg = self._reply(db, conv, status="pending", versions=[{"file": "img_a.png", "status": "done"}])
         r = client.post(f"/api/chat/messages/{msg.id}/media/m1/version", json={"index": 0})
         assert r.status_code == 409
 
@@ -1422,7 +1430,7 @@ class TestEditAndRewordInPlace:
                     "status": "done",
                     "file": "b.png",
                     "credits": 5,
-                    "versions": [{"file": "a.png", "credits": 3}],
+                    "versions": [{"file": "a.png", "status": "done", "credits": 3}],
                 }
             ],
         )
@@ -1444,7 +1452,7 @@ class TestEditAndRewordInPlace:
                     "file": "b.png",
                     "credits": 5,
                     "cost": 0.3,
-                    "versions": [{"file": "a.png", "credits": 3, "cost": 0.18}],
+                    "versions": [{"file": "a.png", "status": "done", "credits": 3, "cost": 0.18}],
                 }
             ],
         )

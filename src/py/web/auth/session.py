@@ -19,7 +19,6 @@ from web.core.env import bool_env, bool_env_or_none, text_env
 
 log = logging.getLogger(__name__)
 
-_LEGACY_PARTS = 3  # <user id>.<expiry>.<signature>: made before cookies carried a version (that is, version 0)
 _TOKEN_PARTS = 4  # <user id>.<version>.<expiry>.<signature>
 
 # The session token and the cookie carrying it expire together.
@@ -55,7 +54,7 @@ def user_secret() -> bytes:
     if explicit:
         return hashlib.sha256(
             b"pollo-user-v1\x00" + explicit.encode()
-        ).digest()  # legacy salt: changing it signs every user out
+        ).digest()  # changing the salt signs every user out
     return hashlib.sha256(b"pollo-user-v1-dev").digest()
 
 
@@ -160,10 +159,10 @@ def resolve_user_session(token: str | None) -> SessionClaim | None:
     if not token:
         return None
     parts = token.strip().split(".")
-    if len(parts) not in (_LEGACY_PARTS, _TOKEN_PARTS):
+    if len(parts) != _TOKEN_PARTS:
         return None
     *claims, sig_b64 = parts
-    user_id, version, exp_s = (claims[0], "0", claims[1]) if len(claims) == _LEGACY_PARTS - 1 else claims
+    user_id, version, exp_s = claims
     expected = _sign(".".join(claims))
     try:
         if not hmac.compare_digest(expected, sig_b64) or time.time() > int(exp_s):

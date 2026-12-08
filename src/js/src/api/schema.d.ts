@@ -3574,8 +3574,11 @@ export interface components {
             prompt_version?: number | null;
             request?: components["schemas"]["JsonObject"] | null;
             response?: components["schemas"]["JsonObject"] | null;
-            /** Status */
-            status?: ("done" | "error") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "error";
         };
         /**
          * MessageRequest

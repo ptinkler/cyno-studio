@@ -12,9 +12,9 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 from starlette.datastructures import Headers
 
+from tests.migrations import run_migration
 from web.core import config
 from web.media import scrub
-from web.media.scrub import sweep
 from web.uploads.files import file_to_data_url, read_image_upload
 
 GPS_IFD, ORIENTATION, MAKE = 0x8825, 0x0112, 0x010F
@@ -147,8 +147,8 @@ def test_sent_pictures_are_cleaned(tmp_path: Path) -> None:
     _assert_clean(path.read_bytes())
 
 
-def test_sweep_cleans_stored_pictures_once() -> None:
-    """Test that the sweep cleans pictures in the media folders, records it, and leaves other files alone."""
+def test_migration_cleans_stored_pictures() -> None:
+    """Test that migration 0044 cleans pictures in the media folders, drops the old sweep marker, and nothing else."""
     root = config.ROOT_DIR
     stored = [
         root / "chat" / "c1" / "up_a.jpg",
@@ -161,33 +161,36 @@ def test_sweep_cleans_stored_pictures_once() -> None:
     elsewhere = root / "src" / "fixture.jpg"  # outside the media folders: in development that is the repo
     elsewhere.parent.mkdir()
     elsewhere.write_bytes(CASES["jpeg"]())
-    assert sweep.sweep() == len(stored)
+    marker = config.DB_PATH.parent / ".metadata-swept-v2"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("done\n")
+    run_migration("0044_strip_stored_media_metadata.py")
     for path in stored:
         _assert_clean(path.read_bytes())
     assert IDENTIFYING in elsewhere.read_bytes()
-    stored[0].write_bytes(CASES["jpeg"]())
-    assert sweep.sweep() == 0  # done once
+    assert not marker.exists()
 
 
-def test_sweep_finishes_an_interrupted_write() -> None:
-    """Test that a write a crash cut short is completed from the copy left beside it."""
+def test_cleaning_finishes_an_interrupted_write() -> None:
+    """Test that a write a crash cut short is completed from the copy left beside it, next time the file is cleaned."""
     path = config.ROOT_DIR / "chat" / "c1" / "up_a.jpg"
     path.parent.mkdir(parents=True)
     path.write_bytes(b"half-written")
     clean = scrub.clean_bytes(CASES["jpeg"]())
     scrub.pending_copy(path).write_bytes(clean)
-    sweep.sweep()
+    scrub.clean_file(path)
     assert path.read_bytes() == clean
     assert not scrub.pending_copy(path).exists()
 
 
-def test_sweep_drops_an_incomplete_copy() -> None:
+def test_cleaning_drops_an_incomplete_copy() -> None:
     """Test that a copy a crash cut short is deleted, never written over the file."""
     path = config.ROOT_DIR / "chat" / "c1" / "up_a.jpg"
     path.parent.mkdir(parents=True)
     original = CASES["jpeg"]()
     path.write_bytes(original)
     scrub.partial_copy(path).write_bytes(b"half")
-    sweep.finish_interrupted([config.ROOT_DIR / "chat"])
-    assert path.read_bytes() == original
+    scrub.clean_file(path)
+    _assert_clean(path.read_bytes())
+    assert path.read_bytes() != b"half"
     assert not scrub.partial_copy(path).exists()

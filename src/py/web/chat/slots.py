@@ -51,12 +51,6 @@ def all_versions(item: Mapping[str, JsonValue]) -> tuple[list[dict[str, JsonValu
     return [*versions[:at], *live, *versions[at:]], at
 
 
-def spent(item: Mapping[str, JsonValue]) -> list[JsonValue]:
-    """Failed-attempt charges kept from older records (failures aren't billed, so nothing new is added)."""
-    raw = item.get("spent")
-    return list(raw) if isinstance(raw, list) else []
-
-
 def into_slot(card: Mapping[str, JsonValue], fresh: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
     """`fresh` as the newest version of `card`: its id, with everything the card had before kept as versions."""
     versions, _ = all_versions(card)
@@ -65,7 +59,6 @@ def into_slot(card: Mapping[str, JsonValue], fresh: Mapping[str, JsonValue]) -> 
         "id": card["id"],
         "versions": list[JsonValue](versions),
         "version_shown": len(versions),
-        "spent": spent(card),
         "favourite": card.get("favourite"),
     }
 

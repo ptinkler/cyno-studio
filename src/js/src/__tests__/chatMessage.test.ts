@@ -721,7 +721,7 @@ describe('ChatMessage earlier versions of a picture', () => {
     ...image,
     file: 'img_new.png',
     prompt: 'a fox in a hat',
-    versions: [{ file: 'img_a.png', prompt: 'a fox' }],
+    versions: [{ file: 'img_a.png', status: 'done', prompt: 'a fox' }],
   }
 
   it('shows no arrows until a picture has been replaced', () => {
@@ -746,7 +746,12 @@ describe('ChatMessage earlier versions of a picture', () => {
   })
 
   it('shows where the live picture sits once an earlier one was chosen', () => {
-    const chosen: MediaCard = { ...versioned, file: 'img_a.png', versions: [{ file: 'img_new.png' }], version_shown: 0 }
+    const chosen: MediaCard = {
+      ...versioned,
+      file: 'img_a.png',
+      versions: [{ file: 'img_new.png', status: 'done' }],
+      version_shown: 0,
+    }
     const w = mount(ChatMessage, { props: { ...reply([chosen]).props, canSwitch: true } })
     expect(w.find('.ver-nav span').text()).toBe('1/2')
     expect(w.find('.media-item img').attributes('src')).toContain('img_a.png')
@@ -889,7 +894,7 @@ describe('ChatMessage renders one element per media kind', () => {
   })
 
   it('an image with earlier versions is still only an <img>', () => {
-    const w = mount(ChatMessage, media({ kind: 'image', file: 'b.png', versions: [{ file: 'a.png' }] }))
+    const w = mount(ChatMessage, media({ kind: 'image', file: 'b.png', versions: [{ file: 'a.png', status: 'done' }] }))
     expect(w.find('.ver-nav').exists()).toBe(true)
     expect(w.find('video').exists()).toBe(false)
   })

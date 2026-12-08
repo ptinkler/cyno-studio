@@ -139,7 +139,7 @@ class TestConversations:
         mixed = jp.text(client.post("/api/chat/conversations", json={}), "id")
 
         def one(mid: str, kind: str, f: str) -> list[dict[str, JsonValue]]:
-            return [{"id": mid, "kind": kind, "file": f}]  # no status: an older row, done
+            return [{"id": mid, "kind": kind, "file": f, "status": "done"}]
 
         db.add_chat_message(vids, "assistant", media=one("v1", "video", "old.mp4"))
         db.add_chat_message(vids, "assistant", media=one("v2", "video", "new.mp4"))

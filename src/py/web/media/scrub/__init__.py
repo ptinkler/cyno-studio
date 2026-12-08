@@ -1,9 +1,8 @@
 """Media without metadata: nothing that could say where, when or on what it was made.
 
 No EXIF, XMP, tags or cover art. Media is cleaned where it comes in (uploads, imports, generated results)
-and again on its way out (to a provider or an upload host), and a one-time sweep cleans what was stored
-before (`sweep.py`). Pictures are stripped in place (`pictures.py`), video and audio remuxed (`remux.py`);
-neither is re-encoded.
+and again on its way out (to a provider or an upload host). Pictures are stripped in place (`pictures.py`), video
+and audio remuxed (`remux.py`); neither is re-encoded.
 """
 
 import logging
@@ -79,7 +78,7 @@ def overwrite_from(path: Path, spare: Path) -> None:
 def pending_copy(path: Path) -> Path:
     """Where the complete new bytes wait while they are written over the file.
 
-    The sweep finishes a write a crash cut short from it.
+    A write a crash cut short is finished from it the next time the file is cleaned.
     """
     return path.with_name(f".{path.name}{PENDING}")
 
@@ -87,6 +86,13 @@ def pending_copy(path: Path) -> Path:
 def partial_copy(path: Path) -> Path:
     """Where the new bytes are written first; one left by a crash is incomplete and only deleted."""
     return path.with_name(f".{path.name}{PENDING}{PARTIAL}")
+
+
+def _finish_interrupted(path: Path) -> None:
+    """Finish an in-place write a crash cut short (its complete copy waits beside the file), or drop a partial one."""
+    partial_copy(path).unlink(missing_ok=True)
+    if pending_copy(path).is_file():
+        overwrite_from(path, pending_copy(path))
 
 
 def _clean_picture(path: Path) -> bool:
@@ -116,11 +122,12 @@ def clean_file(path: Path) -> bool:
 
     A file that isn't media, or one that can't be read, is left alone (and logged).
     """
-    picture = is_picture(path)
-    if not picture and not _is_av(path):
-        return False
     with _lock:
         try:
+            _finish_interrupted(path)  # first: a file a crash cut short may not even look like media
+            picture = is_picture(path)
+            if not picture and not _is_av(path):
+                return False
             return _clean_picture(path) if picture else _clean_av(path)
         except (OSError, BadMediaError) as e:
             log.warning("metadata: could not clean %s: %s", path.name, e)

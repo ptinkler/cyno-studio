@@ -338,7 +338,7 @@ def api_clear_blocked() -> ClearedBlocked:
         else:
             by_message.setdefault(owner.id, []).append(item.get("id"))
         file = as_str(item.get("file"))
-        if file and item.get("status", "done") == "done":
+        if file and item.get("status") == "done":
             path = chat_dir(owner.conversation_id) / safe_filename(file)
             forget_file(path)
             path.unlink(missing_ok=True)

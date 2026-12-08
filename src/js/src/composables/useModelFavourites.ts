@@ -5,7 +5,7 @@ import { asRecord, asStrings, readStored, writeStored } from '../utils/storage'
 
 // Favourite model ids per picker kind (text | image | video | audio), shared across all pickers. Saved on the
 // server with the user's settings so they follow the user to any browser; localStorage only caches them for the
-// first paint (and held them before they were saved on the server).
+// first paint.
 const STORE_KEY = 'chat.favourites'
 const KINDS: readonly ModelKind[] = ['text', 'image', 'video', 'audio']
 
@@ -21,8 +21,6 @@ function parse(raw: unknown): Favourites {
   }
 }
 
-const isEmpty = (f: Favourites): boolean => KINDS.every(kind => f[kind].length === 0)
-
 const favourites = reactive<Favourites>(parse(readStored(STORE_KEY)))
 let synced: Promise<void> | null = null
 
@@ -33,13 +31,10 @@ function apply(next: Favourites): void {
 
 const save = (): Promise<unknown> => setModelFavourites({ ...favourites })
 
-// Load the server's list once. A user who never saved one there keeps (and uploads) what this browser had.
+// Load the server's list once: it is the list ({} = none saved yet, so none).
 async function sync(): Promise<void> {
   try {
-    const server = (await fetchSettings()).model_favourites
-    // {} = never saved (a saved list always has every kind, even when all are empty)
-    if (Object.keys(server).length) apply(parse(server))
-    else if (!isEmpty(favourites)) await save()
+    apply(parse((await fetchSettings()).model_favourites))
   } catch {
     /* signed out or offline: the cached list stands */
   }

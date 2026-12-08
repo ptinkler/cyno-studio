@@ -12,10 +12,10 @@ from web.types import JsonValue
 
 
 def _finished(media: list[dict[str, JsonValue]], kind: str) -> str | None:
-    """The first finished file of this kind among a message's media (no status: an older row, finished)."""
+    """The first finished file of this kind among a message's media."""
     for item in media:
         file = item.get("file")
-        if item.get("kind") == kind and item.get("status", "done") == "done" and isinstance(file, str):
+        if item.get("kind") == kind and item.get("status") == "done" and isinstance(file, str):
             return file
     return None
 

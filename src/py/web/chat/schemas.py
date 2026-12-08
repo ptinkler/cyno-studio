@@ -102,7 +102,7 @@ class MediaVersion(BaseModel):
     params: JsonObject | None = None
     request: JsonObject | None = None
     response: JsonObject | None = None
-    status: Literal["done", "error"] | None = None  # None: an older record (only finished ones were kept)
+    status: Literal["done", "error"]
     error: str | None = None
     moderated: bool | None = None
     hidden: bool | None = None  # the user dismissed it (a failed attempt, say); it stays, out of the way

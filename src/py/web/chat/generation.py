@@ -260,7 +260,7 @@ def _image_keys(history: list[ChatMessage], limit: int | None) -> set[JsonValue]
         _image_key(item)
         for msg in history
         for item in msg.media
-        if item.get("kind") == "image" and isinstance(item.get("file"), str) and item.get("status", "done") == "done"
+        if item.get("kind") == "image" and isinstance(item.get("file"), str) and item.get("status") == "done"
     ]
     return set(keys if limit is None else keys[max(len(keys) - limit, 0) :])
 
@@ -282,7 +282,7 @@ def _pixels_for(conv_dir: Path, keys: set[JsonValue]) -> Callable[[dict[str, Jso
 def _not_shown(item: dict[str, JsonValue]) -> list[dict[str, JsonValue]]:
     """A finished picture that isn't sent as pixels: its tag, so it can still be named."""
     item_id = item.get("id")
-    if item.get("status", "done") != "done" or not isinstance(item_id, str):
+    if item.get("status") != "done" or not isinstance(item_id, str):
         return []
     return [{"type": "text", "text": f"{picture_tag(item_id)} [picture not shown]"}]
 
