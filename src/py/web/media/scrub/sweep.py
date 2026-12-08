@@ -1,4 +1,4 @@
-"""The one-time pass that cleans every picture stored before cleaning existed.
+"""The one-time pass that cleans all media stored before cleaning existed.
 
 It runs in the background at startup until it has finished once (a marker file in the data folder
 records that), and every startup finishes any in-place write a crash cut short.
@@ -15,7 +15,7 @@ from web.media import scrub
 
 log = logging.getLogger(__name__)
 
-VERSION = 1  # raise it to sweep again, e.g. once more formats are cleaned
+VERSION = 2  # raise it to sweep again once more is cleaned (1: pictures; 2: video and audio too)
 
 
 # The folders under the data directory that hold media (never the whole data directory: in development that
@@ -59,7 +59,7 @@ def finish_interrupted(roots: list[Path]) -> int:
 
 
 def sweep() -> int:
-    """Clean every stored picture; how many had metadata."""
+    """Clean all stored media; how many files had metadata."""
     roots = _roots()
     finish_interrupted(roots)
     marker = _marker()
@@ -68,7 +68,7 @@ def sweep() -> int:
     cleaned = sum(scrub.clean_file(p) for root in roots for p in _files(root))
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text("done\n")
-    log.info("metadata: swept stored pictures, %d cleaned", cleaned)
+    log.info("metadata: swept stored media, %d cleaned", cleaned)
     return cleaned
 
 

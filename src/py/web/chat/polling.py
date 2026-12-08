@@ -20,6 +20,7 @@ from web.chat.helpers import add_message_cost, chat_root, conversation_dir
 from web.chat.workers import with_owner_keys
 from web.core.metadata import MetadataDB, get_db
 from web.jsonutil import as_objects
+from web.media import scrub
 from web.media.kinds import AUDIO_SUFFIXES, IMAGE_SUFFIXES, VIDEO_SUFFIXES
 from web.media.srt import to_srt
 from web.media.thumbs import THUMB_SIZE, make_thumb
@@ -85,6 +86,7 @@ def _record_completed(
     name = _result_name(kind if isinstance(kind, str) else None, job)
     try:
         source.download_video(target.job_id, conversation_dir(target.conv_id) / name)
+        scrub.clean_file(conversation_dir(target.conv_id) / name)
     except Exception as e:  # convert download failures into a terminal media state
         log.exception("video %s: download failed", target.job_id)
         db.update_chat_media_item(target.message_id, target.media_id, status="error", error=f"Download failed: {e}")

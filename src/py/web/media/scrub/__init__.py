@@ -1,125 +1,71 @@
-"""Pictures without metadata: no EXIF (location, camera, times), XMP, IPTC, comments or embedded thumbnails.
+"""Media without metadata: nothing that could say where, when or on what it was made.
 
-Every picture is cleaned where it comes in (uploads, imports, generated results) and again on its way out
-(to a provider or an upload host), and a one-time sweep cleans what was stored before (`sweep.py`).
-Cleaning is lossless: the picture data is copied as it is. Only a photo its camera stored sideways is
-redrawn upright first, since dropping the EXIF orientation would otherwise turn it.
+No EXIF, XMP, tags or cover art. Media is cleaned where it comes in (uploads, imports, generated results)
+and again on its way out (to a provider or an upload host), and a one-time sweep cleans what was stored
+before (`sweep.py`). Pictures are stripped in place (`pictures.py`), video and audio remuxed (`remux.py`);
+neither is re-encoded.
 """
 
-import io
 import logging
 import os
 import shutil
+import tempfile
 import threading
-from collections.abc import Callable
 from pathlib import Path
 
-from PIL import Image, ImageOps
-
-from web.media.scrub import gif, jpeg, png, webp
+from web.media.scrub import pictures, remux
 from web.media.scrub.errors import BadMediaError
 
 log = logging.getLogger(__name__)
 
-_ORIENTATION = 0x0112
-_NOT_AN_IMAGE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 _lock = threading.Lock()
 PENDING, PARTIAL = ".scrub", ".part"
 
-# file signature -> (Pillow's format name, stripper)
-_FORMATS: tuple[tuple[Callable[[bytes], bool], str, Callable[[bytes], bytes]], ...] = (
-    (lambda d: d.startswith(b"\xff\xd8\xff"), "JPEG", jpeg.strip),
-    (lambda d: d.startswith(png.SIGNATURE), "PNG", png.strip),
-    (lambda d: d[:4] == b"RIFF" and d[8:12] == b"WEBP", "WEBP", webp.strip),
-    (lambda d: d[:6] in {b"GIF87a", b"GIF89a"}, "GIF", gif.strip),
-)
 
-# What a redrawn upright picture is saved with, per format
-_SAVE_ARGS: dict[str, dict[str, object]] = {"JPEG": {"quality": 95}, "WEBP": {"quality": 95}, "PNG": {}}
+def _is_av(path: Path) -> bool:
+    return path.suffix.lower() in remux.FORMATS
 
 
-def _format_of(data: bytes) -> tuple[str, Callable[[bytes], bytes]] | None:
-    return next(((name, fn) for test, name, fn in _FORMATS if test(data)), None)
+def clean_bytes(data: bytes, suffix: str = "") -> bytes:
+    """Media bytes without metadata: a picture by its content, video or audio by the `suffix` it is stored with.
 
-
-def _upright(data: bytes, fmt: str) -> bytes:
-    """`data` redrawn upright when its EXIF says the camera stored it turned, else as it is."""
-    if fmt not in _SAVE_ARGS:
-        return data
-    try:
-        with Image.open(io.BytesIO(data)) as img:
-            if img.getexif().get(_ORIENTATION, 1) in {0, 1}:
-                return data
-            turned = ImageOps.exif_transpose(img)
-            buf = io.BytesIO()
-            icc = img.info.get("icc_profile")
-            turned.save(buf, fmt, **_SAVE_ARGS[fmt], **({"icc_profile": icc} if icc else {}))
-            return buf.getvalue()
-    except _NOT_AN_IMAGE:
-        return data
-
-
-def _redrawn(data: bytes, fmt: str) -> bytes:
-    """The picture decoded and saved again with nothing but its pixels (and colour profile).
-
-    For a file whose structure the strippers can't follow; lossy for JPEG and lossy WebP.
-    """
-    try:
-        with Image.open(io.BytesIO(data)) as img:
-            icc = img.info.get("icc_profile")
-            frames = getattr(img, "n_frames", 1) > 1
-            img.info = {}
-            buf = io.BytesIO()
-            extra = {"icc_profile": icc} if icc and fmt != "GIF" else {}
-            img.save(buf, fmt, save_all=frames, **_SAVE_ARGS.get(fmt, {}), **extra)
-            return buf.getvalue()
-    except _NOT_AN_IMAGE as e:
-        raise BadMediaError(fmt) from e
-
-
-def clean_bytes(data: bytes) -> bytes:
-    """A picture's bytes without metadata; anything that isn't a JPEG, PNG, WebP or GIF comes back as it is.
+    Anything else comes back as it is.
 
     Raises:
-        BadMediaError: For a picture that can neither be followed nor decoded.
+        BadMediaError: For media that can't be read.
     """
-    found = _format_of(data)
-    if found is None:
-        return data
-    fmt, strip = found
-    try:
-        return strip(_upright(data, fmt))
-    except BadMediaError:
-        log.warning("metadata: %s structure not followed; redrawing it", fmt)
-        return strip(_redrawn(data, fmt))
+    if pictures.format_of(data) is not None or suffix.lower() not in remux.FORMATS:
+        return pictures.clean(data)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / f"media{suffix.lower()}"
+        path.write_bytes(data)
+        _clean_av(path)
+        return path.read_bytes()
 
 
 def is_picture(path: Path) -> bool:
-    """Whether the file starts like a picture `clean_bytes` cleans."""
+    """Whether the file starts like a picture `pictures.clean` cleans."""
     try:
         with path.open("rb") as f:
-            return _format_of(f.read(12)) is not None
+            return pictures.format_of(f.read(12)) is not None
     except OSError:
         return False
 
 
-def _overwrite(path: Path, data: bytes) -> None:
-    """Replace the file's bytes in place, so every hard link to it is cleaned too, keeping its times.
-
-    A complete copy of the new bytes waits beside it until the write is done; the sweep finishes a write a
-    crash cut short from that copy.
-    """
+def _staged(path: Path) -> Path:
+    """Promote the complete new bytes at `partial_copy(path)` to the pending copy; its path."""
     part = partial_copy(path)
-    with part.open("wb") as f:
-        f.write(data)
-        f.flush()
+    with part.open("rb+") as f:
         os.fsync(f.fileno())
     part.replace(pending_copy(path))  # only a complete copy ever has the pending name
-    overwrite_from(path, pending_copy(path))
+    return pending_copy(path)
 
 
 def overwrite_from(path: Path, spare: Path) -> None:
-    """Write `spare`'s bytes over `path` in place, keeping its times, then remove `spare`."""
+    """Write `spare`'s bytes over `path` in place, keeping its times, then remove `spare`.
+
+    In place, so every hard link to the file is cleaned too.
+    """
     st = path.stat()
     with spare.open("rb") as src, path.open("r+b") as f:
         shutil.copyfileobj(src, f)
@@ -131,7 +77,10 @@ def overwrite_from(path: Path, spare: Path) -> None:
 
 
 def pending_copy(path: Path) -> Path:
-    """Where `_overwrite` keeps the complete new bytes while it writes them over the file."""
+    """Where the complete new bytes wait while they are written over the file.
+
+    The sweep finishes a write a crash cut short from it.
+    """
     return path.with_name(f".{path.name}{PENDING}")
 
 
@@ -140,21 +89,39 @@ def partial_copy(path: Path) -> Path:
     return path.with_name(f".{path.name}{PENDING}{PARTIAL}")
 
 
-def clean_file(path: Path) -> bool:
-    """Clean a stored picture in place; whether it had anything to remove.
+def _clean_picture(path: Path) -> bool:
+    data = path.read_bytes()
+    cleaned = pictures.clean(data)
+    if cleaned == data:
+        return False
+    partial_copy(path).write_bytes(cleaned)
+    overwrite_from(path, _staged(path))
+    return True
 
-    A file that isn't a picture, or one that can't be followed, is left alone (and logged).
+
+def _clean_av(path: Path) -> bool:
+    if remux.is_clean(path):
+        return False
+    try:
+        remux.remux(path, partial_copy(path))
+    except BadMediaError:
+        partial_copy(path).unlink(missing_ok=True)
+        raise
+    overwrite_from(path, _staged(path))
+    return True
+
+
+def clean_file(path: Path) -> bool:
+    """Clean stored media in place; whether it had anything to remove.
+
+    A file that isn't media, or one that can't be read, is left alone (and logged).
     """
-    if not is_picture(path):
+    picture = is_picture(path)
+    if not picture and not _is_av(path):
         return False
     with _lock:
         try:
-            data = path.read_bytes()
-            cleaned = clean_bytes(data)
+            return _clean_picture(path) if picture else _clean_av(path)
         except (OSError, BadMediaError) as e:
             log.warning("metadata: could not clean %s: %s", path.name, e)
             return False
-        if cleaned == data:
-            return False
-        _overwrite(path, cleaned)
-        return True

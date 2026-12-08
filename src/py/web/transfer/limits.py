@@ -59,5 +59,4 @@ def copy_entry(zf: zipfile.ZipFile, name: str, target: Path, limit: int = MAX_EN
     except (EntryTooLargeError, zipfile.BadZipFile):
         target.unlink(missing_ok=True)
         raise
-    if scrub.is_picture(target):
-        scrub.clean_file(target)
+    scrub.clean_file(target)

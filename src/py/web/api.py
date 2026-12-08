@@ -82,7 +82,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # Dev: seed the one-click dev account when enabled (no-op otherwise).
     seed_dev_user()
     startup_resume_chat()
-    sweep.start_sweep()  # once: strip the metadata from pictures stored before it was stripped on the way in
+    sweep.start_sweep()  # once: strip the metadata from media stored before it was stripped on the way in
     stop_backups = start_backups()
     stop_cleanup = start_cleanup()
     yield

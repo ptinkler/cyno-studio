@@ -8,6 +8,7 @@ dependencies = [
     "anyio",
     "argon2-cffi",
     "Authlib",
+    "av>=19.0.2",
     "cryptography",
     "fastapi",
     "httpx2",
