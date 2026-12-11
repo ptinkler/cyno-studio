@@ -3,6 +3,14 @@ IMAGE_APP := $(REGISTRY)/cyno-studio
 IMAGE_NGX := $(REGISTRY)/cyno-studio-nginx
 TAG       := latest
 
+# `make <target> DOCKER=1` runs that target inside the dev container (Dockerfile.dev) instead of on the host.
+# Without DOCKER nothing below changes: the host's own uv, .venv and Node are used.
+ifdef DOCKER
+.PHONY: $(MAKECMDGOALS)
+$(MAKECMDGOALS):
+	@DEV_SERVICE=$(if $(filter dev dev-api dev-frontend,$@),serve,dev) scripts/dev-run.sh make $@
+else
+
 .PHONY: lock build push tag dev dev-api dev-frontend lint format test gen-api hooks vpn-restart vpn-status vpn-logs db-migrate db-upgrade db-downgrade db-history
 
 build:
@@ -23,7 +31,7 @@ dev-api:
 	.venv/bin/python -m uvicorn web.api:app --app-dir src/py --reload --reload-dir src/py --port 5000
 
 dev-frontend:
-	cd src/js && npm run dev
+	cd src/js && npm run dev -- $(VITE_ARGS)
 
 dev:
 	$(MAKE) -j2 dev-api dev-frontend
@@ -56,10 +64,15 @@ e2e:
 
 # Screenshot comparisons, rendered by a Chromium in Docker (scripts/visual-browser.sh) so they match in CI.
 # visual-update rewrites the baselines (src/js/e2e/visual/__screenshots__): look at the images before committing them.
+# (In the dev container, which has Playwright's Chromium itself, the browser needs no container of its own.)
 e2e-visual:
+ifdef E2E_LOCAL_BROWSER
+	cd src/js && npm run build && npx playwright test --project=visual $(ARGS)
+else
 	cd src/js && npm run build
 	scripts/visual-browser.sh start
 	cd src/js && npx playwright test --project=visual $(ARGS); status=$$?; ../../scripts/visual-browser.sh stop; exit $$status
+endif
 
 e2e-visual-update:
 	$(MAKE) e2e-visual ARGS="--update-snapshots $(ARGS)"
@@ -112,3 +125,5 @@ db-downgrade:  ## Revert the last migration
 
 db-history:  ## Show migration history
 	alembic history --verbose
+
+endif

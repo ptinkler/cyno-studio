@@ -227,6 +227,10 @@ make e2e        # end-to-end: Playwright against the real app and mock providers
 make e2e-visual # screenshot comparisons of the main screens (see below)
 ```
 
+To run any of these in a container instead of with your own uv and Node, add `DOCKER=1` (`make lint DOCKER=1`,
+`DOCKER=1 git commit`). The image (`Dockerfile.dev`: uv, Node, Playwright's browsers) builds on first use; rebuild it
+with `scripts/dev-run.sh --build`. Plain `make` never touches Docker.
+
 ### End-to-end tests
 
 `src/js/e2e/` drives the real app (built frontend + API on a throwaway data folder) in headless Chromium

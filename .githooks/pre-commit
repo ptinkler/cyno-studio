@@ -21,6 +21,9 @@ case "$(uname -s)" in
     ;;
 esac
 
+# DOCKER=1 git commit: run the checks in the dev container instead
+[ -n "${DOCKER:-}" ] && exec scripts/dev-run.sh .venv/bin/pre-commit run --hook-stage pre-commit
+
 # Git GUIs run hooks without the login shell's setup, so an nvm-installed Node
 # isn't on PATH and an older system one (/usr/bin/node) would run ESLint,
 # which needs Node 20.19+. Put nvm's newest Node first (nvm itself doesn't
