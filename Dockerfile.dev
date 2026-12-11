@@ -16,7 +16,7 @@ ENV UV_PROJECT_ENVIRONMENT=/work/.venv UV_PYTHON_INSTALL_DIR=/opt/uv-python UV_L
     HOME=/cache E2E_LOCAL_BROWSER=1
 COPY .python-version /work/.python-version
 RUN mkdir -p /cache /work/.venv /work/src/js/node_modules && chmod 777 /cache /work/.venv /work/src/js/node_modules && \
-    cd /work && uv python install && chmod -R a+rX /opt/uv-python
+    cd /work && uv python install && chmod -R a+rX /opt/uv-python && chmod -R a+rwX /cache
 
 COPY scripts/dev-entrypoint.sh /usr/local/bin/dev-entrypoint
 ENTRYPOINT ["dev-entrypoint"]
