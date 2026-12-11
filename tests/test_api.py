@@ -4,6 +4,7 @@ They remain after the legacy generation/projects/jobs subsystem was removed (aut
 """
 
 import asyncio
+import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -138,3 +139,20 @@ def test_pollo_balance_accepts_fractional_credits(client: TestClient, monkeypatc
     r = client.get("/api/chat/pollo-balance")
     assert r.status_code == 200
     assert number(r, "availableCredits") == pytest.approx(1.54)
+
+
+def test_health_ok_without_login(client: TestClient) -> None:
+    """The uptime-monitor endpoint answers 200 to anonymous callers."""
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"ok": True}
+
+
+def test_health_503_when_database_fails(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A database that cannot be read makes the endpoint report unhealthy."""
+
+    def boom(_self: MetadataDB) -> int:
+        raise sqlite3.OperationalError
+
+    monkeypatch.setattr(MetadataDB, "count_users", boom)
+    assert client.get("/api/health").status_code == 503

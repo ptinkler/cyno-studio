@@ -348,6 +348,17 @@ async def api_auth_logout_others(
     return Ok(ok=True)
 
 
+@app.get("/api/health")
+def api_health() -> Ok:
+    """Liveness for uptime monitors: 200 when the app can read its database, 503 when not. Unauthenticated, no data."""
+    try:
+        get_db().count_users()
+    except Exception:
+        log.exception("health check: database unreachable")
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    return Ok(ok=True)
+
+
 @app.get("/api/auth/status")
 async def api_auth_status(user_session: Annotated[str | None, Cookie()] = None) -> AuthStatus:
     """Return whether a user is signed in and their public account details.
