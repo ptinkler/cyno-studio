@@ -12,4 +12,4 @@ if [ "${1:-}" = --build ]; then
 fi
 tty=-T
 [ -t 0 ] && tty=
-exec docker compose -f compose.dev.yml run --rm $tty -e ARGS -e msg "${DEV_SERVICE:-dev}" "$@"
+exec docker compose -f compose.dev.yml run --rm --service-ports $tty -e ARGS -e msg "${DEV_SERVICE:-dev}" "$@"
