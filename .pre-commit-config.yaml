@@ -14,23 +14,23 @@ repos:
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
 
-  # The Python tools come from the project's uv environment, so uv.lock is the one place their versions are set.
-  # These run inside the dev container (.githooks/pre-commit), which installs the frontend's packages itself.
+  # The Python tools come from the project's .venv (`uv sync`), so uv.lock is the one place their versions are set.
+  # The frontend's own ESLint and Prettier need `npm install` in src/js first.
   - repo: local
     hooks:
       - id: ruff-check
         name: ruff check
-        entry: uv run --frozen ruff check --fix
+        entry: .venv/bin/ruff check --fix
         language: system
         types: [python]
       - id: ruff-format
         name: ruff format
-        entry: uv run --frozen ruff format
+        entry: .venv/bin/ruff format
         language: system
         types: [python]
       - id: basedpyright
         name: basedpyright
-        entry: uv run --frozen basedpyright
+        entry: .venv/bin/basedpyright
         language: system
         pass_filenames: false
         always_run: true

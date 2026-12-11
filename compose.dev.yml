@@ -1,4 +1,4 @@
-# The development container (Dockerfile.dev). Run through scripts/dev-run.sh, which sets the variables below.
+# The development container (Dockerfile.dev), opt-in with DOCKER=1. Run through scripts/dev-run.sh, which sets the variables below.
 name: cyno-studio-dev
 
 x-dev: &dev
@@ -13,22 +13,19 @@ x-dev: &dev
   ipc: host # Chromium's shared memory
   volumes:
     - .:/work
-    - venv:/venv
+    - venv:/work/.venv
     - node_modules:/work/src/js/node_modules
     - cache:/cache
 
 services:
   dev: *dev
-  # The same container with a port published to the host, for the servers you open in a browser
-  api:
+  # The same container with the dev servers' ports published to the host (make dev DOCKER=1)
+  serve:
     <<: *dev
-    ports: ["127.0.0.1:5000:5000"]
-  web:
-    <<: *dev
-    ports: ["127.0.0.1:5173:5173"]
-  mock:
-    <<: *dev
-    ports: ["127.0.0.1:5056:5056"]
+    environment:
+      UVICORN_HOST: 0.0.0.0
+      VITE_ARGS: --host 0.0.0.0
+    ports: ["127.0.0.1:5000:5000", "127.0.0.1:5173:5173"]
 
 volumes:
   venv:
