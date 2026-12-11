@@ -4,7 +4,7 @@
 ARG PW_VERSION
 FROM mcr.microsoft.com/playwright:v${PW_VERSION}-noble
 
-COPY --from=mirror.gcr.io/library/node:24-slim /usr/local/ /usr/local/
+COPY --from=mirror.gcr.io/library/node:26-slim /usr/local/ /usr/local/
 COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /usr/local/bin/
 
 RUN apt-get update && \
@@ -12,10 +12,11 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # The venv, caches and node_modules live in named volumes (compose.dev.yml), world-writable so any user can fill them
-ENV UV_PROJECT_ENVIRONMENT=/work/.venv UV_PYTHON=3.15 UV_PYTHON_INSTALL_DIR=/opt/uv-python UV_LINK_MODE=copy \
+ENV UV_PROJECT_ENVIRONMENT=/work/.venv UV_PYTHON_INSTALL_DIR=/opt/uv-python UV_LINK_MODE=copy \
     HOME=/cache E2E_LOCAL_BROWSER=1
+COPY .python-version /work/.python-version
 RUN mkdir -p /cache /work/.venv /work/src/js/node_modules && chmod 777 /cache /work/.venv /work/src/js/node_modules && \
-    uv python install 3.15 && chmod -R a+rX /opt/uv-python
+    cd /work && uv python install && chmod -R a+rX /opt/uv-python
 
 COPY scripts/dev-entrypoint.sh /usr/local/bin/dev-entrypoint
 ENTRYPOINT ["dev-entrypoint"]
