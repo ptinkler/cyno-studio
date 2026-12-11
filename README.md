@@ -215,10 +215,14 @@ Gluetun receives only these variables (listed under `gluetun:` in `docker-compos
 
 ## Development
 
+Everything runs in a development container (`Dockerfile.dev`: uv, Node 24, Playwright's browsers), so the host
+needs only Docker, make and git. The first `make` command builds the image and fills its volumes with the Python
+and frontend packages; after that, a changed lock file is installed automatically. Rebuild the image with
+`make dev-image`, open a shell in it with `make shell`. To use the host's own uv and Node 24 instead, add `HOST=1`
+(`make lint HOST=1`); `make e2e-visual` always uses the container, whose fonts the screenshot baselines come from.
+
 ```bash
-uv sync          # creates .venv from uv.lock
-cd src/js && npm install && cd -
-make dev        # API on :5000, Vite dev server on :5173
+make dev        # API on :5000, Vite dev server on :5173 (both published on localhost)
 make test       # pytest + vitest
 make lint       # what CI checks
 make format     # fix what can be fixed automatically
@@ -234,10 +238,8 @@ against **mock providers** (`tests/mock_providers/`), so no test ever reaches, o
 Playwright starts both servers itself.
 
 ```bash
-cd src/js && npx playwright install --only-shell chromium   # once
 make e2e                       # build + run everything
 make e2e ARGS="uploads"        # one spec file
-cd src/js && npm run e2e:ui    # Playwright's UI mode, to watch and debug
 ```
 
 The mock is a small FastAPI app. Each mock model behaves one way on purpose, so a test picks a behaviour by
@@ -257,11 +259,11 @@ saves their start-up on every run.
 
 `src/js/e2e/visual/` takes screenshots of the main screens in the light and dark themes and compares them with the
 committed baselines (`e2e/visual/__screenshots__/`). They catch what the behaviour tests cannot: a moved layout, a
-lost colour, text that no longer fits. The browser runs in Playwright's Docker image
-(`scripts/visual-browser.sh`), so fonts and rendering are the same on every machine and in CI.
+lost colour, text that no longer fits. The dev container is built on Playwright's Docker image, which CI's browser
+(`scripts/visual-browser.sh`) uses too, so fonts and rendering are the same on every machine and in CI.
 
 ```bash
-make e2e-visual                    # compare (needs Docker; sharing the host network, so Linux)
+make e2e-visual                    # compare
 make e2e-visual-update             # a change is meant: rewrite the baselines, then look at the images in the diff
 make e2e-visual ARGS="-g small"    # only the tests whose name contains "small"
 ```

@@ -2,7 +2,7 @@
 # Runs the checks in .pre-commit-config.yaml on the staged files.
 # Enabled by `make hooks` (git config core.hooksPath .githooks).
 #
-# The tools live in the Linux checkout (.venv, src/js/node_modules), so
+# The tools live in the dev container, which only Linux (WSL) can start, so
 # when git for Windows commits to the repo through \\wsl.localhost\<distro>\…
 # (VS Code, GitHub Desktop, PowerShell), the checks run inside WSL instead.
 
@@ -21,17 +21,5 @@ case "$(uname -s)" in
     ;;
 esac
 
-# Git GUIs run hooks without the login shell's setup, so an nvm-installed Node
-# isn't on PATH and an older system one (/usr/bin/node) would run ESLint,
-# which needs Node 20.19+. Put nvm's newest Node first (nvm itself doesn't
-# load under sh/dash).
-nvm_node=$(ls -d "${NVM_DIR:-$HOME/.nvm}"/versions/node/v*/bin 2>/dev/null | sort -V | tail -n 1)
-[ -n "$nvm_node" ] && PATH="$nvm_node:$PATH" && export PATH
-
-if [ -x .venv/bin/pre-commit ]; then
-  exec .venv/bin/pre-commit run --hook-stage pre-commit
-elif command -v pre-commit >/dev/null 2>&1; then
-  exec pre-commit run --hook-stage pre-commit
-fi
-echo "pre-commit hook: pre-commit isn't installed — pip install -r requirements-dev.txt" >&2
-exit 1
+# pre-commit and the tools it runs live in the dev container (HOST=1 uses the host's uv and Node instead)
+exec scripts/dev-run.sh uv run --frozen pre-commit run --hook-stage pre-commit

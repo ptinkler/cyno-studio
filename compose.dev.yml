@@ -1,0 +1,36 @@
+# The development container (Dockerfile.dev). Run through scripts/dev-run.sh, which sets the variables below.
+name: cyno-studio-dev
+
+x-dev: &dev
+  image: cyno-studio-dev:${PW_VERSION:?use scripts/dev-run.sh}
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+    args:
+      PW_VERSION: ${PW_VERSION}
+  user: "${DEV_UID:?use scripts/dev-run.sh}:${DEV_GID:?use scripts/dev-run.sh}"
+  init: true
+  ipc: host # Chromium's shared memory
+  volumes:
+    - .:/work
+    - venv:/venv
+    - node_modules:/work/src/js/node_modules
+    - cache:/cache
+
+services:
+  dev: *dev
+  # The same container with a port published to the host, for the servers you open in a browser
+  api:
+    <<: *dev
+    ports: ["127.0.0.1:5000:5000"]
+  web:
+    <<: *dev
+    ports: ["127.0.0.1:5173:5173"]
+  mock:
+    <<: *dev
+    ports: ["127.0.0.1:5056:5056"]
+
+volumes:
+  venv:
+  node_modules:
+  cache:

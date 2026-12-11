@@ -33,13 +33,14 @@ export default defineConfig({
       },
     },
     {
-      // Screenshot comparisons: the browser runs in Docker (scripts/visual-browser.sh) so every machine renders alike
+      // Screenshot comparisons: the browser comes from Playwright's Docker image so every machine renders alike: the
+      // dev container is that image (E2E_LOCAL_BROWSER), CI starts it beside the job (scripts/visual-browser.sh)
       name: 'visual',
       testMatch: 'visual/**/*.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
-        connectOptions: { wsEndpoint: 'ws://127.0.0.1:3100/' },
+        ...(process.env['E2E_LOCAL_BROWSER'] ? {} : { connectOptions: { wsEndpoint: 'ws://127.0.0.1:3100/' } }),
       },
     },
   ],
