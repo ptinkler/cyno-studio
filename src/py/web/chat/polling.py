@@ -21,6 +21,7 @@ from web.chat.workers import with_owner_keys
 from web.core.metadata import MetadataDB, get_db
 from web.jsonutil import as_objects
 from web.media import scrub
+from web.media.index import remember_message_media
 from web.media.kinds import AUDIO_SUFFIXES, IMAGE_SUFFIXES, VIDEO_SUFFIXES
 from web.media.srt import to_srt
 from web.media.thumbs import THUMB_SIZE, make_thumb
@@ -99,6 +100,7 @@ def _record_completed(
     )
     if msg:
         add_message_cost(target.message_id, cost)
+        remember_message_media(msg)  # in the media list now, not after its rebuild
     log.info("video %s saved as %s", target.job_id, name)
 
 

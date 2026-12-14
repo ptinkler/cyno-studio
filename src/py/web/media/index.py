@@ -394,6 +394,21 @@ def remember_item(item: LibraryEntry) -> None:
         entry.items = [item, *entry.items]
 
 
+def remember_message_media(msg: ChatMessage) -> None:
+    """Put a chat message's media (a generation that just finished) into the cached list straight away.
+
+    Its database write made the list stale, so the next request would otherwise get the old list, without the file.
+    """
+    entry = _list_cache.get(_key())
+    if not entry:
+        return
+    fresh = chat_records([msg], [], get_db().conversation_titles())
+    ids = {i["id"] for i in fresh}
+    merged = [*fresh, *(i for i in entry.items if i["id"] not in ids)]
+    merged.sort(key=lambda i: as_str(i.get("created_at")) or "", reverse=True)
+    entry.items = merged
+
+
 def forget_items(ids: set[str]) -> None:
     """Take deleted items out of the current user's cached list straight away."""
     entry = _list_cache.get(_key())
