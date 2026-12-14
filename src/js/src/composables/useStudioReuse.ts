@@ -53,6 +53,17 @@ function namedRefs(params: Record<string, unknown>): { file: string; type: strin
   })
 }
 
+// The clip (or sound) a video-to-video / lip-sync generation worked on; gone from the chat, it is just not put back
+function restoreSources(params: Record<string, unknown>, fromConv: string, attachments: AttachmentRestore): void {
+  for (const [key, kind] of [
+    ['source_video', 'video'],
+    ['source_audio', 'audio'],
+  ] as const) {
+    const file = params[key]
+    if (typeof file === 'string' && file && !isChatRef(file)) attachments.addChatMedia(file, kind, fromConv)
+  }
+}
+
 // Put a generation's reference images back as attachments (character refs
 // come back with the characters, not as files)
 function restoreRefs(item: GenerationItem, attachments: AttachmentRestore): void {
@@ -70,6 +81,7 @@ function restoreRefs(item: GenerationItem, attachments: AttachmentRestore): void
   const frames = [params['first_frame'], params['last_frame']].filter((f): f is string => typeof f === 'string')
   const files = [...asStrings(params['refs']), ...frames].filter(f => f && !isChatRef(f))
   for (const file of new Set(files)) attachments.addChatImage(file, item.conversation_id)
+  restoreSources(params, item.conversation_id, attachments)
 }
 
 export function useStudioReuse({

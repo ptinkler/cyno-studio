@@ -1062,6 +1062,20 @@ class TestVideoFamiliesInChat:
         assert venice.body("/video/queue")["duration"] == "7s"
         assert dig(job.get("params"), "duration") == 7
 
+    def test_a_source_video_models_quote_carries_the_clip(
+        self, venice: FakeVenice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that the price quote gets the clip (Venice refuses one without it), or its length for Seedance Edit."""
+        self._queue(venice)
+        monkeypatch.setattr(venice_video, "clip_ms", stub(lambda: 7400))
+        clip = self._clip(tmp_path)
+        v.submit_video(VideoRequest("venice/happywan-video-to-video", "x", source_video=clip))
+        v.submit_video(VideoRequest("venice/seedance-2-5-edit-video-basic", "x", source_video=clip))
+        happy, seedance = [c.body for c in venice.calls_to("/video/quote")][-2:]
+        assert text(happy, "video_url").startswith("data:")
+        assert dig(seedance, "reference_video_urls") is None  # the clip itself isn't sent, only its length
+        assert dig(seedance, "reference_video_total_duration") == 7
+
     def test_a_model_without_photos_gets_the_video_only(self, venice: FakeVenice, tmp_path: Path) -> None:
         """Test that a model without photos gets the video only."""
         self._queue(venice)
