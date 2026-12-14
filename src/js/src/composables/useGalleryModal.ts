@@ -59,12 +59,13 @@ export function useGalleryModal({
   // Modal "Retry" / "Regenerate". A failed item retries in place (backend only
   // allows regenerating errored media); a successful one re-rolls as a fresh
   // generation with the same settings (apply + send), leaving the original.
-  function regenerateFromModal(item: GenerationItem): void {
+  async function regenerateFromModal(item: GenerationItem): Promise<void> {
     if (item.status === 'error') {
       const msg = messageOf(item)
       if (msg) void regenerateMedia(msg, { mediaId: item.id })
     } else {
-      applyGenerationSettings(item)
+      galleryItem.value = null
+      await applyGenerationSettings(item)
       void send()
     }
     void genQueue.refresh()
@@ -74,7 +75,7 @@ export function useGalleryModal({
   // "Use settings": fill the composer from this generation (model, mode, options,
   // prompt), close the modal, and leave it for the user to tweak and Generate.
   function useSettingsFromModal(item: GenerationItem): void {
-    applyGenerationSettings(item)
+    void applyGenerationSettings(item)
     galleryItem.value = null
   }
 

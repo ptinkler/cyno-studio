@@ -407,9 +407,9 @@ describe('useStudio', () => {
     expect(deleteChatExchange).not.toHaveBeenCalled()
   })
 
-  it('fills the composer from a past generation without sending it', () => {
+  it('fills the composer from a past generation without sending it', async () => {
     const { studio, settings } = setup()
-    studio.applyGenerationSettings(
+    await studio.applyGenerationSettings(
       generationItem({
         kind: 'video',
         prompt: 'waves',
