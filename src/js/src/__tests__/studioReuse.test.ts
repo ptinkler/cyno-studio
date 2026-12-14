@@ -30,11 +30,13 @@ const catalogue = () =>
     audio: [],
   })
 
-const attachments = { clearAttachments: vi.fn(), addChatMedia: () => true, addChatImage: () => true }
+const addChatMedia = vi.fn(() => true)
+const attachments = { clearAttachments: vi.fn(), addChatMedia, addChatImage: () => true }
 
 describe('Use settings on a generated video', () => {
   beforeEach(() => {
     localStorage.clear()
+    addChatMedia.mockClear()
   })
 
   it('brings back every video setting, even when the model changes', async () => {
@@ -59,5 +61,19 @@ describe('Use settings on a generated video', () => {
       generate_audio: false,
       mode: 'pro',
     })
+  })
+
+  it('puts back the clip a video-to-video generation worked on', async () => {
+    const settings = useComposerSettings(catalogue())
+    settings.applyDefaults()
+    const { applyGenerationSettings } = useStudioReuse({ draft: ref(''), settings, attachments })
+    const item = {
+      kind: 'video',
+      model: 'pollo/a',
+      conversation_id: 'c1',
+      params: { source_video: 'upv_abc.mp4' },
+    } as unknown as GenerationItem
+    await applyGenerationSettings(item)
+    expect(addChatMedia).toHaveBeenCalledWith('upv_abc.mp4', 'video', 'c1')
   })
 })

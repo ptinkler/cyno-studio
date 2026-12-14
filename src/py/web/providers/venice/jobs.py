@@ -60,7 +60,8 @@ def is_venice_job(job_id: str | None) -> bool:
     return bool(job_id and job_id.startswith(JOB_PREFIX))
 
 
-QUOTED_FIELDS = ("model", "duration", "aspect_ratio", "resolution", "audio", "upscale_factor")
+# A video-to-video quote needs the clip itself (Venice reads it); Seedance Edit wants only its length
+QUOTED_FIELDS = ("model", "duration", "aspect_ratio", "resolution", "audio", "upscale_factor", "video_url")
 
 
 def _remember_job(job_id: str, download_url: str | None, quote: float | None) -> None:
@@ -98,7 +99,7 @@ def submit_video(req: VideoRequest) -> VideoJob:
     if c.audio_configurable and req.generate_audio is not None:
         body["audio"] = req.generate_audio
 
-    quote = _video_quote(body)
+    quote = _video_quote(body, duration if family == "video" else None)
     data = as_object(
         body_of(
             client.request(
@@ -125,12 +126,13 @@ def submit_video(req: VideoRequest) -> VideoJob:
     }
 
 
-def _video_quote(body: dict[str, JsonValue]) -> float | None:
+def _video_quote(body: dict[str, JsonValue], source_seconds: int | None) -> float | None:
     """What Venice says the video will cost — nice to show, not needed to generate."""
+    quoted = {k: v for k, v in body.items() if k in QUOTED_FIELDS}
+    if "reference_video_urls" in body and source_seconds:
+        quoted["reference_video_total_duration"] = source_seconds
     try:
-        return models.quote_of(
-            client.request(client.Call("POST", "/video/quote", {k: v for k, v in body.items() if k in QUOTED_FIELDS}))
-        )
+        return models.quote_of(client.request(client.Call("POST", "/video/quote", quoted)))
     except VeniceError:
         return None
 
