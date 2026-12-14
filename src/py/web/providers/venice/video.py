@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from web.media import scrub
-from web.providers.venice.catalogue import second_options
+from web.providers.venice.catalogue import res_rank, second_options
 from web.providers.venice.errors import (
     FirstAndLastFrameRequiredError,
     ImageToAnimateRequiredError,
@@ -48,11 +48,23 @@ def snap(value: str | None, allowed: list[str]) -> str | None:
     return value if value and (not allowed or value in allowed) else None
 
 
+AUTO_RATIOS = ("auto", "adaptive")  # a model's own "follow the input" value
+DEFAULT_RATIO = "16:9"
+
+
 def video_aspect_ratio(aspect_ratio: str | None, c: VideoConstraints, *, image_used: bool) -> str | None:
-    """The aspect ratio to send: one the model allows, else "adaptive" if offered; none if the image sets the shape."""
+    """The aspect ratio to send: the pick if the model allows it, else its auto value, else 16:9 (or its first).
+
+    Venice makes the ratio a required field on most models, so a model that lists ratios always gets one. None
+    when the model lists none, or the image sets the shape and there is no list.
+    """
     if image_used and not c.aspect_ratios:
         return None
-    return snap(aspect_ratio, c.aspect_ratios) or ("adaptive" if "adaptive" in c.aspect_ratios else None)
+    pick = snap(aspect_ratio, c.aspect_ratios)
+    if pick or not c.aspect_ratios:
+        return pick
+    auto = next((r for r in AUTO_RATIOS if r in c.aspect_ratios), None)
+    return auto or (DEFAULT_RATIO if DEFAULT_RATIO in c.aspect_ratios else c.aspect_ratios[0])
 
 
 def video_model(info: VideoEntry, first_frame: Path | None) -> VideoTarget:
@@ -163,12 +175,12 @@ def video_duration(c: VideoConstraints, duration: int | None) -> tuple[int | Non
 def video_resolution(
     body: dict[str, JsonValue], family: str, c: VideoConstraints, resolution: str | None
 ) -> str | None:
-    """Put the resolution (an upscale's factor) on the body; the setting to report."""
+    """Put the resolution (the lowest one the model offers if none fits; an upscale's factor) on the body; report it."""
     if family == "upscale":
         factor = {"2x": 2, "4x": 4}.get(str(resolution).lower()) or 2
         body["upscale_factor"] = factor
         return f"{factor}x"
-    resolution = snap(resolution, c.resolutions)
+    resolution = snap(resolution, c.resolutions) or min(c.resolutions, key=res_rank, default=None)
     if resolution:
         body["resolution"] = resolution
     return resolution

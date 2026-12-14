@@ -27,7 +27,8 @@ from web.providers.venice import client as venice_client
 from web.providers.venice import jobs as venice_jobs
 from web.providers.venice.catalogue import text_entry
 from web.providers.venice.errors import VeniceError
-from web.providers.venice.types import parse_model
+from web.providers.venice.types import VideoConstraints, parse_model
+from web.providers.venice.video import video_aspect_ratio, video_resolution
 from web.types import JsonValue, ModelEntry
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -734,7 +735,7 @@ class TestVideo:
         assert body["model"] == "wan-3-0-image-to-video"
         assert text(body, "image_url").startswith("data:image/png")
         assert "aspect_ratio" not in body
-        assert "resolution" not in body
+        assert body["resolution"] == "720p"  # 1080p isn't offered: the lowest it is
         assert body["duration"] == "10s"
         assert job["id"] == "venice:wan-3-0-image-to-video:q2"
 
@@ -1061,6 +1062,26 @@ class TestVideoFamiliesInChat:
         body = venice.body("/video/queue")
         assert "reference_image_urls" not in body
         assert text(body, "video_url").startswith("data:")
+
+    def test_a_ratio_the_model_requires_defaults_to_its_auto_value_else_16_9(self) -> None:
+        """Test that a ratio the model requires defaults to its auto value, else 16 9."""
+        offered = {"auto": ["16:9", "auto"], "adaptive": ["adaptive", "1:1"], "plain": ["1:1", "16:9"], "odd": ["4:3"]}
+        pick = {
+            name: video_aspect_ratio(None, VideoConstraints([], [], ratios, False, False), image_used=False)
+            for name, ratios in offered.items()
+        }
+        assert pick == {"auto": "auto", "adaptive": "adaptive", "plain": "16:9", "odd": "4:3"}
+        none = VideoConstraints([], [], [], False, False)
+        assert video_aspect_ratio(None, none, image_used=False) is None
+        assert video_aspect_ratio("1:1", VideoConstraints([], [], ["1:1"], False, False), image_used=False) == "1:1"
+
+    def test_resolution_defaults_to_the_lowest_offered(self) -> None:
+        """Test that resolution defaults to the lowest offered."""
+        c = VideoConstraints([], ["1080p", "480p", "720p"], [], False, False)
+        body: dict[str, JsonValue] = {}
+        assert video_resolution(body, "standard", c, None) == "480p"
+        assert video_resolution(body, "standard", c, "720p") == "720p"
+        assert body["resolution"] == "720p"
 
     def test_a_model_that_only_has_adaptive_gets_adaptive(self, venice: FakeVenice, tmp_path: Path) -> None:
         """Test that a model that only has adaptive gets adaptive."""
