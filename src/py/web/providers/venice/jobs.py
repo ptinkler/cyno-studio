@@ -27,6 +27,7 @@ from web.providers.venice.inputs import inputs_of
 from web.providers.venice.video import (
     DEFAULT_CAMERA_TRAJECTORY,
     VideoFrames,
+    source_duration,
     video_aspect_ratio,
     video_duration,
     video_inputs,
@@ -87,7 +88,9 @@ def submit_video(req: VideoRequest) -> VideoJob:
     if family == "angles":
         body["camera_trajectory"] = DEFAULT_CAMERA_TRAJECTORY
 
-    duration, body["duration"] = video_duration(c, req.duration)
+    duration, body["duration"] = (
+        source_duration(req.source_video) if family == "video" else video_duration(c, req.duration)
+    )
     resolution = video_resolution(body, family, c, req.resolution)
     aspect_ratio = video_aspect_ratio(req.aspect_ratio, c, image_used=image_used)
     if aspect_ratio:
