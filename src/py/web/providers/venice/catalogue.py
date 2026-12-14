@@ -5,6 +5,7 @@ import re
 from collections.abc import Mapping
 
 from web.jsonutil import as_number, as_object, as_str
+from web.providers.venice.inputs import inputs_of
 from web.providers.venice.types import (
     Entry,
     ImageEntry,
@@ -288,7 +289,7 @@ def video_entry(family: str, first: Model, main: Model | None, i2v: Model | None
         "resolutions": c.resolutions or None,
         "aspect_ratios": c.aspect_ratios or None,
         "frame_images": frames,
-        "reference_images": family == "reference",
+        "reference_images": family == "reference" or inputs_of(first.id).photos,
         "video_input": video_input,
         "uncensored": uncensored_flag(main, i2v),
         "privacy": privacy_level(main, i2v),

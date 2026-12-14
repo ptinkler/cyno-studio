@@ -12,10 +12,12 @@ from web.providers.venice.errors import (
     FirstAndLastFrameRequiredError,
     ImageToAnimateRequiredError,
     MotionImageRequiredError,
+    PhotosRequiredError,
     ReferenceImagesRequiredError,
     SourceVideoRequiredError,
     TextToVideoOnlyError,
 )
+from web.providers.venice.inputs import VideoModelInputs
 from web.providers.venice.types import (
     VideoConstraints,
     VideoEntry,
@@ -47,10 +49,10 @@ def snap(value: str | None, allowed: list[str]) -> str | None:
 
 
 def video_aspect_ratio(aspect_ratio: str | None, c: VideoConstraints, *, image_used: bool) -> str | None:
-    """The aspect ratio to send: one the model allows; none when the image sets the shape."""
+    """The aspect ratio to send: one the model allows, else "adaptive" if offered; none if the image sets the shape."""
     if image_used and not c.aspect_ratios:
         return None
-    return snap(aspect_ratio, c.aspect_ratios)
+    return snap(aspect_ratio, c.aspect_ratios) or ("adaptive" if "adaptive" in c.aspect_ratios else None)
 
 
 def video_model(info: VideoEntry, first_frame: Path | None) -> VideoTarget:
@@ -98,6 +100,22 @@ def _source_video_inputs(f: VideoFrames) -> VideoInputs:
     return {"video_url": data_url(f.source_video)}, {"source_video": f.source_video.name}, False
 
 
+def _video_inputs(f: VideoFrames, spec: VideoModelInputs) -> VideoInputs:
+    """A source video, plus the photos beside it for models that take them."""
+    if not f.source_video or not f.source_video.is_file():
+        raise SourceVideoRequiredError
+    url = data_url(f.source_video)
+    body: dict[str, JsonValue] = {spec.video_field: [url] if spec.video_field.endswith("_urls") else url}
+    sent: dict[str, JsonValue] = {"source_video": f.source_video.name}
+    photos = (f.refs or ([f.first] if f.first else []))[:MAX_VIDEO_REFS] if spec.photos else []
+    if spec.photos_required and not photos:
+        raise PhotosRequiredError
+    if photos:
+        body["reference_image_urls"] = [data_url(p) for p in photos]
+        sent["refs_used"] = len(photos)
+    return body, sent, False
+
+
 def _motion_inputs(f: VideoFrames) -> VideoInputs:
     body, sent, _ = _source_video_inputs(f)
     image = f.first or (f.refs[0] if f.refs else None)
@@ -114,10 +132,16 @@ def standard_inputs(f: VideoFrames) -> VideoInputs:
 VIDEO_INPUTS: dict[str, Callable[[VideoFrames], VideoInputs]] = {
     "reference": _reference_inputs,
     "frames": _frames_inputs,
-    "video": _source_video_inputs,
     "upscale": _source_video_inputs,
     "motion": _motion_inputs,
 }
+
+
+def video_inputs(family: str, f: VideoFrames, spec: VideoModelInputs) -> VideoInputs:
+    """The body fields for the model's family (source-video models also read the model's own inputs)."""
+    if family == "video":
+        return _video_inputs(f, spec)
+    return VIDEO_INPUTS.get(family, standard_inputs)(f)
 
 
 def video_duration(c: VideoConstraints, duration: int | None) -> tuple[int | None, str]:
