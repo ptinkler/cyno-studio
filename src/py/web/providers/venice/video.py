@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from web.media import scrub
+from web.media.clip_length import clip_ms
 from web.providers.venice.catalogue import res_rank, second_options
 from web.providers.venice.errors import (
     FirstAndLastFrameRequiredError,
@@ -170,6 +171,18 @@ def video_duration(c: VideoConstraints, duration: int | None) -> tuple[int | Non
         target = duration or 5
         duration = min(seconds, key=lambda d: (abs(d - target), d))
     return duration, f"{duration}s"
+
+
+def source_duration(source: Path | None) -> tuple[int | None, str]:
+    """A source-video model's duration: the clip's length in whole seconds, which Venice wants ("Auto" is refused).
+
+    Left as "Auto" when the length can't be read.
+    """
+    ms = clip_ms(source) if source and source.is_file() else None
+    if not ms:
+        return None, "Auto"
+    seconds = max(1, round(ms / 1000))
+    return seconds, f"{seconds}s"
 
 
 def video_resolution(

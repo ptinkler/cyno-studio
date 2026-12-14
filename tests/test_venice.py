@@ -25,6 +25,7 @@ from web.jsonutil import as_object
 from web.providers import StreamOptions, VideoRequest, openrouter
 from web.providers.venice import client as venice_client
 from web.providers.venice import jobs as venice_jobs
+from web.providers.venice import video as venice_video
 from web.providers.venice.catalogue import text_entry
 from web.providers.venice.errors import VeniceError
 from web.providers.venice.types import VideoConstraints, parse_model
@@ -1050,6 +1051,16 @@ class TestVideoFamiliesInChat:
         assert text(body, "reference_video_urls", 0).startswith("data:")
         assert "video_url" not in body
         assert "reference_image_urls" not in body
+
+    def test_a_source_video_model_is_told_the_clips_length(
+        self, venice: FakeVenice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a source video model is told the clip's length in whole seconds (Venice refuses "Auto")."""
+        self._queue(venice)
+        monkeypatch.setattr(venice_video, "clip_ms", stub(lambda: 7400))
+        job = v.submit_video(VideoRequest("venice/happywan-video-to-video", "x", source_video=self._clip(tmp_path)))
+        assert venice.body("/video/queue")["duration"] == "7s"
+        assert dig(job.get("params"), "duration") == 7
 
     def test_a_model_without_photos_gets_the_video_only(self, venice: FakeVenice, tmp_path: Path) -> None:
         """Test that a model without photos gets the video only."""
