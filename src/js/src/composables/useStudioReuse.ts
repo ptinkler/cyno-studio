@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import type { Ref } from 'vue'
 import { partialAudioOpts, partialImageOpts, partialVideoOpts } from './composerPrefs'
 import type { Mode } from './composerPrefs'
@@ -21,8 +22,9 @@ type ReuseSettings = Pick<ComposerSettings, 'selected' | 'mode' | 'imageOpts' | 
 
 // A generation's stored params back into the composer's options for its kind
 function applyVideoOptions(settings: ReuseSettings, params: Record<string, unknown>): void {
-  const { generate_audio: audio, duration } = partialVideoOpts(params)
+  const { generate_audio: audio, duration, mode } = partialVideoOpts(params)
   if (typeof audio === 'boolean') settings.videoOpts.generate_audio = audio
+  if (mode) settings.videoOpts.mode = mode
   // A generation made on Auto goes back to Auto ('') — its stored duration is
   // what Auto worked out to (the clip's length), not a length that was chosen.
   settings.videoOpts.duration = params['duration_auto'] === true ? '' : (duration ?? settings.videoOpts.duration)
@@ -85,7 +87,9 @@ export function useStudioReuse({
     item.kind === 'video' || item.kind === 'audio' ? item.kind : 'image'
   const stringOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
-  function applyGenerationSettings(item: GenerationItem): void {
+  // The model is set first and the options after its change has settled: picking a model resets
+  // audio / mode to the new model's defaults, which would undo what is put back here.
+  async function applyGenerationSettings(item: GenerationItem): Promise<void> {
     const kind = kindOf(item)
     const text = item.original_prompt ?? item.prompt
     if (text) draft.value = text
@@ -93,6 +97,7 @@ export function useStudioReuse({
     const model = item.model ?? stringOrNull(params['model'])
     if (model) selected[kind] = model
     mode.value = kind satisfies Mode
+    await nextTick()
     applyOptions(settings, kind, params)
     restoreRefs(item, attachments)
   }
