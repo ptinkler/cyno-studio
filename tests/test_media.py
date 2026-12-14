@@ -528,6 +528,26 @@ class TestListWithoutWaiting:
         assert gen_id not in _items(client)
         assert deferred  # a rebuild was still asked for, to catch anything else that changed
 
+    def test_a_finished_generation_shows_without_waiting_for_a_rebuild(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation, deferred: list[Callable[[], None]]
+    ) -> None:
+        """Test that a generation that just finished is listed before the background rebuild has run."""
+        _items(client)
+        (config.ROOT_DIR / "chat" / conv.id / "vid_new.mp4").write_bytes(b"mp4")
+        msg = db.add_chat_message(
+            conv.id,
+            "assistant",
+            "",
+            media=[{"id": "v", "kind": "video", "source": "generated", "status": "pending", "job_id": "j"}],
+        )
+        done = db.update_chat_media_item(msg.id, "v", status="done", file="vid_new.mp4")
+        assert done
+        key = f"chat:{conv.id}:vid_new.mp4"
+        assert key not in _items(client)  # the stale list doesn't have it yet
+        index_mod.remember_message_media(done)
+        assert key in _items(client)
+        assert deferred  # a rebuild is still asked for
+
     def test_each_folder_is_read_once_per_build(
         self, db: MetadataDB, conv: ChatConversation, monkeypatch: pytest.MonkeyPatch
     ) -> None:
