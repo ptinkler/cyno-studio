@@ -612,6 +612,15 @@ class TestOrphans:
         assert "chat:gone:img_old.png" not in items
         assert items[f"chat:{conv.id}:img_1.png"]["origin"] == "chat"
 
+    def test_an_unrecorded_uploaded_video_is_an_upload(
+        self, client: TestClient, conv: ChatConversation, orphans: Path
+    ) -> None:
+        """Test that an orphaned uploaded video is listed as an upload, like a picture is."""
+        (orphans / conv.id / "upv_lost.mp4").write_bytes(b"x")
+        os.utime(orphans / conv.id / "upv_lost.mp4", (0, 0))
+        items = _items(client)
+        assert [items[f"chat:{conv.id}:{n}"]["source"] for n in ("up_lost.png", "upv_lost.mp4")] == ["upload"] * 2
+
     def test_a_folder_with_no_owner_is_nobodys(self, client: TestClient, orphans: Path) -> None:
         """A folder no chat and no kept-files record names can't be viewed or deleted by anyone."""
         assert client.get("/api/media/thumb/chat:gone:img_old.png").status_code == 404

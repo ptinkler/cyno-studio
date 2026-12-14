@@ -18,9 +18,9 @@ const page = (ids: string[], fresh: boolean) => ({
   fresh,
 })
 
-function browse() {
+function browse(options?: Parameters<typeof useMediaBrowser>[0]) {
   const scope = effectScope()
-  const browser = scope.run(() => useMediaBrowser())
+  const browser = scope.run(() => useMediaBrowser(options))
   if (!browser) throw new Error('no browser')
   return {
     browser,
@@ -49,6 +49,19 @@ describe('useMediaBrowser', () => {
     expect(browser.items.value.map(i => i.id)).toEqual(['new', 'a'])
     await vi.advanceTimersByTimeAsync(5000)
     expect(fetchPage).toHaveBeenCalledTimes(2) // fresh: no more asking
+    stop()
+  })
+
+  it('opens on what the place starts with, and Clear goes back to it', async () => {
+    fetchPage.mockResolvedValue(page(['a'], true))
+    const { browser, stop } = browse({ start: { source: 'generated' } })
+    await browser.load()
+    expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'generated' }))
+    expect(browser.filterCount.value).toBe(0) // the start is where it rests, not a filter you set
+    browser.query.source = 'upload'
+    expect(browser.filterCount.value).toBe(1)
+    browser.clearFilters()
+    expect(browser.query.source).toBe('generated')
     stop()
   })
 

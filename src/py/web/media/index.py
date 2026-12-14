@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 ORPHAN_GRACE = 3600
 
 
+UPLOAD_PREFIXES = ("up_", "upv_", "upa_")  # what an uploaded picture, video and sound are saved as
 PARAM_FILES = ("first_frame", "last_frame", "source_video")  # chat media params naming one file
 
 
@@ -184,7 +185,7 @@ def _orphan_item(p: Path, created_at: str | None, conv_id: str, kind: str, title
     return LibraryEntry(
         id=media_id,
         kind=kind,
-        source="upload" if p.name.startswith("up_") else "generated",
+        source="upload" if p.name.startswith(UPLOAD_PREFIXES) else "generated",
         origin="orphan",
         name=p.name,
         url=f"/api/chat/media/{conv_id}/{p.name}",
