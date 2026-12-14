@@ -24,6 +24,8 @@ const props = withDefaults(
   defineProps<{
     /** Fixed for this place, and left out of the toolbar. */
     scope?: Partial<MediaQuery> | undefined
+    /** What the place opens on, and Clear goes back to (still changeable in the filters). */
+    start?: Partial<MediaQuery> | undefined
     /** localStorage key the open tab is remembered under. */
     rememberTab?: string | undefined
     /** Generations still running or failed (a gallery's chat), shown first. */
@@ -38,6 +40,7 @@ const props = withDefaults(
   }>(),
   {
     scope: () => ({}),
+    start: () => ({}),
     rememberTab: undefined,
     live: () => [],
     manage: false,
@@ -59,7 +62,7 @@ const emit = defineEmits<{
 }>()
 const showToast = inject(showToastKey, noToast)
 
-const browser = useMediaBrowser({ rememberTab: props.rememberTab, scope: props.scope })
+const browser = useMediaBrowser({ rememberTab: props.rememberTab, scope: props.scope, start: props.start })
 const { tab, query, items, counts, choices, loading, hasMore, filterCount, load, loadMore } = browser
 const locked = computed(() => Object.keys(props.scope) as (keyof MediaQuery)[])
 const { size, setSize } = useTileSize()
@@ -238,7 +241,14 @@ defineExpose({ refresh: browser.refresh })
   <div class="mlib">
     <div class="lbar">
       <MediaTabs v-model="tab" :counts="counts" />
-      <MediaToolbar v-model:query="query" class="toolbar" :tab="tab" :choices="choices" :locked="locked">
+      <MediaToolbar
+        v-model:query="query"
+        class="toolbar"
+        :tab="tab"
+        :choices="choices"
+        :locked="locked"
+        :rest="browser.rest.value"
+      >
         <button
           v-if="items.length"
           v-tip="allPicked ? 'Select none' : 'Select all'"

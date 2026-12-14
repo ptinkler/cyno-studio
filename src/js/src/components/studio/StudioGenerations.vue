@@ -4,7 +4,7 @@ import type { MediaCard } from '../../composables/chatConversationsApi'
 import type { GenerationItem, ImagePick, UiMessage } from '../../composables/studioTypes'
 import MediaLibrary from '../media/MediaLibrary.vue'
 
-// A thread's gallery: the media library with this chat fixed, so it has the Media page's toolbar, tiles and viewer.
+// A thread's gallery: the media library with this chat fixed and opened on what it generated (uploads are one filter away), so it has the Media page's toolbar, tiles and viewer.
 // Generations still running or failed (not files yet) come from the chat's messages and sit first; when one
 // finishes, the library is asked again.
 const props = withDefaults(
@@ -63,6 +63,7 @@ watch(finished, () => void library.value?.refresh())
     :key="convId"
     ref="library"
     :scope="{ chat: convId }"
+    :start="{ source: 'generated' }"
     :live="live"
     manage
     :favourite-with="favouriteWith"

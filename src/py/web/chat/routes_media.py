@@ -23,7 +23,7 @@ from web.chat.schemas import (
 )
 from web.core import request_log
 from web.core.metadata import get_db, iso
-from web.media.index import remove_unused_file
+from web.media.index import UPLOAD_PREFIXES, remove_unused_file
 from web.media.kinds import VIDEO_SUFFIXES
 from web.media.paths import chat_file
 from web.media.places import media_dirs
@@ -73,7 +73,7 @@ def api_discard_attachment(conv_id: str, filename: str) -> Discarded:
     Files any message or library entry still uses are kept.
     """
     require_conv(conv_id)
-    if not filename.startswith(("up_", "upv_", "upa_")):
+    if not filename.startswith(UPLOAD_PREFIXES):
         return Discarded(deleted=False)
     db = get_db()
     path = chat_file(conv_id, filename)

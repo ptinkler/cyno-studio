@@ -64,12 +64,14 @@ interface BrowserOptions {
   rememberTab?: string | undefined
   /** Fixed for this place and not offered in the toolbar: a gallery is one chat, Favourites is starred only. */
   scope?: Partial<MediaQuery> | undefined
+  /** What the place opens on and Clear goes back to (a thread's gallery: what it generated); still changeable. */
+  start?: Partial<MediaQuery> | undefined
 }
 
-export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}) {
+export function useMediaBrowser({ rememberTab, scope = {}, start: opensOn = {} }: BrowserOptions = {}) {
   const stored = rememberTab ? readStored(rememberTab) : null
   const tab = ref<MediaTab>(stored === 'video' || stored === 'audio' ? stored : 'image')
-  const query = reactive<MediaQuery>(restingQuery())
+  const query = reactive<MediaQuery>({ ...restingQuery(), ...opensOn })
   const items = ref<LibraryEntry[]>([])
   const total = ref(0)
   const counts = ref<Record<MediaTab, number>>({ image: 0, video: 0, audio: 0 })
@@ -77,7 +79,7 @@ export function useMediaBrowser({ rememberTab, scope = {} }: BrowserOptions = {}
   const choices = ref<{ models: string[]; chats: { id: string; title: string }[] }>({ models: [], chats: [] })
   const loading = ref(false)
   const hasMore = computed(() => items.value.length < total.value)
-  const rest = ref<Partial<MediaQuery>>({}) // what this place opens on: Clear goes back to it
+  const rest = ref<Partial<MediaQuery>>(opensOn) // what this place opens on: Clear goes back to it
   const filterCount = computed(() => filtersSet(query, rest.value))
 
   function params(offset: number, limit: number) {
