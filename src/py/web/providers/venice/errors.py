@@ -155,6 +155,14 @@ class MotionImageRequiredError(VeniceError):
         super().__init__("Motion control needs an image of who should move: attach or pin one")
 
 
+class PhotosRequiredError(VeniceError):
+    """The model swaps people in a video and got no photos of them."""
+
+    def __init__(self) -> None:
+        """Build the fixed message."""
+        super().__init__("This Venice model swaps the people in a video for people in photos: attach or pin a photo")
+
+
 class VideoCheckFailedError(VeniceError):
     """Venice failed (5xx or rate limit) while we checked a video job."""
 

@@ -125,6 +125,32 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
             },
         },
         {
+            "id": "minimax-h3-max-recast",
+            "model_spec": {
+                "name": "Recast",
+                "constraints": {"model_type": "video", "durations": ["Auto"], "resolutions": ["768P", "1080P"]},
+            },
+        },
+        {
+            "id": "seedance-2-5-edit-video-basic",
+            "model_spec": {
+                "name": "Seedance Edit",
+                "constraints": {"model_type": "video", "durations": ["Auto"], "resolutions": ["720p"]},
+            },
+        },
+        {
+            "id": "happywan-video-to-video",
+            "model_spec": {
+                "name": "HappyWan V2V",
+                "constraints": {
+                    "model_type": "video",
+                    "durations": ["Auto"],
+                    "resolutions": ["480p"],
+                    "aspect_ratios": ["adaptive"],
+                },
+            },
+        },
+        {
             "id": "topaz-video-upscale",
             "model_spec": {
                 "name": "Topaz",
@@ -329,6 +355,9 @@ class TestCatalogue:
             "venice/wan-3-0-reference-to-video",
             "venice/flux-3-first-last-frame-to-video",
             "venice/wan-2-7-video-to-video",
+            "venice/minimax-h3-max-recast",
+            "venice/seedance-2-5-edit-video-basic",
+            "venice/happywan-video-to-video",
             "venice/topaz-video-upscale",
         }
         assert [
@@ -337,6 +366,9 @@ class TestCatalogue:
         ] == ["frames", "video", "upscale"]
         assert by_id["venice/flux-3-first-last-frame-to-video"]["frame_images"] == ["first_frame", "last_frame"]
         assert by_id["venice/wan-2-7-video-to-video"]["video_input"] is True
+        assert by_id["venice/wan-2-7-video-to-video"]["reference_images"] is False
+        assert by_id["venice/minimax-h3-max-recast"]["reference_images"] is True
+        assert by_id["venice/minimax-h3-max-recast"]["video_input"] is True
         ids = [text(m, "id") for m in v.list_models("video")]
         assert all(by_id[i]["uncensored"] for i in ids[:2])
         assert not any(by_id[i]["uncensored"] for i in ids[2:])
@@ -975,6 +1007,67 @@ class TestVideoFamiliesInChat:
         assert text(body, "video_url").startswith("data:")
         assert body["duration"] == "Auto"
         assert dig(ev[-1], "message", "media", 0, "params", "source_video") == "vid_old.mp4"
+
+    def _photo(self, tmp_path: Path) -> Path:
+        photo = tmp_path / "photo.png"
+        photo.write_bytes(png_bytes())
+        return photo
+
+    def _clip(self, tmp_path: Path) -> Path:
+        clip = tmp_path / "in.mp4"
+        clip.write_bytes(b"MP4")
+        return clip
+
+    def test_recast_sends_the_video_and_the_photos(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that recast sends the video and the photos."""
+        self._queue(venice)
+        job = v.submit_video(
+            VideoRequest(
+                "venice/minimax-h3-max-recast",
+                "swap her",
+                source_video=self._clip(tmp_path),
+                refs=[self._photo(tmp_path)],
+            )
+        )
+        body = venice.body("/video/queue")
+        assert text(body, "video_url").startswith("data:")
+        assert text(body, "reference_image_urls", 0).startswith("data:image/png")
+        assert dig(job.get("params"), "refs_used") == 1
+
+    def test_recast_needs_a_photo(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that recast needs a photo."""
+        with pytest.raises(VeniceError, match="attach or pin a photo"):
+            v.submit_video(VideoRequest("venice/minimax-h3-max-recast", "x", source_video=self._clip(tmp_path)))
+
+    def test_edit_sends_the_video_as_a_reference_and_takes_photos_optionally(
+        self, venice: FakeVenice, tmp_path: Path
+    ) -> None:
+        """Test that edit sends the video as a reference and takes photos optionally."""
+        self._queue(venice)
+        v.submit_video(VideoRequest("venice/seedance-2-5-edit-video-basic", "x", source_video=self._clip(tmp_path)))
+        body = venice.body("/video/queue")
+        assert text(body, "reference_video_urls", 0).startswith("data:")
+        assert "video_url" not in body
+        assert "reference_image_urls" not in body
+
+    def test_a_model_without_photos_gets_the_video_only(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that a model without photos gets the video only."""
+        self._queue(venice)
+        v.submit_video(
+            VideoRequest(
+                "venice/wan-2-7-video-to-video", "x", source_video=self._clip(tmp_path), refs=[self._photo(tmp_path)]
+            )
+        )
+        body = venice.body("/video/queue")
+        assert "reference_image_urls" not in body
+        assert text(body, "video_url").startswith("data:")
+
+    def test_a_model_that_only_has_adaptive_gets_adaptive(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that a model that only has adaptive gets adaptive."""
+        self._queue(venice)
+        job = v.submit_video(VideoRequest("venice/happywan-video-to-video", "x", source_video=self._clip(tmp_path)))
+        assert venice.body("/video/queue")["aspect_ratio"] == "adaptive"
+        assert dig(job.get("params"), "aspect_ratio") == "adaptive"
 
     def test_upscale_maps_the_resolution_pick_to_a_factor(self, venice: FakeVenice, tmp_path: Path) -> None:
         """Test that upscale maps the resolution pick to a factor."""
