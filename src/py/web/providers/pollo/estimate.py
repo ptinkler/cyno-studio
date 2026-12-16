@@ -1,7 +1,7 @@
 """Credit estimates from Pollo's generation endpoints.
 
 The ``.../estimate`` endpoints take the generation body and return a price
-without starting a task. Form estimates are cached and use placeholder media
+without starting a task. Estimates are asked fresh every time (a price may change) and use placeholder media
 URLs because the price depends on settings, not file contents.
 """
 
@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 
 import httpx2
 
-from web.core.cache import MISS, TTLCache
 from web.core.cloudflare import is_cloudflare_block
 from web.jsonutil import body_of
 
@@ -35,12 +34,7 @@ PLACEHOLDERS = {
     "video": "https://example.com/estimate.mp4",
     "audio": "https://example.com/estimate.mp3",
 }
-CACHE_SECONDS = 600
 TIMEOUT = 15
-
-# A refusal is cached too (it won't change while the form does), so a cached
-# None is a real answer — hence MISS to tell it from a miss.
-_cache: TTLCache[str, CreditEstimate | None] = TTLCache(CACHE_SECONDS, maxsize=1024)
 
 
 def estimate(generator: PolloGenerator) -> CreditEstimate | None:
@@ -51,42 +45,26 @@ def estimate(generator: PolloGenerator) -> CreditEstimate | None:
     url = generator.estimate_url
     if not url:
         return None
-    payload = generator.get_payload()
-    key = json.dumps([url, payload], sort_keys=True)
-    hit = _cache.get(key, MISS)
-    if hit is not MISS:
-        return hit
     try:
-        result, cacheable = _ask(url, payload, generator.api_key)
+        return _ask(url, generator.get_payload(), generator.api_key)
     except httpx2.HTTPError:
-        return None  # not reachable: ask again next time
-    if cacheable:
-        _cache.put(key, result)
-    return result
+        return None
 
 
-def clear_cache() -> None:
-    """Clear cached estimate responses."""
-    _cache.clear()
-
-
-def _ask(url: str, payload: Payload, api_key: str | None) -> tuple[CreditEstimate | None, bool]:
-    """Return the estimate and whether it can be cached.
-
-    Refusals can be cached; server hiccups and Cloudflare blocks cannot.
-    """
+def _ask(url: str, payload: Payload, api_key: str | None) -> CreditEstimate | None:
+    """Return the estimate; ``None`` for a refusal, a server hiccup or a Cloudflare block."""
     headers = {"x-api-key": api_key or "", "Content-Type": "application/json"}
     resp = httpx2.post(url, content=json.dumps(payload), headers=headers, timeout=TIMEOUT)
     if is_cloudflare_block(resp) or resp.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
-        return None, False
+        return None
     if resp.status_code != HTTPStatus.OK:
         log.warning("estimate %s answered HTTP %s: %s", url, resp.status_code, resp.text[:200])
-        return None, True
+        return None
     try:
         body = body_of(resp)
     except ValueError:
-        return None, False
-    return _credits(body.get("data", body) if isinstance(body, Mapping) else None), True
+        return None
+    return _credits(body.get("data", body) if isinstance(body, Mapping) else None)
 
 
 def _credits(data: JsonValue) -> CreditEstimate | None:

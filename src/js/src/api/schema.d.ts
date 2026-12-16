@@ -746,9 +746,9 @@ export interface paths {
         put?: never;
         /**
          * Api Estimate
-         * @description Estimate a Pollo generation's credit cost for the composer.
+         * @description Price a generation for the composer, fresh each time: Pollo's credits or Venice's USD.
          *
-         *     Returns a null estimate for other providers or when Pollo cannot price it.
+         *     Returns nothing for other providers or when the provider cannot price it.
          */
         post: operations["api_estimate_api_chat_estimate_post"];
         delete?: never;
@@ -2862,10 +2862,12 @@ export interface components {
         };
         /**
          * Estimate
-         * @description Pollo's credit estimate for a generation; null for other providers or when it can't be priced.
+         * @description What a generation would cost now: Pollo's credit estimate, or Venice's USD price. Null when it can't be priced.
          */
         Estimate: {
-            estimate: components["schemas"]["CreditEstimate"] | null;
+            estimate?: components["schemas"]["CreditEstimate"] | null;
+            /** Usd */
+            usd?: number | null;
         };
         /**
          * EstimateRequest

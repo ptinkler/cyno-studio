@@ -1011,21 +1011,23 @@ class TestEstimate:
         provider_keys["pollo"] = "pk-test"
         seen: dict[str, JsonValue] = {}
 
-        def fake_ask(url: str, payload: Payload, api_key: str | None) -> tuple[dict[str, JsonValue] | None, bool]:
+        def fake_ask(url: str, payload: Payload, api_key: str | None) -> dict[str, JsonValue] | None:
             seen.update(url=url, payload=payload["input"], key=api_key)
-            return {"credits": 8, "full_credits": 10}, True
+            return {"credits": 8, "full_credits": 10}
 
         monkeypatch.setattr(pollo_estimate, "_ask", fake_ask)
-        pollo_estimate.clear_cache()
         body = {"model": "pollo/seedance20fast", "kind": "video", "duration": 5, "resolution": "480p"}
         got = dig(client.post("/api/chat/estimate", json=body))
-        assert got == {"estimate": {"credits": 8, "full_credits": 10}}
+        assert got == {"estimate": {"credits": 8, "full_credits": 10}, "usd": None}
         assert text(seen, "url").endswith("/estimate")
         assert seen["key"] == "pk-test"
         # a Ref model (legacy ref2video) has no estimate endpoint; other providers aren't priced here
         ref = dig(client.post("/api/chat/estimate", json={**body, "model": "pollo/nonexistentref"}))
-        assert ref == {"estimate": None}
-        assert dig(client.post("/api/chat/estimate", json={**body, "model": "venice/x"})) == {"estimate": None}
+        assert ref == {"estimate": None, "usd": None}
+        assert dig(client.post("/api/chat/estimate", json={**body, "model": "openrouter/x"})) == {
+            "estimate": None,
+            "usd": None,
+        }
 
 
 class TestNoDoubleCharges:

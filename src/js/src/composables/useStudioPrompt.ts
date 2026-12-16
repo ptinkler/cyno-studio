@@ -6,11 +6,32 @@ import type { TurnSettingsBody } from './useComposerSettings'
 import { enhanceChatPrompt, estimateChatCost } from './useChat'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
+import { creditsToUsd } from '../utils/format'
 
 type Schemas = components['schemas']
 
 /** Pollo's price for the current setup, in credits (with and without its discount). */
-export type CreditEstimate = Schemas['CreditEstimate']
+type CreditEstimate = Schemas['CreditEstimate']
+/** What sending would cost now, in USD, and where that figure comes from. */
+export interface PriceEstimate {
+  usd: number
+  tip: string
+}
+
+export function pricedBy(result: Schemas['Estimate']): PriceEstimate | null {
+  const { estimate, usd } = result
+  if (estimate) return { usd: creditsToUsd(estimate.credits), tip: polloTip(estimate) }
+  return usd == null ? null : { usd, tip: "Venice's price" }
+}
+
+function polloTip(e: CreditEstimate): string {
+  const credits = String(e.credits)
+  return e.full_credits > e.credits
+    ? `Pollo's estimate: ${credits} credits (${String(e.full_credits)} before discount)`
+    : `Pollo's estimate: ${credits} credits`
+}
+
+const isPriced = (model: string): boolean => model.startsWith('pollo/') || model.startsWith('venice/')
 type MediaKind = 'image' | 'video' | 'audio'
 
 const ESTIMATE_DELAY_MS = 400
@@ -38,9 +59,9 @@ function priceInputs(kind: MediaKind, settings: TurnSettingsBody, draft: string)
   }
 }
 
-// Pollo's own price for what's set up in the composer (Pollo models only), refreshed shortly after each change
+// The provider's own current price for what's set up in the composer (Pollo and Venice models), asked again shortly after each change
 export function useStudioEstimate({ mode, selected, turnSettings, attachments, draft }: EstimateHooks) {
-  const estimate = ref<CreditEstimate | null>(null)
+  const estimate = ref<PriceEstimate | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
   let seq = 0
 
@@ -48,7 +69,7 @@ export function useStudioEstimate({ mode, selected, turnSettings, attachments, d
     const kind = mode.value
     const mine = ++seq
     const model = isMediaMode(kind) ? selected[kind] : ''
-    if (!isMediaMode(kind) || !model.startsWith('pollo/')) {
+    if (!isMediaMode(kind) || !isPriced(model)) {
       estimate.value = null
       return
     }
@@ -59,7 +80,7 @@ export function useStudioEstimate({ mode, selected, turnSettings, attachments, d
         ...priceInputs(kind, turnSettings(), draft.value),
         n_images: attachments.value.filter(a => !a.video && !a.audio).length,
       })
-      if (mine === seq) estimate.value = result.estimate
+      if (mine === seq) estimate.value = pricedBy(result)
     } catch {
       if (mine === seq) estimate.value = null
     }

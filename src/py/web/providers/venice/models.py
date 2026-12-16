@@ -18,6 +18,7 @@ from web.providers.venice.catalogue import (
     edit_model_for,
     edit_only_entry,
     image_entry,
+    image_price,
     price_tag,
     res_rank,
     second_options,
@@ -31,6 +32,7 @@ from web.providers.venice.types import (
     Catalogue,
     Entry,
     ImageEntry,
+    ImageTarget,
     Model,
     VideoEntry,
     parse_model,
@@ -132,6 +134,15 @@ def _quote_video(job: _QuoteJob) -> float | None:
         usd = None
     _quotes.put(key, usd)
     return usd
+
+
+def fresh_image_price(target: ImageTarget, resolution: str | None) -> float | None:
+    """One image's price now, read from Venice's live listing (never the cached catalogue)."""
+    key = target.price.key
+    for m in _fetch_models("inpaint" if key == "inpaint" else "image"):
+        if m.id == target.model:
+            return image_price(m.pricing, key, resolution, as_str(m.constraints.get("defaultResolution")))
+    return None
 
 
 def quote_of(resp: httpx2.Response) -> float | None:

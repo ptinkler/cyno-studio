@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
 import { ref, computed } from 'vue'
-import type { CreditEstimate } from '../../composables/useStudioPrompt'
+import type { PriceEstimate } from '../../composables/useStudioPrompt'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { Mode } from '../../composables/composerPrefs'
-import { fmtCost, creditsToUsd } from '../../utils/format'
+import { fmtCost } from '../../utils/format'
 import { buildRefItems } from '../../utils/refItems'
 import type { RefItem, RefMode } from '../../utils/refItems'
 import { useMentionEditor } from '../../composables/useMentionEditor'
@@ -22,7 +22,7 @@ const props = withDefaults(
     uploading?: boolean | undefined
     enhancing?: boolean | undefined
     /** Pollo's price for the current setup, or null. */
-    estimate?: CreditEstimate | null | undefined
+    estimate?: PriceEstimate | null | undefined
     /** Keys of attachments the selected model can't use (dimmed, not sent). */
     unused?: ReadonlySet<string> | undefined
     /** The selected video model takes a source video (Recast / motion models). */
@@ -228,15 +228,8 @@ defineExpose({ focusPrompt })
           <svg class="ic"><use :href="enhancing ? '#s-refresh' : '#s-spark'" /></svg>
         </button>
         <span class="note">{{ uploading ? 'Uploading…' : '' }}</span>
-        <span
-          v-if="estimate && (mediaMode || mode === 'audio')"
-          v-tip="
-            estimate.full_credits > estimate.credits
-              ? `Pollo's estimate: ${estimate.credits} credits (${estimate.full_credits} before discount)`
-              : `Pollo's estimate: ${estimate.credits} credits`
-          "
-          class="est"
-          >≈ {{ fmtCost(creditsToUsd(estimate.credits)) }}</span
+        <span v-if="estimate && (mediaMode || mode === 'audio')" v-tip="estimate.tip" class="est"
+          >≈ {{ fmtCost(estimate.usd) }}</span
         >
         <button
           v-tip="sending ? 'Sending…' : 'Send'"

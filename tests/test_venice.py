@@ -1134,3 +1134,56 @@ class TestVideoFamiliesInChat:
             v.submit_video(VideoRequest("venice/flux-3-first-last-frame-to-video", "x"))
         with pytest.raises(VeniceError, match="works on a video"):
             v.submit_video(VideoRequest("venice/wan-2-7-video-to-video", "x"))
+
+
+class TestEstimate:
+    """The composer's price for a Venice generation, asked fresh every time."""
+
+    def _ask(self, client: TestClient, **body: JsonValue) -> JsonValue:
+        return dig(client.post("/api/chat/estimate", json=body))
+
+    def test_a_video_is_priced_by_a_quote_of_its_exact_settings(self, client: TestClient, venice: FakeVenice) -> None:
+        """Test that a video is priced by a quote of its exact settings, never an old one."""
+        venice.routes["/video/quote"] = lambda body: httpx2.Response(
+            200, json={"quote": 0.42 if text(body, "duration") == "5s" else 0.84}
+        )
+        ask = {"model": "venice/wan-3-0-text-to-video", "kind": "video", "aspect_ratio": "16:9", "resolution": "1080p"}
+        assert dig(self._ask(client, **ask, duration=5, generate_audio=False), "usd") == 0.42
+        assert dig(self._ask(client, **ask, duration=10), "usd") == 0.84
+        assert [c.body for c in venice.calls_to("/video/quote") if text(c.body, "model") == "wan-3-0-text-to-video"][
+            -2:
+        ] == [
+            {
+                "model": "wan-3-0-text-to-video",
+                "duration": "5s",
+                "aspect_ratio": "16:9",
+                "resolution": "1080p",
+                "audio": False,
+            },
+            {"model": "wan-3-0-text-to-video", "duration": "10s", "aspect_ratio": "16:9", "resolution": "1080p"},
+        ]
+
+    def test_a_first_frame_prices_the_image_to_video_twin(self, client: TestClient, venice: FakeVenice) -> None:
+        """Test that a first frame prices the image to video twin."""
+        self._ask(client, model="venice/wan-3-0-text-to-video", kind="video", duration=5, n_images=1)
+        assert text(venice.calls_to("/video/quote")[-1].body, "model") == "wan-3-0-image-to-video"
+
+    def test_a_source_video_model_has_no_price_yet(self, client: TestClient, venice: FakeVenice) -> None:
+        """Test that a source video model has no price yet (Venice reads the clip itself)."""
+        got = self._ask(client, model="venice/wan-2-7-video-to-video", kind="video")
+        assert got == {"estimate": None, "usd": None}
+
+    def test_a_failed_quote_shows_no_price(self, client: TestClient, venice: FakeVenice) -> None:
+        """Test that a failed quote shows no price, not an old one."""
+        venice.routes["/video/quote"] = httpx2.Response(500, json={"error": "down"})
+        assert dig(self._ask(client, model="venice/wan-3-0-text-to-video", kind="video"), "usd") is None
+
+    def test_an_image_is_priced_from_the_live_listing_and_reference_images_use_the_edit_twin(
+        self, client: TestClient, venice: FakeVenice
+    ) -> None:
+        """Test that an image is priced from the live listing, the edit twin's when references go with it."""
+        assert dig(self._ask(client, model="venice/seedream-v5-pro", kind="image"), "usd") == 0.05
+        assert dig(self._ask(client, model="venice/seedream-v5-pro", kind="image", n_images=1), "usd") == 0.06
+        listings = len(venice.calls_to("/models"))
+        self._ask(client, model="venice/seedream-v5-pro", kind="image")
+        assert len(venice.calls_to("/models")) > listings  # fetched again, not read from the catalogue cache
