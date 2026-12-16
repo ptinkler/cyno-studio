@@ -493,7 +493,7 @@ class TestPolloImageModels:
             "/api/chat/estimate",
             json={"model": "pollo/elevenv3", "kind": "audio", "prompt": "hi", "audio_options": {"voice": "v1"}},
         )
-        assert jp.decode(r) == {"estimate": {"credits": 3, "full_credits": 3}}
+        assert jp.decode(r) == {"estimate": {"credits": 3, "full_credits": 3}, "usd": None}
         assert kinds[-1] == "audio"
         assert options[-1]["prompt"] == "hi"
         assert options[-1]["audio"] == {"voice": "v1"}

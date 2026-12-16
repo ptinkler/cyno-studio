@@ -60,8 +60,9 @@ from web.core.metadata import get_db
 from web.core.metadata.models import ChatConversation, ChatMessage
 from web.media.kinds import kind_of
 from web.media.paths import chat_file
-from web.providers import openrouter, pollo
+from web.providers import openrouter, pollo, venice
 from web.providers.specs import CostQuery
+from web.providers.venice import quote as venice_quote
 from web.types import JsonValue
 
 log = logging.getLogger(__name__)
@@ -108,12 +109,14 @@ def api_enhance_prompt(data: EnhancePrompt) -> Enhanced:
 
 @router.post("/estimate")
 def api_estimate(data: EstimateRequest) -> Estimate:
-    """Estimate a Pollo generation's credit cost for the composer.
+    """Price a generation for the composer, fresh each time: Pollo's credits or Venice's USD.
 
-    Returns a null estimate for other providers or when Pollo cannot price it.
+    Returns nothing for other providers or when the provider cannot price it.
     """
+    if venice.is_venice(data.model):
+        return Estimate(usd=_venice_usd(data))
     if not pollo.is_pollo(data.model):
-        return Estimate(estimate=None)
+        return Estimate()
     duration, ratio, resolution = data.duration, data.aspect_ratio, data.resolution
     if data.kind == "video":
         duration, ratio, resolution = fit_video_params(data.model, duration, ratio, resolution)
@@ -132,6 +135,20 @@ def api_estimate(data: EstimateRequest) -> Estimate:
             ),
         )
     )
+
+
+def _venice_usd(data: EstimateRequest) -> float | None:
+    query = CostQuery(
+        data.kind,
+        data.duration,
+        data.aspect_ratio,
+        data.resolution,
+        generate_audio=data.generate_audio,
+        n_images=data.n_images,
+    )
+    if data.kind == "video":
+        return venice_quote.quote_video(data.model, query)
+    return venice_quote.quote_image(data.model, query) if data.kind == "image" else None
 
 
 @router.get("/audio/voices")

@@ -99,7 +99,7 @@ def submit_video(req: VideoRequest) -> VideoJob:
     if c.audio_configurable and req.generate_audio is not None:
         body["audio"] = req.generate_audio
 
-    quote = _video_quote(body, duration if family == "video" else None)
+    quote = video_quote(body, duration if family == "video" else None)
     data = as_object(
         body_of(
             client.request(
@@ -126,7 +126,7 @@ def submit_video(req: VideoRequest) -> VideoJob:
     }
 
 
-def _video_quote(body: dict[str, JsonValue], source_seconds: int | None) -> float | None:
+def video_quote(body: dict[str, JsonValue], source_seconds: int | None) -> float | None:
     """What Venice says the video will cost — nice to show, not needed to generate."""
     quoted = {k: v for k, v in body.items() if k in QUOTED_FIELDS}
     if "reference_video_urls" in body and source_seconds:

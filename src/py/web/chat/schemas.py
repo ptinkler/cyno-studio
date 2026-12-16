@@ -462,9 +462,10 @@ class Enhanced(BaseModel):
 
 
 class Estimate(BaseModel):
-    """Pollo's credit estimate for a generation; null for other providers or when it can't be priced."""
+    """What a generation would cost now: Pollo's credits or Venice's USD price; null when it can't be priced."""
 
-    estimate: CreditEstimate | None
+    estimate: CreditEstimate | None = None
+    usd: float | None = None
 
 
 class Voice(BaseModel):
