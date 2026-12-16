@@ -2862,7 +2862,7 @@ export interface components {
         };
         /**
          * Estimate
-         * @description What a generation would cost now: Pollo's credit estimate, or Venice's USD price. Null when it can't be priced.
+         * @description What a generation would cost now: Pollo's credits or Venice's USD price; null when it can't be priced.
          */
         Estimate: {
             estimate?: components["schemas"]["CreditEstimate"] | null;
