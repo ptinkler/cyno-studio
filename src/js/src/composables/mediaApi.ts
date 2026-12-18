@@ -33,6 +33,14 @@ interface MediaFilters {
 
 const enc = encodeURIComponent
 
+// Filters as a query string, the ones left off ('', 'all', null) not sent
+const queryString = (params: Record<string, string | number | boolean | null | undefined>): string =>
+  new URLSearchParams(
+    Object.entries(params)
+      .filter(([, value]) => value != null && value !== '' && value !== 'all')
+      .map(([key, value]) => [key, String(value)]),
+  ).toString()
+
 /**
  * A page of the library with its filters applied server-side (for the Media page's infinite scroll).
  * Returns { items, total } — total is how many match before paging. `all`/'' filter values and null
@@ -43,12 +51,7 @@ export async function fetchMediaPage({
   limit = 0,
   ...filters
 }: { offset?: number; limit?: number } & MediaFilters = {}) {
-  const params = { offset, limit, ...filters }
-  const qs = new URLSearchParams(
-    Object.entries(params)
-      .filter(([, value]) => value != null && value !== '' && value !== 'all')
-      .map(([key, value]) => [key, String(value)]),
-  ).toString()
+  const qs = queryString({ offset, limit, ...filters })
   const { items, total, choices, counts, fresh } = await (qs ? api.get(`/api/media?${qs}`) : api.get('/api/media'))
   return { items, total, choices, counts, fresh }
 }
@@ -85,6 +88,6 @@ export async function importMediaToCharacter(mediaId: string, characterId: numbe
   if (!('images' in result)) throw new Error('Unexpected answer to a character import')
   return result
 }
-// Every picture, video and sound as one zip (a browser download): folders by chat or flat, uploads if asked
-export const downloadAllMediaUrl = (layout: 'folders' | 'flat', uploads: boolean) =>
-  `/api/media/download?layout=${layout}&uploads=${String(uploads)}`
+// What the list shows under these filters, as one zip (a browser download): a folder per chat or all in one
+export const mediaDownloadUrl = (filters: MediaFilters, layout: 'folders' | 'flat') =>
+  `/api/media/download?${queryString({ ...filters, sort: null, desc: null, layout })}`

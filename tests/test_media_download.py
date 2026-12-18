@@ -1,4 +1,4 @@
-"""Tests for web.media.download_all — every media file as one zip."""
+"""Tests for web.media.download — every media file as one zip."""
 
 import io
 import os
@@ -12,30 +12,30 @@ from PIL import Image
 import web.core.config as config
 from tests.jsonpath import obj, text
 from web.core.metadata import MetadataDB
-from web.media.download_all import stream_zip
+from web.media.download import stream_zip
 
 pytest_plugins = ["tests.api_fixtures"]
 
 
-def _png(color: str) -> bytes:
+def _png(color: str) -> bytes:  # each file of a test its own colour, or the list shows them as one
     buf = io.BytesIO()
     Image.new("RGB", (4, 4), color).save(buf, "PNG")
     return buf.getvalue()
 
 
 def _chat(db: MetadataDB, title: str, files: dict[str, str]) -> str:
-    """A chat with these files (name -> "upload" or "generated"), each recorded on a message."""
+    """A chat with these files (name -> "upload" or "generated"), each recorded on a message, its name as prompt."""
     c = db.create_conversation(title=title)
     d = config.ROOT_DIR / "chat" / c.id
     d.mkdir(parents=True, exist_ok=True)
     for name, source in files.items():
         if not (d / name).exists():
-            (d / name).write_bytes(_png("red" if source == "upload" else "green"))
+            (d / name).write_bytes(_png("red" if source == "upload" else "green" if name == "img_1.png" else "white"))
         db.add_chat_message(
             c.id,
             "assistant",
             "",
-            media=[{"id": name, "kind": "image", "source": source, "status": "done", "file": name}],
+            media=[{"id": name, "kind": "image", "source": source, "status": "done", "file": name, "prompt": name}],
         )
     return c.id
 
@@ -47,7 +47,7 @@ def library(client: TestClient, db: MetadataDB) -> dict[str, str]:
     One orphan is in a live chat, one in a deleted chat whose files were kept.
     """
     up = text(obj(client.post("/api/media/upload", files={"file": ("a.png", _png("blue"), "image/png")})), "name")
-    fox = _chat(db, "Fox", {"up_1.png": "upload", "img_1.png": "generated"})
+    fox = _chat(db, "Fox", {"up_1.png": "upload", "img_1.png": "generated", "img_hedgehog.png": "generated"})
     root = config.ROOT_DIR / "chat"
     fox2 = _chat(db, "Fox", {})
     os.link(root / fox / "img_1.png", root / fox2 / "img_1.png")  # a branch links its media in under the same name
@@ -79,32 +79,39 @@ def _names(client: TestClient, query: str = "") -> set[str]:
         return set(zf.namelist())
 
 
-def test_folders_layout_holds_generated_media_by_chat(client: TestClient, library: dict[str, str]) -> None:
-    """Test that the default zip has every generated file and orphan, in its chats' folders, and no uploads or text."""
+def test_no_filters_gives_every_picture_by_folder(client: TestClient, library: dict[str, str]) -> None:
+    """Test that with no filters the zip holds every picture (uploads, chats, orphans), in folders, and no text."""
     fox2 = library["fox2"][:8]
-    assert _names(client) == {
+    assert _names(client, "?kind=image") == {
+        f"library/{library['upload']}",
+        "chats/Fox/up_1.png",
         "chats/Fox/img_1.png",
         f"chats/Fox ({fox2})/img_1.png",  # the same file in a second chat of the same title
+        "chats/Fox/img_hedgehog.png",
         "chats/Fox/img_lost.png",
         "chats/Deleted chat/img_old.png",
     }
 
 
-def test_uploads_when_asked(client: TestClient, library: dict[str, str]) -> None:
-    """Test that uploads go in only when asked for: the library's and a chat's."""
-    names = _names(client, "?uploads=true")
-    assert {f"library/{library['upload']}", "chats/Fox/up_1.png"} <= names
+def test_filters_and_search_narrow_it(client: TestClient, library: dict[str, str]) -> None:
+    """Test that the list's filters and search pick what goes in, as they pick what the list shows."""
+    assert library
+    flat = "?kind=image&layout=flat"
+    assert _names(client, f"{flat}&q=hedgehog") == {"img_hedgehog.png"}
+    assert _names(client, f"{flat}&source=upload") == {library["upload"], "up_1.png"}
+    assert _names(client, f"{flat}&origin=orphan") == {"img_lost.png", "img_old.png"}
+    assert _names(client, "?kind=video") == set()
 
 
 def test_flat_layout_has_no_folders_and_one_copy(client: TestClient, library: dict[str, str]) -> None:
     """Test that the flat zip puts everything at the top, each picture once."""
-    assert _names(client, "?layout=flat&uploads=true") == {
-        library["upload"],
-        "up_1.png",
+    assert _names(client, "?kind=image&layout=flat&source=generated") == {
         "img_1.png",
+        "img_hedgehog.png",
         "img_lost.png",
         "img_old.png",
     }
+    assert library
 
 
 def test_bad_layout_is_refused(client: TestClient) -> None:

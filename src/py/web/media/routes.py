@@ -133,8 +133,8 @@ def api_list_media(
     ``total`` is the number of matching items before paging.
     """
     everything, fresh = listing()
-    items = _filtered(everything, filters, extra)
-    either_kind = _filtered(everything, replace(filters, kind="all"), extra) if filters.kind != "all" else items
+    items = filtered(everything, filters, extra)
+    either_kind = filtered(everything, replace(filters, kind="all"), extra) if filters.kind != "all" else items
     if order.sort == "length":
         fill_durations(items, everything=True)
     if order.sort != "date" or not order.desc:
@@ -152,7 +152,7 @@ def api_list_media(
     }
 
 
-def _filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilter) -> list[LibraryEntry]:
+def filtered(items: list[LibraryEntry], filters: MediaFilter, extra: ExtraFilter) -> list[LibraryEntry]:
     """The items passing every filter (all video lengths read first when the list is narrowed by length)."""
     if filters.active:
         ql = filters.q.strip().lower()

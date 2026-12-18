@@ -1870,10 +1870,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Api Download All Media
-         * @description Download every picture, video and sound clip the user has (library, chats, orphans) as one zip.
+         * Api Download Media
+         * @description Download what the media list shows under these filters (the same ones as GET /api/media) as one zip.
          */
-        get: operations["api_download_all_media_api_media_download_get"];
+        get: operations["api_download_media_api_media_download_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8179,11 +8179,22 @@ export interface operations {
             };
         };
     };
-    api_download_all_media_api_media_download_get: {
+    api_download_media_api_media_download_get: {
         parameters: {
             query?: {
+                kind?: string;
+                source?: string;
+                origin?: string;
+                q?: string;
+                conversation?: string;
+                model?: string;
+                provider?: "all" | "venice" | "openrouter" | "pollo";
+                cost?: "all" | "free" | "low" | "mid" | "high";
+                when?: "all" | "today" | "week" | "month" | "older";
+                shape?: "all" | "portrait" | "square" | "landscape";
+                length?: "all" | "short" | "medium" | "long" | "longer" | "longest";
+                favourites?: boolean;
                 layout?: "folders" | "flat";
-                uploads?: boolean;
             };
             header?: never;
             path?: never;
