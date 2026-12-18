@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from web.auth.users import require_admin
-from web.media.download_all import stream_zip
+from web.media.download import stream_zip
 from web.media.thumbs import forget_file, thumb_response
 from web.storage.scan import DeadFile, Group, dead_path, drop_empty_folders, load_known, scan
 

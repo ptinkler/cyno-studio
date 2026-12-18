@@ -2,31 +2,35 @@
 import { computed, ref } from 'vue'
 import { vTip } from '../../directives/tip'
 import { useDropdown } from '../../composables/useDropdown'
-import { downloadAllMediaUrl } from '../../composables/mediaApi'
 
-// The Media page's download-everything button: every picture, video and sound (orphans too, never chat text) as one
-// zip, in a folder per chat or all in one, uploads only when ticked
+// The library's download button: what the list shows now (its tab, filters and search) as one zip, in a folder per
+// chat or all in one
+const props = defineProps<{
+  /** How many files the list holds under its filters. */
+  count: number
+  /** The zip's address for a layout. */
+  url: (layout: 'folders' | 'flat') => string
+}>()
 const layout = ref<'folders' | 'flat'>('folders')
-const uploads = ref(false)
-const href = computed(() => downloadAllMediaUrl(layout.value, uploads.value))
+const href = computed(() => props.url(layout.value))
 const { open, root, toggle, close } = useDropdown()
 </script>
 
 <template>
-  <div ref="root" class="dlall">
+  <div ref="root" class="dlmenu">
     <button
-      v-tip="'Download all media'"
+      v-tip="'Download these'"
       class="iconbtn boxed"
       :class="{ on: open }"
-      aria-label="Download all media"
+      aria-label="Download these"
       aria-haspopup="dialog"
       :aria-expanded="open"
       @click="toggle"
     >
       <svg class="ic"><use href="#s-download" /></svg>
     </button>
-    <div v-if="open" class="pop dlpop" role="dialog" aria-label="Download all media">
-      <div class="pop-title">All media as a zip</div>
+    <div v-if="open" class="pop dlpop" role="dialog" aria-label="Download these">
+      <div class="pop-title">What's shown, as a zip</div>
       <div class="seg" role="group" aria-label="Layout">
         <button :class="{ on: layout === 'folders' }" :aria-pressed="layout === 'folders'" @click="layout = 'folders'">
           Folder per chat
@@ -35,14 +39,15 @@ const { open, root, toggle, close } = useDropdown()
           One folder
         </button>
       </div>
-      <label class="dlcheck"><input v-model="uploads" type="checkbox" /> Include uploads</label>
-      <a class="btn btn-primary btn-sm" :href="href" download @click="close">Download</a>
+      <a class="btn btn-primary btn-sm" :href="href" download @click="close"
+        >Download {{ count }} file{{ count === 1 ? '' : 's' }}</a
+      >
     </div>
   </div>
 </template>
 
 <style scoped>
-.dlall {
+.dlmenu {
   position: relative;
 }
 .dlpop {
@@ -55,11 +60,6 @@ const { open, root, toggle, close } = useDropdown()
   flex-direction: column;
   gap: 0.5333rem;
   padding: 0.6rem 0.8rem;
-}
-.dlcheck {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
 }
 .dlpop .btn {
   align-self: flex-end;

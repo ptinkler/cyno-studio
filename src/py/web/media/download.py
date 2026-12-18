@@ -1,7 +1,6 @@
-"""Every media file of the user's as one zip: pictures, videos and sounds, never chat text.
+"""The Media page's list as one zip: the open tab's pictures, videos or sounds under its filters and search.
 
-All the Media page can list (library, chat media, orphans), whatever its filters. Not for importing back (that's
-the chat export): no manifest, just files. Two layouts:
+Never chat text, and not for importing back (that's the chat export): no manifest, just files. Two layouts:
 
     folders   library/<file> and chats/<chat title>/<file>; a picture in several chats goes in each one's folder
     flat      every file at the top, a clashing name numbered (-2, -3, …)
@@ -22,9 +21,10 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from web.auth.users import require_user
-from web.core.metadata import get_db
-from web.media.index import build_items
+from web.media.index import all_items
+from web.media.listing import ExtraFilter
 from web.media.paths import LibraryEntry, chat_dir, library_dir
+from web.media.routes import MediaFilter, filtered
 
 router = APIRouter(prefix="/api/media/download", dependencies=[Depends(require_user)])
 
@@ -80,13 +80,13 @@ def _folders_of(item: LibraryEntry, names: _Names) -> list[str]:
     return places
 
 
-def plan(items: Iterable[LibraryEntry], layout: Layout, *, uploads: bool) -> list[tuple[str, Path]]:
-    """Each file's name in the zip and where it is; uploads only when asked for."""
+def plan(items: Iterable[LibraryEntry], layout: Layout) -> list[tuple[str, Path]]:
+    """Each file's name in the zip and where it is."""
     names = _Names()
     out: list[tuple[str, Path]] = []
     for item in items:
         path = _source_path(item)
-        if path is None or (item["source"] == "upload" and not uploads):
+        if path is None:
             continue
         folders = _folders_of(item, names) if layout == "folders" else [""]
         out.extend((names.unique(f"{folder}/{path.name}" if folder else path.name), path) for folder in folders)
@@ -136,17 +136,20 @@ def stream_zip(files: Iterable[tuple[str, Path]]) -> Iterator[bytes]:
 
 
 @dataclass
-class DownloadOptions:
-    """The zip's layout, and whether uploads go in, as query parameters."""
+class DownloadLayout:
+    """The zip's layout, as a query parameter."""
 
     layout: Layout = "folders"  # folders: library/ and chats/<title>/; flat: one folder
-    uploads: bool = False  # uploaded pictures, videos and sounds too
 
 
 @router.get("")
-def api_download_all_media(options: Annotated[DownloadOptions, Depends()]) -> StreamingResponse:
-    """Download every picture, video and sound clip the user has (library, chats, orphans) as one zip."""
-    files = plan(build_items(get_db()), options.layout, uploads=options.uploads)
+def api_download_media(
+    filters: Annotated[MediaFilter, Depends()],
+    extra: Annotated[ExtraFilter, Depends()],
+    layout: Annotated[DownloadLayout, Depends()],
+) -> StreamingResponse:
+    """Download what the media list shows under these filters (the same ones as GET /api/media) as one zip."""
+    files = plan(filtered(all_items(), filters, extra), layout.layout)
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M")
     return StreamingResponse(
         (piece for piece in stream_zip(files) if piece),

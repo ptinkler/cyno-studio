@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import type { LibraryEntry } from './mediaApi'
-import { fetchMediaPage } from './mediaApi'
+import { fetchMediaPage, mediaDownloadUrl } from './mediaApi'
 import { favouriteChatMedia } from './chatMediaApi'
 import { readStored, writeStored } from '../utils/storage'
 
@@ -82,12 +82,11 @@ export function useMediaBrowser({ rememberTab, scope = {}, start: opensOn = {} }
   const rest = ref<Partial<MediaQuery>>(opensOn) // what this place opens on: Clear goes back to it
   const filterCount = computed(() => filtersSet(query, rest.value))
 
-  function params(offset: number, limit: number) {
+  // The list's filters and order, as the API takes them
+  function filterParams() {
     const q = { ...query, ...scope }
     const [by = 'date', way = 'desc'] = q.sort.split('-')
     return {
-      offset,
-      limit,
       q: q.q.trim(),
       kind: tab.value,
       source: q.source,
@@ -103,6 +102,7 @@ export function useMediaBrowser({ rememberTab, scope = {}, start: opensOn = {} }
       ...(q.sort === NEWEST ? {} : { sort: by, desc: way === 'desc' }),
     }
   }
+  const params = (offset: number, limit: number) => ({ offset, limit, ...filterParams() })
 
   let seq = 0 // the latest query: an answer to an older one is dropped
   let staleTimer: ReturnType<typeof setTimeout> | undefined
@@ -237,9 +237,13 @@ export function useMediaBrowser({ rememberTab, scope = {}, start: opensOn = {} }
     clearTimeout(staleTimer)
   })
 
+  // The list as it is filtered now, as a zip
+  const downloadUrl = (layout: 'folders' | 'flat'): string => mediaDownloadUrl(filterParams(), layout)
+
   return {
     tab,
     query,
+    downloadUrl,
     items,
     total,
     counts,

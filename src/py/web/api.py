@@ -46,7 +46,7 @@ from web.core.metadata import User, get_db, reset_tenant, set_tenant
 from web.core.metadata.schema import ensure_schema
 from web.core.openapi import event_stream_only
 from web.core.security_headers import SecurityHeadersMiddleware
-from web.media.download_all import router as media_download_router
+from web.media.download import router as media_download_router
 from web.media.public import router as public_media_router
 from web.media.routes import router as media_router
 from web.storage.routes import router as storage_router
