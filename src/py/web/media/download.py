@@ -5,13 +5,11 @@ Never chat text, and not for importing back (that's the chat export): no manifes
     folders   library/<file> and chats/<chat title>/<file>; a picture in several chats goes in each one's folder
     flat      every file at the top, a clashing name numbered (-2, -3, …)
 
-The zip is streamed as it is written (stored, not compressed: media already is), so a library of many GB needs
-no copy of itself on the server.
+The zip is streamed as it is written, its size sent first (see zipstream), so a library of many GB needs no copy
+of itself on the server and the browser shows the total.
 """
 
-import io
-import zipfile
-from collections.abc import Buffer, Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -25,6 +23,7 @@ from web.media.index import all_items
 from web.media.listing import ExtraFilter
 from web.media.paths import LibraryEntry, chat_dir, library_dir
 from web.media.routes import MediaFilter, filtered
+from web.media.zipstream import zip_response
 
 router = APIRouter(prefix="/api/media/download", dependencies=[Depends(require_user)])
 
@@ -93,48 +92,6 @@ def plan(items: Iterable[LibraryEntry], layout: Layout) -> list[tuple[str, Path]
     return out
 
 
-class _Pipe(io.RawIOBase):
-    """Where the zip is written: collects what's written until it's taken.
-
-    Not seekable, so the zip uses data descriptors and needs no going back.
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.buf = bytearray()
-
-    def writable(self) -> bool:
-        return True
-
-    def write(self, b: Buffer) -> int:
-        view = memoryview(b)
-        self.buf += view
-        return view.nbytes
-
-    def take(self) -> bytes:
-        out = bytes(self.buf)
-        self.buf.clear()
-        return out
-
-
-def stream_zip(files: Iterable[tuple[str, Path]]) -> Iterator[bytes]:
-    """The zip of these files, a piece at a time. A file gone since it was listed is left out."""
-    pipe = _Pipe()
-    with zipfile.ZipFile(pipe, "w", zipfile.ZIP_STORED, allowZip64=True) as zf:
-        for arcname, path in files:
-            try:
-                info = zipfile.ZipInfo.from_file(path, arcname, strict_timestamps=False)
-                src = path.open("rb")
-            except OSError:
-                continue
-            with src, zf.open(info, "w", force_zip64=True) as dst:
-                while chunk := src.read(CHUNK):
-                    dst.write(chunk)
-                    yield pipe.take()
-            yield pipe.take()
-    yield pipe.take()
-
-
 @dataclass
 class DownloadLayout:
     """The zip's layout, as a query parameter."""
@@ -151,8 +108,4 @@ def api_download_media(
     """Download what the media list shows under these filters (the same ones as GET /api/media) as one zip."""
     files = plan(filtered(all_items(), filters, extra), layout.layout)
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M")
-    return StreamingResponse(
-        (piece for piece in stream_zip(files) if piece),
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="media-{stamp}.zip"'},
-    )
+    return zip_response(files, f"media-{stamp}.zip")

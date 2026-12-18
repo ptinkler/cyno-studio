@@ -3,7 +3,6 @@
 import io
 import os
 import zipfile
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +11,6 @@ from PIL import Image
 import web.core.config as config
 from tests.jsonpath import obj, text
 from web.core.metadata import MetadataDB
-from web.media.download import stream_zip
 
 pytest_plugins = ["tests.api_fixtures"]
 
@@ -74,6 +72,7 @@ def _names(client: TestClient, query: str = "") -> set[str]:
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/zip"
     assert "attachment" in r.headers["content-disposition"]
+    assert int(r.headers["content-length"]) == len(r.content)
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         assert zf.testzip() is None
         return set(zf.namelist())
@@ -117,15 +116,3 @@ def test_flat_layout_has_no_folders_and_one_copy(client: TestClient, library: di
 def test_bad_layout_is_refused(client: TestClient) -> None:
     """Test that an unknown layout is a 422."""
     assert client.get("/api/media/download?layout=tree").status_code == 422
-
-
-def test_stream_skips_missing_files(tmp_path: Path) -> None:
-    """Test that the zip streams in pieces, keeps big files whole, and leaves out a file gone since listing."""
-    big = tmp_path / "big.mp4"
-    big.write_bytes(os.urandom(3 * (1 << 20) + 5))
-    pieces = list(stream_zip([("v/big.mp4", big), ("gone.png", tmp_path / "gone.png")]))
-    assert len(pieces) > 3
-    with zipfile.ZipFile(io.BytesIO(b"".join(pieces))) as zf:
-        assert zf.namelist() == ["v/big.mp4"]
-        assert zf.read("v/big.mp4") == big.read_bytes()
-        assert zf.getinfo("v/big.mp4").compress_type == zipfile.ZIP_STORED
