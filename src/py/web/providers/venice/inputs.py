@@ -21,6 +21,7 @@ MODEL_INPUTS: dict[str, VideoModelInputs] = {
     "minimax-h3-max-recast": VideoModelInputs(photos=True, photos_required=True),
     "seedance-2-5-edit-video-basic": _EDIT,
     "seedance-2-5-flash-edit-video-basic": _EDIT,
+    "seedance-2-6-edit-video-basic": _EDIT,  # probed 2026-12-18
     "happywan-video-to-video": _PHOTOS,
     "happywan-extend-video": _PHOTOS,
     "happywan-prime-video-to-video": _PHOTOS,
