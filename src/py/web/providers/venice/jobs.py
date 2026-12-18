@@ -1,5 +1,6 @@
 """Venice video jobs: queue, follow, and collect the finished MP4."""
 
+import logging
 import shutil
 import tempfile
 import time
@@ -37,6 +38,8 @@ from web.providers.venice.video import (
 from web.types import JsonValue, VideoJob
 
 JOB_PREFIX = "venice:"
+
+log = logging.getLogger(__name__)
 
 
 # Per-job state the poller needs after submit. A job is followed for minutes,
@@ -133,7 +136,8 @@ def video_quote(body: dict[str, JsonValue], source_seconds: int | None) -> float
         quoted["reference_video_total_duration"] = source_seconds
     try:
         return models.quote_of(client.request(client.Call("POST", "/video/quote", quoted)))
-    except VeniceError:
+    except VeniceError as e:
+        log.warning("Venice gave no price for %s: %s", quoted.get("model"), e)
         return None
 
 
