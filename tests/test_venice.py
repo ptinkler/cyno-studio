@@ -1173,10 +1173,21 @@ class TestEstimate:
         got = self._ask(client, model="venice/wan-2-7-video-to-video", kind="video")
         assert got == {"estimate": None, "usd": None}
 
-    def test_a_failed_quote_shows_no_price(self, client: TestClient, venice: FakeVenice) -> None:
-        """Test that a failed quote shows no price, not an old one."""
+    def test_a_failed_quote_shows_no_price(
+        self, client: TestClient, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a failed quote shows no price, not an old one, and logs Venice's reason."""
+        logged: list[str] = []
+
+        def warning(msg: str, *args: object) -> None:
+            logged.append(msg % args)
+
+        monkeypatch.setattr(venice_jobs.log, "warning", warning)
         venice.routes["/video/quote"] = httpx2.Response(500, json={"error": "down"})
         assert dig(self._ask(client, model="venice/wan-3-0-text-to-video", kind="video"), "usd") is None
+        assert len(logged) == 1
+        assert logged[0].startswith("Venice gave no price for wan-3-0-text-to-video: ")
+        assert "down" in logged[0]
 
     def test_an_image_is_priced_from_the_live_listing_and_reference_images_use_the_edit_twin(
         self, client: TestClient, venice: FakeVenice

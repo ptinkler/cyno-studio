@@ -1,5 +1,6 @@
 """What Venice would charge for the composer's settings now: a fresh quote or live listing price, never kept."""
 
+import logging
 from typing import TYPE_CHECKING
 
 from web.providers.specs import CostQuery
@@ -10,6 +11,8 @@ from web.providers.venice.video import snap, video_aspect_ratio, video_duration,
 
 if TYPE_CHECKING:
     from web.types import JsonValue
+
+log = logging.getLogger(__name__)
 
 # Their price depends on the clip itself (Venice reads it), which the composer hasn't uploaded yet
 SOURCE_FAMILIES = ("video", "upscale", "motion")
@@ -24,6 +27,7 @@ def quote_video(model_id: str, query: CostQuery) -> float | None:
             return None
         target = info.image if info.family != "standard" or has_image else info.text
         if target is None:
+            log.warning("No Venice price for %s: it has no %s variant", model_id, "image" if has_image else "text")
             return None
         c = target.constraints
         body: dict[str, JsonValue] = {"model": target.model}
@@ -35,7 +39,8 @@ def quote_video(model_id: str, query: CostQuery) -> float | None:
         if c.audio_configurable and query.generate_audio is not None:
             body["audio"] = query.generate_audio
         return video_quote(body, None)
-    except VeniceError:
+    except VeniceError as e:
+        log.warning("No Venice price for %s: %s", model_id, e)
         return None
 
 
@@ -47,5 +52,6 @@ def quote_image(model_id: str, query: CostQuery) -> float | None:
         if target is None:
             return None
         return models.fresh_image_price(target, snap(query.resolution, info.resolutions))
-    except VeniceError:
+    except VeniceError as e:
+        log.warning("No Venice price for %s: %s", model_id, e)
         return None
