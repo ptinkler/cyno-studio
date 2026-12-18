@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -20,10 +21,14 @@ from web.providers.venice.errors import (
     AnswerTimeoutError,
     ApiKeyMissingError,
     ConnectionDroppedError,
+    ModelRemovedError,
     RequestRejectedError,
     VeniceError,
 )
 from web.types import JsonValue, VeniceBalances
+
+# Venice's reply for a model it doesn't serve (any more)
+_MODEL_NOT_FOUND = re.compile(r"Specified model not found: ([^\s.]+(?:\.[^\s.]+)*?)\.?(?:\s|$)")
 
 VENICE_BASE = text_env("VENICE_BASE_URL", "https://api.venice.ai/api/v1").rstrip("/")
 
@@ -93,7 +98,10 @@ def raise_for_response(resp: httpx2.Response) -> None:
     note_balance(resp)
     if resp.status_code < HTTPStatus.BAD_REQUEST:
         return
-    raise RequestRejectedError(_error_message(resp), resp.status_code)
+    message = _error_message(resp)
+    if resp.status_code == HTTPStatus.NOT_FOUND and message and (gone := _MODEL_NOT_FOUND.match(message)):
+        raise ModelRemovedError(gone.group(1))
+    raise RequestRejectedError(message, resp.status_code)
 
 
 @dataclass(frozen=True)

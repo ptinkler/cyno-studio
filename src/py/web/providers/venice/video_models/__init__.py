@@ -1,0 +1,48 @@
+"""Every Venice video model the app offers, one file per maker. A model Venice adds is hidden until its row is here."""
+
+from web.providers.venice.video_models import (
+    depth_anything,
+    flux,
+    gemini,
+    grok,
+    happyhorse,
+    happywan,
+    kling,
+    longcat,
+    ltx,
+    magi,
+    minimax,
+    muse,
+    ovi,
+    pixverse,
+    runway,
+    seedance,
+    topaz,
+    veo,
+    vidu,
+    wan,
+)
+from web.providers.venice.video_spec import VideoModel
+
+VIDEO_MODELS: tuple[VideoModel, ...] = (
+    *depth_anything.MODELS,
+    *flux.MODELS,
+    *gemini.MODELS,
+    *grok.MODELS,
+    *happyhorse.MODELS,
+    *happywan.MODELS,
+    *kling.MODELS,
+    *longcat.MODELS,
+    *ltx.MODELS,
+    *magi.MODELS,
+    *minimax.MODELS,
+    *muse.MODELS,
+    *ovi.MODELS,
+    *pixverse.MODELS,
+    *runway.MODELS,
+    *seedance.MODELS,
+    *topaz.MODELS,
+    *veo.MODELS,
+    *vidu.MODELS,
+    *wan.MODELS,
+)

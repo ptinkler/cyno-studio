@@ -5,7 +5,6 @@ import re
 from collections.abc import Mapping
 
 from web.jsonutil import as_number, as_object, as_str
-from web.providers.venice.inputs import inputs_of
 from web.providers.venice.types import (
     Entry,
     ImageEntry,
@@ -19,12 +18,13 @@ from web.providers.venice.types import (
     strs,
     video_constraints,
 )
+from web.providers.venice.video_spec import VideoModel
 from web.types import JsonValue, ModelEntry
 
 PREFIX = "venice/"
 
 
-# Video model families, by what they need from the chat (see video_family)
+# Video model families, by what they need from the chat
 VIDEO_FAMILIES = {
     "standard": "text → video, or animate an image",
     "reference": "reference images (characters, pins, attached images) → video",
@@ -242,39 +242,21 @@ def res_rank(res: str) -> int:
     return {"1k": 1080, "2k": 1440, "4k": 2160}.get(s, 10_000)
 
 
-# A model id containing any of these words belongs to that family (checked in order)
-_VIDEO_FAMILY_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("reference", ("reference-to-video",)),
-    ("frames", ("first-last-frame", "transition")),
-    ("angles", ("multi-angle",)),
-    ("upscale", ("upscale",)),
-    ("motion", ("motion-control",)),
-)
-
-
-def video_family(m: Model) -> str:
-    """Which family a Venice video model belongs to, by its id and type."""
-    for family, markers in _VIDEO_FAMILY_MARKERS:
-        if any(marker in m.id for marker in markers):
-            return family
-    return "video" if as_str(m.constraints.get("model_type")) == "video" else "standard"
-
-
-def video_entry(family: str, first: Model, main: Model | None, i2v: Model | None) -> VideoEntry:
-    """Build one catalogue entry from a video model family.
-
-    ``first`` is the model that names the entry. For ``standard``, ``main`` is
-    the text-to-video model (or None if only an image-to-video model exists),
-    and ``i2v`` is its twin.
-    """
-    c = video_constraints(first.constraints)
-    name = f"Venice: {first.name}"
-    if family == "standard" and not main:
+def video_entry(row: VideoModel) -> VideoEntry:
+    """Build one catalogue entry from a video model's row."""
+    family = row.family
+    first = row.text or row.image
+    if first is None:
+        msg = f"{row.name} has no model id"
+        raise ValueError(msg)
+    c = video_constraints(first)
+    name = f"Venice: {row.name}"
+    if family == "standard" and not row.text:
         name += " (image→video only)"
     elif family != "standard":
         name += f" ({FAMILY_LABELS[family]})"
     frames = {
-        "standard": ["first_frame"] if i2v else [],
+        "standard": ["first_frame"] if row.image else [],
         "frames": ["first_frame", "last_frame"],
         "angles": ["first_frame"],
         "motion": ["first_frame"],
@@ -289,16 +271,16 @@ def video_entry(family: str, first: Model, main: Model | None, i2v: Model | None
         "resolutions": c.resolutions or None,
         "aspect_ratios": c.aspect_ratios or None,
         "frame_images": frames,
-        "reference_images": family == "reference" or inputs_of(first.id).photos,
+        "reference_images": family == "reference" or bool(row.source and row.source.photos),
         "video_input": video_input,
-        "uncensored": uncensored_flag(main, i2v),
-        "privacy": privacy_level(main, i2v),
+        "uncensored": row.uncensored or None,
+        "privacy": row.privacy,
         "generate_audio": c.audio_configurable,
-        "created": first.created,
+        "created": row.created,
     }
     if family == "standard":
-        text = VideoTarget(main.id, video_constraints(main.constraints)) if main else None
-        image = VideoTarget(i2v.id, video_constraints(i2v.constraints)) if i2v else None
+        text = VideoTarget(row.text.id, video_constraints(row.text)) if row.text else None
+        image = VideoTarget(row.image.id, video_constraints(row.image)) if row.image else None
     else:
         text, image = None, VideoTarget(first.id, c)
-    return VideoEntry(PREFIX + first.id, public, family, video_input, text, image)
+    return VideoEntry(PREFIX + first.id, public, family, video_input, text, image, row.refs, row.source)

@@ -23,6 +23,14 @@ class RequestRejectedError(VeniceError):
         super().__init__(f"Venice: {message or f'HTTP {status}'}", status)
 
 
+class ModelRemovedError(VeniceError):
+    """Venice no longer serves a model the app still offers (HTTP 404)."""
+
+    def __init__(self, model: str) -> None:
+        """Name the model Venice says it doesn't have."""
+        super().__init__(f"Venice has removed {model}, or it can't be reached right now", 404)
+
+
 class ConnectionDroppedError(VeniceError):
     """The connection dropped while waiting for a response; the request may still have been billed."""
 
