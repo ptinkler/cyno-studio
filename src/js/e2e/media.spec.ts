@@ -63,3 +63,24 @@ test('a gallery thread collects what is generated in it, and keeps it after a re
   await expect(page.locator('.media-grid .tile:not(.state) img')).toBeVisible()
   await expect(page.getByText('Nothing made in this thread yet.')).toHaveCount(0)
 })
+
+test('Download all media gives a zip of everything, folder per chat or one folder', async ({ page }) => {
+  await makeImage(page, 'a windmill')
+  await page.goto('/media')
+  await page.getByRole('button', { name: 'Download all media' }).click()
+  const pop = page.getByRole('dialog', { name: 'Download all media' })
+  const link = pop.getByRole('link', { name: 'Download' })
+  await expect(link).toHaveAttribute('href', '/api/media/download?layout=folders&uploads=false')
+  await pop.getByRole('button', { name: 'One folder' }).click()
+  await pop.getByLabel('Include uploads').check()
+  await expect(link).toHaveAttribute('href', '/api/media/download?layout=flat&uploads=true')
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
+  expect(download.suggestedFilename()).toMatch(/^media-\d{8}-\d{4}\.zip$/)
+  await expect(pop).toHaveCount(0)
+})
+
+test('Favourites has no Download all media button', async ({ page }) => {
+  await page.goto('/favourites')
+  await expect(page.locator('.lbar')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download all media' })).toHaveCount(0)
+})
