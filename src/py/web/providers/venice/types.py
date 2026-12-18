@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple, NotRequired, TypedDict
 
 from web.jsonutil import as_int, as_list, as_object, as_str
+from web.providers.venice.video_spec import RefLimits, SourceInputs, Variant
 from web.types import JsonValue, ModelEntry
 
 
@@ -72,14 +73,14 @@ class VideoConstraints:
     audio: bool
 
 
-def video_constraints(raw: dict[str, JsonValue]) -> VideoConstraints:
-    """Narrow a video model's ``constraints`` object."""
+def video_constraints(v: Variant) -> VideoConstraints:
+    """A video model's settings, as the request code takes them."""
     return VideoConstraints(
-        durations=[str(d) for d in as_list(raw.get("durations")) if isinstance(d, (str, int, float))],
-        resolutions=strs(raw.get("resolutions")) or [],
-        aspect_ratios=strs(raw.get("aspect_ratios")) or [],
-        audio_configurable=bool(raw.get("audio_configurable")),
-        audio=bool(raw.get("audio")),
+        durations=list(v.durations),
+        resolutions=list(v.resolutions),
+        aspect_ratios=list(v.aspect_ratios),
+        audio_configurable=v.audio_configurable,
+        audio=v.audio,
     )
 
 
@@ -145,6 +146,8 @@ class VideoEntry(Entry):
     video_input: bool
     text: VideoTarget | None
     image: VideoTarget | None
+    refs: RefLimits | None = None
+    source: SourceInputs | None = None
 
 
 @dataclass(slots=True)

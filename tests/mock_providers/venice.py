@@ -22,6 +22,7 @@ from tests.mock_providers import media
 from tests.mock_providers.recording import record
 from tests.mock_providers.state import state
 from web.jsonutil import as_list, as_object, as_str
+from web.providers.venice.video_spec import RefLimits, Variant, VideoModel
 from web.types import JsonValue
 
 router = APIRouter(prefix="/venice/api/v1")
@@ -38,8 +39,6 @@ class CutOnPurposeError(ConnectionAbortedError):
 def _text(value: JsonValue) -> str:
     return as_str(value) or ""
 
-
-_VIDEO = {"durations": ["5s", "10s"], "resolutions": ["720p"], "aspect_ratios": ["16:9", "9:16"], "audio": False}
 
 MODELS: dict[str, list[dict[str, JsonValue]]] = {
     "text": [
@@ -88,25 +87,25 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
             },
         }
     ],
-    "video": [
-        {
-            "id": "mock-text-to-video",
-            "model_spec": {"name": "Mock Video", "constraints": {**_VIDEO, "model_type": "text-to-video"}},
-        },
-        {
-            "id": "mock-image-to-video",
-            "model_spec": {"name": "Mock Video I2V", "constraints": {**_VIDEO, "model_type": "image-to-video"}},
-        },
-        {
-            "id": "mock-reference-to-video",
-            "model_spec": {"name": "Mock Ref Video", "constraints": {**_VIDEO, "model_type": "image-to-video"}},
-        },
-        {
-            "id": "mock-broken-text-to-video",
-            "model_spec": {"name": "Mock Broken Video", "constraints": {**_VIDEO, "model_type": "text-to-video"}},
-        },
-    ],
 }
+
+# The app's Venice video models are rows in code; scripts/e2e_server.py swaps in these
+
+
+def _variant(model_id: str) -> Variant:
+    return Variant(model_id, ("5s", "10s"), ("720p",), ("16:9", "9:16"))
+
+
+VIDEO_MODELS: tuple[VideoModel, ...] = (
+    VideoModel(
+        "Mock Video",
+        "standard",
+        text=_variant("mock-text-to-video"),
+        image=_variant("mock-image-to-video"),
+    ),
+    VideoModel("Mock Ref Video", "reference", image=_variant("mock-reference-to-video"), refs=RefLimits(image=10)),
+    VideoModel("Mock Broken Video", "standard", text=_variant("mock-broken-text-to-video")),
+)
 
 
 async def _record(request: Request) -> dict[str, JsonValue]:
@@ -130,7 +129,7 @@ def _dropped(seconds: float) -> StreamingResponse:
 
 @router.get("/models")
 async def models(request: Request) -> JSONResponse:
-    """The catalogue of one kind (text / image / inpaint / video)."""
+    """The catalogue of one kind (text / image / inpaint)."""
     await _record(request)
     return JSONResponse({"data": MODELS.get(request.query_params.get("type", ""), [])}, headers=_balance_headers())
 

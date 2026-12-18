@@ -24,7 +24,6 @@ from web.providers.venice.errors import (
     VideoDownloadUnreachableError,
     VideoNotReadyError,
 )
-from web.providers.venice.inputs import inputs_of
 from web.providers.venice.video import (
     DEFAULT_CAMERA_TRAJECTORY,
     VideoFrames,
@@ -87,7 +86,7 @@ def submit_video(req: VideoRequest) -> VideoJob:
     target = video_model(info, req.first_frame)
     c = target.constraints
     frames = VideoFrames(req.first_frame, req.last_frame, [p for p in req.refs if p.is_file()], req.source_video)
-    inputs, sent, image_used = video_inputs(family, frames, inputs_of(target.model))
+    inputs, sent, image_used = video_inputs(info, frames)
     body: dict[str, JsonValue] = {"model": target.model, "prompt": req.prompt, **inputs}
     if family == "angles":
         body["camera_trajectory"] = DEFAULT_CAMERA_TRAJECTORY

@@ -1,5 +1,6 @@
 """Venice's model catalogue per user: fetched, paired, priced from quotes, cached, listed."""
 
+import contextvars
 import threading
 import time
 from collections.abc import Sequence
@@ -25,7 +26,6 @@ from web.providers.venice.catalogue import (
     text_entry,
     usd_or_none,
     video_entry,
-    video_family,
 )
 from web.providers.venice.errors import UnknownModelError, VeniceError
 from web.providers.venice.types import (
@@ -37,6 +37,7 @@ from web.providers.venice.types import (
     VideoEntry,
     parse_model,
 )
+from web.providers.venice.video_models import VIDEO_MODELS
 from web.types import JsonValue, ModelEntry
 
 CATALOGUE_TTL = 30 * 60
@@ -92,22 +93,7 @@ def _build_catalogue() -> Catalogue:
     # Edit models with no text-to-image twin: they only work on a reference image
     image.extend(edit_only_entry(m) for edit_id, m in edits.items() if edit_id not in paired)
 
-    # Plain models: pair "…-text-to-video…" with "…-image-to-video…" under
-    # one entry. Every other family is listed as it is.
-    groups: dict[str, dict[str | None, Model]] = {}
-    video: list[VideoEntry] = []
-    for m in _fetch_models("video"):
-        family = video_family(m)
-        if family == "standard":
-            key = m.id.replace("text-to-video", "*").replace("image-to-video", "*")
-            groups.setdefault(key, {})[as_str(m.constraints.get("model_type"))] = m
-        else:
-            video.append(video_entry(family, m, m, None))
-    for pair in groups.values():
-        t2v, i2v = pair.get("text-to-video"), pair.get("image-to-video")
-        first = t2v or i2v
-        if first is not None:
-            video.append(video_entry("standard", first, t2v, i2v))
+    video = [video_entry(row) for row in VIDEO_MODELS]
     _price_videos(video)
     return Catalogue(text=by_price(text), image=by_price(image), video=by_price(video))
 
@@ -169,8 +155,10 @@ def _price_videos(video: list[VideoEntry]) -> None:
         res = min(c.resolutions, key=res_rank, default=None)
         jobs.append(_QuoteJob(entry, target.model, duration, res))
 
+    # Each worker runs in a copy of this request's context, which carries the user's key
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for job, usd in zip(jobs, pool.map(_quote_video, jobs), strict=False):
+        quotes = [pool.submit(contextvars.copy_context().run, _quote_video, job) for job in jobs]
+        for job, usd in zip(jobs, (q.result() for q in quotes), strict=True):
             basis = " · ".join(x for x in (f"{job.duration}s" if job.duration else "", job.resolution or "") if x)
             job.entry.public["price"] = price_tag(usd, basis)
 

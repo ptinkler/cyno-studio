@@ -18,18 +18,21 @@ import web.providers.venice as v
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events
 from tests.jsonpath import dig, must, number, obj, rows, seq, text
 from tests.stubs import stub
+from web.auth import keyctx
 from web.chat import catalogue as chat_catalogue
 from web.core import request_log
 from web.core.metadata import MetadataDB
-from web.jsonutil import as_object
+from web.jsonutil import as_list, as_object
 from web.providers import StreamOptions, VideoRequest, openrouter
 from web.providers.venice import client as venice_client
 from web.providers.venice import jobs as venice_jobs
+from web.providers.venice import models as venice_models
 from web.providers.venice import video as venice_video
 from web.providers.venice.catalogue import text_entry
-from web.providers.venice.errors import VeniceError
+from web.providers.venice.errors import ModelRemovedError, VeniceError
 from web.providers.venice.types import VideoConstraints, parse_model
 from web.providers.venice.video import video_aspect_ratio, video_resolution
+from web.providers.venice.video_spec import RefLimits, SourceInputs, Variant, VideoModel
 from web.types import JsonValue, ModelEntry
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -78,102 +81,58 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
         {"id": "firered-image-edit", "model_spec": {"name": "FireRed", "constraints": {}}},
         {"id": "qwen-edit-uncensored", "model_spec": {"name": "Qwen Edit", "uncensored": True, "constraints": {}}},
     ],
-    "video": [
-        {
-            "id": "wan-3-0-text-to-video",
-            "model_spec": {
-                "name": "Wan 3.0",
-                "constraints": {
-                    "model_type": "text-to-video",
-                    "durations": ["2s", "5s", "10s"],
-                    "resolutions": ["720p", "1080p"],
-                    "aspect_ratios": ["16:9", "9:16"],
-                    "audio": True,
-                    "audio_configurable": True,
-                },
-            },
-        },
-        {
-            "id": "wan-3-0-image-to-video",
-            "model_spec": {
-                "name": "Wan 3.0 I2V",
-                "constraints": {
-                    "model_type": "image-to-video",
-                    "durations": ["5s", "10s"],
-                    "resolutions": ["720p"],
-                    "aspect_ratios": [],
-                    "audio": True,
-                    "audio_configurable": True,
-                },
-            },
-        },
-        {
-            "id": "wan-3-0-reference-to-video",
-            "model_spec": {"name": "Wan Ref", "constraints": {"model_type": "image-to-video", "durations": ["5s"]}},
-        },
-        {
-            "id": "flux-3-first-last-frame-to-video",
-            "model_spec": {
-                "name": "Flux 3 FLF",
-                "constraints": {"model_type": "image-to-video", "durations": ["5s", "10s"], "resolutions": ["720p"]},
-            },
-        },
-        {
-            "id": "wan-2-7-video-to-video",
-            "model_spec": {
-                "name": "Wan 2.7 V2V",
-                "uncensored": True,
-                "constraints": {"model_type": "video", "durations": ["Auto"], "resolutions": ["720p"]},
-            },
-        },
-        {
-            "id": "minimax-h3-max-recast",
-            "model_spec": {
-                "name": "Recast",
-                "constraints": {"model_type": "video", "durations": ["Auto"], "resolutions": ["768P", "1080P"]},
-            },
-        },
-        {
-            "id": "seedance-2-5-edit-video-basic",
-            "model_spec": {
-                "name": "Seedance Edit",
-                "constraints": {"model_type": "video", "durations": ["Auto"], "resolutions": ["720p"]},
-            },
-        },
-        {
-            "id": "happywan-video-to-video",
-            "model_spec": {
-                "name": "HappyWan V2V",
-                "constraints": {
-                    "model_type": "video",
-                    "durations": ["Auto"],
-                    "resolutions": ["480p"],
-                    "aspect_ratios": ["adaptive"],
-                },
-            },
-        },
-        {
-            "id": "topaz-video-upscale",
-            "model_spec": {
-                "name": "Topaz",
-                "constraints": {"model_type": "video", "durations": ["Auto"], "resolutions": ["2x", "4x"]},
-            },
-        },
-        {
-            "id": "ovi-image-to-video",
-            "model_spec": {
-                "name": "Ovi",
-                "uncensored": True,
-                "constraints": {
-                    "model_type": "image-to-video",
-                    "durations": ["5s"],
-                    "audio": True,
-                    "audio_configurable": False,
-                },
-            },
-        },
-    ],
 }
+
+# The video rows the tests offer in place of the app's real ones (web/providers/venice/video_models/)
+VIDEO_ROWS: tuple[VideoModel, ...] = (
+    VideoModel(
+        "Wan 3.0",
+        "standard",
+        text=Variant(
+            "wan-3-0-text-to-video",
+            ("2s", "5s", "10s"),
+            ("720p", "1080p"),
+            ("16:9", "9:16"),
+            audio=True,
+            audio_configurable=True,
+        ),
+        image=Variant("wan-3-0-image-to-video", ("5s", "10s"), ("720p",), (), audio=True, audio_configurable=True),
+    ),
+    VideoModel(
+        "Wan Ref", "reference", image=Variant("wan-3-0-reference-to-video", ("5s",), (), ()), refs=RefLimits(image=10)
+    ),
+    VideoModel("Flux 3 FLF", "frames", image=Variant("flux-3-first-last-frame-to-video", ("5s", "10s"), ("720p",), ())),
+    VideoModel(
+        "Wan 2.7 V2V",
+        "video",
+        image=Variant("wan-2-7-video-to-video", ("Auto",), ("720p",), ()),
+        uncensored=True,
+        source=SourceInputs(),
+    ),
+    VideoModel(
+        "Recast",
+        "video",
+        image=Variant("minimax-h3-max-recast", ("Auto",), ("768P", "1080P"), ()),
+        source=SourceInputs(photos=4, photos_required=True),
+    ),
+    VideoModel(
+        "Seedance Edit",
+        "video",
+        image=Variant("seedance-2-5-edit-video-basic", ("Auto",), ("720p",), ()),
+        source=SourceInputs(video_field="reference_video_urls", photos=30),
+    ),
+    VideoModel(
+        "HappyWan V2V",
+        "video",
+        image=Variant("happywan-video-to-video", ("Auto",), ("480p",), ("adaptive",)),
+        source=SourceInputs(photos=50),
+    ),
+    VideoModel("Topaz", "upscale", image=Variant("topaz-video-upscale", ("Auto",), ("2x", "4x"), ())),
+    VideoModel("Ovi", "standard", image=Variant("ovi-image-to-video", ("5s",), (), (), audio=True), uncensored=True),
+)
+
+# The real key resolver, before the provider_keys fixture swaps it for a dict
+REAL_PROVIDER_KEY = keyctx.provider_key
 
 QUOTES: dict[str, float] = {
     "wan-3-0-text-to-video": 0.65,
@@ -273,6 +232,7 @@ def venice(
     fake.routes["/video/quote"] = _quote
     monkeypatch.setattr(venice_client, "http", fake)
     monkeypatch.setattr(venice_jobs, "_VIDEO_DIR", tmp_path / "venice-videos")
+    monkeypatch.setattr(venice_models, "VIDEO_MODELS", VIDEO_ROWS)
     v.clear_caches()
     return fake
 
@@ -516,6 +476,19 @@ class TestPriceOrder:
         ids = _ids(v.list_models("video"))
         assert ids.index("ovi-image-to-video") < ids.index("wan-2-7-video-to-video")  # both uncensored: priced first
         assert ids.index("wan-3-0-reference-to-video") < ids.index("wan-3-0-text-to-video")  # 0.30 < 0.65
+
+    def test_videos_are_priced_with_the_requests_own_key(
+        self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that the quote workers see the key a request binds (they run in other threads)."""
+        del venice
+        monkeypatch.setattr(keyctx, "provider_key", REAL_PROVIDER_KEY)
+        token = keyctx.set_keys({"venice": "v-test"})
+        try:
+            by_id = {text(m, "id")[7:]: m for m in v.list_models("video", refresh=True)}
+        finally:
+            keyctx.reset_keys(token)
+        assert by_id["wan-3-0-text-to-video"]["price"] == {"usd": 0.65, "basis": "5s · 720p"}
 
     def test_quotes_are_cached_across_catalogue_refreshes(self, venice: FakeVenice) -> None:
         """Test that quotes are cached across catalogue refreshes."""
@@ -1035,6 +1008,32 @@ class TestVideoFamiliesInChat:
         assert text(body, "video_url").startswith("data:")
         assert text(body, "reference_image_urls", 0).startswith("data:image/png")
         assert dig(job.get("params"), "refs_used") == 1
+
+    def test_photos_beside_a_clip_stop_at_the_models_limit(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that a source-video model gets no more photos than its row allows."""
+        self._queue(venice)
+        photos = [self._photo(tmp_path)] * 6
+        v.submit_video(
+            VideoRequest("venice/minimax-h3-max-recast", "x", source_video=self._clip(tmp_path), refs=photos)
+        )
+        assert len(as_list(venice.body("/video/queue")["reference_image_urls"])) == 4
+
+    def test_reference_images_stop_at_the_models_limit(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that a reference model gets no more images than its row allows."""
+        self._queue(venice)
+        job = v.submit_video(VideoRequest("venice/wan-3-0-reference-to-video", "x", refs=[self._photo(tmp_path)] * 12))
+        assert len(as_list(venice.body("/video/queue")["reference_image_urls"])) == 10
+        assert dig(job.get("params"), "refs_used") == 10
+
+    def test_a_model_venice_has_pulled_says_so(self, venice: FakeVenice) -> None:
+        """Test that a model still in code but gone from Venice fails with a message saying so."""
+        venice.routes["/video/quote"] = httpx2.Response(200, json={"quote": 0.4})
+        venice.routes["/video/queue"] = httpx2.Response(
+            404,
+            json={"error": "Specified model not found: wan-3-0-text-to-video. Did you mean: wan-2.6-text-to-video?"},
+        )
+        with pytest.raises(ModelRemovedError, match="Venice has removed wan-3-0-text-to-video, or it can't be reached"):
+            v.submit_video(VideoRequest("venice/wan-3-0-text-to-video", "x"))
 
     def test_recast_needs_a_photo(self, venice: FakeVenice, tmp_path: Path) -> None:
         """Test that recast needs a photo."""
