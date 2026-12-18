@@ -85,6 +85,11 @@ class UserMixin(DBBase):
         with self.read_session() as session:
             return session.get(RevokedSession, token_id) is not None
 
+    def user_ids(self) -> set[str]:
+        """Every user's id."""
+        with self.read_session() as session:
+            return {row[0] for row in session.query(User.id).all()}
+
     def count_users(self) -> int:
         """Return the number of registered users."""
         with self.read_session() as session:

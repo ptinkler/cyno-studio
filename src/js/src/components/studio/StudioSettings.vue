@@ -10,6 +10,7 @@ import StudioKeys from './StudioKeys.vue'
 import StudioUploads from './StudioUploads.vue'
 import StudioSigninRequests from './StudioSigninRequests.vue'
 import StudioVpnCard from './StudioVpnCard.vue'
+import StudioStorageCard from './StudioStorageCard.vue'
 
 withDefaults(defineProps<{ theme?: ThemeChoice | undefined }>(), { theme: 'system' })
 defineEmits<{ 'set-theme': [theme: ThemeChoice]; close: []; 'sign-out': []; 'keys-saved': [] }>()
@@ -72,6 +73,8 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
       <StudioSigninRequests v-if="isAdmin" />
 
       <StudioVpnCard v-if="isAdmin" />
+
+      <StudioStorageCard v-if="isAdmin" />
     </div>
   </div>
 </template>

@@ -49,6 +49,7 @@ from web.core.security_headers import SecurityHeadersMiddleware
 from web.media.download_all import router as media_download_router
 from web.media.public import router as public_media_router
 from web.media.routes import router as media_router
+from web.storage.routes import router as storage_router
 from web.transfer.chatgpt import router as chatgpt_import_router
 from web.transfer.export import router as chat_export_router
 from web.types import JsonValue
@@ -384,6 +385,7 @@ app.include_router(characters.router)
 app.include_router(media_download_router)
 app.include_router(media_router)
 app.include_router(vpn.router)
+app.include_router(storage_router)
 
 
 STATIC_DIR = ROOT_DIR / "src" / "js" / "dist"  # the built frontend

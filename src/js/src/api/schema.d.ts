@@ -4,6 +4,106 @@
  */
 
 export interface paths {
+    "/api/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Storage Scan
+         * @description Every file under chat/ and library/ that no user's Media list can show.
+         */
+        get: operations["api_storage_scan_api_admin_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Storage Delete
+         * @description Delete dead files; a path that's no longer dead (someone's now, changed just now, gone) is skipped.
+         */
+        post: operations["api_storage_delete_api_admin_storage_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Storage Download
+         * @description The dead files (of a group, under a folder) as one zip, each at its path under the data folder.
+         */
+        get: operations["api_storage_download_api_admin_storage_download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Storage File
+         * @description One dead file, to view or save.
+         */
+        get: operations["api_storage_file_api_admin_storage_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/thumb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Storage Thumb
+         * @description A dead picture's or video's thumbnail.
+         */
+        get: operations["api_storage_thumb_api_admin_storage_thumb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/callback/{provider}": {
         parameters: {
             query?: never;
@@ -2698,6 +2798,25 @@ export interface components {
             full_credits: number;
         };
         /**
+         * DeadFile
+         * @description One dead file: its path under the data folder (posix), group, size and when it last changed.
+         */
+        DeadFile: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "ownerless" | "deleting" | "library" | "stray";
+            /** Kind */
+            kind: string | null;
+            /** Modified */
+            modified: string;
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+        };
+        /**
          * DeleteInfo
          * @description What deleting a prompt would also remove, for the confirmation.
          */
@@ -2710,6 +2829,14 @@ export interface components {
             other_messages: number;
             /** Other Versions */
             other_versions: number;
+        };
+        /**
+         * DeletePaths
+         * @description The dead files to delete.
+         */
+        DeletePaths: {
+            /** Paths */
+            paths: string[];
         };
         /**
          * Deleted
@@ -2734,6 +2861,18 @@ export interface components {
         DeletedConversation: {
             /** Deleted */
             deleted: string;
+        };
+        /**
+         * DeletedFiles
+         * @description What a delete removed, and what it left (no longer dead, or gone already).
+         */
+        DeletedFiles: {
+            /** Bytes */
+            bytes: number;
+            /** Deleted */
+            deleted: string[];
+            /** Skipped */
+            skipped: string[];
         };
         /**
          * DeletedMedia
@@ -4289,6 +4428,14 @@ export interface components {
             size: number;
         };
         /**
+         * StorageReport
+         * @description Every dead file, by path.
+         */
+        StorageReport: {
+            /** Files */
+            files: components["schemas"]["DeadFile"][];
+        };
+        /**
          * SwitchBranch
          * @description Message whose newest descendant should become the shown branch.
          */
@@ -4636,6 +4783,176 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    api_storage_scan_api_admin_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_storage_delete_api_admin_storage_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletePaths"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_storage_download_api_admin_storage_download_get: {
+        parameters: {
+            query?: {
+                /** @description Only this group */
+                group?: ("ownerless" | "deleting" | "library" | "stray") | null;
+                /** @description Only files under this path, e.g. chat/<id> */
+                folder?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_storage_file_api_admin_storage_file_get: {
+        parameters: {
+            query: {
+                /** @description The file's path under the data folder, e.g. chat/<id>/img.png */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_storage_thumb_api_admin_storage_thumb_get: {
+        parameters: {
+            query: {
+                /** @description The file's path under the data folder, e.g. chat/<id>/img.png */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     oauth_callback_api_auth_callback__provider__get: {
         parameters: {
             query?: never;
