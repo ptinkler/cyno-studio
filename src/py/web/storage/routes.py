@@ -12,8 +12,8 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from web.auth.users import require_admin
-from web.media.download import stream_zip
 from web.media.thumbs import forget_file, thumb_response
+from web.media.zipstream import zip_response
 from web.storage.scan import DeadFile, Group, dead_path, drop_empty_folders, load_known, scan
 
 router = APIRouter(prefix="/api/admin/storage", dependencies=[Depends(require_admin)])
@@ -74,11 +74,7 @@ def api_storage_download(
         if (group is None or f.group == group) and f.path.startswith(prefix)
     ]
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M")
-    return StreamingResponse(
-        (piece for piece in stream_zip(files) if piece),
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="dead-files-{stamp}.zip"'},
-    )
+    return zip_response(files, f"dead-files-{stamp}.zip")
 
 
 @router.post("/delete")
