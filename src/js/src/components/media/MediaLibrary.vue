@@ -6,6 +6,7 @@ import { confirmDialog } from '../../composables/useDialog'
 import MediaGrid from './MediaGrid.vue'
 import MediaTabs from './MediaTabs.vue'
 import MediaToolbar from './MediaToolbar.vue'
+import DownloadAllMenu from './DownloadAllMenu.vue'
 import SelectionBar from '../studio/SelectionBar.vue'
 import GenerationModal from '../studio/GenerationModal.vue'
 import type { LibraryEntry } from '../../composables/mediaApi'
@@ -271,6 +272,7 @@ defineExpose({ refresh: browser.refresh })
             {{ s.toUpperCase() }}
           </button>
         </div>
+        <DownloadAllMenu v-if="!locked.length" />
       </MediaToolbar>
     </div>
 

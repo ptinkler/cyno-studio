@@ -85,3 +85,6 @@ export async function importMediaToCharacter(mediaId: string, characterId: numbe
   if (!('images' in result)) throw new Error('Unexpected answer to a character import')
   return result
 }
+// Every picture, video and sound as one zip (a browser download): folders by chat or flat, uploads if asked
+export const downloadAllMediaUrl = (layout: 'folders' | 'flat', uploads: boolean) =>
+  `/api/media/download?layout=${layout}&uploads=${String(uploads)}`
