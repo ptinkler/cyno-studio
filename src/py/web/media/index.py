@@ -169,7 +169,7 @@ def remove_unused_file(db: MetadataDB, conv_id: str, path: Path) -> bool:
     return True
 
 
-def _used_files(msgs: list[ChatMessage], lib_items: list[ChatLibraryItem]) -> set[tuple[str, str]]:
+def used_files(msgs: list[ChatMessage], lib_items: list[ChatLibraryItem]) -> set[tuple[str, str]]:
     """Every (conversation id, file name) that a message or library entry records."""
     used: set[tuple[str, str]] = set()
     for msg in msgs:
@@ -218,7 +218,7 @@ def _chat_orphans(
     root = config.ROOT_DIR / "chat"
     if not root.is_dir():
         return []
-    used = _used_files(msgs, lib_items)
+    used = used_files(msgs, lib_items)
     cutoff = time.time() - ORPHAN_GRACE
     items: list[LibraryEntry] = []
     # Only the current user's chats and the deleted ones of theirs that kept their files (both tenant-scoped),

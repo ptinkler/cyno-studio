@@ -48,6 +48,13 @@ test('a saved provider key shows as set after a reload, and clearing it removes 
   await expect(clears).toHaveCount(1)
 })
 
+test('the admin can scan storage for files no one can see', async ({ page }) => {
+  await page.goto('/settings')
+  const card = page.locator('.scard', { hasText: 'Storage check' })
+  await card.getByRole('button', { name: 'Scan', exact: true }).click()
+  await expect(card.getByRole('button', { name: 'Scan again' })).toBeVisible()
+})
+
 test('signing out asks to sign in again', async ({ page }) => {
   await page.goto('/settings')
   await page.locator('.scard', { hasText: 'Account' }).getByRole('button', { name: 'Sign out', exact: true }).click()
