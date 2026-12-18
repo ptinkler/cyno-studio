@@ -115,6 +115,22 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
         "ref_mode": {"types": ["image", "video", "audio"], "max": 20, "limits": {"image": 10, "video": 5, "audio": 5}},
     },
+    "seedance26": {
+        "label": "Seedance 2.6",
+        "type": "img2vid",
+        "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
+        "ref_mode": {
+            "types": ["image", "video", "audio"],
+            "max": 50,
+            "limits": {"image": 30, "video": 10, "audio": 10},
+        },
+    },
+    "seedance26flash": {
+        "label": "Seedance 2.6 Flash",
+        "type": "img2vid",
+        "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
+        "ref_mode": {"types": ["image", "video", "audio"], "max": 20, "limits": {"image": 10, "video": 5, "audio": 5}},
+    },
     "seedance25cheap": {
         "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Seedance 2.5 Cheap",

@@ -181,7 +181,7 @@ CORE_VIDEO_MODELS: dict[str, VideoRow] = {
         "PROVIDER": "bytedance",
         "MODEL": "seedance-2-5",
         "VALID_LENGTHS": tuple(range(4, 31)),
-        "VALID_RESOLUTIONS": _RES_480_720_1080,
+        "VALID_RESOLUTIONS": _RES_480_720_1080_4K,  # 4K offered since (validation error, 2026-12-18)
         "VALID_RATIOS": _RATIOS_SIX_ADAPTIVE,
         "DEFAULT_RESOLUTION": "480p",
         "HAS_GENERATE_AUDIO": True,
