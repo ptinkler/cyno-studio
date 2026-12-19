@@ -30,3 +30,14 @@ def test_every_row_builds_an_entry() -> None:
         entry = video_entry(row)
         assert entry.public["id"] == f"venice/{row.id}"
         assert entry.text or entry.image
+
+
+def test_only_models_whose_naming_venice_documents_get_the_picker() -> None:
+    """Test that prompt naming is set only on the reference rows Venice's docs cover."""
+    named = {row.id for row in VIDEO_MODELS if row.refs and row.refs.names}
+    assert named == {
+        *(f"seedance-2-{v}-reference-to-video-basic" for v in ("0", "0-fast", "0-mini", "5", "5-flash", "6")),
+        *(f"wan-3-0{v}-reference-to-video" for v in ("", "-prime", "-pro", "-prime-pro")),
+        "grok-imagine-reference-to-video-private",
+        "grok-imagine-1-5-reference-to-video-private",
+    }

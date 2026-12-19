@@ -21,13 +21,23 @@ class Variant:
     audio_configurable: bool = False
 
 
+# How a prompt names its references, from Venice's docs: ``kind`` is Image / Video / Audio, ``n`` counts from 1
+BRACKET_NAMES = "<{kind} {n}>"  # Seedance: <Image 1>
+AT_NAMES = "@{kind}{n}"  # Wan 3.0, Grok Imagine: @Image1
+
+
 @dataclass(frozen=True, slots=True)
 class RefLimits:
-    """How many reference images, videos and sounds a reference model takes (0: not at all)."""
+    """How many reference images, videos and sounds a reference model takes (0: not at all).
+
+    ``names`` is how its prompt names them (one of the formats above); without it the model gets no
+    @ picker, because Venice doesn't document how it reads them.
+    """
 
     image: int = 0
     video: int = 0
     audio: int = 0
+    names: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

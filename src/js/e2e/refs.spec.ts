@@ -18,6 +18,25 @@ test('a reference video gets the pictures attached to the prompt, not the chatâ€
   expect((queued?.body as { reference_image_urls?: unknown[] }).reference_image_urls).toHaveLength(1)
 })
 
+test('a Venice reference model offers its pictures to mention and gets them in its own naming', async ({
+  page,
+  mock,
+}) => {
+  await newThread(page)
+  await pickModel(page, 'Video', 'Venice: Mock Ref Video (refsâ†’video)')
+  await setMode(page, 'Video')
+  await dropImages(page, [['red'], ['blue']])
+  await page.getByRole('button', { name: 'Mention a reference' }).click()
+  await expect(page.locator('.atmenu button')).toHaveText(['Image 1', 'Image 2'])
+  await page.locator('.atmenu').dispatchEvent('mouseleave')
+  await send(page, '[@image2] chases [@image1]')
+  await expect.poll(async () => (await mock.requests('/video/queue')).length).toBe(1)
+  const [queued] = await mock.requests('/video/queue')
+  const body = queued?.body as { prompt?: string; reference_image_urls?: unknown[] }
+  expect(body.prompt).toBe('<Image 2> chases <Image 1>')
+  expect(body.reference_image_urls).toHaveLength(2)
+})
+
 test('the composer offers no chat pictures to pick and no Chat mode', async ({ page }) => {
   await newThread(page)
   await pickModel(page, 'Image', 'Venice: Mock Image')

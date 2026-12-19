@@ -2,7 +2,8 @@
 
 import base64
 import mimetypes
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,7 +29,7 @@ from web.types import JsonValue
 
 
 def data_url(path: Path) -> str:
-    """A local image as a base64 data URL, sent as is (Venice takes the full file)."""
+    """A local picture, video or sound as a base64 data URL, sent as is (Venice takes the full file)."""
     media_type = mimetypes.guess_type(path.name)[0] or "image/png"
     scrub.clean_file(path)
     return f"data:{media_type};base64,{base64.b64encode(path.read_bytes()).decode()}"
@@ -96,6 +97,44 @@ def _reference_inputs(f: VideoFrames, limits: RefLimits) -> VideoInputs:
     if not refs:
         raise ReferenceImagesRequiredError
     return {"reference_image_urls": [data_url(p) for p in refs]}, {"refs_used": len(refs)}, False
+
+
+REF_FIELDS = {"image": "reference_image_urls", "video": "reference_video_urls", "audio": "reference_audio_urls"}
+_MENTION = re.compile(r"\[@([a-z]+\d+)\]")
+
+
+def named_reference_inputs(
+    items: Sequence[Mapping[str, object]], limits: RefLimits, prompt: str
+) -> tuple[VideoInputs, str]:
+    """Named references (the prompt's ``[@image1]``) for a model whose naming Venice documents.
+
+    Each type goes in its own field, up to the model's limit, and each mention becomes the model's own name for
+    it (``<Image 1>`` or ``@Image1``). A mention of nothing sent is left as written.
+    """
+    sent: dict[str, list[Path]] = {}
+    names: dict[str, str] = {}
+    for item in items:
+        kind, path, name = item.get("type"), item.get("path"), item.get("name")
+        if not isinstance(kind, str) or kind not in REF_FIELDS or not isinstance(path, Path) or not path.is_file():
+            continue
+        paths = sent.setdefault(kind, [])
+        if len(paths) >= getattr(limits, kind):
+            continue
+        paths.append(path)
+        if isinstance(name, str) and limits.names:
+            names[name] = limits.names.format(kind=kind.capitalize(), n=len(paths))
+    if not sent:
+        raise ReferenceImagesRequiredError
+    body: dict[str, JsonValue] = {REF_FIELDS[kind]: [data_url(p) for p in paths] for kind, paths in sent.items()}
+    prompt = _MENTION.sub(lambda m: names.get(m.group(1), m.group(0)), prompt)
+    return (body, {"refs_used": sum(len(p) for p in sent.values())}, False), prompt
+
+
+def reference_video_seconds(items: Sequence[Mapping[str, object]]) -> int | None:
+    """How long the reference videos last together, in whole seconds (Venice prices R2V by it); None without any."""
+    paths = [p for i in items if i.get("type") == "video" and isinstance(p := i.get("path"), Path) and p.is_file()]
+    total_ms = sum(clip_ms(p) or 0 for p in paths)
+    return max(1, round(total_ms / 1000)) if total_ms else None
 
 
 def _frames_inputs(f: VideoFrames) -> VideoInputs:

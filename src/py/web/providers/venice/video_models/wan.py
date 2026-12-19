@@ -1,6 +1,6 @@
 """Venice's wan video models (rows printed by scripts/venice_video_rows.py on 2026-12-18)."""
 
-from web.providers.venice.video_spec import RefLimits, SourceInputs, Variant, VideoModel
+from web.providers.venice.video_spec import AT_NAMES, RefLimits, SourceInputs, Variant, VideoModel
 
 MODELS = (
     VideoModel(
@@ -40,7 +40,7 @@ MODELS = (
         privacy="anonymized",
         uncensored=True,
         created=1785542400,
-        refs=RefLimits(image=10, video=5, audio=5),
+        refs=RefLimits(image=10, video=5, audio=5, names=AT_NAMES),
     ),
     VideoModel(
         "Wan 3.0 Prime",
@@ -79,7 +79,7 @@ MODELS = (
         privacy="anonymized",
         uncensored=True,
         created=1787529600,
-        refs=RefLimits(image=10, video=5, audio=5),
+        refs=RefLimits(image=10, video=5, audio=5, names=AT_NAMES),
     ),
     VideoModel(
         "Wan 3.0 Pro",
@@ -118,7 +118,7 @@ MODELS = (
         privacy="anonymized",
         uncensored=True,
         created=1788825600,
-        refs=RefLimits(image=10, video=5, audio=5),
+        refs=RefLimits(image=10, video=5, audio=5, names=AT_NAMES),
     ),
     VideoModel(
         "Wan 3.0 Prime Pro",
@@ -157,7 +157,7 @@ MODELS = (
         privacy="anonymized",
         uncensored=True,
         created=1788825600,
-        refs=RefLimits(image=10, video=5, audio=5),
+        refs=RefLimits(image=10, video=5, audio=5, names=AT_NAMES),
     ),
     VideoModel(
         "Wan 2.7",

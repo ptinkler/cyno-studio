@@ -32,7 +32,7 @@ from web.providers.venice.catalogue import text_entry
 from web.providers.venice.errors import ModelRemovedError, VeniceError
 from web.providers.venice.types import VideoConstraints, parse_model
 from web.providers.venice.video import video_aspect_ratio, video_resolution
-from web.providers.venice.video_spec import RefLimits, SourceInputs, Variant, VideoModel
+from web.providers.venice.video_spec import AT_NAMES, BRACKET_NAMES, RefLimits, SourceInputs, Variant, VideoModel
 from web.types import JsonValue, ModelEntry
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -100,6 +100,12 @@ VIDEO_ROWS: tuple[VideoModel, ...] = (
     ),
     VideoModel(
         "Wan Ref", "reference", image=Variant("wan-3-0-reference-to-video", ("5s",), (), ()), refs=RefLimits(image=10)
+    ),
+    VideoModel(
+        "Seedance Ref",
+        "reference",
+        image=Variant("seedance-2-6-reference-to-video-basic", ("5s",), ("720p",), ()),
+        refs=RefLimits(image=2, video=1, audio=1, names=BRACKET_NAMES),
     ),
     VideoModel("Flux 3 FLF", "frames", image=Variant("flux-3-first-last-frame-to-video", ("5s", "10s"), ("720p",), ())),
     VideoModel(
@@ -315,6 +321,7 @@ class TestCatalogue:
             "venice/wan-3-0-text-to-video",
             "venice/ovi-image-to-video",
             "venice/wan-3-0-reference-to-video",
+            "venice/seedance-2-6-reference-to-video-basic",
             "venice/flux-3-first-last-frame-to-video",
             "venice/wan-2-7-video-to-video",
             "venice/minimax-h3-max-recast",
@@ -337,6 +344,12 @@ class TestCatalogue:
         assert by_id["venice/wan-3-0-reference-to-video"]["family"] == "reference"
         assert by_id["venice/wan-3-0-reference-to-video"]["reference_images"] is True
         assert "refs→video" in text(by_id["venice/wan-3-0-reference-to-video"], "name")
+        assert "ref_mode" not in by_id["venice/wan-3-0-reference-to-video"]  # no documented naming: no @ picker
+        assert by_id["venice/seedance-2-6-reference-to-video-basic"]["ref_mode"] == {
+            "types": ["image", "video", "audio"],
+            "limits": {"image": 2, "video": 1, "audio": 1},
+            "images_as_refs": True,
+        }
         wan = by_id["venice/wan-3-0-text-to-video"]
         assert wan["frame_images"] == ["first_frame"]
         assert wan["durations"] == [2, 5, 10]
@@ -923,6 +936,31 @@ class TestVideoFamiliesInChat:
         assert dig(item, "params", "refs") == ups
         assert dig(item, "params", "refs_used") == 2
 
+    def test_a_named_reference_model_gets_its_mentions_in_its_own_naming(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        db: MetadataDB,
+        venice: FakeVenice,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that [@image2] reaches a Seedance reference model as <Image 2>, with every attachment as a reference."""
+        self._load_catalogue(client, chat, monkeypatch)
+        self._queue(venice)
+        ups = self._chosen_and_attached(client, conv, chat, db)
+        _send(
+            client,
+            conv,
+            "[@image2] chases [@image1]",
+            attachments=ups,
+            mode="video",
+            video_model="venice/seedance-2-6-reference-to-video-basic",
+        )
+        body = venice.body("/video/queue")
+        assert body["prompt"] == "<Image 2> chases <Image 1>"
+        assert len(seq(body, "reference_image_urls")) == 2
+
     def test_first_and_last_frame_from_two_attachments(
         self,
         client: TestClient,
@@ -1024,6 +1062,62 @@ class TestVideoFamiliesInChat:
         job = v.submit_video(VideoRequest("venice/wan-3-0-reference-to-video", "x", refs=[self._photo(tmp_path)] * 12))
         assert len(as_list(venice.body("/video/queue")["reference_image_urls"])) == 10
         assert dig(job.get("params"), "refs_used") == 10
+
+    def _ref(self, tmp_path: Path, name: str, kind: str) -> dict[str, object]:
+        path = tmp_path / f"{name}.{ {'video': 'mp4', 'audio': 'mp3'}.get(kind, 'png') }"
+        path.write_bytes(png_bytes() if kind == "image" else b"AV")
+        return {"path": path, "name": name, "type": kind}
+
+    def test_named_references_go_in_their_own_fields_up_to_each_limit(self, venice: FakeVenice, tmp_path: Path) -> None:
+        """Test that images, videos and sounds each get their field, capped per type, with mentions renamed."""
+        self._queue(venice)
+        items = [
+            self._ref(tmp_path, "image1", "image"),
+            self._ref(tmp_path, "video1", "video"),
+            self._ref(tmp_path, "image2", "image"),
+            self._ref(tmp_path, "image3", "image"),  # over the cap of 2
+            self._ref(tmp_path, "audio1", "audio"),
+        ]
+        prompt = "[@image1] dances like [@video1] to [@audio1]; [@image3] watches; [@image9] stays"
+        job = v.submit_video(VideoRequest("venice/seedance-2-6-reference-to-video-basic", prompt, ref_items=items))
+        body = venice.body("/video/queue")
+        assert len(seq(body, "reference_image_urls")) == 2
+        assert text(body, "reference_video_urls", 0).startswith("data:video/mp4")
+        assert text(body, "reference_audio_urls", 0).startswith("data:audio/mpeg")
+        assert body["prompt"] == "<Image 1> dances like <Video 1> to <Audio 1>; [@image3] watches; [@image9] stays"
+        assert dig(job.get("params"), "refs_used") == 4
+
+    def test_at_naming_models_get_at_names(
+        self, venice: FakeVenice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a Wan 3.0-style model reads [@image1] as @Image1."""
+        self._queue(venice)
+        row = VideoModel(
+            "Wan Ref Named",
+            "reference",
+            image=Variant("wan-3-0-reference-to-video", ("5s",), (), ()),
+            refs=RefLimits(image=10, names=AT_NAMES),
+        )
+        monkeypatch.setattr(venice_models, "VIDEO_MODELS", (row,))
+        v.clear_caches()
+        items = [self._ref(tmp_path, "image1", "image")]
+        v.submit_video(VideoRequest("venice/wan-3-0-reference-to-video", "[@image1] waves", ref_items=items))
+        assert venice.body("/video/queue")["prompt"] == "@Image1 waves"
+
+    def test_a_reference_videos_length_goes_into_the_quote(
+        self, venice: FakeVenice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that the quote of a reference-to-video job with a clip carries the clip's length."""
+        self._queue(venice)
+
+        def clip_ms(_path: Path) -> int:
+            return 6400
+
+        monkeypatch.setattr(venice_video, "clip_ms", clip_ms)
+        items = [self._ref(tmp_path, "image1", "image"), self._ref(tmp_path, "video1", "video")]
+        v.submit_video(VideoRequest("venice/seedance-2-6-reference-to-video-basic", "x", ref_items=items))
+        quoted = obj(venice.calls_to("/video/quote")[-1].body)  # the first ones price the catalogue
+        assert quoted["reference_video_total_duration"] == 6
 
     def test_a_model_venice_has_pulled_says_so(self, venice: FakeVenice) -> None:
         """Test that a model still in code but gone from Venice fails with a message saying so."""

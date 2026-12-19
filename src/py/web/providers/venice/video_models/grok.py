@@ -1,6 +1,6 @@
 """Venice's grok video models (rows printed by scripts/venice_video_rows.py on 2026-12-18)."""
 
-from web.providers.venice.video_spec import RefLimits, SourceInputs, Variant, VideoModel
+from web.providers.venice.video_spec import AT_NAMES, RefLimits, SourceInputs, Variant, VideoModel
 
 MODELS = (
     VideoModel(
@@ -34,7 +34,7 @@ MODELS = (
         ),
         privacy="private",
         created=1776211200,
-        refs=RefLimits(image=7),
+        refs=RefLimits(image=7, names=AT_NAMES),
     ),
     VideoModel(
         "Grok Imagine",
@@ -76,7 +76,7 @@ MODELS = (
         ),
         privacy="private",
         created=1785283200,
-        refs=RefLimits(image=7),
+        refs=RefLimits(image=7, names=AT_NAMES),
     ),
     VideoModel(
         "Grok Imagine 1.5 Lite",
