@@ -76,9 +76,20 @@ const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, v
         </label>
       </div>
       <div v-if="has('lyrics')" class="orow">
-        <label v-tip="'Style and title together: lyrics mode'" class="ifield">
+        <label
+          v-tip="
+            has('style_required')
+              ? 'Needed by this model; add a title for lyrics mode'
+              : 'Style and title together: lyrics mode'
+          "
+          class="ifield"
+        >
           <span class="fcap">Style</span>
-          <input v-model="audioOpts.style" placeholder="e.g. synthwave" />
+          <input
+            v-model="audioOpts.style"
+            :placeholder="has('style_required') ? 'Required, e.g. synthwave' : 'e.g. synthwave'"
+            :required="has('style_required')"
+          />
         </label>
         <label class="ifield">
           <span class="fcap">Title</span>

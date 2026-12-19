@@ -12,6 +12,7 @@ from web.providers.pollo.engine.errors import (
     AudioPromptTooLongError,
     ClipLengthUnknownError,
     ClipRequiredError,
+    MusicStyleRequiredError,
     StyleTitleMismatchError,
     VoiceReferenceRequiredError,
     VoiceRequiredError,
@@ -33,6 +34,7 @@ class AudioRow(TypedDict, total=False):
     HAS_TUNING: bool
     HAS_DURATION: bool
     NEEDS_REF: bool
+    NEEDS_STYLE: bool
     URL: str
 
 
@@ -48,6 +50,7 @@ class AudioCfg(TypedDict):
     HAS_TUNING: bool
     HAS_DURATION: bool
     NEEDS_REF: bool
+    NEEDS_STYLE: bool
     URL: str  # the endpoint, when it isn't /<provider>/<model>/<endpoint>
 
 
@@ -57,6 +60,7 @@ _AUDIO_DEFAULTS: AudioRow = {
     "HAS_TUNING": False,  # speed / volume / pitch (Seed Audio)
     "HAS_DURATION": False,
     "NEEDS_REF": False,  # a reference voice clip (voice cloning)
+    "NEEDS_STYLE": False,  # a style on every song (Suno v6); a title beside it switches to lyrics
     "URL": "",
 }
 
@@ -139,6 +143,7 @@ AUDIO_MODELS: dict[str, AudioRow] = {
         "builder": "music",
         "MAX_PROMPT": 5000,
         "HAS_DURATION": True,
+        "NEEDS_STYLE": True,
     },
     "sunov6mini": {
         "PROVIDER": "suno",
@@ -147,6 +152,7 @@ AUDIO_MODELS: dict[str, AudioRow] = {
         "builder": "music",
         "MAX_PROMPT": 5000,
         "HAS_DURATION": True,
+        "NEEDS_STYLE": True,
     },
     "sunov6wild": {
         "PROVIDER": "suno",
@@ -155,6 +161,7 @@ AUDIO_MODELS: dict[str, AudioRow] = {
         "builder": "music",
         "MAX_PROMPT": 5000,
         "HAS_DURATION": True,
+        "NEEDS_STYLE": True,
     },
     # Speech to text (Seed ASR): a clip on Pollo's CDN in, a transcript out
     "speech2text": {
@@ -216,14 +223,22 @@ def _speech_payload(c: AudioCfg, prompt: str, **kw: JsonValue) -> Payload:
     return {"input": attrs}
 
 
-def _music_payload(c: AudioCfg, prompt: str, **kw: JsonValue) -> Payload:
-    """Suno: a song description, or (with style + title together) lyrics."""
+def _style_and_title(c: AudioCfg, **kw: JsonValue) -> dict[str, JsonValue]:
+    """The song's style and title: both or neither, except Suno v6, which needs a style and may add a title."""
     style, title = (as_str(kw.get("style")) or "").strip(), (as_str(kw.get("title")) or "").strip()
-    if bool(style) != bool(title):
+    if c["NEEDS_STYLE"] and not style:
+        raise MusicStyleRequiredError
+    if (title and not style) or (style and not title and not c["NEEDS_STYLE"]):
         raise StyleTitleMismatchError
-    attrs: dict[str, JsonValue] = {"prompt": prompt}
-    if style:
-        attrs.update(style=style, title=title)
+    return {k: v for k, v in (("style", style), ("title", title)) if v}
+
+
+def _music_payload(c: AudioCfg, prompt: str, **kw: JsonValue) -> Payload:
+    """Suno: a song description, or (with style + title together) lyrics.
+
+    Suno v6 takes a style on every song: alone it styles a description, with a title it means lyrics.
+    """
+    attrs: dict[str, JsonValue] = {"prompt": prompt, **_style_and_title(c, **kw)}
     if kw.get("negative_prompt"):
         attrs["negativePrompt"] = kw["negative_prompt"]
     if kw.get("instrumental") is not None:

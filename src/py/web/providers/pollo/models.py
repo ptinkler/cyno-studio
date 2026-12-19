@@ -540,13 +540,11 @@ CORE_MODEL_INFO: dict[str, ModelInfo] = {
         "options": ["images"],
     },
     "seedreamflash": {
-        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Seedream 5.0 Flash",
         "type": "image",
         "options": ["images"],
     },
     "seedreampro": {
-        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Seedream 5.0 Pro",
         "type": "image",
         "options": ["images"],

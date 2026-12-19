@@ -64,8 +64,13 @@ def _resolve_length(c: VideoCfg, **kw: JsonValue) -> int:
 
 def _resolve_aspect_ratio(c: VideoCfg, **kw: JsonValue) -> str:
     # the explicit kwarg, then a model default ("adaptive" on a few), else the
-    # base "portrait" → 9:16.
-    return as_str(kw.get("aspect_ratio")) or c.get("DEFAULT_RATIO") or parse_aspect_ratio("portrait")
+    # base "portrait" → 9:16, or the model's first ratio when it doesn't offer
+    # that (Runway Gen-3 Turbo takes only 5:3 / 3:5)
+    if pick := as_str(kw.get("aspect_ratio")) or c.get("DEFAULT_RATIO"):
+        return pick
+    portrait = parse_aspect_ratio("portrait")
+    valid = c["VALID_RATIOS"]
+    return portrait if not valid or portrait in valid else valid[0]
 
 
 def _resolve_mode(c: VideoCfg, resolution: str, mode: str | None) -> str | None:

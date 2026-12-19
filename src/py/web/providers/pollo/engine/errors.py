@@ -46,6 +46,14 @@ class VoiceReferenceRequiredError(PayloadError):
         super().__init__("This model needs a reference voice clip")
 
 
+class MusicStyleRequiredError(PayloadError):
+    """Suno v6 was called without a style."""
+
+    def __init__(self) -> None:
+        """Build the fixed message."""
+        super().__init__("This model needs a style (add a title as well for lyrics mode)")
+
+
 class StyleTitleMismatchError(PayloadError):
     """Suno lyrics mode needs style and title together."""
 
