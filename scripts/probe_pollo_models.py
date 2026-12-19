@@ -69,9 +69,20 @@ def write(text: str) -> None:
     sys.stdout.flush()
 
 
+# A tiny priced request: its estimate carries the account's balance (/v1/credit/balance answers 404 for an
+# account that never had a plan)
+_BALANCE_PROBE = ("pollo-ai/pollo-v1-5/video", {"input": {"prompt": "a fox", "resolution": "480p", "length": 5}})
+
+
 def balance(key: str) -> float | None:
-    """The key's available credits (None when Pollo doesn't say)."""
-    resp = httpx2.get(f"{POLLO_PLATFORM_BASE}/v1/credit/balance", headers={"x-api-key": key}, timeout=TIMEOUT)
+    """The key's available credits, read from a free price estimate (None when Pollo doesn't say)."""
+    path, payload = _BALANCE_PROBE
+    resp = httpx2.post(
+        f"{POLLO_PLATFORM_BASE}/v1/generation/{path}/estimate",
+        json=payload,
+        headers={"x-api-key": key},
+        timeout=TIMEOUT,
+    )
     resp.raise_for_status()
     body = as_object(body_of(resp))
     left = as_object(body.get("data")).get("availableCredits", body.get("availableCredits"))
