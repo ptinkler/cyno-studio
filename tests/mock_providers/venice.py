@@ -22,7 +22,7 @@ from tests.mock_providers import media
 from tests.mock_providers.recording import record
 from tests.mock_providers.state import state
 from web.jsonutil import as_list, as_object, as_str
-from web.providers.venice.video_spec import RefLimits, Variant, VideoModel
+from web.providers.venice.video_spec import BRACKET_NAMES, RefLimits, Variant, VideoModel
 from web.types import JsonValue
 
 router = APIRouter(prefix="/venice/api/v1")
@@ -103,7 +103,12 @@ VIDEO_MODELS: tuple[VideoModel, ...] = (
         text=_variant("mock-text-to-video"),
         image=_variant("mock-image-to-video"),
     ),
-    VideoModel("Mock Ref Video", "reference", image=_variant("mock-reference-to-video"), refs=RefLimits(image=10)),
+    VideoModel(
+        "Mock Ref Video",
+        "reference",
+        image=_variant("mock-reference-to-video"),
+        refs=RefLimits(image=10, video=2, audio=2, names=BRACKET_NAMES),
+    ),
     VideoModel("Mock Broken Video", "standard", text=_variant("mock-broken-text-to-video")),
 )
 

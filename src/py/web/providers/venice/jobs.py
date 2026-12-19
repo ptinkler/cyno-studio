@@ -27,6 +27,8 @@ from web.providers.venice.errors import (
 from web.providers.venice.video import (
     DEFAULT_CAMERA_TRAJECTORY,
     VideoFrames,
+    named_reference_inputs,
+    reference_video_seconds,
     source_duration,
     video_aspect_ratio,
     video_duration,
@@ -77,7 +79,8 @@ def _remember_job(job_id: str, download_url: str | None, quote: float | None) ->
 def submit_video(req: VideoRequest) -> VideoJob:
     """Queue a video and return its id and sent settings.
 
-    Reference models take ``req.refs`` (the first frame joins them if empty),
+    Reference models take ``req.refs`` (the first frame joins them if empty), or the named
+    ``req.ref_items`` when Venice documents how the model's prompt names them;
     first/last-frame models take both frames, and video models take
     ``req.source_video`` (motion control also takes an image).
     """
@@ -86,8 +89,12 @@ def submit_video(req: VideoRequest) -> VideoJob:
     target = video_model(info, req.first_frame)
     c = target.constraints
     frames = VideoFrames(req.first_frame, req.last_frame, [p for p in req.refs if p.is_file()], req.source_video)
-    inputs, sent, image_used = video_inputs(info, frames)
-    body: dict[str, JsonValue] = {"model": target.model, "prompt": req.prompt, **inputs}
+    prompt = req.prompt
+    if info.refs and info.refs.names and req.ref_items:
+        (inputs, sent, image_used), prompt = named_reference_inputs(req.ref_items, info.refs, req.prompt)
+    else:
+        inputs, sent, image_used = video_inputs(info, frames)
+    body: dict[str, JsonValue] = {"model": target.model, "prompt": prompt, **inputs}
     if family == "angles":
         body["camera_trajectory"] = DEFAULT_CAMERA_TRAJECTORY
 
@@ -101,7 +108,7 @@ def submit_video(req: VideoRequest) -> VideoJob:
     if c.audio_configurable and req.generate_audio is not None:
         body["audio"] = req.generate_audio
 
-    quote = video_quote(body, duration if family == "video" else None)
+    quote = video_quote(body, duration if family == "video" else reference_video_seconds(req.ref_items))
     data = as_object(
         body_of(
             client.request(

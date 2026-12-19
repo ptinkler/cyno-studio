@@ -1,6 +1,6 @@
 """Venice's seedance video models (rows printed by scripts/venice_video_rows.py on 2026-12-18)."""
 
-from web.providers.venice.video_spec import RefLimits, SourceInputs, Variant, VideoModel
+from web.providers.venice.video_spec import BRACKET_NAMES, RefLimits, SourceInputs, Variant, VideoModel
 
 MODELS = (
     VideoModel(
@@ -38,7 +38,7 @@ MODELS = (
         ),
         privacy="anonymized",
         created=1774915200,
-        refs=RefLimits(image=9, video=3, audio=3),
+        refs=RefLimits(image=9, video=3, audio=3, names=BRACKET_NAMES),
     ),
     VideoModel(
         "Seedance 2.0 Fast",
@@ -75,7 +75,7 @@ MODELS = (
         ),
         privacy="anonymized",
         created=1775001600,
-        refs=RefLimits(image=9, video=3, audio=3),
+        refs=RefLimits(image=9, video=3, audio=3, names=BRACKET_NAMES),
     ),
     VideoModel(
         "Seedance 2.0 Mini",
@@ -112,7 +112,7 @@ MODELS = (
         ),
         privacy="anonymized",
         created=1782345600,
-        refs=RefLimits(image=9, video=3, audio=3),
+        refs=RefLimits(image=9, video=3, audio=3, names=BRACKET_NAMES),
     ),
     VideoModel(
         "Seedance 2.5",
@@ -233,7 +233,7 @@ MODELS = (
         ),
         privacy="anonymized",
         created=1786060800,
-        refs=RefLimits(image=30, video=10, audio=10),
+        refs=RefLimits(image=30, video=10, audio=10, names=BRACKET_NAMES),
     ),
     VideoModel(
         "Seedance 2.5 Edit",
@@ -369,7 +369,7 @@ MODELS = (
         ),
         privacy="anonymized",
         created=1794614400,
-        refs=RefLimits(image=10, video=5, audio=5),
+        refs=RefLimits(image=10, video=5, audio=5, names=BRACKET_NAMES),
     ),
     VideoModel(
         "Seedance 2.5 Flash Edit",
@@ -502,7 +502,7 @@ MODELS = (
         privacy="anonymized",
         uncensored=True,
         created=1797465600,
-        refs=RefLimits(image=30, video=10, audio=10),
+        refs=RefLimits(image=30, video=10, audio=10, names=BRACKET_NAMES),
     ),
     VideoModel(
         "Seedance 2.6 Edit",

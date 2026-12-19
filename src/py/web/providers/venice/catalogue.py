@@ -18,7 +18,7 @@ from web.providers.venice.types import (
     strs,
     video_constraints,
 )
-from web.providers.venice.video_spec import VideoModel
+from web.providers.venice.video_spec import RefLimits, VideoModel
 from web.types import JsonValue, ModelEntry
 
 PREFIX = "venice/"
@@ -242,6 +242,14 @@ def res_rank(res: str) -> int:
     return {"1k": 1080, "2k": 1440, "4k": 2160}.get(s, 10_000)
 
 
+def ref_mode(refs: RefLimits) -> dict[str, JsonValue]:
+    """The @ picker's rules for a reference model: the types it takes and how many of each."""
+    limits: dict[str, JsonValue] = {
+        k: n for k, n in (("image", refs.image), ("video", refs.video), ("audio", refs.audio)) if n
+    }
+    return {"types": list(limits), "limits": limits, "images_as_refs": True}
+
+
 def video_entry(row: VideoModel) -> VideoEntry:
     """Build one catalogue entry from a video model's row."""
     family = row.family
@@ -278,6 +286,8 @@ def video_entry(row: VideoModel) -> VideoEntry:
         "generate_audio": c.audio_configurable,
         "created": row.created,
     }
+    if row.refs and row.refs.names:
+        public["ref_mode"] = ref_mode(row.refs)
     if family == "standard":
         text = VideoTarget(row.text.id, video_constraints(row.text)) if row.text else None
         image = VideoTarget(row.image.id, video_constraints(row.image)) if row.image else None

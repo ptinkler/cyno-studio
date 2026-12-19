@@ -50,7 +50,7 @@ class VideoRequest:
 
     Every provider takes the first six fields. The rest describe sources only some models accept: frames, a
     source video or audio track, an enhancement `mode`, references (`refs` as files, `ref_items` as named
-    items for Pollo's reference-to-video).
+    items for reference-to-video).
     """
 
     model: str
