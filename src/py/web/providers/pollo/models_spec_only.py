@@ -126,6 +126,7 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
         },
     },
     "seedance26flash": {
+        "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-19
         "label": "Seedance 2.6 Flash",
         "type": "img2vid",
         "options": ["generate_audio", "web_search", "seed", "image_tail", "refs"],
@@ -580,9 +581,21 @@ SPEC_ONLY_MODEL_INFO: dict[str, ModelInfo] = {
     },
     "elevenv4": {"label": "ElevenLabs v4", "type": "speech", "options": ["voice"]},
     "elevenv4turbo": {"label": "ElevenLabs v4 Turbo", "type": "speech", "options": ["voice"]},
-    "sunov6": {"label": "Suno v6", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
-    "sunov6mini": {"label": "Suno v6 Mini", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
-    "sunov6wild": {"label": "Suno v6 Wild", "type": "music", "options": ["instrumental", "lyrics", "duration"]},
+    "sunov6": {
+        "label": "Suno v6",
+        "type": "music",
+        "options": ["instrumental", "lyrics", "duration", "style_required"],
+    },
+    "sunov6mini": {
+        "label": "Suno v6 Mini",
+        "type": "music",
+        "options": ["instrumental", "lyrics", "duration", "style_required"],
+    },
+    "sunov6wild": {
+        "label": "Suno v6 Wild",
+        "type": "music",
+        "options": ["instrumental", "lyrics", "duration", "style_required"],
+    },
     "runwayalephextend": {
         "hidden": "Not enabled for API access on this key (403)",  # probe 2026-12-07
         "label": "Runway Gen-4 Aleph Extend",

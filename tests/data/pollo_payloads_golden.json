@@ -562,20 +562,21 @@
     "sunov6": {
       "cases": [
         {
+          "error": "ValueError",
           "kw": {
             "prompt": "a calm voice"
-          },
-          "ok": {
-            "input": {
-              "prompt": "a calm voice"
-            }
           }
         },
         {
-          "error": "ValueError",
           "kw": {
             "prompt": "a calm voice",
             "style": "lofi"
+          },
+          "ok": {
+            "input": {
+              "prompt": "a calm voice",
+              "style": "lofi"
+            }
           }
         },
         {
@@ -603,12 +604,14 @@
           "kw": {
             "instrumental": false,
             "prompt": "a calm voice",
+            "style": "lofi",
             "vocal_gender": "m"
           },
           "ok": {
             "input": {
               "instrumental": false,
               "prompt": "a calm voice",
+              "style": "lofi",
               "vocalGender": "m"
             }
           }
@@ -625,20 +628,21 @@
     "sunov6mini": {
       "cases": [
         {
+          "error": "ValueError",
           "kw": {
             "prompt": "a calm voice"
-          },
-          "ok": {
-            "input": {
-              "prompt": "a calm voice"
-            }
           }
         },
         {
-          "error": "ValueError",
           "kw": {
             "prompt": "a calm voice",
             "style": "lofi"
+          },
+          "ok": {
+            "input": {
+              "prompt": "a calm voice",
+              "style": "lofi"
+            }
           }
         },
         {
@@ -666,12 +670,14 @@
           "kw": {
             "instrumental": false,
             "prompt": "a calm voice",
+            "style": "lofi",
             "vocal_gender": "m"
           },
           "ok": {
             "input": {
               "instrumental": false,
               "prompt": "a calm voice",
+              "style": "lofi",
               "vocalGender": "m"
             }
           }
@@ -688,20 +694,21 @@
     "sunov6wild": {
       "cases": [
         {
+          "error": "ValueError",
           "kw": {
             "prompt": "a calm voice"
-          },
-          "ok": {
-            "input": {
-              "prompt": "a calm voice"
-            }
           }
         },
         {
-          "error": "ValueError",
           "kw": {
             "prompt": "a calm voice",
             "style": "lofi"
+          },
+          "ok": {
+            "input": {
+              "prompt": "a calm voice",
+              "style": "lofi"
+            }
           }
         },
         {
@@ -729,12 +736,14 @@
           "kw": {
             "instrumental": false,
             "prompt": "a calm voice",
+            "style": "lofi",
             "vocal_gender": "m"
           },
           "ok": {
             "input": {
               "instrumental": false,
               "prompt": "a calm voice",
+              "style": "lofi",
               "vocalGender": "m"
             }
           }
@@ -12556,7 +12565,7 @@
           },
           "ok": {
             "input": {
-              "aspectRatio": "9:16",
+              "aspectRatio": "5:3",
               "duration": 5,
               "image": "https://img.example/x.png",
               "prompt": "a fox runs"
@@ -12587,7 +12596,7 @@
           },
           "ok": {
             "input": {
-              "aspectRatio": "9:16",
+              "aspectRatio": "5:3",
               "duration": 5,
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
