@@ -1,0 +1,117 @@
+# Audio API bodies: text-to-speech and text-to-music (Suno).
+
+[defaults]
+MAX_PROMPT = 3000
+NEEDS_VOICE = false  # voiceId is required (ElevenLabs / MiniMax)
+HAS_TUNING = false  # speed / volume / pitch (Seed Audio)
+HAS_DURATION = false
+NEEDS_REF = false  # a reference voice clip (voice cloning)
+NEEDS_STYLE = false  # a style on every song (Suno v6); a title beside it switches to lyrics
+URL = ""
+
+# model_id -> overrides (plus PROVIDER / MODEL / endpoint / builder)
+
+[models.seedaudio10]
+PROVIDER = "bytedance"
+MODEL = "seed-audio-1-0"
+endpoint = "text2speech"
+builder = "speech"
+HAS_TUNING = true
+
+[models.seedaudioref10]
+PROVIDER = "bytedance"
+MODEL = "seed-audio-1-0"
+endpoint = "ref2audio"
+builder = "speech"
+HAS_TUNING = true
+NEEDS_REF = true
+
+[models.minimaxspeech28hd]
+PROVIDER = "minimax"
+MODEL = "speech-2-8-hd"
+endpoint = "text2speech"
+builder = "speech"
+MAX_PROMPT = 5000
+NEEDS_VOICE = true
+
+[models.elevenv3]
+PROVIDER = "elevenlabs"
+MODEL = "eleven-v3"
+endpoint = "text2speech"
+builder = "speech"
+MAX_PROMPT = 5000
+NEEDS_VOICE = true
+
+[models.sunov45plus]
+PROVIDER = "suno"
+MODEL = "suno-v4-5plus"
+endpoint = "text2music"
+builder = "music"
+MAX_PROMPT = 5000
+
+[models.sunov5]
+PROVIDER = "suno"
+MODEL = "suno-v5"
+endpoint = "text2music"
+builder = "music"
+MAX_PROMPT = 5000
+
+[models.sunov55]
+PROVIDER = "suno"
+MODEL = "suno-v5-5"
+endpoint = "text2music"
+builder = "music"
+MAX_PROMPT = 5000
+HAS_DURATION = true
+
+# Added 2026-12 from the spec, never run
+[models.elevenv4]
+PROVIDER = "elevenlabs"
+MODEL = "eleven-v4"
+endpoint = "text2speech"
+builder = "speech"
+MAX_PROMPT = 10000
+NEEDS_VOICE = true
+
+[models.elevenv4turbo]
+PROVIDER = "elevenlabs"
+MODEL = "eleven-v4-turbo"
+endpoint = "text2speech"
+builder = "speech"
+MAX_PROMPT = 10000
+NEEDS_VOICE = true
+
+[models.sunov6]
+PROVIDER = "suno"
+MODEL = "suno-v6"
+endpoint = "text2music"
+builder = "music"
+MAX_PROMPT = 5000
+HAS_DURATION = true
+NEEDS_STYLE = true
+
+[models.sunov6mini]
+PROVIDER = "suno"
+MODEL = "suno-v6-mini"
+endpoint = "text2music"
+builder = "music"
+MAX_PROMPT = 5000
+HAS_DURATION = true
+NEEDS_STYLE = true
+
+[models.sunov6wild]
+PROVIDER = "suno"
+MODEL = "suno-v6-wild"
+endpoint = "text2music"
+builder = "music"
+MAX_PROMPT = 5000
+HAS_DURATION = true
+NEEDS_STYLE = true
+
+# Speech to text (Seed ASR): a clip on Pollo's CDN in, a transcript out
+[models.speech2text]
+PROVIDER = "bytedance"
+MODEL = "seed-asr"
+endpoint = "speech2text"
+builder = "transcribe"
+URL = "https://pollo.ai/api/platform/v1/generation/speech2text"

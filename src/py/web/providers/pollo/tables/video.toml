@@ -1,0 +1,711 @@
+# Pollo's video models: the config row for each, and the endpoint a model is posted to.
+
+# Config rows (introspected from the generator classes). Fields omitted here
+# take the base defaults below.
+[defaults]
+VALID_LENGTHS = []
+VALID_RESOLUTIONS = []
+VALID_RATIOS = []
+DEFAULT_RESOLUTION = ""
+DEFAULT_LENGTH = 5
+HAS_GENERATE_AUDIO = false
+HAS_WEB_SEARCH = false
+HAS_SEED = false
+HAS_IMAGE_TAIL = false
+HAS_REFS = false
+HAS_MODE = false
+HAS_NEGATIVE_PROMPT_AUDIO = false
+HAS_ASPECT_RATIO_ON_IMAGE = false
+REF_TYPES = ["image", "video", "audio"]
+MAX_REFS = 0
+MAX_IMAGES = 0  # video-edit: reference images sent as `images`
+REF_HAS_SEED = true
+REF_HAS_GENERATE_AUDIO = true  # a few refs branches take no generateAudio (Wan 2.6)
+REF_VALID_LENGTHS = []
+REF_VALID_RESOLUTIONS = []
+# dispatch + endpoint
+builder = "generic"
+endpoint = "video"
+# no image branch: a source image goes in as the only reference
+IMAGE_AS_REF = false
+# Kling post-processing flags (ignored by the generic builder)
+RESOLUTION_IS_MODE = false
+MODE_ON_TEXT = true
+TEXT_TO_VIDEO = true
+IMAGE_TAIL_NEEDS_PRO = false
+NO_AUDIO_WITH_IMAGE_TAIL = false
+
+# Kling models share these base values (layered under each Kling row, over the defaults).
+[kling]
+PROVIDER = "kling-ai"
+VALID_LENGTHS = [5, 10]
+VALID_RATIOS = ["16:9", "9:16", "1:1"]
+DEFAULT_RESOLUTION = ""
+
+# model_id -> overrides of the defaults above (plus PROVIDER/MODEL)
+
+[models.pollo20]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v2"
+VALID_LENGTHS = [5, 10]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+VALID_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_SEED = true
+HAS_REFS = true
+REF_TYPES = ["image"]
+MAX_REFS = 7
+REF_VALID_LENGTHS = [1, 2, 3, 4, 5, 6, 7, 8]
+REF_VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
+
+[models.pollo25]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v2-5"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 15]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+VALID_RATIOS = ["16:9", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+HAS_GENERATE_AUDIO = true
+HAS_MODE = true
+MODE_DEFAULT = "basic"
+
+[models.pollo30]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v3-0"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p", "4K"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+HAS_MODE = true
+HAS_ASPECT_RATIO_ON_IMAGE = true
+MAX_REFS = 13
+MODE_PRO_RESOLUTIONS = ["1080p", "4K"]
+
+[models.pollo30fast]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v3-0-fast"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+HAS_ASPECT_RATIO_ON_IMAGE = true
+MAX_REFS = 13
+REF_HAS_SEED = false
+
+[models.seedance20]
+PROVIDER = "bytedance"
+MODEL = "seedance-2-0"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p", "4K"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+HAS_ASPECT_RATIO_ON_IMAGE = true
+MAX_REFS = 15
+
+[models.seedance20fast]
+PROVIDER = "bytedance"
+MODEL = "seedance-2-0-fast"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+HAS_ASPECT_RATIO_ON_IMAGE = true
+MAX_REFS = 15
+
+[models.seedance20mini]
+PROVIDER = "bytedance"
+MODEL = "seedance-2-0-mini"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+HAS_ASPECT_RATIO_ON_IMAGE = true
+MAX_REFS = 15
+
+[models.seedance25]
+PROVIDER = "bytedance"
+MODEL = "seedance-2-5"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p", "4K"]  # 4K offered since (validation error, 2026-12-18)
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+MAX_REFS = 50
+DEFAULT_RATIO = "adaptive"
+
+[models.seedance25draft]
+PROVIDER = "bytedance"
+MODEL = "seedance-2-5-draft"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+VALID_RESOLUTIONS = ["480p"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+MAX_REFS = 50
+DEFAULT_RATIO = "adaptive"
+FORCE_RESOLUTION = "480p"
+
+[models.minimaxh3]
+PROVIDER = "minimax"
+MODEL = "minimax-h3"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "768p", "2K"]
+VALID_RATIOS = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
+DEFAULT_RESOLUTION = "480p"
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+MAX_REFS = 15
+
+[models.minimaxh3max]
+PROVIDER = "minimax"
+MODEL = "minimax-h3-max"
+VALID_LENGTHS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "768p", "1080p"]
+VALID_RATIOS = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
+DEFAULT_RESOLUTION = "480p"
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+MAX_REFS = 12
+
+[models.wan27]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-7"
+VALID_LENGTHS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+VALID_RATIOS = ["16:9", "1:1", "4:3", "3:4", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+HAS_NEGATIVE_PROMPT_AUDIO = true
+MAX_REFS = 10
+
+[models.wan30]
+PROVIDER = "alibaba"
+MODEL = "wan-v3-0"
+VALID_LENGTHS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+VALID_RATIOS = ["adaptive", "16:9", "9:16", "4:3", "3:4", "1:1"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+REF_TYPES = ["image", "video", "audio", "file", "link"]
+MAX_REFS = 22
+DEFAULT_RATIO = "adaptive"
+
+[models.wan30prime]
+PROVIDER = "alibaba"
+MODEL = "wan-v3-0-prime"
+VALID_LENGTHS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+VALID_RATIOS = ["adaptive", "16:9", "9:16", "4:3", "3:4", "1:1"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+REF_TYPES = ["image", "video", "audio", "file", "link"]
+MAX_REFS = 22
+DEFAULT_RATIO = "adaptive"
+
+# --- Newer frontier models (added 2026-11) ---
+[models.sora2]
+PROVIDER = "openai"
+MODEL = "sora-2"
+VALID_LENGTHS = [4, 8, 12, 16, 20]
+VALID_RESOLUTIONS = []
+VALID_RATIOS = ["16:9", "9:16"]
+DEFAULT_LENGTH = 8
+
+[models.sora2pro]
+PROVIDER = "openai"
+MODEL = "sora-2-pro"
+VALID_LENGTHS = [4, 8, 12, 16, 20]
+VALID_RESOLUTIONS = ["720p", "1024p", "1080p"]
+VALID_RATIOS = ["16:9", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+DEFAULT_LENGTH = 8
+
+[models.veo31]
+HAS_REFS = true
+MAX_REFS = 3
+REF_TYPES = ["image"]
+PROVIDER = "google"
+MODEL = "veo-3-1"
+VALID_LENGTHS = [8]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+VALID_RATIOS = ["16:9", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+DEFAULT_LENGTH = 8
+HAS_GENERATE_AUDIO = true
+HAS_IMAGE_TAIL = true
+
+[models.veo31fast]
+PROVIDER = "google"
+MODEL = "veo-3-1-fast"
+VALID_LENGTHS = [4, 6, 8]
+VALID_RESOLUTIONS = ["720p", "1080p", "4K"]
+VALID_RATIOS = ["16:9", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+DEFAULT_LENGTH = 8
+HAS_GENERATE_AUDIO = true
+HAS_IMAGE_TAIL = true
+
+[models.veo31lite]
+PROVIDER = "google"
+MODEL = "veo3-1-lite"
+VALID_LENGTHS = [4, 6, 8]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+VALID_RATIOS = ["16:9", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+DEFAULT_LENGTH = 8
+HAS_IMAGE_TAIL = true
+
+[models.hailuo23]
+PROVIDER = "minimax"
+MODEL = "hailuo-2-3"
+VALID_LENGTHS = [6, 10]
+VALID_RESOLUTIONS = ["768p", "1080p"]
+VALID_RATIOS = []
+DEFAULT_RESOLUTION = "768p"
+DEFAULT_LENGTH = 6
+
+[models.hailuo03]
+HAS_REFS = true
+MAX_REFS = 15
+PROVIDER = "minimax"
+MODEL = "hailuo-03"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "768p", "2K"]
+VALID_RATIOS = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
+DEFAULT_RESOLUTION = "768p"
+HAS_IMAGE_TAIL = true
+
+[models.pollo26]
+HAS_REFS = true
+REF_HAS_SEED = false
+MAX_REFS = 15
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v2-6"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p", "4K"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+
+[models.pollo26fast]
+HAS_REFS = true
+REF_HAS_SEED = false
+MAX_REFS = 15
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v2-6-fast"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p"]
+VALID_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+DEFAULT_RESOLUTION = "480p"
+HAS_GENERATE_AUDIO = true
+HAS_WEB_SEARCH = true
+HAS_SEED = true
+HAS_IMAGE_TAIL = true
+
+[models.wan25]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-5"
+VALID_LENGTHS = [5, 10]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+VALID_RATIOS = ["16:9", "1:1", "4:3", "3:4", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+HAS_GENERATE_AUDIO = true
+HAS_SEED = true
+
+[models.wan26]
+HAS_REFS = true
+REF_HAS_SEED = false
+REF_HAS_GENERATE_AUDIO = false
+REF_VALID_LENGTHS = [5, 10]
+MAX_REFS = 3
+REF_TYPES = ["video"]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-6"
+VALID_LENGTHS = [5, 10]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+VALID_RATIOS = ["1:1", "4:3", "3:4", "16:9", "9:16"]
+DEFAULT_RESOLUTION = "720p"
+HAS_GENERATE_AUDIO = true
+HAS_SEED = true
+
+[models.grokvideo15]
+PROVIDER = "xai"
+MODEL = "grok-imagine-video-1-5"
+VALID_LENGTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+VALID_RATIOS = []
+DEFAULT_RESOLUTION = "720p"
+
+# Kling video: reuses the generic payload, then remaps the resolution
+# tier to a mode and applies end-frame rules
+[models.klingv21]
+MODEL = "kling-v2-1"
+VALID_RESOLUTIONS = ["std", "pro"]
+RESOLUTION_IS_MODE = true
+TEXT_TO_VIDEO = false
+builder = "kling"
+
+[models.klingv21master]
+MODEL = "kling-v2-1-master"
+builder = "kling"
+
+[models.klingv25turbo]
+MODEL = "kling-v2-5-turbo"
+VALID_RESOLUTIONS = ["std", "pro"]
+HAS_IMAGE_TAIL = true
+RESOLUTION_IS_MODE = true
+MODE_ON_TEXT = false
+IMAGE_TAIL_NEEDS_PRO = true
+builder = "kling"
+
+[models.klingvideoo1]
+MODEL = "kling-video-o1"
+HAS_IMAGE_TAIL = true
+builder = "kling"
+HAS_REFS = true
+
+[models.klingv26]
+MODEL = "kling-v2-6"
+HAS_IMAGE_TAIL = true
+HAS_GENERATE_AUDIO = true
+NO_AUDIO_WITH_IMAGE_TAIL = true
+builder = "kling"
+
+[models.klingv3]
+MODEL = "kling-v3"
+VALID_LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["std", "pro", "4K"]
+HAS_IMAGE_TAIL = true
+HAS_GENERATE_AUDIO = true
+RESOLUTION_IS_MODE = true
+builder = "kling"
+
+[models.klingv3turbo]
+MODEL = "kling-v3-turbo"
+VALID_LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+builder = "kling"
+
+[models.klingv3omni]
+MODEL = "kling-v3-omni"
+VALID_LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+VALID_RESOLUTIONS = ["std", "pro", "4K"]
+HAS_IMAGE_TAIL = true
+HAS_GENERATE_AUDIO = true
+RESOLUTION_IS_MODE = true
+HAS_REFS = true  # reference-to-video: image/video refs, [@name] mentions
+REF_TYPES = ["image", "video"]  # no audio voice ref on Omni (docs 2026-11)
+MAX_REFS = 7
+builder = "kling"
+
+[models.klingv4]
+MODEL = "kling-v4"
+VALID_LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+VALID_RESOLUTIONS = ["720p", "1080p"]  # real resolutions, not std/pro tiers
+VALID_RATIOS = ["21:9", "16:9", "9:16", "1:1", "adaptive"]
+DEFAULT_RESOLUTION = "720p"
+HAS_IMAGE_TAIL = true
+HAS_REFS = true  # reference-to-video: image/video/audio refs, [@name] mentions
+MAX_REFS = 15
+builder = "kling"
+
+[models.klingv4flash]
+MODEL = "kling-v4-flash"
+VALID_LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+VALID_RESOLUTIONS = ["720p"]
+VALID_RATIOS = ["21:9", "16:9", "9:16", "1:1", "adaptive"]
+DEFAULT_RESOLUTION = "720p"
+HAS_IMAGE_TAIL = true
+HAS_REFS = true
+REF_TYPES = ["image", "video"]  # audio voice refs unsupported by Flash (docs 2026-11)
+MAX_REFS = 15
+builder = "kling"
+
+[models.seedance25extend]
+PROVIDER = "bytedance"
+MODEL = "seedance-2-5"
+endpoint = "video-extend"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "480p"
+HAS_SEED = true
+HAS_GENERATE_AUDIO = true
+builder = "extend"
+
+# Video-extend models (added 2026-11): continue a source video instead of
+# animating an image. All take the `_extend_payload` shape (video + prompt +
+# duration + resolution, plus generateAudio/seed where offered). Sora 2's and
+# Runway's extend endpoints use a different request shape and are left out.
+[models.pollov2extender]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-v2-extender"
+endpoint = "video-extend"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10]
+VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+builder = "extend"
+
+[models.geminiomniextend]
+PROVIDER = "google"
+MODEL = "gemini-omni-1-1-flash"
+endpoint = "video-extend"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10]
+VALID_RESOLUTIONS = ["360p", "720p", "1080p", "4K"]
+DEFAULT_RESOLUTION = "720p"
+builder = "extend"
+
+[models.flux3extend]
+PROVIDER = "flux"
+MODEL = "flux-3"
+endpoint = "video-extend"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10]
+VALID_RESOLUTIONS = ["720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+HAS_GENERATE_AUDIO = true
+builder = "extend"
+
+[models.viduq2proextend]
+PROVIDER = "vidu"
+MODEL = "viduq2-pro"
+endpoint = "video-extend"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10]
+VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+builder = "extend"
+
+[models.viduq2turboextend]
+PROVIDER = "vidu"
+MODEL = "viduq2-turbo"
+endpoint = "video-extend"
+VALID_LENGTHS = [4, 5, 6, 7, 8, 9, 10]
+VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+builder = "extend"
+
+# Video-edit models (added 2026-11): edit a source video from a text
+# instruction (`video` and `prompt` are both required). Minimal shape —
+# {video, prompt} plus a resolution where the model offers one; images/seed/
+# audio refinements are left for a later pass.
+[models.wanedit27]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-7"
+endpoint = "video-edit"
+VALID_RESOLUTIONS = ["720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+builder = "edit"
+
+[models.wanedit30]
+PROVIDER = "alibaba"
+MODEL = "wan-v3-0"
+endpoint = "video-edit"
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+MAX_IMAGES = 10
+builder = "edit"
+
+[models.wanedit30prime]
+PROVIDER = "alibaba"
+MODEL = "wan-v3-0-prime"
+endpoint = "video-edit"
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+MAX_IMAGES = 10
+builder = "edit"
+
+[models.geminiomniedit]
+PROVIDER = "google"
+MODEL = "gemini-omni-1-1-flash"
+endpoint = "video-edit"
+VALID_RESOLUTIONS = ["360p", "720p", "1080p", "4K"]
+DEFAULT_RESOLUTION = "720p"
+builder = "edit"
+
+[models.happyhorse10]
+PROVIDER = "alibaba"
+MODEL = "happyhorse-1-0"
+endpoint = "video-edit"
+VALID_RESOLUTIONS = ["720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+builder = "edit"
+
+[models.viduq2proedit]
+PROVIDER = "vidu"
+MODEL = "viduq2-pro"
+endpoint = "video-edit"
+VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+MAX_IMAGES = 4
+builder = "edit"
+
+[models.runwayalephedit]
+PROVIDER = "runway"
+MODEL = "runway-gen-4-aleph"
+endpoint = "video-edit"
+builder = "edit"
+
+[models.wananimatemix]
+PROVIDER = "alibaba"
+MODEL = "wan-2-2-animate-mix"
+endpoint = "motion"
+HAS_MODE = true
+DEFAULT_MODE = "std"
+builder = "motion"
+
+# Motion / act (added 2026-11): a reference image animated by the motion of a
+# source video. Wan 2.2 Animate Mix is one of them;
+# the MODEL_INFO "type": "motion" sets the tag and submit routing.
+[models.wananimatemove]
+PROVIDER = "alibaba"
+MODEL = "wan-2-2-animate-move"
+endpoint = "motion"
+HAS_MODE = true
+DEFAULT_MODE = "std"
+builder = "motion"
+
+[models.klingmotion26]
+PROVIDER = "kling-ai"
+MODEL = "kling-v2-6"
+endpoint = "motion"
+HAS_MODE = true
+DEFAULT_MODE = "std"
+builder = "motion"
+
+[models.klingmotion3]
+PROVIDER = "kling-ai"
+MODEL = "kling-v3"
+endpoint = "motion"
+HAS_MODE = true
+DEFAULT_MODE = "std"
+builder = "motion"
+
+[models.actionimitation]
+PROVIDER = "pollo-ai"
+MODEL = "action-imitation"
+endpoint = "motion"
+builder = "motion"
+
+[models.actionimitationv2]
+PROVIDER = "pollo-ai"
+MODEL = "action-imitation-v2"
+endpoint = "motion"
+builder = "motion"
+
+[models.runwayacttwo]
+PROVIDER = "runway"
+MODEL = "runway-act-two"
+endpoint = "motion"
+builder = "motion"
+
+# Video upscale (added 2026-11): {video, scale (+mode)}. The resolution
+# picker carries Pollo's `scale`; Pollo's own endpoint has no provider/model
+# segment, so it sets V1_URL.
+[models.pollovideoupscale]
+V1_URL = "https://pollo.ai/api/platform/v1/generation/upscale"
+VALID_RESOLUTIONS = ["original", "2x", "4x", "hd", "4K"]
+DEFAULT_RESOLUTION = "2x"
+MODES = ["standard", "face", "denoise", "sharpen", "anime"]
+builder = "upscale"
+
+[models.topazvideoupscale]
+PROVIDER = "topaz"
+MODEL = "topaz-video-upscale"
+endpoint = "upscale"
+VALID_RESOLUTIONS = ["original", "2x", "4x", "hd", "4K"]
+DEFAULT_RESOLUTION = "2x"
+MODES = ["standard", "face", "denoise", "sharpen", "anime"]
+builder = "upscale"
+
+# Video tools (added 2026-11): source video in, video out. Like upscale, the
+# resolution picker carries the one choice (output format / subtitle language).
+[models.videobgremove]
+V1_URL = "https://pollo.ai/api/platform/v1/generation/video-background-remove"
+VALID_RESOLUTIONS = ["webm", "mov"]
+DEFAULT_RESOLUTION = "webm"
+builder = "bgremove"
+
+[models.videosubtitleremove]
+V1_URL = "https://pollo.ai/api/platform/v1/generation/video-subtitle-remove"
+VALID_RESOLUTIONS = ["en", "zh", "all", "ja", "ko", "ar"]
+DEFAULT_RESOLUTION = "en"
+MODES = ["standard", "advanced"]
+builder = "subtitle"
+
+# Face swap: the source video plus one face image (first_frame).
+[models.faceswap]
+V1_URL = "https://pollo.ai/api/platform/v1/generation/face-swap"
+builder = "faceswap"
+
+# Lip-sync (added 2026-11): drive a reference image (a portrait) with an
+# audio track. Shape {image, audio} (+prompt, +resolution where offered).
+[models.omnihuman]
+PROVIDER = "bytedance"
+MODEL = "omnihuman"
+endpoint = "lipsync"
+builder = "lipsync"
+
+[models.omnihuman15]
+PROVIDER = "bytedance"
+MODEL = "omnihuman-v1-5"
+endpoint = "lipsync"
+builder = "lipsync"
+
+[models.hedracharv3]
+PROVIDER = "hedra"
+MODEL = "hedra-character-v3"
+endpoint = "lipsync"
+VALID_RESOLUTIONS = ["540p", "720p"]
+DEFAULT_RESOLUTION = "540p"
+builder = "lipsync"
+
+[models.h3lipsync]
+PROVIDER = "pollo-ai"
+MODEL = "h3-lipsync"
+endpoint = "lipsync"
+VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+DEFAULT_RESOLUTION = "720p"
+NEEDS_PROMPT = true
+builder = "lipsync"

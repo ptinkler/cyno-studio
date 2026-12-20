@@ -1,7 +1,7 @@
 """Data-driven Pollo generation engine.
 
 Each model is a row in its kind's table (VIDEO_MODELS, IMAGE_MODELS,
-AUDIO_MODELS); a small set of family builders turn a row + the request inputs
+AUDIO_MODELS, loaded from pollo/tables/*.toml); a small set of family builders turn a row + the request inputs
 into the Pollo API body. ModelSpec exposes a model's static data (the VALID_*
 the catalogue and validation read) and is a factory for PolloGenerator, the
 single runtime object that resolves inputs, builds the payload, and submits or

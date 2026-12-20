@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
+
+from pydantic import with_config
 
 from web.core.config import POLLO_GENERATION_BASE
 from web.jsonutil import as_str, as_strings
 from web.providers.pollo.engine._shared import Payload, parse_aspect_ratio
 from web.providers.pollo.engine.errors import SourceImageRequiredError
-from web.providers.pollo.engine.image_spec_only import SPEC_ONLY_IMAGE_MODELS
+from web.providers.tables import load_defaults, load_rows
 
 if TYPE_CHECKING:
     from web.types import JsonValue
 
 
+@with_config(extra="forbid")  # a table row with an unknown key fails to load
 class ImageRow(TypedDict, total=False):
     """One image model's table row: its endpoint plus overrides of the defaults."""
 
@@ -50,269 +54,11 @@ class ImageCfg(TypedDict):
     FIXED: NotRequired[dict[str, str]]
 
 
-_V1_IMAGE_DEFAULTS: ImageRow = {
-    "VALID_RATIOS": (),
-    "VALID_RESOLUTIONS": (),
-    "DEFAULT_RATIO_KEYWORD": "square",
-    "HAS_SEED": False,
-    "ACCEPTS_IMAGES": True,
-    "MAX_IMAGES": 0,
-    "ASPECT_RATIO_WITH_IMAGES": True,
-    "NEEDS_IMAGES": False,  # edit-only: no text-to-image branch
-}
+_TABLE = Path(__file__).parents[1] / "tables" / "image.toml"
+_V1_IMAGE_DEFAULTS = load_defaults(_TABLE, ImageRow)
+CORE_IMAGE_MODELS = load_rows(_TABLE, ImageRow)
+SPEC_ONLY_IMAGE_MODELS = load_rows(_TABLE.with_name("image_spec_only.toml"), ImageRow)
 
-CORE_IMAGE_MODELS: dict[str, ImageRow] = {
-    "pollojourney": {
-        "PROVIDER": "pollo-ai",
-        "MODEL": "pollojourney-v8-2-image",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "HAS_SEED": True,
-    },
-    "seedream": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seedream-5-0-lite",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16", "21:9"),
-        "VALID_RESOLUTIONS": ("2K", "3K", "4K"),
-        "MAX_IMAGES": 14,
-    },
-    "nanobanana2": {
-        "PROVIDER": "google",
-        "MODEL": "nano-banana-2",
-        "VALID_RATIOS": (
-            "1:1",
-            "9:16",
-            "16:9",
-            "4:3",
-            "3:4",
-            "3:2",
-            "2:3",
-            "5:4",
-            "4:5",
-            "21:9",
-            "1:4",
-            "4:1",
-            "8:1",
-            "1:8",
-        ),
-        "VALID_RESOLUTIONS": ("0.5K", "1K", "2K", "4K"),
-    },
-    "klingv3image": {
-        "PROVIDER": "kling-ai",
-        "MODEL": "kling-v3-image",
-        "VALID_RATIOS": ("1:1", "3:2", "2:3", "3:4", "4:3", "16:9", "9:16", "21:9"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 1,
-    },
-    "klingv3omniimage": {
-        "PROVIDER": "kling-ai",
-        "MODEL": "kling-v3-omni",
-        "VALID_RATIOS": ("16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"),
-        "VALID_RESOLUTIONS": ("1K", "2K", "4K"),
-        "MAX_IMAGES": 10,
-    },
-    "seedreampro": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seedream-5-0-pro",
-        "VALID_RATIOS": ("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 10,
-    },
-    "seedreamflash": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seedream-5-0-flash",
-        "VALID_RATIOS": ("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"),
-        "VALID_RESOLUTIONS": ("1K", "1.5K", "2K"),
-        "MAX_IMAGES": 10,
-    },
-    "qwenimage3": {
-        "PROVIDER": "alibaba",
-        "MODEL": "qwen-image-3",
-        "VALID_RATIOS": ("1:1", "3:4", "4:3", "16:9", "9:16"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 3,
-    },
-    "qwenimage3pro": {
-        "PROVIDER": "alibaba",
-        "MODEL": "qwen-image-3-pro",
-        "VALID_RATIOS": ("1:1", "3:4", "4:3", "16:9", "9:16"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 3,
-    },
-    "qwenimageflash": {
-        "PROVIDER": "alibaba",
-        "MODEL": "pre-qwen-image-flash",
-        "VALID_RATIOS": ("1:1", "3:4", "4:3", "16:9", "9:16"),
-        "ACCEPTS_IMAGES": False,
-    },
-    # --- Newer frontier models (added 2026-11) ---
-    "nanobananapro": {
-        "PROVIDER": "google",
-        "MODEL": "nano-banana-pro",
-        "VALID_RATIOS": ("1:1", "9:16", "16:9", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"),
-        "VALID_RESOLUTIONS": ("1K", "2K", "4K"),
-        "MAX_IMAGES": 14,
-    },
-    "nanobanana21": {
-        "PROVIDER": "google",
-        "MODEL": "nano-banana-2-1",
-        "VALID_RATIOS": (
-            "1:1",
-            "9:16",
-            "16:9",
-            "4:3",
-            "3:4",
-            "3:2",
-            "2:3",
-            "5:4",
-            "4:5",
-            "21:9",
-            "1:4",
-            "4:1",
-            "8:1",
-            "1:8",
-        ),
-        "VALID_RESOLUTIONS": ("1K", "2K", "4K"),
-    },
-    "fluxkontextpro": {
-        "PROVIDER": "flux",
-        "MODEL": "flux-kontext-pro",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "MAX_IMAGES": 1,
-    },
-    "fluxkontextmax": {
-        "PROVIDER": "flux",
-        "MODEL": "flux-kontext-max",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "MAX_IMAGES": 1,
-    },
-    "flux2max": {
-        "PROVIDER": "flux",
-        "MODEL": "flux-2-max",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "MAX_IMAGES": 10,
-    },
-    "gptimage25": {
-        "PROVIDER": "openai",
-        "MODEL": "gpt-image-2-5",
-        "VALID_RATIOS": ("auto", "1:1", "9:16", "16:9", "21:9", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4"),
-        "VALID_RESOLUTIONS": ("1K", "2K", "4K"),
-        "MAX_IMAGES": 16,
-    },
-    "seedream45": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seedream-4-5",
-        "VALID_RATIOS": ("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"),
-        "VALID_RESOLUTIONS": ("2K", "4K"),
-        "MAX_IMAGES": 10,
-    },
-    "midjourneyv82": {
-        "PROVIDER": "midjourney",
-        "MODEL": "midjourney-v8-2",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 1,
-    },
-    "grokimage20": {
-        "PROVIDER": "xai",
-        "MODEL": "grok-imagine-image-2-0",
-        "VALID_RATIOS": ("auto", "1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16", "2:1", "1:2", "21:9"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 1,
-    },
-    "recraftv3": {
-        "PROVIDER": "recraft",
-        "MODEL": "recraft-v3",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "ACCEPTS_IMAGES": False,
-    },
-    "ideogramv2turbo": {
-        "PROVIDER": "ideogram",
-        "MODEL": "ideogram-v2-turbo",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "ACCEPTS_IMAGES": False,
-    },
-    # Added 2026-12 from the spec (no paid test run: the user's choice)
-    "minimaxh3image": {
-        "PROVIDER": "minimax",
-        "MODEL": "minimax-h3-image",
-        "VALID_RATIOS": (
-            "auto",
-            "1:1",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4",
-            "3:2",
-            "2:3",
-            "4:5",
-            "5:4",
-            "21:9",
-            "9:21",
-            "2:1",
-            "1:2",
-        ),
-        "VALID_RESOLUTIONS": ("1K", "2K", "4K"),
-        "MAX_IMAGES": 16,
-    },
-    "minimaxh3imagefast": {
-        "PROVIDER": "minimax",
-        "MODEL": "minimax-h3-image-highspeed",
-        "VALID_RATIOS": (
-            "auto",
-            "1:1",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4",
-            "3:2",
-            "2:3",
-            "4:5",
-            "5:4",
-            "21:9",
-            "9:21",
-            "2:1",
-            "1:2",
-        ),
-        "VALID_RESOLUTIONS": ("1K", "2K", "4K"),
-        "MAX_IMAGES": 16,
-    },
-    "klingimageo1": {
-        "PROVIDER": "kling-ai",
-        "MODEL": "kling-image-o1",
-        "VALID_RATIOS": ("1:1", "3:2", "2:3", "3:4", "4:3", "16:9", "9:16", "21:9"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "MAX_IMAGES": 10,
-    },
-    "pollojourney7": {
-        "PROVIDER": "pollo-ai",
-        "MODEL": "pollojourney-v7-image",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "HAS_SEED": True,
-        "MAX_IMAGES": 1,
-    },
-    "pollojourney81": {
-        "PROVIDER": "pollo-ai",
-        "MODEL": "pollojourney-v8-1-image",
-        "VALID_RATIOS": ("1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"),
-        "VALID_RESOLUTIONS": ("1K", "2K"),
-        "HAS_SEED": True,
-        "MAX_IMAGES": 1,
-    },
-    # Image tools (added 2026-11): a source image in, an image out, no prompt.
-    # "TOOL" picks the body; image upscale's `scale` rides the resolution picker.
-    "imageupscale": {
-        "V1_URL": f"{POLLO_GENERATION_BASE}/image-upscale",
-        "TOOL": "upscale",
-        "VALID_RESOLUTIONS": ("1x", "2x", "4x", "8x", "16x"),
-        "MAX_IMAGES": 1,
-    },
-    "imagebgremove": {
-        "V1_URL": f"{POLLO_GENERATION_BASE}/image-background-remove",
-        "TOOL": "bgremove",
-        "MAX_IMAGES": 1,
-    },
-}
 IMAGE_MODELS: dict[str, ImageRow] = {**CORE_IMAGE_MODELS, **SPEC_ONLY_IMAGE_MODELS}
 
 
