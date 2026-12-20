@@ -7,15 +7,22 @@ import { enhanceChatPrompt, estimateChatCost } from './chatToolsApi'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
 import { creditsToUsd } from '../utils/format'
+import { providerOf } from './modelTags'
 
 type Schemas = components['schemas']
 
 /** Pollo's price for the current setup, in credits (with and without its discount). */
 type CreditEstimate = Schemas['CreditEstimate']
-/** What sending would cost now, in USD, and where that figure comes from. */
+/** What sending would cost now, in USD (null: the provider can't say), and where that figure comes from. */
 export interface PriceEstimate {
-  usd: number
+  usd: number | null
   tip: string
+}
+
+// OpenRouter has no quote endpoint: its media cost is known only once the job has run
+const NO_QUOTE: PriceEstimate = {
+  usd: null,
+  tip: "OpenRouter can't price a job before it runs, so there's no quote. The real cost shows on the reply once it's done.",
 }
 
 export function pricedBy(result: Schemas['Estimate']): PriceEstimate | null {
@@ -31,13 +38,18 @@ function polloTip(e: CreditEstimate): string {
     : `Pollo's estimate: ${credits} credits`
 }
 
-const isPriced = (model: string): boolean => model.startsWith('pollo/') || model.startsWith('venice/')
 type MediaKind = 'image' | 'video' | 'audio'
 
 const ESTIMATE_DELAY_MS = 400
 
 const MEDIA_MODES: readonly Mode[] = ['image', 'video', 'audio']
 const isMediaMode = (mode: Mode): mode is MediaKind => MEDIA_MODES.includes(mode)
+
+/** The chip without asking anyone: nothing for no model, the note for OpenRouter; undefined when the provider quotes. */
+function unasked(model: string): PriceEstimate | null | undefined {
+  if (!model) return null
+  return providerOf(model) === 'openrouter' ? NO_QUOTE : undefined
+}
 
 interface EstimateHooks {
   mode: Ref<Mode>
@@ -59,7 +71,8 @@ function priceInputs(kind: MediaKind, settings: TurnSettingsBody, draft: string)
   }
 }
 
-// The provider's own current price for what's set up in the composer (Pollo and Venice models), asked again shortly after each change
+// The provider's own current price for what's set up in the composer (Pollo and Venice models), asked again shortly after each change;
+// OpenRouter models get a note instead, since OpenRouter gives no quotes
 export function useStudioEstimate({ mode, selected, turnSettings, attachments, draft }: EstimateHooks) {
   const estimate = ref<PriceEstimate | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -68,9 +81,14 @@ export function useStudioEstimate({ mode, selected, turnSettings, attachments, d
   async function refresh(): Promise<void> {
     const kind = mode.value
     const mine = ++seq
-    const model = isMediaMode(kind) ? selected[kind] : ''
-    if (!isMediaMode(kind) || !isPriced(model)) {
+    if (!isMediaMode(kind)) {
       estimate.value = null
+      return
+    }
+    const model = selected[kind]
+    const fixed = unasked(model)
+    if (fixed !== undefined) {
+      estimate.value = fixed
       return
     }
     try {
