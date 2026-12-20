@@ -35,19 +35,20 @@ class TestCookie:
         assert (claim.user_id, claim.version) == ("abc", 3)
 
     def test_a_cookie_without_a_version_is_refused(self) -> None:
-        """Only `<id>.<version>.<expiry>.<signature>` is a login, even signed."""
+        """Only `<id>.<version>.<expiry>.<nonce>.<signature>` is a login, even signed."""
         assert resolve_user_session(_signed(f"abc.{int(time.time()) + 60}")) is None
 
     def test_the_version_cannot_be_edited(self) -> None:
         """It is covered by the signature: lowering it to dodge a revocation fails."""
-        user, _version, exp, sig = make_user_session("abc", 2).split(".")
-        assert resolve_user_session(f"{user}.0.{exp}.{sig}") is None
+        user, _version, exp, nonce, sig = make_user_session("abc", 2).split(".")
+        assert resolve_user_session(f"{user}.0.{exp}.{nonce}.{sig}") is None
 
     def test_expired_and_malformed_cookies_are_refused(self) -> None:
         """Past its expiry, wrong shape, or nothing."""
-        assert resolve_user_session(_signed(f"abc.1.{int(time.time()) - 1}")) is None
+        assert resolve_user_session(_signed(f"abc.1.{int(time.time()) - 1}.n")) is None
+        assert resolve_user_session(_signed(f"abc.1.{int(time.time()) + 60}")) is None  # no nonce
         assert resolve_user_session("abc") is None
-        assert resolve_user_session("a.b.c.d.e") is None
+        assert resolve_user_session("a.b.c.d.e.f") is None
         assert resolve_user_session(None) is None
 
 
@@ -107,8 +108,7 @@ class TestSignOut:
         monkeypatch.setattr(auth_users, "get_db", lambda: db)
         user = db.ensure_admin("a@x.com")
         mine = make_user_session(user.id, user.session_version)
-        time.sleep(1.1)  # cookies made in the same second are the same cookie
-        other = make_user_session(user.id, user.session_version)
+        other = make_user_session(user.id, user.session_version)  # the same second: still a cookie of its own
         assert current_user(mine) is not None
         client.cookies.set(USER_COOKIE, mine)
         assert client.post("/api/auth/logout").status_code == 200
