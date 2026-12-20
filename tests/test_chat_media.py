@@ -5,6 +5,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Unpack
 
 import httpx2
 import pytest
@@ -23,7 +24,7 @@ from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
 from web.chat import generation as chat_generation
 from web.chat import polling as chat_polling
-from web.core.metadata import ChatMessage, MetadataDB
+from web.core.metadata import ChatMessage, MediaFields, MediaItem, MetadataDB
 from web.providers import ImageRequest, VideoRequest, openrouter
 from web.types import ChatChunk, JsonValue, VideoJob
 from web.uploads.files import file_to_data_url
@@ -364,9 +365,9 @@ class TestEditAndLibrary:
         monkeypatch.setattr(openrouter, "download_video", fake_download)
         chat_polling.poll_video(conv["id"], msg.id, "v1", "gen-vid-1")
         item = jp.must(db.get_chat_library_item("v1")).item
-        assert item["status"] == "done"
+        assert item.get("status") == "done"
         assert jp.text(item, "file").endswith(".mp4")
-        assert item["cost"] == 0.3
+        assert item.get("cost") == 0.3
 
     def test_startup_resumes_library_videos(
         self, chat: None, db: MetadataDB, conv: ConversationOut, monkeypatch: pytest.MonkeyPatch
@@ -482,7 +483,7 @@ class TestModerationAndRegenerate:
         """Test that moderation detection."""
         assert chat_generation.is_moderation_error(openrouter.OpenRouterError(msg, status)) is expected
 
-    def _failed_image(self, db: MetadataDB, conv: ConversationOut, **extra: JsonValue) -> ChatMessage:
+    def _failed_image(self, db: MetadataDB, conv: ConversationOut, **extra: Unpack[MediaFields]) -> ChatMessage:
         db.add_chat_message(conv["id"], "user", "draw")
         return db.add_chat_message(
             conv["id"],
@@ -523,9 +524,9 @@ class TestModerationAndRegenerate:
         assert call.prompt == "a lighthouse"
         assert call.aspect_ratio == "16:9"
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "done"
+        assert item.get("status") == "done"
         assert jp.text(item, "file").startswith("img_")
-        assert item["moderated"] is False
+        assert item.get("moderated") is False
         assert jp.must(db.get_chat_message(msg.id)).cost == 0.02
 
     def test_retry_with_different_model(
@@ -538,7 +539,7 @@ class TestModerationAndRegenerate:
         monkeypatch.setattr(openrouter, "generate_image", images)
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={"model": "other/model"})
         assert [c.model for c in images.calls] == ["other/model"]
-        assert jp.must(db.get_chat_message(msg.id)).media[0]["model"] == "other/model"
+        assert jp.must(db.get_chat_message(msg.id)).media[0].get("model") == "other/model"
 
     def test_retry_blocked_again_stays_failed(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -549,8 +550,8 @@ class TestModerationAndRegenerate:
         monkeypatch.setattr(openrouter, "generate_image", self._blocked(chat))
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={})
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "error"
-        assert item["moderated"] is True
+        assert item.get("status") == "error"
+        assert item.get("moderated") is True
 
     def test_retry_video_refits_params_for_new_model(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -594,8 +595,8 @@ class TestModerationAndRegenerate:
         assert got["model"] == "v/new"
         assert got["duration"] == 5
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "pending"
-        assert item["job_id"] == "gen-vid-9"
+        assert item.get("status") == "pending"
+        assert item.get("job_id") == "gen-vid-9"
         assert started.jobs == [(conv["id"], msg.id, "v1", "gen-vid-9")]
 
     def test_a_finished_item_is_redone_as_its_newest_version(
@@ -609,7 +610,7 @@ class TestModerationAndRegenerate:
         assert r.status_code == 200
         (card,) = jp.must(db.get_chat_message(msg.id)).media
         assert card["id"] == "m1"
-        assert card["status"] == "pending"
+        assert card.get("status") == "pending"
         assert not card.get("file")
         assert jp.text(card, "versions", 0, "file") == "x.png"
         assert client.post(f"/api/chat/messages/{msg.id}/media/nope/regenerate", json={}).status_code == 404
@@ -1113,7 +1114,7 @@ class TestEditAndRewordInPlace:
     Both happen without re-running the turn that made them.
     """
 
-    def _reply_with_image(self, db: MetadataDB, conv: ConversationOut, **extra: JsonValue) -> ChatMessage:
+    def _reply_with_image(self, db: MetadataDB, conv: ConversationOut, **extra: Unpack[MediaFields]) -> ChatMessage:
         db.add_chat_message(conv["id"], "user", "draw a fox")
         return db.add_chat_message(
             conv["id"],
@@ -1136,10 +1137,10 @@ class TestEditAndRewordInPlace:
             ],
         )
 
-    def _media(self, db: MetadataDB, message_id: int) -> list[dict[str, JsonValue]]:
+    def _media(self, db: MetadataDB, message_id: int) -> list[MediaItem]:
         return must(db.get_chat_message(message_id)).media
 
-    def _reply(self, db: MetadataDB, conv: ConversationOut, **extra: JsonValue) -> ChatMessage:
+    def _reply(self, db: MetadataDB, conv: ConversationOut, **extra: Unpack[MediaFields]) -> ChatMessage:
         msg = self._reply_with_image(db, conv, **extra)
         db.update_chat_message(msg.id, cost=0.01)  # the words it already cost
         # the files must really be there: generation drops references it can't find
@@ -1180,9 +1181,9 @@ class TestEditAndRewordInPlace:
         assert len(seq(got, "input_images")) == 1
         assert len(media) == 1  # replaced, not added beside
         assert media[0]["id"] == "m1"
-        assert media[0]["status"] == "done"
-        assert media[0]["file"] != "img_old.png"
-        assert media[0]["prompt"] == "give it a hat"
+        assert media[0].get("status") == "done"
+        assert media[0].get("file") != "img_old.png"
+        assert media[0].get("prompt") == "give it a hat"
 
     def test_the_replaced_picture_is_kept_as_a_version(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -1262,8 +1263,8 @@ class TestEditAndRewordInPlace:
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={"prompt": "c", "replace": True})
         item = self._media(db, msg.id)[0]
         assert [text(v, "file") for v in rows(item, "versions")] == ["img_old.png", second]
-        assert item["version_shown"] == 2
-        assert item["prompt"] == "c"
+        assert item.get("version_shown") == 2
+        assert item.get("prompt") == "c"
 
     def test_switching_keeps_every_charge(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
@@ -1334,7 +1335,7 @@ class TestEditAndRewordInPlace:
         after = must(db.get_chat_message(msg.id))
         assert after.content == "A fox, as requested."
         assert len(after.media) == 1
-        assert after.media[0]["file"] == "img_old.png"
+        assert after.media[0].get("file") == "img_old.png"
 
     def test_reword_keeps_everything_the_reply_cost(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -1512,8 +1513,8 @@ class TestRetryAFailedPicture:
         assert r.status_code == 200
         assert got["prompt"] == "a fox, softer lighting"
         item = must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "done"
-        assert item["prompt"] == "a fox, softer lighting"
+        assert item.get("status") == "done"
+        assert item.get("prompt") == "a fox, softer lighting"
 
     def test_the_failed_attempt_is_kept_as_a_version(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -1524,7 +1525,7 @@ class TestRetryAFailedPicture:
         monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], 0.01)))
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={"prompt": "try again", "replace": True})
         card = must(db.get_chat_message(msg.id)).media[0]
-        assert card["status"] == "done"
+        assert card.get("status") == "done"
         assert dig(card, "versions", 0, "status") == "error"
         assert dig(card, "versions", 1) is None
 
@@ -1566,4 +1567,4 @@ def test_a_webm_attachment_is_recorded_as_a_video(
         )
     )
     user = next(m for m in db.get_chat_messages(conv["id"]) if m.role == "user")
-    assert [i["kind"] for i in user.media] == ["video", "audio", "image"]
+    assert [i.get("kind") for i in user.media] == ["video", "audio", "image"]

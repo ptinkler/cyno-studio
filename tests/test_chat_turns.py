@@ -7,7 +7,7 @@ import time as _t
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import Self
+from typing import Self, Unpack
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,7 +23,7 @@ from web.chat import catalogue as chat_catalogue
 from web.chat import helpers as chat_helpers
 from web.chat import polling as chat_polling
 from web.chat import tools as chat_tools
-from web.core.metadata import MetadataDB, reset_tenant, set_tenant
+from web.core.metadata import MediaFields, MediaItem, MetadataDB, reset_tenant, set_tenant
 from web.providers import ImageRequest, StreamOptions, openrouter
 from web.providers.pollo import estimate as pollo_estimate
 from web.providers.pollo.engine._shared import Payload
@@ -539,7 +539,7 @@ class TestStartupResume:
         m2 = db.add_chat_message(conv["id"], "assistant", status="streaming")
         chat_pkg.startup_resume_chat()
         assert started.jobs == [(conv["id"], m1.id, "v", "gen-vid-9")]
-        assert jp.must(db.get_chat_message(m1.id)).media[1]["status"] == "error"
+        assert jp.must(db.get_chat_message(m1.id)).media[1].get("status") == "error"
         assert jp.must(db.get_chat_message(m2.id)).status == "error"
 
 
@@ -582,7 +582,7 @@ class TestContext:
         monkeypatch.setattr(openrouter, "stream_chat", stream)
         return stream
 
-    def _img(self, chat: None, conv: ConversationOut, name: str) -> dict[str, JsonValue]:
+    def _img(self, chat: None, conv: ConversationOut, name: str) -> MediaItem:
         (chat_pkg.conversation_dir(conv["id"]) / name).write_bytes(png_bytes())
         return {"id": name, "kind": "image", "source": "generated", "status": "done", "file": name, "prompt": name}
 
@@ -916,9 +916,9 @@ def test_attribution_is_generic_and_hidden(chat: None, monkeypatch: pytest.Monke
 class TestActiveGenerations:
     """The /generations/active endpoint behind the always-visible queue."""
 
-    def gen(self, mid: str, kind: str = "image", status: str = "pending", **f: JsonValue) -> dict[str, JsonValue]:
-        """Document the gen test helper."""
-        return {"id": mid, "kind": kind, "source": "generated", "status": status, "prompt": "p", **f}
+    def gen(self, mid: str, **f: Unpack[MediaFields]) -> MediaItem:
+        """A generated card, pending unless `f` says otherwise."""
+        return {"id": mid, "kind": "image", "source": "generated", "status": "pending", "prompt": "p", **f}
 
     def test_pending_across_threads_plus_known_completions(self, client: TestClient, db: MetadataDB) -> None:
         """Test that pending across threads plus known completions."""
@@ -1103,7 +1103,7 @@ class TestVideoFrames:
         db.add_chat_message(conv["id"], "user", "two pictures")
         for name in ("a.png", "b.png"):
             (chat_pkg.conversation_dir(conv["id"]) / name).write_bytes(png_bytes())
-        media: list[dict[str, JsonValue]] = [
+        media: list[MediaItem] = [
             {"id": n, "kind": "image", "source": "generated", "status": "done", "file": n, "prompt": n}
             for n in ("a.png", "b.png")
         ]

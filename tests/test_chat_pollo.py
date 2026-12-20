@@ -227,8 +227,8 @@ class TestPolloImageModels:
         monkeypatch.setattr(threading, "Thread", InlineThread)
         client.post(f"/api/chat/messages/{jp.integer(msg, 'id')}/media/{jp.text(item, 'id')}/regenerate", json={})
         fixed = jp.must(db.get_chat_message(jp.integer(msg, "id"))).media[0]
-        assert fixed["status"] == "done"
-        assert fixed["credits"] == 3
+        assert fixed.get("status") == "done"
+        assert fixed.get("credits") == 3
 
     def test_polling_survives_transient_errors(
         self, chat: None, monkeypatch: pytest.MonkeyPatch, pollo: PolloCalls
@@ -660,7 +660,7 @@ class TestPolloImageModels:
         monkeypatch.setattr(pollo_tasks, "get_task_reply", reply)
         chat_polling.poll_video(conv["id"], msg.id, "ps1", "pollo:t-7")
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert (item["status"], item["text"], item["credits"]) == ("done", "Hello there. Bye.", 2)
+        assert (item.get("status"), item.get("text"), item.get("credits")) == ("done", "Hello there. Bye.", 2)
         srt = (chat_pkg.conversation_dir(conv["id"]) / jp.text(item, "file")).read_text("utf-8")
         assert srt == "1\n00:00:00,000 --> 00:00:01,200\nHello there.\n\n2\n00:00:01,500 --> 00:01:01,000\nBye.\n\n"
 
@@ -800,8 +800,8 @@ class TestPolloImageModels:
         )  # re-read for the download
         chat_polling.poll_video(conv["id"], msg.id, "pv1", "pollo:task-9")
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "done"
-        assert item["credits"] == 40
+        assert item.get("status") == "done"
+        assert item.get("credits") == 40
         assert not item.get("cost")
         assert (chat_helpers.chat_root() / conv["id"] / jp.text(item, "file")).read_bytes() == b"mp4-bytes"
 
@@ -822,9 +822,9 @@ class TestPolloImageModels:
         pollo.report([("succeed", None, "https://cdn/a.mp3", 3)], [("succeed", None, "https://cdn/a.mp3", 3)])
         chat_polling.poll_video(conv["id"], msg.id, "pa1", "pollo:t-5")
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "done"
+        assert item.get("status") == "done"
         assert jp.text(item, "file").endswith(".mp3")
-        assert item["credits"] == 3
+        assert item.get("credits") == 3
 
     def test_failed_pollo_video_marks_the_item(
         self,
@@ -845,8 +845,8 @@ class TestPolloImageModels:
         pollo.report([("failed", "Your prompt violates our content policy", None, None)])
         chat_polling.poll_video(conv["id"], msg.id, "pv2", "pollo:task-8")
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "error"
-        assert item["moderated"] is True
+        assert item.get("status") == "error"
+        assert item.get("moderated") is True
         assert jp.text(item, "error").startswith("Pollo:")
 
     def test_a_failure_records_no_credits_and_shows_the_verdict(
@@ -874,7 +874,7 @@ class TestPolloImageModels:
         pollo.report([("failed", "InvalidParameter Invalid video_url.", None, 61)])
         chat_polling.poll_video(conv["id"], msg.id, "pv3", "pollo:task-11")
         item = jp.must(db.get_chat_message(msg.id)).media[0]
-        assert item["status"] == "error"
+        assert item.get("status") == "error"
         assert item.get("credits") is None
         assert jp.dig(item, "response", "generations", 0, "failMsg") == "InvalidParameter Invalid video_url."
         assert db.spend_rows([conv["id"]]) == []

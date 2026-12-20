@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Self, overload
+from typing import Self, cast, overload
 
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from web.core.metadata.media_item import MediaItem, as_json
 from web.types import JsonValue
 
 _JSON_IDS = TypeAdapter(list[int])
@@ -476,12 +477,12 @@ class ChatMessage(Base):
     conversation: Mapped[ChatConversation] = relationship(back_populates="messages")
 
     @property
-    def media(self) -> list[dict[str, JsonValue]]:
+    def media(self) -> list[MediaItem]:
         """Decode attached media, returning an empty list for invalid JSON."""
         if not self.media_json:
             return []
         try:
-            return _JSON_MEDIA.validate_json(self.media_json)
+            return cast("list[MediaItem]", _JSON_MEDIA.validate_json(self.media_json))
         except ValidationError:
             return []
 
@@ -551,7 +552,7 @@ class ChatMessage(Base):
             "parent_id": self.parent_id,
             "role": self.role,
             "content": self.content,
-            "media": self.media,
+            "media": [as_json(i) for i in self.media],
             "model": wrote if isinstance(wrote, str) and wrote else self.model,
             "mode": self.mode,
             "lane": self.lane,
@@ -614,9 +615,9 @@ class ChatLibraryItem(Base):
     conversation: Mapped[ChatConversation] = relationship(back_populates="library_items")
 
     @property
-    def item(self) -> dict[str, JsonValue]:
-        """Decode the media item, returning an empty mapping for invalid JSON."""
+    def item(self) -> MediaItem:
+        """Decode the media item, returning just its id for invalid JSON."""
         try:
-            return _JSON_OBJECT.validate_json(self.item_json)
+            return cast("MediaItem", _JSON_OBJECT.validate_json(self.item_json))
         except ValidationError:
-            return {}
+            return {"id": self.media_id}

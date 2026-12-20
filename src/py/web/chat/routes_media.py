@@ -22,7 +22,7 @@ from web.chat.schemas import (
     RequestLog,
 )
 from web.core import request_log
-from web.core.metadata import get_db, iso
+from web.core.metadata import as_json, get_db, iso
 from web.media.index import UPLOAD_PREFIXES, remove_unused_file
 from web.media.kinds import VIDEO_SUFFIXES
 from web.media.paths import chat_file
@@ -133,7 +133,7 @@ def api_chat_library() -> LibraryList:
     for msg in db.get_chat_messages_with_media():
         items.extend(
             {
-                **item,
+                **as_json(item),
                 "conversation_id": msg.conversation_id,
                 "message_id": msg.id,
                 "attached": True,
@@ -147,7 +147,7 @@ def api_chat_library() -> LibraryList:
             continue
         items.append(
             {
-                **lib.item,
+                **as_json(lib.item),
                 "conversation_id": lib.conversation_id,
                 "message_id": None,
                 "attached": False,

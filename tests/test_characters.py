@@ -19,7 +19,7 @@ from tests.chat_support import FakeStream, loads_object
 from tests.jsonpath import dig, flag, integer, must, obj, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
-from web.core.metadata import MetadataDB
+from web.core.metadata import MediaItem, MetadataDB
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter
 from web.types import ChatChunk, JsonValue, VideoJob
 from web.uploads.files import file_to_data_url
@@ -333,7 +333,7 @@ class TestInChat:
         for name in ("g", "h"):
             (chat_pkg.conversation_dir(conv["id"]) / f"{name}.png").write_bytes(png_bytes(color=_next_colour()))
         db.add_chat_message(conv["id"], "user", "x")
-        media: list[dict[str, JsonValue]] = [
+        media: list[MediaItem] = [
             {"id": n, "kind": "image", "source": "generated", "status": "done", "file": f"{n}.png", "prompt": "p"}
             for n in ("g", "h")
         ]

@@ -7,6 +7,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from web.core.metadata._base import DBBase
+from web.core.metadata.media_item import MediaItem
 from web.core.metadata.messages import item_charge
 from web.core.metadata.models import ChatConversation, ChatMessage
 from web.jsonutil import as_number, as_str
@@ -81,12 +82,11 @@ def _call_part(call: dict[str, JsonValue]) -> SpendPart:
     return part
 
 
-def _media_part(item: dict[str, JsonValue]) -> SpendPart | None:
+def _media_part(item: MediaItem) -> SpendPart | None:
     usd, credit_cost = item_charge(item, "cost"), int(item_charge(item, "credits"))
     if not usd and not credit_cost:
         return None
-    kind = as_str(item.get("kind")) or "image"
-    return _part("media", f"Generated {kind}", as_str(item.get("model")), usd, credit_cost)
+    return _part("media", f"Generated {item.get('kind') or 'image'}", item.get("model"), usd, credit_cost)
 
 
 def parts_of(msg: ChatMessage) -> list[SpendPart]:

@@ -1,9 +1,7 @@
 """Actions on a chat's media cards: pin, favourite, regenerate, switch version, and active generations."""
 
 import logging
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import cast
 
 from fastapi import HTTPException
 from pydantic import BaseModel
@@ -34,10 +32,10 @@ from web.chat.helpers import (
 from web.chat.regen_refs import checked_refs, regeneration_params
 from web.chat.schemas import ActiveGenerations, Generation, ShownMessage
 from web.chat.workers import with_owner_keys
-from web.core.metadata import get_db, iso
+from web.core.metadata import MediaFields, MediaItem, get_db, iso
 from web.core.metadata.models import ChatMessage
 from web.core.threads import start_thread
-from web.jsonutil import as_int, as_list, as_object, as_str
+from web.jsonutil import as_int, as_list, as_str
 from web.providers import openrouter
 from web.types import JsonValue, VideoJob
 
@@ -101,10 +99,19 @@ def api_regenerate_media(message_id: int, media_id: str, data: RegenerateMedia) 
         return _regenerate_media(message_id, media_id, data)
 
 
-_RESULT_FIELDS = ("file", "cost", "credits", "error", "job_id", "request", "response")
+# A redo clears what the last run left: its result, and anything said about it
+_CLEARED: MediaFields = {
+    "file": None,
+    "cost": None,
+    "credits": None,
+    "error": None,
+    "job_id": None,
+    "request": None,
+    "response": None,
+}
 
 
-def _regenerable_item(message_id: int, media_id: str) -> dict[str, JsonValue]:
+def _regenerable_item(message_id: int, media_id: str) -> MediaItem:
     """The generated item a regenerate request targets, or the HTTP error saying why it can't be."""
     msg = get_db().get_chat_message(message_id)
     if not msg:
@@ -138,19 +145,19 @@ def _with_overrides(params: dict[str, JsonValue], data: RegenerateMedia) -> dict
     return {**params, **{k: v for k, v in asked.items() if v is not None}}
 
 
-def _regeneration_inputs(message_id: int, media_id: str, data: RegenerateMedia) -> tuple[dict[str, JsonValue], _Rerun]:
+def _regeneration_inputs(message_id: int, media_id: str, data: RegenerateMedia) -> tuple[MediaItem, _Rerun]:
     """Validate a regenerate request; the item, and the model, prompt and params to run it with."""
     item = _regenerable_item(message_id, media_id)
-    prompt = (data.prompt or "").strip() or as_str(item.get("prompt"))
+    prompt = (data.prompt or "").strip() or item.get("prompt")
     if not prompt:
         raise HTTPException(400, "This item has no stored prompt to retry")
-    file = as_str(item.get("file"))
+    file = item.get("file")
     if data.edit and not file:
         raise HTTPException(400, "There is no picture here to edit yet")
-    model = data.model or as_str(item.get("model"))
+    model = data.model or item.get("model")
     if not model:
         raise HTTPException(400, "This item has no stored model to retry")
-    params = _with_overrides(as_object(item.get("params")), data)
+    params = _with_overrides(item.get("params") or {}, data)
     if data.edit and file:
         # The picture being edited leads the reference list; the references it
         # was itself made from are dropped, so the model edits this one image.
@@ -159,7 +166,7 @@ def _regeneration_inputs(message_id: int, media_id: str, data: RegenerateMedia) 
         conv_id = _require_message(get_db().get_chat_message(message_id)).conversation_id
         picked = checked_refs(conv_id, data.refs)
         lead = [file] if data.edit and file else []
-        params = regeneration_params(as_str(item.get("kind")), model, prompt, params, [*lead, *picked])
+        params = regeneration_params(item.get("kind"), model, prompt, params, [*lead, *picked])
     return item, _Rerun(model, prompt, params)
 
 
@@ -170,23 +177,21 @@ def _regenerate_media(message_id: int, media_id: str, data: RegenerateMedia) -> 
     item, msg = _replace_item(message_id, media_id, item, rerun)
     if msg is None:
         raise HTTPException(404, "Message not found")
-    conv_id, fields = msg.conversation_id, dict(item)
-    start_thread(lambda: _regenerate_worker(conv_id, message_id, fields, model), name=f"chat-regen-{media_id}")
+    conv_id = msg.conversation_id
+    start_thread(lambda: _regenerate_worker(conv_id, message_id, item, model), name=f"chat-regen-{media_id}")
     return shown_message(msg)
 
 
 def _replace_item(
-    message_id: int, media_id: str, item: Mapping[str, JsonValue], rerun: _Rerun
-) -> tuple[dict[str, JsonValue], ChatMessage | None]:
+    message_id: int, media_id: str, item: MediaItem, rerun: _Rerun
+) -> tuple[MediaItem, ChatMessage | None]:
     """Keep what the card looked like before as a version, then clear its result fields.
 
     The worker fills them in on the same item. The new one goes last, whichever was showing.
     """
     versions, _ = slots.all_versions(item)
-    blank: dict[str, JsonValue] = dict.fromkeys(_RESULT_FIELDS)
-    fresh: dict[str, JsonValue] = {
-        **item,
-        **blank,
+    rerunning: MediaFields = {
+        **_CLEARED,
         "status": "pending",
         "model": rerun.model,
         "prompt": rerun.prompt,
@@ -194,16 +199,9 @@ def _replace_item(
         "versions": versions,
         "version_shown": len(versions),
     }
-    msg = get_db().update_chat_media_item(
-        message_id,
-        media_id,
-        **{k: fresh[k] for k in (*_RESULT_FIELDS, "status", "model", "prompt", "params", "versions", "version_shown")},
-        moderated=False,
-        hidden=None,
-        call=None,
-        call_result=None,
-    )
-    return fresh, msg
+    stored: MediaFields = {**rerunning, "moderated": False, "hidden": None, "call": None, "call_result": None}
+    msg = get_db().update_chat_media_item(message_id, media_id, **stored)
+    return {**item, **rerunning}, msg
 
 
 class ShowMediaVersion(BaseModel):
@@ -236,15 +234,13 @@ def api_show_media_version(message_id: int, media_id: str, data: ShowMediaVersio
         if not 0 <= data.index < len(versions):
             raise HTTPException(400, "No such version")
         chosen = versions.pop(data.index)
-        fields: dict[str, JsonValue] = {k: chosen.get(k) for k in slots.VERSION_FIELDS}
-        fields.update(moderated=bool(chosen.get("moderated")))
-        updated = db.update_chat_media_item(
-            message_id,
-            media_id,
-            **fields,
-            versions=cast("JsonValue", versions),
-            version_shown=data.index,
-        )
+        live: MediaFields = {
+            **slots.as_live(chosen),
+            "moderated": bool(chosen.get("moderated")),
+            "versions": versions,
+            "version_shown": data.index,
+        }
+        updated = db.update_chat_media_item(message_id, media_id, **live)
         if not updated:
             raise HTTPException(404, "Message not found")
         return shown_message(updated)
@@ -279,7 +275,7 @@ class ActiveQuery(BaseModel):
     known: list[int] = []
 
 
-def _gen_descriptor(msg: ChatMessage, item: dict[str, JsonValue], title: str) -> Generation:
+def _gen_descriptor(msg: ChatMessage, item: MediaItem, title: str) -> Generation:
     return Generation.model_validate(
         {
             "media_id": item["id"],
@@ -362,16 +358,15 @@ def _regen_image(r: _Regen) -> None:
     r.params["context"] = context is not None
     names, cost, credit_cost, sent = run_image_generation(r.conv_id, r.model, r.prompt, r.params, context)
     sent, exchange = take_log(sent)
-    db.update_chat_media_item(
-        r.message_id,
-        r.media_id,
-        status="done",
-        file=names[0],
-        cost=cost,
-        credits=credit_cost,
-        params={**r.params, **sent},
+    done: MediaFields = {
+        "status": "done",
+        "file": names[0],
+        "cost": cost,
+        "credits": credit_cost,
+        "params": {**r.params, **sent},
         **exchange,
-    )
+    }
+    db.update_chat_media_item(r.message_id, r.media_id, **done)
     for extra in names[1:]:
         db.append_chat_media_item(
             r.message_id, saved_media("image", "generated", extra, prompt=r.prompt, model=r.model)
@@ -381,13 +376,12 @@ def _regen_image(r: _Regen) -> None:
 
 def _record_job(r: _Regen, job: VideoJob | AudioJob) -> None:
     """Store a submitted job on its card and start polling it."""
-    get_db().update_chat_media_item(
-        r.message_id,
-        r.media_id,
-        job_id=job["id"],
-        params={**r.params, **job.get("params", {})},
+    submitted: MediaFields = {
+        "job_id": job["id"],
+        "params": {**r.params, **job.get("params", {})},
         **exchange_fields(job.get("log")),
-    )
+    }
+    get_db().update_chat_media_item(r.message_id, r.media_id, **submitted)
     polling.start_video_poller(r.conv_id, r.message_id, r.media_id, job["id"])
 
 
@@ -404,15 +398,12 @@ def _regen_video(r: _Regen) -> None:
 
 
 @with_owner_keys
-def _regenerate_worker(conv_id: str, message_id: int, item: Mapping[str, JsonValue], model: str) -> None:
+def _regenerate_worker(conv_id: str, message_id: int, item: MediaItem, model: str) -> None:
     db = get_db()
-    media_id = item.get("id")
-    prompt = item.get("prompt")
-    kind = item.get("kind")
-    if not isinstance(media_id, str) or not isinstance(prompt, str) or not isinstance(kind, str):
+    media_id, prompt, kind = item["id"], item.get("prompt"), item.get("kind")
+    if not prompt or not kind:
         raise InvalidMediaItemError
-    raw_params = item.get("params")
-    params: dict[str, JsonValue] = dict(raw_params) if isinstance(raw_params, Mapping) else {}
+    params = dict(item.get("params") or {})
     r = _Regen(conv_id, message_id, media_id, model, prompt, params)
     try:
         if kind == "image":

@@ -7,14 +7,14 @@ live default-inheritance resolution.
 from __future__ import annotations
 
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, Unpack
 
 from fastapi import HTTPException
 
 from web.chat.models import ComposerSettings
 from web.chat.schemas import ShownMessage
 from web.core import config
-from web.core.metadata import get_db
+from web.core.metadata import MediaFields, MediaItem, MediaKind, get_db
 from web.providers import openrouter, venice
 from web.safepath import inside
 
@@ -42,14 +42,18 @@ def conversation_dir(conv_id: str) -> Path:
     return d
 
 
-def new_media(kind: str, source: str, **fields: JsonValue) -> dict[str, JsonValue]:
+def new_media(kind: MediaKind, source: Literal["upload", "generated"], /, **fields: Unpack[MediaFields]) -> MediaItem:
     """Build a pending media item with a stable ID and optional fields."""
     return {"id": uuid.uuid4().hex[:8], "kind": kind, "source": source, "status": "pending", "file": None, **fields}
 
 
-def saved_media(kind: str, source: str, file: str, **fields: JsonValue) -> dict[str, JsonValue]:
+def saved_media(
+    kind: MediaKind, source: Literal["upload", "generated"], file: str, /, **fields: Unpack[MediaFields]
+) -> MediaItem:
     """A media item whose file is already on disk."""
-    return {**new_media(kind, source, **fields), "status": "done", "file": file}
+    item = new_media(kind, source, **fields)
+    item["status"], item["file"] = "done", file
+    return item
 
 
 def require_conv(conv_id: str) -> ChatConversation:
@@ -179,6 +183,6 @@ def add_message_cost(message_id: int, cost: float | None) -> None:
         db.update_chat_message(message_id, cost=round((msg.cost or 0) + float(cost), 6))
 
 
-def find_media(msg: ChatMessage | None, media_id: str) -> dict[str, JsonValue] | None:
+def find_media(msg: ChatMessage | None, media_id: str) -> MediaItem | None:
     """Find a media item by ID on a message, if present."""
     return next((i for i in msg.media if i.get("id") == media_id), None) if msg else None

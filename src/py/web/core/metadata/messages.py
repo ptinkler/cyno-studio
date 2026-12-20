@@ -5,7 +5,7 @@ deletion.
 """
 
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import TypedDict, Unpack, cast
 
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
+from web.core.metadata.media_item import MediaFields, MediaItem
 from web.core.metadata.models import ChatConversation, ChatLibraryItem, ChatMessage
 from web.types import JsonValue
 
@@ -41,11 +42,11 @@ class _ChatExchangePlan(TypedDict):
 _ROUNDING = 0.000001  # a leftover below this is rounding, not a charge
 
 
-def _number(value: JsonValue) -> float:
-    return float(value) if isinstance(value, int | float) else 0.0
+def _number(value: float | None) -> float:
+    return float(value or 0)
 
 
-def _charge(item: Mapping[str, JsonValue]) -> tuple[float, float]:
+def _charge(item: MediaFields) -> tuple[float, float]:
     """One generation's charge as (usd, credits): credits OR dollars, never both.
 
     Pollo bills in credits (its `costUsd` is the same charge converted at a
@@ -56,16 +57,14 @@ def _charge(item: Mapping[str, JsonValue]) -> tuple[float, float]:
     return (0.0, credit_cost) if credit_cost else (_number(item.get("cost")), 0.0)
 
 
-def item_charge(item: dict[str, JsonValue], key: str) -> float:
+def item_charge(item: MediaItem, key: str) -> float:
     """An item's dollars (`key="cost"`) or credits, plus those of the pictures it replaced.
 
     A replaced picture (Edit / Redo on a card) moves into `versions` and was
     paid for, so it still counts. Failed generations aren't billed, so a failed
     item or version counts nothing.
     """
-    replaced = item.get("versions")
-    earlier = [v for v in (replaced if isinstance(replaced, list) else []) if isinstance(v, dict)]
-    paid = [v for v in [item, *earlier] if v.get("status") != "error"]
+    paid = [v for v in [item, *(item.get("versions") or [])] if v.get("status") != "error"]
     charges = [_charge(v) for v in paid]
     return sum(usd if key == "cost" else credit_cost for usd, credit_cost in charges)
 
@@ -81,7 +80,7 @@ _APPEND = _AppendParent()
 class NewMessage(TypedDict, total=False):
     """The optional fields of `add_chat_message`."""
 
-    media: list[dict[str, JsonValue]] | None
+    media: list[MediaItem] | None
     model: str | None
     status: str  # "done" unless given
     parent_id: int | _AppendParent | None
@@ -89,7 +88,7 @@ class NewMessage(TypedDict, total=False):
     lane: str | None
 
 
-def _media_row(conv_id: str, at: datetime, item: dict[str, JsonValue]) -> SpendRow:
+def _media_row(conv_id: str, at: datetime, item: MediaItem) -> SpendRow:
     model = item.get("model")
     kind = item.get("kind")
     return {
@@ -110,7 +109,7 @@ def _prompt_of(msg: ChatMessage, msgs: dict[int, ChatMessage]) -> ChatMessage | 
     return parent if parent and parent.role == "user" else None
 
 
-def _move_media_to_library(session: Session, msg: ChatMessage) -> list[dict[str, JsonValue]]:
+def _move_media_to_library(session: Session, msg: ChatMessage) -> list[MediaItem]:
     """Keep a doomed message's generated media as library items; returns what was kept.
 
     Uploads are the user's own inputs and are not kept, nor are cards that never got a file or a job.
@@ -238,7 +237,7 @@ class MessageMixin(DBBase):
     def update_chat_message(
         self,
         message_id: int,
-        media: list[dict[str, JsonValue]] | None = None,
+        media: list[MediaItem] | None = None,
         **fields: JsonValue,
     ) -> ChatMessage | None:
         """Update a message's fields and optional media, or return ``None``."""
@@ -254,7 +253,9 @@ class MessageMixin(DBBase):
             session.expunge(msg)
             return msg
 
-    def update_chat_media_item(self, message_id: int, media_id: str, **fields: JsonValue) -> ChatMessage | None:
+    def update_chat_media_item(
+        self, message_id: int, media_id: str, **fields: Unpack[MediaFields]
+    ) -> ChatMessage | None:
         """Atomically merge `fields` into one media item.
 
         Looks in the message first, then the library (the message may have
@@ -267,9 +268,9 @@ class MessageMixin(DBBase):
             msg = session.get(ChatMessage, message_id)
             if msg:
                 media = msg.media
-                for item in media:
+                for n, item in enumerate(media):
                     if item.get("id") == media_id:
-                        item.update(fields)
+                        media[n] = {**item, **fields}
                         msg.media_json = json.dumps(media)
                         session.commit()
                         session.refresh(msg)
@@ -281,7 +282,7 @@ class MessageMixin(DBBase):
                 session.commit()
             return None
 
-    def find_chat_media_item(self, message_id: int, media_id: str) -> dict[str, JsonValue] | None:
+    def find_chat_media_item(self, message_id: int, media_id: str) -> MediaItem | None:
         """The media item's current state, wherever it lives (message or library)."""
         with self.read_session() as session:
             msg = session.get(ChatMessage, message_id)
@@ -293,7 +294,7 @@ class MessageMixin(DBBase):
             return lib.item if lib else None
 
     def edit_chat_media(
-        self, message_id: int, change: Callable[[list[dict[str, JsonValue]]], list[dict[str, JsonValue]]]
+        self, message_id: int, change: Callable[[list[MediaItem]], list[MediaItem]]
     ) -> ChatMessage | None:
         """Atomically replace a message's media with `change(media)` (read and write under one lock)."""
         with self.write_session() as session:
@@ -306,7 +307,7 @@ class MessageMixin(DBBase):
             session.expunge(msg)
             return msg
 
-    def append_chat_media_item(self, message_id: int, item: dict[str, JsonValue]) -> ChatMessage | None:
+    def append_chat_media_item(self, message_id: int, item: MediaItem) -> ChatMessage | None:
         """Atomically append one media item to a message."""
         with self.write_session() as session:
             msg = session.get(ChatMessage, message_id)
@@ -521,14 +522,14 @@ class MessageMixin(DBBase):
                 return None
             return {"messages": len(below), "media": _generated_counts(below)}
 
-    def delete_chat_below(self, conversation_id: str, message_id: int) -> list[dict[str, JsonValue]]:
+    def delete_chat_below(self, conversation_id: str, message_id: int) -> list[MediaItem]:
         """Delete every message under this one, generated media moved to the library; the branch ends here.
 
         Returns the detached media items.
         """
         with self.write_session() as session:
             below = self._below(session, conversation_id, message_id) or []
-            detached: list[dict[str, JsonValue]] = []
+            detached: list[MediaItem] = []
             for msg in below:
                 detached += _move_media_to_library(session, msg)
                 session.delete(msg)
@@ -538,7 +539,7 @@ class MessageMixin(DBBase):
             session.commit()
             return detached
 
-    def delete_chat_exchange(self, conversation_id: str, user_message_id: int) -> list[dict[str, JsonValue]]:
+    def delete_chat_exchange(self, conversation_id: str, user_message_id: int) -> list[MediaItem]:
         """Delete a prompt's whole turn and preserve generated media.
 
         Every prompt version and its replies are deleted, with generated media
@@ -555,7 +556,7 @@ class MessageMixin(DBBase):
             prompt, msgs = plan["prompt"], plan["msgs"]
             for mid in plan["kept_next"]:
                 msgs[mid].parent_id = prompt.parent_id
-            detached: list[dict[str, JsonValue]] = []
+            detached: list[MediaItem] = []
             for mid in plan["doomed"]:
                 msg = msgs[mid]
                 detached += _move_media_to_library(session, msg)

@@ -144,7 +144,7 @@ class Turn(ToolsTurn):
         # list of all attachments. A lone image with no mention stays plain
         # image-to-video, unless the model has no image branch.
         ref_mode = info.get("ref_mode")
-        has_av = any(m.get("file") and m["kind"] in ("video", "audio") for m in (user.media if user else []))
+        has_av = any(m.get("file") and m.get("kind") in ("video", "audio") for m in (user.media if user else []))
         as_refs = bool(ref_mode and ("[@" in prompt or has_av or (frames and ref_mode.get("images_as_refs"))))
         ref_items = self.build_ref_items(ref_mode) if ref_mode and as_refs else None
         if not prompt and not frames and not ref_items:

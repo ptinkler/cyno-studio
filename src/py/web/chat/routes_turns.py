@@ -55,7 +55,7 @@ from web.chat.schemas import (
 )
 from web.chat.turn import Turn
 from web.chat.turn_base import Reword, TurnLink
-from web.core.metadata import get_db
+from web.core.metadata import MediaItem, get_db
 from web.core.metadata.models import ChatConversation, ChatMessage
 from web.core.threads import start_as_caller
 from web.media.kinds import kind_of
@@ -200,7 +200,7 @@ def api_send_message(conv_id: str, data: SendMessage) -> StreamingResponse:
     if not content and not data.attachments and not _prompt_optional(data):
         raise HTTPException(400, "Message is empty")
 
-    media: list[dict[str, JsonValue]] = []
+    media: list[MediaItem] = []
     for name in data.attachments[:8]:
         if not chat_file(conv_id, name).is_file():
             raise HTTPException(400, f"Attachment not found: {name}")
@@ -415,7 +415,7 @@ def _reword_finisher(
     previous: str,
     items: list[dict[str, JsonValue]],
     made: tuple[str | None, int],
-    pictures: list[dict[str, JsonValue]] | None = None,
+    pictures: list[MediaItem] | None = None,
 ) -> Callable[[], ChatMessage | None]:
     """A callback that files the new words as the latest version (or restores the old ones).
 

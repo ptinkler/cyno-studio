@@ -20,7 +20,7 @@ from web.chat.errors import EmptyPromptError
 from web.chat.helpers import branch_to, conversation_dir, effective_ids
 from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
 from web.core import request_log
-from web.core.metadata import get_db
+from web.core.metadata import MediaFields, MediaItem, get_db
 from web.core.metadata.models import Character, ChatMessage
 from web.jsonutil import as_list, as_object, as_objects
 from web.media import scrub, thumbs
@@ -240,7 +240,7 @@ def conversation(
             carried += [
                 p
                 for i in msg.media
-                if i["kind"] == "image"
+                if i.get("kind") == "image"
                 for p in _tagged(i, pixels(i)) or (_not_shown(i) if vision else [])
             ]
             messages += _assistant_messages(msg, as_tool_calls=as_tool_calls)
@@ -249,28 +249,28 @@ def conversation(
     return messages
 
 
-def _image_key(item: dict[str, JsonValue]) -> JsonValue:
+def _image_key(item: MediaItem) -> str | None:
     """What names one picture in a request: its id (the same file can be two pictures)."""
     return item.get("id") or item.get("file")
 
 
-def _image_keys(history: list[ChatMessage], limit: int | None) -> set[JsonValue]:
+def _image_keys(history: list[ChatMessage], limit: int | None) -> set[str | None]:
     """The finished images in the history, uploaded or generated, that go over as pictures: the newest `limit`."""
     keys = [
         _image_key(item)
         for msg in history
         for item in msg.media
-        if item.get("kind") == "image" and isinstance(item.get("file"), str) and item.get("status") == "done"
+        if item.get("kind") == "image" and item.get("file") and item.get("status") == "done"
     ]
     return set(keys if limit is None else keys[max(len(keys) - limit, 0) :])
 
 
-def _pixels_for(conv_dir: Path, keys: set[JsonValue]) -> Callable[[dict[str, JsonValue]], dict[str, JsonValue] | None]:
+def _pixels_for(conv_dir: Path, keys: set[str | None]) -> Callable[[MediaItem], dict[str, JsonValue] | None]:
     """A function giving an image item's pixels as a message part (None if it doesn't go as pixels)."""
 
-    def pixels(item: dict[str, JsonValue]) -> dict[str, JsonValue] | None:
+    def pixels(item: MediaItem) -> dict[str, JsonValue] | None:
         f = item.get("file")
-        if not (isinstance(f, str) and _image_key(item) in keys and (conv_dir / f).is_file()):
+        if not (f and _image_key(item) in keys and (conv_dir / f).is_file()):
             return None
         # The chat's preview size: fewer tokens, and the same bytes every time, so it stays cacheable
         picture = thumbs.make_thumb(conv_dir / f, CHAT_PREVIEW_SIZE) or conv_dir / f
@@ -279,24 +279,20 @@ def _pixels_for(conv_dir: Path, keys: set[JsonValue]) -> Callable[[dict[str, Jso
     return pixels
 
 
-def _not_shown(item: dict[str, JsonValue]) -> list[dict[str, JsonValue]]:
+def _not_shown(item: MediaItem) -> list[dict[str, JsonValue]]:
     """A finished picture that isn't sent as pixels: its tag, so it can still be named."""
-    item_id = item.get("id")
-    if item.get("status") != "done" or not isinstance(item_id, str):
+    if item.get("status") != "done":
         return []
-    return [{"type": "text", "text": f"{picture_tag(item_id)} [picture not shown]"}]
+    return [{"type": "text", "text": f"{picture_tag(item['id'])} [picture not shown]"}]
 
 
-def _tagged(item: dict[str, JsonValue], picture: dict[str, JsonValue] | None) -> list[dict[str, JsonValue]]:
+def _tagged(item: MediaItem, picture: dict[str, JsonValue] | None) -> list[dict[str, JsonValue]]:
     """A picture's pixels with its tag in front (nothing when it doesn't go as pixels)."""
-    item_id = item.get("id")
-    if not picture:
-        return []
-    return [{"type": "text", "text": picture_tag(item_id)}, picture] if isinstance(item_id, str) else [picture]
+    return [{"type": "text", "text": picture_tag(item["id"])}, picture] if picture else []
 
 
 def _user_parts(
-    msg: ChatMessage, pixels: Callable[[dict[str, JsonValue]], dict[str, JsonValue] | None]
+    msg: ChatMessage, pixels: Callable[[MediaItem], dict[str, JsonValue] | None]
 ) -> list[dict[str, JsonValue]]:
     parts: list[dict[str, JsonValue]] = [{"type": "text", "text": msg.content}] if msg.content else []
     for item in msg.media:
@@ -304,12 +300,10 @@ def _user_parts(
     return parts
 
 
-def _unseen(item: dict[str, JsonValue]) -> str:
+def _unseen(item: MediaItem) -> str:
     """An attachment that doesn't go as pixels, said in words (a picture keeps its tag, so it can still be named)."""
-    item_id = item.get("id")
     if item.get("kind") == "image":
-        tag = f"{picture_tag(item_id)} " if isinstance(item_id, str) else ""
-        return f"{tag}[user attached an image]"
+        return f"{picture_tag(item['id'])} [user attached an image]"
     return f"[user attached a {item.get('kind') or 'file'}]"
 
 
@@ -319,7 +313,7 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     Media made straight from the user's message (Image / Video / Audio mode) is a note, never a call the model
     didn't make.
     """
-    called = [i for i in msg.media if isinstance(i.get("call"), dict)]
+    called = [i for i in msg.media if i.get("call")]
     if as_tool_calls and called:
         return _replayed_versions(msg, called)
     if as_tool_calls and msg.transcript:
@@ -344,7 +338,7 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     return [{"role": "assistant", "content": text}] if text else []
 
 
-def _replayed_versions(msg: ChatMessage, called: list[dict[str, JsonValue]]) -> list[dict[str, JsonValue]]:
+def _replayed_versions(msg: ChatMessage, called: list[MediaItem]) -> list[dict[str, JsonValue]]:
     """The reply as the calls behind the versions showing now, each with what it got back, and its words.
 
     Whichever version of each card is showing is the one the model hears about, as it was asked for.
@@ -352,8 +346,8 @@ def _replayed_versions(msg: ChatMessage, called: list[dict[str, JsonValue]]) -> 
     calls: list[JsonValue] = []
     results: list[dict[str, JsonValue]] = []
     for item in called:
-        call = as_object(item.get("call"))
-        call_id = f"m{msg.id}_{item.get('id')}"
+        call = item.get("call") or {}
+        call_id = f"m{msg.id}_{item['id']}"
         calls.append(
             {
                 "id": call_id,
@@ -361,10 +355,7 @@ def _replayed_versions(msg: ChatMessage, called: list[dict[str, JsonValue]]) -> 
                 "function": {"name": call.get("name"), "arguments": call.get("arguments")},
             }
         )
-        result = item.get("call_result")
-        results.append(
-            {"role": "tool", "tool_call_id": call_id, "content": result if isinstance(result, str) else "{}"}
-        )
+        results.append({"role": "tool", "tool_call_id": call_id, "content": item.get("call_result") or "{}"})
     return [{"role": "assistant", "content": msg.content or None, "tool_calls": calls}, *results]
 
 
@@ -387,9 +378,8 @@ def _replayed(msg: ChatMessage) -> list[dict[str, JsonValue]]:
     return out
 
 
-def _direct_note(item: dict[str, JsonValue]) -> str:
-    kind = item.get("kind")
-    kind = kind if isinstance(kind, str) else "file"
+def _direct_note(item: MediaItem) -> str:
+    kind = item.get("kind") or "file"
     return f"[{kind} made by the {kind} model straight from the user's message: {item.get('prompt') or ''}]"
 
 
@@ -477,14 +467,13 @@ def dedupe(files: list[str]) -> list[str]:
     return list(dict.fromkeys(files))
 
 
-def _history_tool_call(item: dict[str, JsonValue]) -> dict[str, JsonValue]:
-    params = as_object(item.get("params"))
-    prompt = item.get("prompt")
-    args: dict[str, JsonValue] = {"prompt": prompt if isinstance(prompt, str) else ""}
+def _history_tool_call(item: MediaItem) -> dict[str, JsonValue]:
+    params = item.get("params") or {}
+    args: dict[str, JsonValue] = {"prompt": item.get("prompt") or ""}
     if params.get("aspect_ratio"):
         args["aspect_ratio"] = params["aspect_ratio"]
     return {
-        "id": f"call_{item.get('id', '')}",
+        "id": f"call_{item['id']}",
         "type": "function",
         "function": {
             "name": f"generate_{item.get('kind', 'video')}",
@@ -496,30 +485,23 @@ def _history_tool_call(item: dict[str, JsonValue]) -> dict[str, JsonValue]:
 _TOOL_RESULTS = {"image": IMAGE_TOOL_RESULT, "audio": AUDIO_TOOL_RESULT}
 
 
-def _history_tool_result(item: dict[str, JsonValue]) -> dict[str, JsonValue]:
+def _history_tool_result(item: MediaItem) -> dict[str, JsonValue]:
     if item.get("status") == "error":
         return {"ok": False, "error": item.get("error") or "failed"}
-    kind = item.get("kind")
-    result: dict[str, JsonValue] = {
-        "ok": True,
-        "result": _TOOL_RESULTS.get(kind, VIDEO_TOOL_RESULT) if isinstance(kind, str) else VIDEO_TOOL_RESULT,
-    }
-    params = item.get("params")
-    refs = params.get("refs") if isinstance(params, Mapping) else None
+    kind = item.get("kind") or "video"
+    result: dict[str, JsonValue] = {"ok": True, "result": _TOOL_RESULTS.get(kind, VIDEO_TOOL_RESULT)}
+    refs = (item.get("params") or {}).get("refs")
     if kind == "image" and isinstance(refs, list):
         result["reference_images"] = len(refs)
     return result
 
 
-def _media_note(item: dict[str, JsonValue]) -> str:
-    kind = item.get("kind")
-    kind = kind if isinstance(kind, str) else "file"
+def _media_note(item: MediaItem) -> str:
+    kind = item.get("kind") or "file"
     if item.get("source") == "upload":
         return f"[user attached a {kind}]"
     states = {"done": f"generated {kind}", "pending": f"{kind} rendering", "error": f"{kind} failed"}
-    status = item.get("status")
-    state = states.get(status) if isinstance(status, str) else None
-    state = state or f"generated {kind}"
+    state = states.get(item.get("status") or "done", f"generated {kind}")
     return f"[{state}: {item.get('prompt') or ''}]"
 
 
@@ -541,7 +523,7 @@ def is_moderation_error(e: openrouter.OpenRouterError) -> bool:
     return e.status == HTTPStatus.FORBIDDEN or bool(MODERATION.search(str(e)))
 
 
-def failure_fields(e: openrouter.OpenRouterError) -> dict[str, JsonValue]:
+def failure_fields(e: openrouter.OpenRouterError) -> MediaFields:
     """A failed media item's fields.
 
     Called right after the generation call,
@@ -549,20 +531,25 @@ def failure_fields(e: openrouter.OpenRouterError) -> dict[str, JsonValue]:
     the call itself worked but the result didn't (a Pollo task that failed, a
     black image) — from the request log.
     """
-    fields: dict[str, JsonValue] = {"status": "error", "error": str(e), "moderated": is_moderation_error(e)}
     entry = request_log.entry_of(e) or request_log.take_last()
-    return {**fields, **exchange_fields(entry)}
+    return {"status": "error", "error": str(e), "moderated": is_moderation_error(e), **exchange_fields(entry)}
 
 
-def exchange_fields(entry: Mapping[str, JsonValue] | None) -> dict[str, JsonValue]:
+def exchange_fields(entry: Mapping[str, JsonValue] | None) -> MediaFields:
     """A request-log entry as media item fields.
 
     The body sent to the provider and what it answered, for the UI's "Request" view.
     """
-    return {"request": entry.get("request"), "response": entry.get("response")} if entry else {}
+    if not entry:
+        return {}
+    request, response = entry.get("request"), entry.get("response")
+    return {
+        "request": as_object(request) if isinstance(request, Mapping) else None,
+        "response": as_object(response) if isinstance(response, Mapping) else None,
+    }
 
 
-def take_log(result: dict[str, JsonValue]) -> tuple[dict[str, JsonValue], dict[str, JsonValue]]:
+def take_log(result: dict[str, JsonValue]) -> tuple[dict[str, JsonValue], MediaFields]:
     """(a generation's settings/job, minus its request-log entry; that entry as media item fields)."""
     result = dict(result)
     entry = result.pop("log", None)

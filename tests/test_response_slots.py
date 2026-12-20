@@ -48,7 +48,7 @@ class TestOneCardPerKind:
         monkeypatch.setattr(openrouter, "generate_image", FakeImages())
         reply = jp.must(db.get_chat_message(_send(client, conv)))
         (card,) = reply.media
-        assert card["prompt"] == "second"
+        assert card.get("prompt") == "second"
         assert json.loads(jp.text(card, "call", "arguments")) == {"prompt": "second"}
         (older,) = jp.rows(card, "versions")
         assert older["prompt"] == "first"
