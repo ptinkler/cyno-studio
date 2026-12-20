@@ -1,5 +1,6 @@
 """The media index: every library upload, recorded chat media and orphaned file, built and cached per user."""
 
+import itertools
 import threading
 import time
 from collections import defaultdict
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from web.core import config
-from web.core.metadata import ChatLibraryItem, ChatMessage, MetadataDB, current_tenant, get_db, iso, write_count
+from web.core.metadata import ChatLibraryItem, ChatMessage, MetadataDB, current_tenant, get_db, iso, media_change_count
 from web.core.threads import start_as_caller
 from web.jsonutil import as_list, as_number, as_object, as_objects, as_str
 from web.media.digest import file_digest
@@ -307,13 +308,16 @@ def build_items(db: MetadataDB) -> list[LibraryEntry]:
 
 # The built list, cached so paging and filtering never rebuild it (scanning the user's chat folders and the chat DB
 # takes seconds on network storage). Keyed on (ROOT_DIR, tenant) so one user never sees another's list, and tests
-# (each with their own ROOT_DIR) stay isolated. It goes stale after any database write since it was built (a
-# generated image, a deleted chat, a rename), after a library change, and after a short TTL (files that changed with
-# no write). A stale list is still served at once while a fresh one is built in the background: only the very first
-# build makes a request wait. Uploads and deletes edit the cached list in place, so they show straight away.
+# (each with their own ROOT_DIR) stay isolated. It goes stale after a write that changes what it shows (see
+# web/core/metadata/media_changes.py), after a library change, and after a short TTL (files that changed with no
+# write). A stale list is still served at once while a fresh one is built in the background: only the very first
+# build makes a request wait. Uploads, deletes and finished generations patch the cached list in place, so they show
+# straight away; a patch is kept until a build that started after it lands, and re-applied to any build that started
+# before it (that build's snapshot may not have it).
 _LIST_TTL = 30.0
 
 type _Key = tuple[Path, str | None]
+type _Patch = Callable[[list[LibraryEntry]], list[LibraryEntry]]
 
 
 @dataclass
@@ -321,13 +325,15 @@ class _ListCacheEntry:
     """A built media list and when (monotonic seconds) it was built."""
 
     at: float
-    writes: int  # write_count() when the build began: a write during the build leaves it stale
+    changes: int  # media_change_count() when the build began: a change during the build leaves it stale
     items: list[LibraryEntry]
 
 
 _list_cache: dict[_Key, _ListCacheEntry] = {}
+_patches: dict[_Key, list[tuple[int, _Patch]]] = {}  # (sequence number, patch), oldest first
+_seq = itertools.count()  # orders patches and build starts
 _building: set[_Key] = set()
-_building_lock = threading.Lock()
+_lock = threading.Lock()
 
 
 def in_background(work: Callable[[], None]) -> None:
@@ -340,12 +346,19 @@ def _key() -> _Key:
 
 
 def _stale(entry: _ListCacheEntry) -> bool:
-    return entry.writes != write_count() or time.monotonic() - entry.at > _LIST_TTL
+    return entry.changes != media_change_count() or time.monotonic() - entry.at > _LIST_TTL
 
 
 def _build(key: _Key) -> _ListCacheEntry:
-    entry = _ListCacheEntry(at=time.monotonic(), writes=write_count(), items=build_items(get_db()))
-    _list_cache[key] = entry
+    with _lock:
+        seen = next(_seq)  # each patch before this was made after its write, so this build reads it from the DB
+    entry = _ListCacheEntry(at=time.monotonic(), changes=media_change_count(), items=build_items(get_db()))
+    with _lock:
+        later = [(n, p) for n, p in _patches.get(key, []) if n > seen]
+        for _, patch in later:
+            entry.items = patch(entry.items)
+        _patches[key] = later
+        _list_cache[key] = entry
     return entry
 
 
@@ -353,7 +366,7 @@ def _rebuild(key: _Key) -> None:
     try:
         _build(key)
     finally:
-        with _building_lock:
+        with _lock:
             _building.discard(key)
 
 
@@ -368,7 +381,7 @@ def listing() -> tuple[list[LibraryEntry], bool]:
         return _build(key).items, True
     if not _stale(entry):
         return entry.items, True
-    with _building_lock:
+    with _lock:
         start = key not in _building
         _building.add(key)
     if start:
@@ -388,11 +401,23 @@ def invalidate_list() -> None:
         entry.at = -_LIST_TTL
 
 
+def _patch(patch: _Patch) -> None:
+    """Apply `patch` to the current user's cached list now, and to a build already under way when it lands."""
+    key = _key()
+    with _lock:
+        _patches.setdefault(key, []).append((next(_seq), patch))
+        entry = _list_cache.get(key)
+        if entry:
+            entry.items = patch(entry.items)
+
+
+def _newest_first(items: list[LibraryEntry]) -> list[LibraryEntry]:
+    return sorted(items, key=lambda i: as_str(i.get("created_at")) or "", reverse=True)
+
+
 def remember_item(item: LibraryEntry) -> None:
     """Put a new item (an upload) at the top of the current user's cached list, so it shows before any rebuild."""
-    entry = _list_cache.get(_key())
-    if entry and all(i["id"] != item["id"] for i in entry.items):
-        entry.items = [item, *entry.items]
+    _patch(lambda items: items if any(i["id"] == item["id"] for i in items) else [item, *items])
 
 
 def remember_message_media(msg: ChatMessage) -> None:
@@ -400,21 +425,14 @@ def remember_message_media(msg: ChatMessage) -> None:
 
     Its database write made the list stale, so the next request would otherwise get the old list, without the file.
     """
-    entry = _list_cache.get(_key())
-    if not entry:
-        return
     fresh = chat_records([msg], [], get_db().conversation_titles())
     ids = {i["id"] for i in fresh}
-    merged = [*fresh, *(i for i in entry.items if i["id"] not in ids)]
-    merged.sort(key=lambda i: as_str(i.get("created_at")) or "", reverse=True)
-    entry.items = merged
+    _patch(lambda items: _newest_first([*fresh, *(i for i in items if i["id"] not in ids)]))
 
 
 def forget_items(ids: set[str]) -> None:
     """Take deleted items out of the current user's cached list straight away."""
-    entry = _list_cache.get(_key())
-    if entry:
-        entry.items = [i for i in entry.items if i["id"] not in ids]
+    _patch(lambda items: [i for i in items if i["id"] not in ids])
 
 
 def origin_label(item: LibraryEntry) -> str:
