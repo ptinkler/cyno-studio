@@ -48,10 +48,25 @@ def _normalize_refs(refs: JsonValue) -> list[dict[str, JsonValue]] | None:
     return out or None
 
 
+def _height(resolution: str) -> int:
+    """A resolution's height in pixels ("720p" -> 720, "4K" -> 2160), 0 when it names none."""
+    r = resolution.lower()
+    if r in _K_HEIGHTS:
+        return _K_HEIGHTS[r]
+    return int(r[:-1]) if r.endswith("p") and r[:-1].isdigit() else 0
+
+
+_K_HEIGHTS = {"2k": 1440, "4k": 2160}
+
+
 def _resolve_resolution(c: VideoCfg, **kw: JsonValue) -> str:
     if forced := c.get("FORCE_RESOLUTION"):
         return forced
-    return as_str(kw.get("resolution")) or c["DEFAULT_RESOLUTION"]
+    resolution = as_str(kw.get("resolution")) or c["DEFAULT_RESOLUTION"]
+    # a refs branch with its own resolutions gets the nearest of them (Pollo 2.0's starts at 540p, Veo 3.1's has no 4K)
+    if kw.get("refs") and (ref_resolutions := c["REF_VALID_RESOLUTIONS"]) and resolution not in ref_resolutions:
+        return min(ref_resolutions, key=lambda r: abs(_height(r) - _height(resolution)))
+    return resolution
 
 
 def _resolve_length(c: VideoCfg, **kw: JsonValue) -> int:
@@ -223,6 +238,12 @@ def _edit_payload(c: VideoCfg, prompt: str, _image_url: str | None, s: Inputs, *
         attrs["resolution"] = s["resolution"]
     if images := _guide_images(c, **kw):
         attrs["images"] = images
+    # None unless the row has them; audio only when asked for (Vidu's edit makes none by default)
+    extras: dict[str, JsonValue] = {
+        "generateAudio": kw.get("generate_audio") if c["HAS_GENERATE_AUDIO"] else None,
+        "seed": s["seed"],
+    }
+    attrs.update({k: v for k, v in extras.items() if v is not None})
     return {"input": attrs}
 
 
@@ -320,7 +341,7 @@ def _interpolate_payload(c: VideoCfg, _prompt: str, _image_url: str | None, s: I
     return {"input": {"video": kw["video_url"], "fps": int(pick.split()[0])}}
 
 
-def _restyle_payload(_c: VideoCfg, prompt: str, _image_url: str | None, _s: Inputs, **kw: JsonValue) -> Payload:
+def _restyle_payload(_c: VideoCfg, prompt: str, _image_url: str | None, s: Inputs, **kw: JsonValue) -> Payload:
     """Video to video: {video, style, prompt?}; the style is a code from Pollo's style list, sent as the mode."""
     if not kw.get("video_url"):
         raise SourceVideoRequiredError(VideoAction.RESTYLE)
@@ -330,6 +351,8 @@ def _restyle_payload(_c: VideoCfg, prompt: str, _image_url: str | None, _s: Inpu
     attrs: dict[str, JsonValue] = {"video": kw["video_url"], "style": style}
     if prompt:
         attrs["prompt"] = prompt
+    if s["seed"] is not None:
+        attrs["seed"] = s["seed"]
     return {"input": attrs}
 
 

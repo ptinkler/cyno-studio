@@ -2880,6 +2880,75 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/minimax/minimax-h3-image-highspeed/image"
     },
+    "museimage2": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "prompt": "a fox"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "prompt": "a fox",
+            "resolution": "2K",
+            "seed": 7
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "prompt": "a fox",
+              "resolution": "2K"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "images": [
+                "https://img.example/a.png"
+              ],
+              "prompt": "a fox"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "images": [
+              "https://img.example/b.png",
+              "https://img.example/c.png"
+            ],
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "images": [
+                "https://img.example/a.png",
+                "https://img.example/b.png",
+                "https://img.example/c.png"
+              ],
+              "prompt": "a fox"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/meta/muse-image-2/image"
+    },
     "nanobanana": {
       "cases": [
         {
@@ -3153,6 +3222,75 @@
         }
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/google/nano-banana-2-lite/image"
+    },
+    "nanobanana3": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "prompt": "a fox"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "prompt": "a fox",
+            "resolution": "2K",
+            "seed": 7
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "prompt": "a fox",
+              "resolution": "2K"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "images": [
+                "https://img.example/a.png"
+              ],
+              "prompt": "a fox"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "images": [
+              "https://img.example/b.png",
+              "https://img.example/c.png"
+            ],
+            "prompt": "a fox"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "images": [
+                "https://img.example/a.png",
+                "https://img.example/b.png",
+                "https://img.example/c.png"
+              ],
+              "prompt": "a fox"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/google/nano-banana-3/image"
     },
     "nanobananapro": {
       "cases": [
@@ -8493,6 +8631,148 @@
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/kling-ai/kling-v4/video"
     },
+    "klingv45": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "duration": 5,
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "image": "https://img.example/x.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "duration": 8,
+              "prompt": "a fox runs"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "image": "https://img.example/x.png",
+              "imageTail": "https://img.example/t.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/kling-ai/kling-v4-5/video"
+    },
+    "klingv45draft": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "duration": 5,
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "image": "https://img.example/x.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "duration": 8,
+              "prompt": "a fox runs"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "image": "https://img.example/x.png",
+              "imageTail": "https://img.example/t.png",
+              "prompt": "a fox runs",
+              "resolution": "480p"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/kling-ai/kling-v4-5-draft/video"
+    },
     "klingv4edit": {
       "cases": [
         {
@@ -8627,7 +8907,6 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
-              "imageTail": "https://img.example/t.png",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -9082,7 +9361,8 @@
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
               "prompt": "a fox runs",
-              "resolution": "1080p"
+              "resolution": "1080p",
+              "seed": 42
             }
           }
         },
@@ -9908,6 +10188,103 @@
         }
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/minimax/video-01-live2d/video"
+    },
+    "musevideo2": {
+      "cases": [
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "duration": 5,
+              "prompt": "a fox runs",
+              "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/x.png",
+            "prompt": "a fox runs"
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "image": "https://img.example/x.png",
+              "prompt": "a fox runs",
+              "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "aspect_ratio": "16:9",
+            "image_url": null,
+            "length": 8,
+            "prompt": "a fox runs",
+            "resolution": "720p"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "16:9",
+              "duration": 8,
+              "prompt": "a fox runs",
+              "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "audio_url": "https://a.example/a.mp3",
+            "generate_audio": false,
+            "image_tail": "https://img.example/t.png",
+            "image_url": "https://img.example/x.png",
+            "mode": "std",
+            "negative_prompt": "blurry",
+            "prompt": "a fox runs",
+            "seed": 42,
+            "web_search": true
+          },
+          "ok": {
+            "input": {
+              "duration": 5,
+              "image": "https://img.example/x.png",
+              "prompt": "a fox runs",
+              "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "prompt": "a fox runs",
+            "refs": [
+              {
+                "type": "image",
+                "url": "https://r.example/1.png"
+              }
+            ]
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "duration": 5,
+              "prompt": "a fox runs",
+              "refs": [
+                {
+                  "type": "image",
+                  "url": "https://r.example/1.png"
+                }
+              ],
+              "resolution": "720p"
+            }
+          }
+        }
+      ],
+      "url": "https://pollo.ai/api/platform/v1/generation/meta/muse-video-2/video"
     },
     "omnihuman": {
       "cases": [
@@ -11518,7 +11895,7 @@
                   "url": "https://r.example/1.png"
                 }
               ],
-              "resolution": "480p"
+              "resolution": "540p"
             }
           }
         }
@@ -12210,7 +12587,7 @@
           },
           "ok": {
             "input": {
-              "duration": 8,
+              "duration": 5,
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -12470,6 +12847,7 @@
           "ok": {
             "input": {
               "prompt": "a fox runs",
+              "seed": 42,
               "video": "https://v.example/src.mp4"
             }
           }
@@ -14713,7 +15091,8 @@
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
               "prompt": "a fox runs",
-              "resolution": "720p"
+              "resolution": "720p",
+              "seed": 42
             }
           }
         },
@@ -14741,6 +15120,35 @@
                 }
               ],
               "resolution": "720p"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "length": 4,
+            "prompt": "a fox runs",
+            "refs": [
+              {
+                "type": "image",
+                "url": "https://r.example/1.png"
+              }
+            ],
+            "resolution": "4K"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "9:16",
+              "duration": 8,
+              "generateAudio": true,
+              "prompt": "a fox runs",
+              "refs": [
+                {
+                  "type": "image",
+                  "url": "https://r.example/1.png"
+                }
+              ],
+              "resolution": "1080p"
             }
           }
         }
@@ -14816,7 +15224,8 @@
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
               "prompt": "a fox runs",
-              "resolution": "720p"
+              "resolution": "720p",
+              "seed": 42
             }
           }
         }
@@ -15039,6 +15448,7 @@
           "ok": {
             "input": {
               "prompt": "a fox runs",
+              "seed": 42,
               "style": "std",
               "video": "https://v.example/src.mp4"
             }
@@ -15758,6 +16168,7 @@
           },
           "ok": {
             "input": {
+              "generateAudio": false,
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -15810,7 +16221,7 @@
           },
           "ok": {
             "input": {
-              "duration": 8,
+              "duration": 5,
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -15958,7 +16369,7 @@
           },
           "ok": {
             "input": {
-              "duration": 8,
+              "duration": 5,
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -17002,7 +17413,7 @@
           "ok": {
             "input": {
               "aspectRatio": "16:9",
-              "duration": 5,
+              "duration": 8,
               "generateAudio": true,
               "prompt": "a fox runs",
               "resolution": "720p"

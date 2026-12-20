@@ -422,6 +422,26 @@ types = ["image", "video", "audio"]
 max = 70
 limits = { image = 50, video = 10, audio = 10 }
 
+[models.klingv45]
+label = "Kling 4.5"
+type = "img2vid"
+options = ["image_tail"]
+
+[models.klingv45draft]
+label = "Kling 4.5 Draft"
+type = "img2vid"
+options = ["image_tail"]
+
+[models.musevideo2]
+label = "Muse Video 2"
+type = "img2vid"
+options = ["refs"]
+
+[models.musevideo2.ref_mode]
+types = ["image", "video", "audio"]
+max = 30
+limits = { image = 20, video = 5, audio = 5 }
+
 [models.happyhorse10video]
 label = "HappyHorse 1.0"
 type = "img2vid"
@@ -524,18 +544,28 @@ hidden = "Not enabled for API access on this key (403)"
 [models.magi2]
 label = "Magi 2"
 type = "img2vid"
-options = ["generate_audio", "image_tail", "refs"]
+options = ["generate_audio", "seed", "image_tail", "refs"]
 
 [models.magi2.ref_mode]
 types = ["image", "video", "audio"]
 max = 20
-limits = { image = 10, video = 5 }
+limits = { image = 10, video = 5, audio = 5 }
 
 [models.klingv4image]
 label = "Kling 4.0 Image"
 type = "image"
 options = ["images"]
 hidden = "Not enabled for API access on this key (403)"
+
+[models.nanobanana3]
+label = "Nano Banana 3"
+type = "image"
+options = ["images"]
+
+[models.museimage2]
+label = "Muse Image 2"
+type = "image"
+options = ["images"]
 
 [models.seedream40]
 label = "Seedream 4.0"
@@ -793,7 +823,7 @@ hidden = "Not enabled for API access on this key (403)"
 [models.video2video]
 label = "Video to Video (styles)"
 type = "video2video"
-options = []
+options = ["seed"]
 video_input = true
 styles = true
 

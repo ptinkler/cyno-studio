@@ -24,7 +24,11 @@ VIDEO_MODELS: dict[str, VideoRow] = {**CORE_VIDEO_MODELS, **SPEC_ONLY_VIDEO_MODE
 
 def cfg(model_id: str) -> VideoCfg:
     """Return default and model-specific settings for a video model."""
-    row = VIDEO_MODELS[model_id]
+    return resolve(VIDEO_MODELS[model_id])
+
+
+def resolve(row: VideoRow) -> VideoCfg:
+    """A row with the defaults layered under it."""
     base = {**_V1_VIDEO_DEFAULTS}
     if row.get("builder") == "kling":
         base.update(_KLING_BASE)

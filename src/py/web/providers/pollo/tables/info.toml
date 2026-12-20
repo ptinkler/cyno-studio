@@ -188,14 +188,14 @@ hidden = "Not enabled for API access on this key (403)"
 [models.viduq2proedit]
 label = "Vidu Q2 Pro Edit"
 type = "video_edit"
-options = []
+options = ["generate_audio"]
 video_input = true
 hidden = "Not enabled for API access on this key (403)"
 
 [models.runwayalephedit]
 label = "Runway Gen-4 Aleph Edit"
 type = "video_edit"
-options = []
+options = ["seed"]
 video_input = true
 hidden = "Not enabled for API access on this key (403)"
 
@@ -398,7 +398,7 @@ hidden = "Pollo says it's currently unavailable (400)"
 [models.veo31]
 label = "Veo 3.1"
 type = "img2vid"
-options = ["generate_audio", "image_tail", "refs"]
+options = ["generate_audio", "seed", "image_tail", "refs"]
 
 [models.veo31.ref_mode]
 types = ["image"]
@@ -407,7 +407,7 @@ max = 3
 [models.veo31fast]
 label = "Veo 3.1 Fast"
 type = "img2vid"
-options = ["generate_audio", "image_tail"]
+options = ["generate_audio", "seed", "image_tail"]
 
 [models.veo31lite]
 label = "Veo 3.1 Lite"
@@ -486,7 +486,7 @@ limits = { image = 10, video = 5, audio = 3 }
 [models.klingv4flash]
 label = "Kling 4.0 Flash"
 type = "img2vid"
-options = ["image_tail", "refs"]
+options = ["refs"]
 
 [models.klingv4flash.ref_mode]
 types = ["image", "video"]

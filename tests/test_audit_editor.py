@@ -10,9 +10,9 @@ import pytest
 from pydantic import TypeAdapter
 
 from scripts import audit_pollo_models as audit
-from scripts.audit_pollo_models import DocFeature, DocRefs, OurModel
+from scripts.audit_pollo_models import DocFeature, DocLimits, DocRefs, OurModel
 from tests.jsonpath import dig, obj
-from web.providers.pollo.engine.video import VideoRow
+from web.providers.pollo.engine.video import VideoRow, resolve
 from web.providers.pollo.models import ModelInfo
 from web.types import JsonValue
 
@@ -126,12 +126,59 @@ def test_edits_go_to_the_file_holding_the_model(tmp_path: Path) -> None:
     assert "HAS_REFS = false" in first.read_text(encoding="utf-8")
 
 
-def _ours(key: str, info: ModelInfo, cfg: VideoRow | None = None) -> dict[str, OurModel]:
-    return {key: {"key": key, "info": info, "cfg": cfg or {}}}
+def _ours(key: str, info: ModelInfo, row: VideoRow | None = None) -> dict[str, OurModel]:
+    return {key: {"key": key, "info": info, "cfg": resolve(row or {})}}
 
 
-def _docs(slug: str, refs: DocRefs | None) -> dict[str, DocFeature]:
-    return {slug: {"path": f"/generation/x/{slug}/video", "refs": refs, "resolutions": None, "ratios": None}}
+def _limits(
+    lengths: set[int] | None = None, resolutions: set[str] | None = None, ratios: set[str] | None = None
+) -> DocLimits:
+    return {
+        "lengths": lengths or set(),
+        "resolutions": resolutions or set(),
+        "ratios": ratios or set(),
+        "scales": set(),
+    }
+
+
+def _docs(
+    slug: str,
+    refs: DocRefs | None,
+    plain: DocLimits | None = None,
+    ref_limits: DocLimits | None = None,
+    fields: set[str] | None = None,
+) -> dict[str, DocFeature]:
+    feature: DocFeature = {
+        "path": f"/generation/x/{slug}/video",
+        "refs": refs,
+        "plain": plain or _limits(),
+        "ref_limits": ref_limits,
+        "fields": fields or set(),
+    }
+    return {slug: feature}
+
+
+def test_limits_are_compared_per_branch() -> None:
+    """Test that lengths, resolutions and ratios are diffed against the branches each of our lists covers."""
+    row: VideoRow = {
+        "VALID_LENGTHS": (5, 10),
+        "VALID_RESOLUTIONS": ("720p",),
+        "VALID_RATIOS": ("16:9",),
+        "REF_VALID_LENGTHS": (8,),
+    }
+    ours = _ours("m", {}, row)["m"]
+    docs = _docs(
+        "m",
+        None,
+        plain=_limits({5, 10}, {"720p", "4K"}, {"16:9"}),
+        ref_limits=_limits({8}, {"720p"}, {"16:9", "adaptive"}),
+    )["m"]
+    assert audit.mismatches(ours, docs) == [
+        "resolutions: docs add ['4K'], drop -",
+        "ratios: docs add ['adaptive'], drop -",
+    ]
+    same = _docs("m", None, plain=_limits({5, 10}, {"720p"}, {"16:9"}), ref_limits=_limits({8}))["m"]
+    assert audit.mismatches(ours, same) == []
 
 
 EDIT_HIDE = "Not enabled for API access on this key (403)"
@@ -199,3 +246,10 @@ def test_image_and_audio_models_are_hidden_too(monkeypatch: pytest.MonkeyPatch) 
     models_edits, _, _ = audit.plan_writes({}, {}, {"speech2text": "DISABLED", "fluxdev": "UNAVAILABLE"})
     assert "(403)" in str(models_edits["speech2text"]["hidden"])
     assert "(400)" in str(models_edits["fluxdev"]["hidden"])
+
+
+def test_optional_fields_are_compared_with_the_row_flags() -> None:
+    """Test that a field the docs take but the row never sends is reported, and the reverse."""
+    ours = _ours("m", {}, {"HAS_IMAGE_TAIL": True})["m"]
+    docs = _docs("m", None, fields={"prompt", "image", "seed"})["m"]
+    assert audit.mismatches(ours, docs) == ["seed: docs take it, we don't", "imageTail: docs lack it, we send"]
