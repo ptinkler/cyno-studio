@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import logging
+import secrets
 import time
 from typing import NamedTuple
 
@@ -19,7 +20,7 @@ from web.core.env import bool_env, bool_env_or_none, text_env
 
 log = logging.getLogger(__name__)
 
-_TOKEN_PARTS = 4  # <user id>.<version>.<expiry>.<signature>
+_TOKEN_PARTS = 5  # <user id>.<version>.<expiry>.<nonce>.<signature>
 
 # The session token and the cookie carrying it expire together.
 SESSION_TTL = 60 * 60 * 24 * 30  # 30 days
@@ -105,7 +106,9 @@ def _sign(payload: str) -> str:
 
 def make_user_session(user_id: str, version: int = 0) -> str:
     """A signed cookie value for a signed-in user id, good while the user's session version is still `version`."""
-    payload = f"{user_id}.{version}.{int(time.time()) + SESSION_TTL}"
+    # The nonce makes every cookie its own: two made in the same second would otherwise be one, and signing one out
+    # (which retires that exact cookie) would sign out the other
+    payload = f"{user_id}.{version}.{int(time.time()) + SESSION_TTL}.{secrets.token_urlsafe(9)}"
     return f"{payload}.{_sign(payload)}"
 
 
@@ -164,7 +167,7 @@ def resolve_user_session(token: str | None) -> SessionClaim | None:
     if len(parts) != _TOKEN_PARTS:
         return None
     *claims, sig_b64 = parts
-    user_id, version, exp_s = claims
+    user_id, version, exp_s, _nonce = claims
     expected = _sign(".".join(claims))
     try:
         if not hmac.compare_digest(expected, sig_b64) or time.time() > int(exp_s):
