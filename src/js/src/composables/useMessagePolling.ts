@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import type { Ref } from 'vue'
 import type { ShownMessage } from './chatConversationsApi'
-import { fetchChatMessage } from './useChat'
+import { fetchChatMessage } from './chatConversationsApi'
 
 const POLL_MS = 3000
 

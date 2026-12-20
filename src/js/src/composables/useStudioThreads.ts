@@ -9,14 +9,14 @@ import {
   fetchConversations,
   fetchConversation,
   fetchConversationSpend,
-  fetchSpaces,
   createConversation,
   patchConversation,
   deleteChatExchange,
   fetchDeleteInfo,
   switchChatBranch,
   forkConversation,
-} from './useChat'
+} from './chatConversationsApi'
+import { fetchSpaces } from './chatSettingsApi'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
 

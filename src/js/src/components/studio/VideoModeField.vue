@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
-import { fetchVideoStyles } from '../../composables/useChat'
+import { fetchVideoStyles } from '../../composables/chatToolsApi'
 
 // A video model's mode: a fixed list (an upscale kind, fast/pro), or a style from Pollo's style list (video to video)
 type Style = Awaited<ReturnType<typeof fetchVideoStyles>>['styles'][number]

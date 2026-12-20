@@ -4,7 +4,7 @@ import type { Generation } from '../composables/chatFilesApi'
 import { generation } from './models'
 
 const active = vi.fn<(ids: number[]) => Promise<{ items: Generation[] }>>()
-vi.mock('../composables/useChat', () => ({
+vi.mock('../composables/chatFilesApi', () => ({
   fetchActiveGenerations: (known: number[]) => active(known),
   chatMediaUrl: (conv: string, file: string) => `/m/${conv}/${file}`,
   chatMediaPreviewUrl: (conv: string, file: string) => `/p/${conv}/${file}`,

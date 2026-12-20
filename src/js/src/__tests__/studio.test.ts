@@ -1,14 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { effectScope, reactive, nextTick } from 'vue'
 
-// useChat is the Studio's whole network layer: replace the calls with spies
-vi.mock('../composables/useChat', async importOriginal => ({
-  ...(await importOriginal<typeof chat>()),
+// The chat API modules are the Studio's whole network layer: replace the calls with spies
+vi.mock('../composables/chatConversationsApi', async importOriginal => ({
+  ...(await importOriginal<typeof conversationsApi>()),
   fetchConversations: vi.fn(() => Promise.resolve({ conversations: [] })),
-  fetchSpaces: vi.fn(() => Promise.resolve({ spaces: [] })),
   fetchConversation: vi.fn(),
   fetchConversationSpend: vi.fn(() => Promise.resolve(null)),
-  fetchChatStatus: vi.fn(() => Promise.resolve({ openrouter: true })),
+  createConversation: vi.fn((body: { kind?: ThreadKind }) =>
+    Promise.resolve(conversation({ id: 'c1', kind: body.kind ?? 'chat', title: 'New' })),
+  ),
+  fetchDeleteInfo: vi.fn(),
+  deleteChatExchange: vi.fn(),
+  fetchBelowInfo: vi.fn(),
+  deleteChatBelow: vi.fn(),
+  switchChatBranch: vi.fn(),
+  forkConversation: vi.fn(),
+}))
+vi.mock('../composables/chatModelsApi', async importOriginal => ({
+  ...(await importOriginal<typeof modelsApi>()),
   fetchChatModels: vi.fn(() =>
     Promise.resolve({
       errors: {},
@@ -18,26 +28,32 @@ vi.mock('../composables/useChat', async importOriginal => ({
       audio: [],
     }),
   ),
-  createConversation: vi.fn((body: { kind?: ThreadKind }) =>
-    Promise.resolve(conversation({ id: 'c1', kind: body.kind ?? 'chat', title: 'New' })),
-  ),
+}))
+vi.mock('../composables/chatSettingsApi', async importOriginal => ({
+  ...(await importOriginal<typeof settingsApi>()),
+  fetchSpaces: vi.fn(() => Promise.resolve({ spaces: [] })),
+  fetchChatStatus: vi.fn(() => Promise.resolve({ openrouter: true })),
+}))
+vi.mock('../composables/chatStreamApi', async importOriginal => ({
+  ...(await importOriginal<typeof streamApi>()),
   sendChatMessage: vi.fn(),
   retryChatMessage: vi.fn(),
   editChatMessage: vi.fn(),
+}))
+vi.mock('../composables/chatToolsApi', async importOriginal => ({
+  ...(await importOriginal<typeof toolsApi>()),
   estimateChatCost: vi.fn(() => Promise.resolve({ estimate: null })),
-  fetchDeleteInfo: vi.fn(),
-  deleteChatExchange: vi.fn(),
-  fetchBelowInfo: vi.fn(),
-  deleteChatBelow: vi.fn(),
-  switchChatBranch: vi.fn(),
-  forkConversation: vi.fn(),
 }))
 vi.mock('../composables/useDialog', async importOriginal => ({
   ...(await importOriginal<typeof dialog>()),
   confirmDialog: vi.fn(),
 }))
 
-import * as chat from '../composables/useChat'
+import * as conversationsApi from '../composables/chatConversationsApi'
+import type * as modelsApi from '../composables/chatModelsApi'
+import type * as settingsApi from '../composables/chatSettingsApi'
+import * as streamApi from '../composables/chatStreamApi'
+import type * as toolsApi from '../composables/chatToolsApi'
 import * as dialog from '../composables/useDialog'
 import type { Catalogues } from '../composables/useComposerSettings'
 import type { ThreadKind } from '../composables/studioTypes'
@@ -141,14 +157,14 @@ const SURFACE = [
 ]
 
 // What the tests drive: the mocked network calls and the confirm dialog, typed as the real ones
-const fetchConversation = vi.mocked(chat.fetchConversation)
-const fetchDeleteInfo = vi.mocked(chat.fetchDeleteInfo)
-const deleteChatExchange = vi.mocked(chat.deleteChatExchange)
-const retryChatMessage = vi.mocked(chat.retryChatMessage)
-const editChatMessage = vi.mocked(chat.editChatMessage)
-const fetchBelowInfo = vi.mocked(chat.fetchBelowInfo)
-const deleteChatBelow = vi.mocked(chat.deleteChatBelow)
-const sendChatMessage = vi.mocked(chat.sendChatMessage)
+const fetchConversation = vi.mocked(conversationsApi.fetchConversation)
+const fetchDeleteInfo = vi.mocked(conversationsApi.fetchDeleteInfo)
+const deleteChatExchange = vi.mocked(conversationsApi.deleteChatExchange)
+const retryChatMessage = vi.mocked(streamApi.retryChatMessage)
+const editChatMessage = vi.mocked(streamApi.editChatMessage)
+const fetchBelowInfo = vi.mocked(conversationsApi.fetchBelowInfo)
+const deleteChatBelow = vi.mocked(conversationsApi.deleteChatBelow)
+const sendChatMessage = vi.mocked(streamApi.sendChatMessage)
 const confirmDialog = vi.mocked(dialog.confirmDialog)
 
 const scope = effectScope()
@@ -234,13 +250,13 @@ describe('useStudio', () => {
     await vi.waitFor(() => {
       expect(studio.active.value).toBe('c1')
     })
-    expect(chat.createConversation).toHaveBeenCalledOnce()
+    expect(conversationsApi.createConversation).toHaveBeenCalledOnce()
   })
 
   it('does not send an empty draft', async () => {
     const { studio } = setup()
     await studio.send()
-    expect(chat.createConversation).not.toHaveBeenCalled()
+    expect(conversationsApi.createConversation).not.toHaveBeenCalled()
     expect(studio.canSend.value).toBe(false)
   })
 
@@ -265,7 +281,7 @@ describe('useStudio', () => {
     await vi.waitFor(() => {
       expect(studio.sending.value).toBe(false)
     })
-    expect(chat.createConversation).toHaveBeenCalledOnce()
+    expect(conversationsApi.createConversation).toHaveBeenCalledOnce()
     expect(studio.active.value).toBe('c1')
     expect(studio.draft.value).toBe('')
     expect(studio.messages.value.map(m => [m.id, m.content])).toEqual([
@@ -422,7 +438,7 @@ describe('useStudio', () => {
     expect(settings.mode.value).toBe('video')
     expect(settings.videoOpts.aspect_ratio).toBe('16:9')
     expect(settings.videoOpts.duration).toBe(5)
-    expect(chat.sendChatMessage).not.toHaveBeenCalled()
+    expect(streamApi.sendChatMessage).not.toHaveBeenCalled()
   })
 
   it('switches a new thread between chat and gallery without a request', async () => {

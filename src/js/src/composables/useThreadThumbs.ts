@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { chatMediaPreviewUrl, fetchConversationThumbs } from './useChat'
+import { fetchConversationThumbs } from './chatConversationsApi'
+import { chatMediaPreviewUrl } from './chatFilesApi'
 
 // Each thread's newest picture, as a small preview URL by thread id, fetched again whenever the list changes.
 // Threads with no picture are left out (they show their icon instead).

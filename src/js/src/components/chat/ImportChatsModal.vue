@@ -10,7 +10,7 @@ import {
   sendChatGptUploadChunk,
   startChatGptImport,
   startChatGptUpload,
-} from '../../composables/useChat'
+} from '../../composables/chatTransferApi'
 import { messageOf } from '../../utils/errors'
 import BaseDialog from '../BaseDialog.vue'
 import DropZone from '../DropZone.vue'

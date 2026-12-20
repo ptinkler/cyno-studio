@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { readSSE, chatMediaUrl, sendChatMessage } from '../composables/useChat'
+import { chatMediaUrl } from '../composables/chatFilesApi'
+import { readSSE, sendChatMessage } from '../composables/chatStreamApi'
 import type { TurnEvent } from '../composables/chatStreamApi'
 
 /** What the client hands to fetch for a turn. */

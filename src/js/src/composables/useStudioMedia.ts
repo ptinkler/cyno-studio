@@ -7,11 +7,11 @@ import type { TurnStarter } from './useStudioTurns'
 import {
   favouriteChatMedia,
   regenerateChatMedia,
-  rewordChatMessage,
   showChatMediaVersion,
   hideChatMediaVersion,
   showChatTextVersion,
-} from './useChat'
+} from './chatMediaApi'
+import { rewordChatMessage } from './chatStreamApi'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
 import { modelKindOf } from '../utils/chatMedia'

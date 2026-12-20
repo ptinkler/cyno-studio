@@ -17,7 +17,7 @@ import {
   uploadCharacterImage,
   copyChatImageToCharacter,
   characterImageUrl,
-} from '../../composables/useCharacters'
+} from '../../composables/charactersApi'
 import DropZone from '../DropZone.vue'
 import { describeCharacter } from '../../composables/chatToolsApi'
 import { useModelName } from '../../composables/useModelName'
