@@ -1,0 +1,35 @@
+# Venice's longcat video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Longcat Distilled"
+family = "standard"
+privacy = "private"
+uncensored = true
+created = 1764806400
+[models.text]
+id = "longcat-distilled-text-to-video"
+durations = ["5s", "10s", "15s", "20s", "30s"]
+resolutions = ["720p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+[models.image]
+id = "longcat-distilled-image-to-video"
+durations = ["5s", "10s", "15s", "20s", "30s"]
+resolutions = ["720p"]
+aspect_ratios = []
+
+[[models]]
+name = "Longcat Full Quality"
+family = "standard"
+privacy = "private"
+uncensored = true
+created = 1764806400
+[models.text]
+id = "longcat-text-to-video"
+durations = ["5s", "10s", "15s", "20s", "30s"]
+resolutions = ["720p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+[models.image]
+id = "longcat-image-to-video"
+durations = ["5s", "10s", "15s", "20s", "30s"]
+resolutions = ["720p"]
+aspect_ratios = []

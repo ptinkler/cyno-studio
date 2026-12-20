@@ -9,6 +9,7 @@ itself never allows a private address.
 import os
 from urllib.parse import urlparse
 
+from scripts import venice_listed_rows
 from tests.mock_providers import venice as mock_venice
 from web.api import app
 from web.core import net_guard
@@ -28,5 +29,8 @@ def _public_or_mock(url: str) -> str:
 
 net_guard.public_address = _public_or_mock
 venice_models.VIDEO_MODELS = mock_venice.VIDEO_MODELS
+venice_models.TEXT_MODELS = venice_listed_rows.rows_of(mock_venice.MODELS["text"])
+venice_models.IMAGE_MODELS = venice_listed_rows.rows_of(mock_venice.MODELS["image"])
+venice_models.INPAINT_MODELS = venice_listed_rows.rows_of(mock_venice.MODELS["inpaint"])
 
 __all__ = ["app"]

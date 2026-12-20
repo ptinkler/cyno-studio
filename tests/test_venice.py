@@ -15,6 +15,7 @@ from PIL import Image
 
 import web.chat as chat_pkg
 import web.providers.venice as v
+from scripts import venice_listed_rows as listed_rows
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events
 from tests.jsonpath import dig, must, number, obj, rows, seq, text
 from tests.stubs import stub
@@ -30,7 +31,8 @@ from web.providers.venice import models as venice_models
 from web.providers.venice import video as venice_video
 from web.providers.venice.catalogue import text_entry
 from web.providers.venice.errors import ModelRemovedError, VeniceError
-from web.providers.venice.types import VideoConstraints, parse_model
+from web.providers.venice.listed_models import Capabilities, ListedModel
+from web.providers.venice.types import VideoConstraints
 from web.providers.venice.video import video_aspect_ratio, video_resolution
 from web.providers.venice.video_spec import AT_NAMES, BRACKET_NAMES, RefLimits, SourceInputs, Variant, VideoModel
 from web.types import JsonValue, ModelEntry
@@ -83,7 +85,8 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
     ],
 }
 
-# The video rows the tests offer in place of the app's real ones (web/providers/venice/video_models/)
+# The video rows the tests offer in place of the app's real ones (web/providers/venice/tables/video/). The text,
+# image and edit rows are printed from MODELS, as scripts/venice_listed_rows.py would write them.
 VIDEO_ROWS: tuple[VideoModel, ...] = (
     VideoModel(
         "Wan 3.0",
@@ -227,6 +230,15 @@ def _quote(body: JsonValue) -> httpx2.Response:
     return httpx2.Response(200, json={"quote": QUOTES.get(text(body, "model"))})
 
 
+_ROWS = {"text": "TEXT_MODELS", "image": "IMAGE_MODELS", "inpaint": "INPAINT_MODELS"}
+
+
+def _list(monkeypatch: pytest.MonkeyPatch, kind: str, records: list[dict[str, JsonValue]]) -> None:
+    """Venice lists these models of one kind, and the app has their rows."""
+    monkeypatch.setitem(MODELS, kind, records)
+    monkeypatch.setattr(venice_models, _ROWS[kind], listed_rows.rows_of(records))
+
+
 @pytest.fixture
 def venice(
     chat: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, provider_keys: dict[str, str | None]
@@ -239,6 +251,8 @@ def venice(
     monkeypatch.setattr(venice_client, "http", fake)
     monkeypatch.setattr(venice_jobs, "_VIDEO_DIR", tmp_path / "venice-videos")
     monkeypatch.setattr(venice_models, "VIDEO_MODELS", VIDEO_ROWS)
+    for kind, records in MODELS.items():
+        monkeypatch.setattr(venice_models, _ROWS[kind], listed_rows.rows_of(records))
     return fake
 
 
@@ -285,17 +299,15 @@ class TestCatalogue:
         assert m["completion_price"] == pytest.approx(4e-6)
 
     def test_text_models_carry_the_images_they_take(self) -> None:
-        """Test that only the models measured to take few pictures carry a count; Venice's own listing is ignored."""
+        """Test that a text model's picture count is its row's; Venice's own maxImages is ignored."""
 
-        def entry(model_id: str) -> ModelEntry:
-            caps: dict[str, JsonValue] = {"supportsVision": True, "maxImages": 10}
-            raw: dict[str, JsonValue] = {"id": model_id, "model_spec": {"name": model_id, "capabilities": caps}}
-            return text_entry(must(parse_model(raw))).public
+        def entry(max_images: int | None) -> ModelEntry:
+            caps: Capabilities = {"supportsVision": True}
+            return text_entry(ListedModel("m", "M", max_images=max_images, capabilities=caps).model({})).public
 
-        assert entry("llama-big")["max_images"] is None  # Venice lists 10; nothing measured
-        assert entry("abliteration-abliterated-model-large-flash")["max_images"] == 4
-        assert entry("qwen3-vl-235b-a22b")["max_images"] == 32
-        none = entry("venice-uncensored-role-play")  # lists vision but takes no pictures
+        assert entry(None)["max_images"] is None  # nothing measured
+        assert entry(4)["max_images"] == 4
+        none = entry(0)  # lists vision but takes no pictures
         assert none["input_modalities"] == ["text"]
         assert none["max_images"] is None
 
@@ -384,16 +396,16 @@ class TestPriceOrder:
 
     def test_privacy_level(self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch) -> None:
         """A pair is only as private as its less private half."""
-        monkeypatch.setitem(
-            MODELS,
+        _list(
+            monkeypatch,
             "image",
             [
                 {"id": "own", "model_spec": {"name": "O", "privacy": "private"}},
                 {"id": "mixed", "model_spec": {"name": "M", "privacy": "private"}},
             ],
         )
-        monkeypatch.setitem(
-            MODELS,
+        _list(
+            monkeypatch,
             "inpaint",
             [
                 {"id": "mixed-edit", "model_spec": {"name": "ME", "privacy": "anonymized"}},
@@ -406,8 +418,8 @@ class TestPriceOrder:
     def test_text_privacy_levels(self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that E2EE and TEE capabilities become the text model's privacy level."""
         both = {"supportsE2EE": True, "supportsTeeAttestation": True}
-        monkeypatch.setitem(
-            MODELS,
+        _list(
+            monkeypatch,
             "text",
             [
                 {"id": "enc", "model_spec": {"name": "E", "privacy": "private", "capabilities": both}},
@@ -423,8 +435,8 @@ class TestPriceOrder:
 
     def test_uncensored_first_then_cheapest(self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that uncensored first then cheapest."""
-        monkeypatch.setitem(
-            MODELS,
+        _list(
+            monkeypatch,
             "image",
             [
                 {
@@ -456,8 +468,8 @@ class TestPriceOrder:
         self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Test that tiered image is billed at the resolution used."""
-        monkeypatch.setitem(
-            MODELS,
+        _list(
+            monkeypatch,
             "image",
             [
                 {

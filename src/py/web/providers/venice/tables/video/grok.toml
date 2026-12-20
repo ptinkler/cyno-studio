@@ -1,0 +1,97 @@
+# Venice's grok video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Grok Imagine"
+family = "standard"
+privacy = "private"
+created = 1776038400
+[models.text]
+id = "grok-imagine-text-to-video-private"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p"]
+aspect_ratios = ["16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "grok-imagine-image-to-video-private"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "Grok Imagine R2V"
+family = "reference"
+privacy = "private"
+created = 1776211200
+[models.image]
+id = "grok-imagine-reference-to-video-private"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s"]
+resolutions = ["480p", "720p"]
+aspect_ratios = ["16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
+[models.refs]
+image = 7
+names = "@{kind}{n}"
+
+[[models]]
+name = "Grok Imagine"
+family = "video"
+privacy = "private"
+created = 1776211200
+[models.image]
+id = "grok-imagine-video-to-video-private"
+durations = ["5s", "10s", "15s"]
+resolutions = ["480p", "720p"]
+aspect_ratios = []
+audio = true
+[models.source]
+
+[[models]]
+name = "Grok Imagine 1.5"
+family = "standard"
+privacy = "private"
+created = 1780185600
+[models.text]
+id = "grok-imagine-1-5-text-to-video-private"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p", "1080p"]
+aspect_ratios = ["16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "grok-imagine-1-5-image-to-video-private"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p", "1080p"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "Grok Imagine 1.5 R2V"
+family = "reference"
+privacy = "private"
+created = 1785283200
+[models.image]
+id = "grok-imagine-1-5-reference-to-video-private"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p"]
+aspect_ratios = ["16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
+audio = true
+[models.refs]
+image = 7
+names = "@{kind}{n}"
+
+[[models]]
+name = "Grok Imagine 1.5 Lite"
+family = "standard"
+privacy = "private"
+created = 1790726400
+[models.text]
+id = "grok-imagine-1-5-lite-text-to-video"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p", "1080p"]
+aspect_ratios = ["16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "grok-imagine-1-5-lite-image-to-video"
+durations = ["1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480p", "720p", "1080p"]
+aspect_ratios = []
+audio = true

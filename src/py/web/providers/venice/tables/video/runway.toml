@@ -1,0 +1,34 @@
+# Venice's runway video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Runway Gen-4.5"
+family = "standard"
+privacy = "anonymized"
+created = 1775952000
+[models.image]
+id = "runway-gen4-5"
+durations = ["2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s"]
+resolutions = []
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+
+[[models]]
+name = "Runway Gen-4.5"
+family = "standard"
+privacy = "anonymized"
+created = 1775952000
+[models.text]
+id = "runway-gen4-5-text"
+durations = ["2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s"]
+resolutions = []
+aspect_ratios = ["16:9", "9:16"]
+
+[[models]]
+name = "Runway Gen-4 Turbo"
+family = "standard"
+privacy = "anonymized"
+created = 1769040000
+[models.image]
+id = "runway-gen4-turbo"
+durations = ["2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s"]
+resolutions = []
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]

@@ -1,0 +1,79 @@
+# Venice's happyhorse video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "HappyHorse 1.1"
+family = "standard"
+privacy = "anonymized"
+created = 1782086400
+[models.text]
+id = "happyhorse-1-1-text-to-video"
+durations = ["3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21", "5:4", "4:5"]
+audio = true
+[models.image]
+id = "happyhorse-1-1-image-to-video"
+durations = ["3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "HappyHorse 1.1 Reference"
+family = "reference"
+privacy = "anonymized"
+created = 1782086400
+[models.image]
+id = "happyhorse-1-1-reference-to-video"
+durations = ["3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21", "5:4", "4:5"]
+audio = true
+[models.refs]
+image = 9
+
+[[models]]
+name = "HappyHorse 1.0"
+family = "standard"
+privacy = "anonymized"
+created = 1776988800
+[models.text]
+id = "happyhorse-1-0-text-to-video"
+durations = ["3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+audio = true
+[models.image]
+id = "happyhorse-1-0-image-to-video"
+durations = ["3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "HappyHorse 1.0 Reference"
+family = "reference"
+privacy = "anonymized"
+created = 1777248000
+[models.image]
+id = "happyhorse-1-0-reference-to-video"
+durations = ["3s", "4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+[models.refs]
+image = 5
+
+[[models]]
+name = "HappyHorse 1.0 Edit"
+family = "video"
+privacy = "anonymized"
+created = 1777248000
+[models.image]
+id = "happyhorse-1-0-video-to-video"
+durations = ["Auto"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+[models.source]
+photos = 5
