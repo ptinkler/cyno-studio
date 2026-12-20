@@ -29,7 +29,7 @@ describe('CharacterPicker', () => {
     expect(w.findAll('.chip').map(c => c.text())).toEqual([expect.stringContaining('Linh')])
     expect(w.find('.chip img').attributes('src')).toBe('/api/characters/1/images/a.png')
 
-    await w.find('.add').trigger('click')
+    await w.find('.addpill').trigger('click')
     // Every character is a card; the attached one is on
     expect(cardNames()).toEqual(['Linh', 'Bao'])
     expect(cards().map(c => c.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
@@ -49,7 +49,7 @@ describe('CharacterPicker', () => {
       props: { modelValue: [], characters: [linh, ownLinh] },
       attachTo: document.body,
     })
-    await w.find('.add').trigger('click')
+    await w.find('.addpill').trigger('click')
     expect(cards().map(c => one('.badge', c).textContent.trim())).toEqual(['Library', 'This chat'])
     expect(one('.sub', cards()[1] ?? document.body).textContent).toContain('blue coat')
     w.unmount()
@@ -59,7 +59,7 @@ describe('CharacterPicker', () => {
     const w = mount(CharacterPicker, { props: { modelValue: [1], characters: [linh] }, attachTo: document.body })
     await w.find('.chip-main').trigger('click')
     expect(w.emitted('edit')?.[0]).toEqual([linh])
-    await w.find('.add').trigger('click')
+    await w.find('.addpill').trigger('click')
     const create = all('.dialog .actions button').find(b => b.textContent.includes('New character'))
     await click(create)
     expect(w.emitted('create')).toHaveLength(1)
