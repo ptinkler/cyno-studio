@@ -1,23 +1,12 @@
 """Background-worker helpers: run work as the right user (tenant and provider keys), in or after a request."""
 
 import contextlib
-import contextvars
 import functools
-import threading
 from collections.abc import Callable, Generator
 from typing import Concatenate
 
 from web.auth import keyctx, user_keys
 from web.core.metadata import get_db, reset_tenant, set_tenant
-
-
-def ctx_thread(target: Callable[[], None], *, name: str | None = None) -> threading.Thread:
-    """Create a daemon thread that inherits the current request context.
-
-    The copied context carries tenant and provider-key values into the worker.
-    """
-    ctx = contextvars.copy_context()
-    return threading.Thread(target=lambda: ctx.run(target), daemon=True, name=name)
 
 
 @contextlib.contextmanager

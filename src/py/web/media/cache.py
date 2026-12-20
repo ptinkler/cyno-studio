@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import cast
 
 from web.core import config
+from web.core.threads import start_thread
 
 log = logging.getLogger(__name__)
 
@@ -163,4 +164,4 @@ def sweep_in_background() -> None:
         if _swept.is_set():
             return
         _swept.set()
-    threading.Thread(target=sweep, daemon=True, name="media-cache-sweep").start()
+    start_thread(sweep, name="media-cache-sweep")

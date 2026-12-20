@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 
 def chat_root() -> Path:
-    """Return the chat data directory for the current tenant."""
+    """Return the chat data directory (shared by all users; each chat has its own folder)."""
     # Read config at call time so tests can redirect ROOT_DIR
     return config.ROOT_DIR / "chat"
 

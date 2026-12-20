@@ -28,9 +28,9 @@ from web.chat.helpers import shown_message
 from web.chat.schemas import DoneEvent, ErrorEvent, TitleEvent
 from web.chat.turn_generation import ImageSpec, VideoSpec
 from web.chat.turn_tools import ToolsTurn
-from web.chat.workers import ctx_thread
 from web.core.env import text_env
 from web.core.metadata.models import ChatMessage
+from web.core.threads import start_as_caller
 from web.providers import openrouter, provider_for
 
 if TYPE_CHECKING:
@@ -195,8 +195,7 @@ class Turn(ToolsTurn):
                 with contextlib.suppress(Exception):
                     job["title"], job["cost"] = generation.generate_title(model, first.content)
 
-            job["thread"] = ctx_thread(work, name=f"chat-title-{self.message_id}")
-            job["thread"].start()
+            job["thread"] = start_as_caller(work, name=f"chat-title-{self.message_id}")
         return job
 
     def _finish_title(self, job: _TitleJob | None) -> None:

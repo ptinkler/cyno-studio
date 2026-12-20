@@ -1,7 +1,6 @@
 """The import routes: what is in the imports folder, starting a run, and chunked uploads."""
 
 import contextlib
-import contextvars
 import json
 import logging
 import re
@@ -21,6 +20,7 @@ from web.auth.users import require_user
 from web.core import config
 from web.core.clock import local_now
 from web.core.metadata import current_tenant
+from web.core.threads import start_as_caller
 from web.safepath import inside
 from web.transfer import export as chat_export
 from web.transfer.chatgpt.common import NOT_AN_EXPORT
@@ -113,9 +113,7 @@ def api_start_import(data: StartImport) -> ImportJob:
             "started_at": local_now().isoformat(),
         }
         _jobs[key] = job
-    # Copy the request context so imported rows belong to the signed-in user
-    ctx = contextvars.copy_context()
-    threading.Thread(target=lambda: ctx.run(_run_job, path, job), daemon=True).start()
+    start_as_caller(lambda: _run_job(path, job), name="chatgpt-import")
     return ImportJob.model_validate(job)
 
 

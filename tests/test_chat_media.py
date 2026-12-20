@@ -17,7 +17,7 @@ import web.core.config as config
 import web.media.index as index_mod
 from tests import jsonpath as jp
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
-from tests.chat_support import FakeImages, FakeStream, FakeVideoSubmit, PollerStarts
+from tests.chat_support import FakeImages, FakeStream, FakeVideoSubmit, InlineThread, PollerStarts
 from tests.jsonpath import dig, integer, must, obj, rows, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
@@ -506,14 +506,7 @@ class TestModerationAndRegenerate:
         )
 
     def _run_worker_inline(self, chat: None, monkeypatch: pytest.MonkeyPatch) -> None:
-        class Inline:
-            def __init__(self, target: Callable[..., None], args: tuple[object, ...], **_kw: object) -> None:
-                self.target, self.args = target, args
-
-            def start(self) -> None:
-                self.target(*self.args)
-
-        monkeypatch.setattr(threading, "Thread", Inline)
+        monkeypatch.setattr(threading, "Thread", InlineThread)
 
     def test_retry_same_model(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
@@ -1158,14 +1151,7 @@ class TestEditAndRewordInPlace:
         return msg
 
     def _inline(self, chat: None, monkeypatch: pytest.MonkeyPatch) -> None:
-        class Inline:
-            def __init__(self, target: Callable[..., object], args: tuple[object, ...], **kw: object) -> None:
-                self.target, self.args = target, args
-
-            def start(self) -> None:
-                self.target(*self.args)
-
-        monkeypatch.setattr(threading, "Thread", Inline)
+        monkeypatch.setattr(threading, "Thread", InlineThread)
 
     def _capture(self, monkeypatch: pytest.MonkeyPatch, got: dict[str, JsonValue]) -> None:
         def fake_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], float | None]:
@@ -1504,15 +1490,7 @@ class TestRetryAFailedPicture:
         )
 
     def _inline(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        class Inline:
-            def __init__(self, target: Callable[..., object], args: tuple[object, ...], **kw: object) -> None:
-                """Document the   init   test helper."""
-                self.target, self.args = target, args
-
-            def start(self) -> None:
-                self.target(*self.args)
-
-        monkeypatch.setattr(threading, "Thread", Inline)
+        monkeypatch.setattr(threading, "Thread", InlineThread)
 
     def test_a_changed_prompt_is_used(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch
