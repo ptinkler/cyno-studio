@@ -131,14 +131,10 @@ def test_catalogue_attaches_tags_to_every_model(monkeypatch: pytest.MonkeyPatch)
             return [{"id": "fake/t", "name": "T", "input_modalities": ["text"], "supports_tools": True}]
 
     monkeypatch.setattr(catalogue, "PROVIDERS", (FakeProvider(),))
-    try:
-        data = catalogue.get_models(refresh=True)
-        assert data.get("video", [])[0]["tags"] == ["img2vid", "text2vid", "audio"]
-        assert data.get("image", [])[0]["tags"] == ["text2img", "image_edit"]
-        assert data.get("text", [])[0]["tags"] == ["functions"]
-    finally:
-        # get_models() caches module-side; drop the fake data so it can't leak
-        catalogue.clear_models()
+    data = catalogue.get_models(refresh=True)
+    assert data.get("video", [])[0]["tags"] == ["img2vid", "text2vid", "audio"]
+    assert data.get("image", [])[0]["tags"] == ["text2img", "image_edit"]
+    assert data.get("text", [])[0]["tags"] == ["functions"]
 
 
 def test_each_user_gets_their_own_catalogue(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -163,17 +159,14 @@ def test_each_user_gets_their_own_catalogue(monkeypatch: pytest.MonkeyPatch) -> 
             return [{"id": "fake/i", "name": "I", "input_modalities": ["text"]}]
 
     monkeypatch.setattr(catalogue, "PROVIDERS", (PerKeyProvider(),))
-    try:
-        for tenant, expected in (("no-key", []), ("has-key", ["fake/i"]), ("no-key", [])):
-            token = set_tenant(tenant)
-            try:
-                assert [m["id"] for m in catalogue.get_models().get("image", [])] == expected
-            finally:
-                reset_tenant(token)
-        # The keyless user's empty list was cached, then served again from cache
-        assert seen.count("no-key") == 4  # four kinds, listed once; the repeat was a cache hit
-    finally:
-        catalogue.clear_models()
+    for tenant, expected in (("no-key", []), ("has-key", ["fake/i"]), ("no-key", [])):
+        token = set_tenant(tenant)
+        try:
+            assert [m["id"] for m in catalogue.get_models().get("image", [])] == expected
+        finally:
+            reset_tenant(token)
+    # The keyless user's empty list was cached, then served again from cache
+    assert seen.count("no-key") == 4  # four kinds, listed once; the repeat was a cache hit
 
 
 def test_ref_mode_models_are_tagged_for_references_and_video_refs() -> None:

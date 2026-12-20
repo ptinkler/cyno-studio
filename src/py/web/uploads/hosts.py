@@ -16,6 +16,7 @@ import httpx2
 from web.core.clock import local_now
 from web.core.env import public_base_url, text_env
 from web.core.metadata import get_db
+from web.core.resets import on_reset
 from web.media import scrub
 from web.media.public import selfhost_url
 from web.uploads import bucket, form, served
@@ -34,6 +35,7 @@ REUSE_SECONDS = 600  # a form host's retention is its own business: reuse briefl
 DEFAULT_REUSE_SECONDS = 86400  # the provider's own upload is kept by the provider
 
 
+@on_reset
 def clear_url_cache() -> None:
     """Forget every remembered upload (tests, and after the setting changes)."""
     with _cache_lock:

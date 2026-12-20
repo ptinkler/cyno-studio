@@ -57,6 +57,7 @@ from web.chat.turn import Turn
 from web.chat.turn_base import Reword, TurnLink
 from web.core.metadata import MediaItem, get_db
 from web.core.metadata.models import ChatConversation, ChatMessage
+from web.core.resets import on_reset
 from web.core.threads import start_as_caller
 from web.media.kinds import kind_of
 from web.media.paths import chat_file
@@ -70,6 +71,11 @@ log = logging.getLogger(__name__)
 # Live turns' cancel flags, keyed by the assistant message id (set by the
 # cancel route, checked by the running Turn).
 _cancel_events: dict[int, threading.Event] = {}
+
+
+@on_reset
+def _forget_cancels() -> None:
+    _cancel_events.clear()
 
 
 @router.post("/describe-character")

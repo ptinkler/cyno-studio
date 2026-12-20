@@ -3,6 +3,7 @@
 import threading
 from pathlib import Path
 
+from web.core.resets import on_reset
 from web.media import cache as media_cache
 from web.media.clip_length import clip_ms
 from web.media.paths import LibraryEntry, item_path
@@ -50,6 +51,11 @@ _durations = _Durations()
 def reset_durations(*, loaded: bool) -> None:
     """Drop the in-memory lengths: empty but loaded, or unloaded (as a fresh process starts)."""
     _durations.reset(loaded=loaded)
+
+
+@on_reset
+def _unload() -> None:
+    _durations.reset(loaded=False)
 
 
 def durations_map() -> dict[str, tuple[int, float | None]]:

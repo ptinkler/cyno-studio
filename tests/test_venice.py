@@ -239,7 +239,6 @@ def venice(
     monkeypatch.setattr(venice_client, "http", fake)
     monkeypatch.setattr(venice_jobs, "_VIDEO_DIR", tmp_path / "venice-videos")
     monkeypatch.setattr(venice_models, "VIDEO_MODELS", VIDEO_ROWS)
-    v.clear_caches()
     return fake
 
 

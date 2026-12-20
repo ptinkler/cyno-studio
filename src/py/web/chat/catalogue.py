@@ -11,6 +11,7 @@ from typing import TypedDict, cast
 from web.chat.constants import MODELS_CACHE_TTL
 from web.core.key_caches import on_keys_changed
 from web.core.metadata import current_tenant
+from web.core.resets import on_reset
 from web.providers import PROVIDERS, venice
 from web.providers.model_tags import tags_for
 from web.providers.openrouter import OpenRouterError
@@ -92,6 +93,7 @@ def seed_models(data: Catalogue, *, stale: bool = False) -> None:
         _models_cache[current_tenant() or ""] = {"at": 0.0 if stale else _NEVER, "data": data}
 
 
+@on_reset
 @on_keys_changed
 def clear_models() -> None:
     """Forget every cached catalogue.

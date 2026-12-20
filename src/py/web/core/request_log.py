@@ -34,6 +34,7 @@ from pydantic import BaseModel, ValidationError
 
 from web.core import config
 from web.core.metadata import current_tenant
+from web.core.resets import on_reset
 from web.jsonutil import as_object, body_of, loads
 from web.types import ChatChunk, JsonValue
 
@@ -104,6 +105,11 @@ class _Last(threading.local):
 
 
 _last = _Last()
+
+
+@on_reset
+def _forget_last() -> None:
+    _last.entry = None
 
 
 class _Response(Protocol):

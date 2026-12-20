@@ -45,6 +45,7 @@ from web.core.env import bool_env
 from web.core.metadata import User, get_db, reset_tenant, set_tenant
 from web.core.metadata.schema import ensure_schema
 from web.core.openapi import event_stream_only
+from web.core.resets import on_reset
 from web.core.security_headers import SecurityHeadersMiddleware
 from web.media.download import router as media_download_router
 from web.media.public import router as public_media_router
@@ -206,6 +207,7 @@ _MAX_KNOWN_IPS = 5
 _login_lock = threading.Lock()
 
 
+@on_reset
 def reset_login_attempts() -> None:
     """Forget every client's recent failed logins (tests, between runs)."""
     with _login_lock:
