@@ -104,6 +104,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/storage/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Users Storage
+         * @description Every user's disk use and limit.
+         */
+        get: operations["api_users_storage_api_admin_storage_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/users/{user_id}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Api Set Quota
+         * @description Set (or, with null, remove) a user's disk limit.
+         */
+        put: operations["api_set_quota_api_admin_storage_users__user_id__quota_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/callback/{provider}": {
         parameters: {
             query?: never;
@@ -2095,6 +2135,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api My Storage
+         * @description The signed-in user's disk use and limit.
+         */
+        get: operations["api_my_storage_api_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vpn/countries": {
         parameters: {
             query?: never;
@@ -3933,6 +3993,14 @@ export interface components {
             ip: string | null;
         };
         /**
+         * QuotaUpdate
+         * @description A user's new limit in MB; null removes it.
+         */
+        QuotaUpdate: {
+            /** Quota Mb */
+            quota_mb?: number | null;
+        };
+        /**
          * RefLimits
          * @description Per-type caps on reference files in the Reference-To-Video branch.
          */
@@ -4452,6 +4520,16 @@ export interface components {
             files: components["schemas"]["DeadFile"][];
         };
         /**
+         * StorageUsage
+         * @description How much disk the user's files take, and their limit (null = none).
+         */
+        StorageUsage: {
+            /** Limit Bytes */
+            limit_bytes: number | null;
+            /** Used Bytes */
+            used_bytes: number;
+        };
+        /**
          * SwitchBranch
          * @description Message whose newest descendant should become the shown branch.
          */
@@ -4583,6 +4661,22 @@ export interface components {
         UploadTest: {
             /** Target */
             target?: string | null;
+        };
+        /**
+         * UserStorage
+         * @description One user's disk use and limit, for the admin.
+         */
+        UserStorage: {
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Quota Mb */
+            quota_mb: number | null;
+            /** Used Bytes */
+            used_bytes: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -4960,6 +5054,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_users_storage_api_admin_storage_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStorage"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_set_quota_api_admin_storage_users__user_id__quota_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaUpdate"];
                 };
             };
             /** @description Validation Error */
@@ -8629,6 +8791,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SigninRequestList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_my_storage_api_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUsage"];
                 };
             };
             /** @description Validation Error */

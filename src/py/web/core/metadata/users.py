@@ -102,6 +102,23 @@ class UserMixin(DBBase):
         with self.read_session() as session:
             return {row[0] for row in session.query(User.id).all()}
 
+    def list_users(self) -> list[User]:
+        """Every user, by email."""
+        with self.read_session() as session:
+            users = session.query(User).order_by(User.email).all()
+            session.expunge_all()
+            return users
+
+    def set_user_disk_quota(self, user_id: str, quota_mb: int | None) -> bool:
+        """Set how much disk the user's files may take (None = no limit); False when there is no such user."""
+        with self.write_session() as session:
+            user = session.get(User, user_id)
+            if not user:
+                return False
+            user.disk_quota_mb = quota_mb
+            session.commit()
+            return True
+
     def count_users(self) -> int:
         """Return the number of registered users."""
         with self.read_session() as session:

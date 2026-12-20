@@ -9,6 +9,7 @@ from web.chat.audio import audio_params, submit_audio_generation
 from web.chat.catalogue import fit_video_params, model_info
 from web.chat.errors import (
     ModelNotSelectedError,
+    StorageFullError,
 )
 from web.chat.generation import (
     ImageAsk,
@@ -27,6 +28,7 @@ from web.chat.models import VideoTurnOptions
 from web.chat.turn_history import HistoryTurn
 from web.core.metadata import MediaFields, MediaItem
 from web.providers import openrouter
+from web.storage import quota
 from web.types import JsonValue
 
 log = logging.getLogger(__name__)
@@ -108,6 +110,7 @@ class GenerationTurn(HistoryTurn):
     def _generate_image(self, spec: ImageSpec) -> None:
         if not self.s.image_model:
             raise ModelNotSelectedError("image")
+        _ensure_room()
         prompt = spec.prompt
         params = self._image_params(spec)
         context = (
@@ -130,6 +133,7 @@ class GenerationTurn(HistoryTurn):
     def _generate_video(self, spec: VideoSpec) -> None:
         if not self.s.video_model:
             raise ModelNotSelectedError("video")
+        _ensure_room()
         prompt, ref_items = spec.prompt, spec.ref_items
         opts = spec.options or VideoTurnOptions()
         duration, aspect_ratio, resolution = fit_video_params(
@@ -196,6 +200,7 @@ class GenerationTurn(HistoryTurn):
     def _generate_audio(self, prompt: str) -> None:
         if not self.s.audio_model:
             raise ModelNotSelectedError("audio")
+        _ensure_room()
         params = audio_params(self.s.audio_options)
         info = model_info("audio", self.s.audio_model) or {}
         if info.get("audio_input"):
@@ -217,3 +222,9 @@ class GenerationTurn(HistoryTurn):
         }
         self._update_media(item, **submitted)
         polling.start_video_poller(self.conv_id, self.message_id, str(item["id"]), job["id"])
+
+
+def _ensure_room() -> None:
+    """Make nothing new once the user's files fill their disk limit (the result would have nowhere to go)."""
+    if message := quota.full_message():
+        raise StorageFullError(message)

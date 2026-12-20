@@ -3,6 +3,8 @@ import { ref, inject, onMounted } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { fetchAuthProviders, authLoginUrl, signOutOtherDevices, PROVIDER_LABELS } from '../../composables/useAccount'
 import { messageOf } from '../../utils/errors'
+import { myStorage } from '../../composables/storageApi'
+import { bytes } from '../../utils/bytes'
 
 type Providers = Awaited<ReturnType<typeof fetchAuthProviders>>
 
@@ -11,6 +13,10 @@ const emit = defineEmits<{ user: [user: Providers['user']]; 'sign-out': [] }>()
 const showToast = inject(showToastKey, noToast)
 const user = ref<Providers['user']>(null)
 const providers = ref<string[]>([])
+// How much disk your files take, and the admin's limit on it (none: no limit)
+const storage = ref<Awaited<ReturnType<typeof myStorage>> | null>(null)
+const storageText = (s: NonNullable<typeof storage.value>): string =>
+  s.limit_bytes === null ? `${bytes(s.used_bytes)} used` : `${bytes(s.used_bytes)} of ${bytes(s.limit_bytes)} used`
 
 async function load(): Promise<void> {
   try {
@@ -18,6 +24,7 @@ async function load(): Promise<void> {
     user.value = found.user
     providers.value = found.providers
     emit('user', found.user)
+    if (found.user) storage.value = await myStorage().catch(() => null)
   } catch {
     user.value = null
   }
@@ -50,6 +57,12 @@ onMounted(load)
       </div>
       <button class="btn" @click="$emit('sign-out')">Sign out</button>
     </div>
+    <div v-if="user && storage" class="crow files">
+      <span class="clabel">Storage</span>
+      <span class="used" :class="{ full: storage.limit_bytes !== null && storage.used_bytes >= storage.limit_bytes }">{{
+        storageText(storage)
+      }}</span>
+    </div>
     <div v-if="user" class="crow">
       <span class="cnote">Signed in somewhere else, or lost a device?</span>
       <button class="btn btn-sm" @click="signOutOthers">Sign out other devices</button>
@@ -66,6 +79,16 @@ onMounted(load)
 </template>
 
 <style scoped>
+.files {
+  margin: 0.5333rem 0;
+}
+.used {
+  font-size: 0.8667rem;
+  font-variant-numeric: tabular-nums;
+}
+.used.full {
+  color: var(--sdanger);
+}
 .who {
   display: flex;
   align-items: center;

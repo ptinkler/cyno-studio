@@ -50,6 +50,9 @@ from web.core.security_headers import SecurityHeadersMiddleware
 from web.media.download import router as media_download_router
 from web.media.public import router as public_media_router
 from web.media.routes import router as media_router
+from web.storage.cleanup import start_storage_cleanup
+from web.storage.quota_routes import admin_router as storage_users_router
+from web.storage.quota_routes import router as my_storage_router
 from web.storage.routes import router as storage_router
 from web.transfer.chatgpt import router as chatgpt_import_router
 from web.transfer.export import router as chat_export_router
@@ -86,7 +89,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     startup_resume_chat()
     stop_backups = start_backups()
     stop_cleanup = start_cleanup()
+    stop_storage_cleanup = start_storage_cleanup()
     yield
+    stop_storage_cleanup.set()
     stop_cleanup.set()
     if stop_backups:
         stop_backups.set()
@@ -388,6 +393,8 @@ app.include_router(media_download_router)
 app.include_router(media_router)
 app.include_router(vpn.router)
 app.include_router(storage_router)
+app.include_router(storage_users_router)
+app.include_router(my_storage_router)
 
 
 STATIC_DIR = ROOT_DIR / "src" / "js" / "dist"  # the built frontend

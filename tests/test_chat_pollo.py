@@ -29,7 +29,7 @@ from web.chat import helpers as chat_helpers
 from web.chat import polling as chat_polling
 from web.core import request_log
 from web.core.get_task import TaskReply, TaskResult
-from web.core.metadata import MetadataDB
+from web.core.metadata import MetadataDB, User
 from web.providers import openrouter
 from web.providers import pollo as pollo_provider
 from web.providers.pollo import submit as pollo_submit
@@ -591,6 +591,27 @@ class TestPolloImageModels:
         assert "zoom" not in kwargs  # left on Pollo's default
         card = jp.rows(msg, "media")[-1]
         assert jp.dig(card, "params", "camera") == {"azimuth": 90, "elevation": -10}
+
+    def test_a_full_disk_makes_nothing(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        db: MetadataDB,
+        monkeypatch: pytest.MonkeyPatch,
+        pollo: PolloCalls,
+    ) -> None:
+        """Once the user's files fill their limit, a picture isn't asked for: the turn says why."""
+        with db.write_session() as session:
+            session.add(User(id="test-user", provider="local", provider_sub="test-user", disk_quota_mb=1))
+            session.commit()
+        folder = chat_helpers.conversation_dir(conv["id"])
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "big.png").write_bytes(b"x" * 2 * 1024 * 1024)
+        body = {"content": "a fox", "mode": "image", **SETTINGS, "image_model": "pollo/gptimage26"}
+        msg = sse_events(client.post(f"/api/chat/conversations/{conv['id']}/messages", json=body))[-1]
+        assert "Your storage is full" in jp.text(msg, "message", "error")
+        assert pollo.generators == []
 
     def test_an_image_gets_the_picked_quality_mode_and_seed(
         self,
