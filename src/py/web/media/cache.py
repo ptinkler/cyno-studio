@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import cast
 
 from web.core import config
+from web.core.resets import on_reset
 from web.core.threads import start_thread
 
 log = logging.getLogger(__name__)
@@ -149,6 +150,7 @@ def _still_there(path: str, mtime_ns: int) -> bool:
         return False
 
 
+@on_reset
 def reset_sweep() -> None:
     """Allow the stale-row sweep to run again (tests; a fresh process starts this way)."""
     with _sweep_lock:

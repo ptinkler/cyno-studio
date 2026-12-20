@@ -20,6 +20,7 @@ from web.auth.users import require_user
 from web.core import config
 from web.core.clock import local_now
 from web.core.metadata import current_tenant
+from web.core.resets import on_reset
 from web.core.threads import start_as_caller
 from web.safepath import inside
 from web.transfer import export as chat_export
@@ -59,6 +60,7 @@ _jobs: dict[str, dict[str, JsonValue]] = {}
 _job_lock = threading.Lock()
 
 
+@on_reset
 def reset_jobs() -> None:
     """Forget every tenant's import progress (tests, between runs)."""
     _jobs.clear()

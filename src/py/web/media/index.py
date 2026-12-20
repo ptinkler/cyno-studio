@@ -21,6 +21,7 @@ from web.core.metadata import (
     iso,
     media_change_count,
 )
+from web.core.resets import on_reset
 from web.core.threads import start_as_caller
 from web.jsonutil import as_list, as_number, as_object, as_objects, as_str
 from web.media.digest import file_digest
@@ -402,6 +403,14 @@ def listing() -> tuple[list[LibraryEntry], bool]:
 def all_items() -> list[LibraryEntry]:
     """The complete media list for the current user, newest first (possibly a little stale; see `listing`)."""
     return listing()[0]
+
+
+@on_reset
+def _forget_lists() -> None:
+    with _lock:
+        _list_cache.clear()
+        _patches.clear()
+        _building.clear()
 
 
 def invalidate_list() -> None:

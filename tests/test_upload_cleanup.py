@@ -70,7 +70,6 @@ def test_upload_records_an_hour_for_a_form_host(
 
     f = tmp_path / "f.png"
     f.write_bytes(b"x")
-    hosts.clear_url_cache()
     monkeypatch.setattr(hosts.form, "upload", stub(lambda: DEAD))
     monkeypatch.setattr(hosts.served, "served_link", stub(lambda: DEAD))
     monkeypatch.setattr(db, "record_hosted_upload", record)

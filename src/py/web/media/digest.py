@@ -3,9 +3,16 @@
 import hashlib
 from pathlib import Path
 
+from web.core.resets import on_reset
+
 # (path, size, mtime) -> digest, so an unchanged file is read once
 _cache: dict[tuple[str, int, int], str] = {}
 _CACHE_MAX = 20000
+
+
+@on_reset
+def _forget() -> None:
+    _cache.clear()
 
 
 def file_digest(path: Path) -> str | None:

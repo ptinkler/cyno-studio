@@ -22,7 +22,6 @@ from pydantic import TypeAdapter
 
 import web.api as api_mod
 from tests.stubs import stub
-from web.chat import catalogue as chat_catalogue
 from web.chat import generation as chat_generation
 from web.chat import polling as chat_polling
 from web.core.metadata import MetadataDB
@@ -117,7 +116,6 @@ def chat(monkeypatch: pytest.MonkeyPatch, db: MetadataDB, provider_keys: dict[st
     monkeypatch.setattr(chat_polling, "VIDEO_POLL_INTERVAL", 0)
     monkeypatch.setattr(chat_polling, "start_video_poller", stub(lambda: None))
     monkeypatch.setattr(chat_generation, "generate_title", stub(lambda: (None, 0.0)))  # tests opt in
-    chat_catalogue.clear_models()
 
 
 @pytest.fixture

@@ -182,7 +182,6 @@ class TestUploadFile:
 
     def test_no_setting_uses_the_default_once(self, file: Path) -> None:
         """The provider's own upload, reused on a retry."""
-        hosts.clear_url_cache()
         calls: list[Path] = []
 
         def default(p: Path) -> str:
@@ -195,7 +194,6 @@ class TestUploadFile:
 
     def test_a_failure_names_the_host_and_never_falls_back(self, file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """The upload fails with the host's name; the default is not tried."""
-        hosts.clear_url_cache()
         monkeypatch.setattr(net_guard, "send_public", stub(lambda: httpx2.Response(503, text="down")))
         default = stub(lambda: pytest.fail("fell back to the default"))
         with pytest.raises(HostError, match=r"^h\.example: the upload was refused with HTTP 503: down$"):
@@ -203,7 +201,6 @@ class TestUploadFile:
 
     def test_retry_reuses_the_upload_and_rechecks_the_link(self, file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """A second job on the same file re-derives the link from the stored page without uploading again."""
-        hosts.clear_url_cache()
         uploads: list[str] = []
 
         def send(_client: object, request: httpx2.Request, **_kw: object) -> httpx2.Response:

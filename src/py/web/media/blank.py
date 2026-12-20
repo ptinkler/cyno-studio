@@ -10,6 +10,7 @@ from pydantic import TypeAdapter
 
 from web.core import config
 from web.core.metadata import ChatLibraryItem, ChatMessage, MediaItem, MetadataDB
+from web.core.resets import on_reset
 from web.media.paths import chat_dir
 from web.media.thumbs import thumb_path
 from web.uploads.files import (
@@ -34,6 +35,7 @@ _blank = _BlankChecks()
 _BLANK_CHECKS = TypeAdapter(dict[str, bool])
 
 
+@on_reset
 def reset_blank_checks() -> None:
     """Forget the in-memory results so they are read from disk again (as after a restart)."""
     _blank.checks = None

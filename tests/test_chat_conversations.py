@@ -20,7 +20,6 @@ from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events
 from tests.chat_support import ROOT_DIR, ChatImageSpy, GalleryBackfill, NopeError, StreamSpy, new_group, new_snippet
 from tests.jsonpath import dig, integer, number, obj, rows, seq, text
 from tests.stubs import stub
-from web.chat import catalogue
 from web.chat import catalogue as chat_catalogue
 from web.chat import generation as chat_generation
 from web.chat import polling as chat_polling
@@ -46,8 +45,6 @@ class TestModelCatalogue:
         provider_keys["openrouter"] = None
         provider_keys["venice"] = None
         provider_keys["pollo"] = "pollo-test"
-
-        catalogue.clear_models()
 
         def fake_list(kind: str, refresh: bool = False) -> list[ModelEntry]:
             return (
