@@ -39,6 +39,27 @@ class Base(DeclarativeBase):
     """Base class for metadata SQLAlchemy models."""
 
 
+class TenantOwned:
+    """A row one user owns: reads are scoped to the current tenant and new rows stamped with it (tenant.py).
+
+    Backfilled to the admin in migration 0020.
+    """
+
+    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
+
+
+class Created:
+    """A row that records when it was made."""
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class Edited:
+    """A row that records when it last changed."""
+
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
 class HostedUpload(Base):
     """A public upload URL, kept until the host drops it so it can be scrubbed from stored requests."""
 
@@ -72,7 +93,7 @@ class SigninRequest(Base):
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
-class User(Base):
+class User(Created, Base):
     """Represent a user account.
 
     Users may sign in via OAuth or local credentials. Each owns their threads
@@ -100,7 +121,6 @@ class User(Base):
     # take a URL (Pollo). JSON {"primary","backup","expiry_minutes","selfhost_base"};
     # null = fall back to the instance default. See web/uploads/settings.py.
     upload_prefs_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
@@ -142,12 +162,10 @@ class JsonIds[OwnerT, ItemT]:
         setattr(obj, self.column, json.dumps(list(dict.fromkeys(items)) if self.unique else items))
 
 
-class ChatConversation(Base):
+class ChatConversation(TenantOwned, Created, Base):
     """Represent a chat conversation and its branch and display settings."""
 
     __tablename__ = "chat_conversations"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[str] = mapped_column(String(50), primary_key=True)
     title: Mapped[str] = mapped_column(String(255), default="New chat")
     text_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -193,7 +211,6 @@ class ChatConversation(Base):
     import_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     import_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     import_updated_at: Mapped[float | None] = mapped_column(Float, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now, index=True)
     messages: Mapped[list[ChatMessage]] = relationship(
         back_populates="conversation",
@@ -262,7 +279,7 @@ class ChatConversation(Base):
     instruction_group_ids: JsonIds[ChatConversation, int] = JsonIds(_JSON_IDS)
 
 
-class Character(Base):
+class Character(TenantOwned, Created, Edited, Base):
     """Represent a reusable character with reference images.
 
     Image files live under ``<data>/characters/<id>/`` and characters can be
@@ -271,15 +288,11 @@ class Character(Base):
     """
 
     __tablename__ = "characters"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text, default="")
     images_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     conversation_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     images: JsonIds[Character, str] = JsonIds(_JSON_STRINGS, unique=False)  # in the order shown
 
@@ -297,7 +310,7 @@ class Character(Base):
         }
 
 
-class ChatInstruction(Base):
+class ChatInstruction(TenantOwned, Created, Edited, Base):
     """Represent a reusable instruction snippet.
 
     Settings buckets (``ChatSettings`` and ``ChatSpace``) determine which
@@ -306,14 +319,10 @@ class ChatInstruction(Base):
     """
 
     __tablename__ = "chat_instructions"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
     content: Mapped[str] = mapped_column(Text, default="")
     conversation_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     def to_dict(self) -> dict[str, JsonValue]:
         """Serialize the instruction snippet."""
@@ -328,7 +337,7 @@ class ChatInstruction(Base):
         }
 
 
-class ChatInstructionGroup(Base):
+class ChatInstructionGroup(TenantOwned, Created, Edited, Base):
     """Represent a named bundle of instruction snippets.
 
     Attaching a group contributes its snippets to a chat; duplicate snippets
@@ -336,13 +345,9 @@ class ChatInstructionGroup(Base):
     """
 
     __tablename__ = "chat_instruction_groups"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
     snippet_ids_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     snippet_ids: JsonIds[ChatInstructionGroup, int] = JsonIds(_JSON_IDS)
 
@@ -357,16 +362,12 @@ class ChatInstructionGroup(Base):
         }
 
 
-class ChatSpace(Base):
+class ChatSpace(TenantOwned, Created, Edited, Base):
     """Represent a chat-only grouping of conversations (a folder in the sidebar)."""
 
     __tablename__ = "chat_spaces"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     def to_dict(self) -> dict[str, JsonValue]:
         """Serialize the space."""
@@ -378,14 +379,11 @@ class ChatSpace(Base):
         }
 
 
-class ChatSettings(Base):
+class ChatSettings(TenantOwned, Edited, Base):
     """Represent the current user's chat settings (one row): the title model, starred models and presets."""
 
     __tablename__ = "chat_settings"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)  # always 1
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
     # The text model that names new chats (None = the chat's own model)
     title_model: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # Starred models per picker kind (text / image / video / audio)
@@ -430,7 +428,7 @@ class ChatSettings(Base):
         }
 
 
-class ChatMessage(Base):
+class ChatMessage(TenantOwned, Created, Base):
     """Represent one message in a chat branch.
 
     ``media_json`` stores uploaded or generated media items; see
@@ -440,8 +438,6 @@ class ChatMessage(Base):
     """
 
     __tablename__ = "chat_messages"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     conversation_id: Mapped[str] = mapped_column(
         String(50),
@@ -473,7 +469,6 @@ class ChatMessage(Base):
     transcript_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The message it was imported from (see ChatConversation.import_id)
     import_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     conversation: Mapped[ChatConversation] = relationship(back_populates="messages")
 
     @property
@@ -572,27 +567,22 @@ class ChatMessage(Base):
         }
 
 
-class ChatImportSkip(Base):
+class ChatImportSkip(TenantOwned, Created, Base):
     """An imported chat the user deleted, so importing it again doesn't bring it back."""
 
     __tablename__ = "chat_import_skips"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     source: Mapped[str] = mapped_column(String(20), primary_key=True)
     import_id: Mapped[str] = mapped_column(String(100), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
-class KeptChatFolder(Base):
+class KeptChatFolder(TenantOwned, Created, Base):
     """A deleted chat whose files were kept: who owns the folder, so only they see its files as orphans."""
 
     __tablename__ = "kept_chat_folders"
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     conversation_id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
-class ChatLibraryItem(Base):
+class ChatLibraryItem(TenantOwned, Created, Base):
     """Represent chat media detached from its original message.
 
     Edits or retries may remove the original message. Media still attached to
@@ -600,8 +590,6 @@ class ChatLibraryItem(Base):
     """
 
     __tablename__ = "chat_library_items"
-    # Tenant owner (multi-tenant isolation); backfilled to the admin in 0020
-    user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     media_id: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     conversation_id: Mapped[str] = mapped_column(
@@ -610,7 +598,6 @@ class ChatLibraryItem(Base):
         index=True,
     )
     item_json: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     detached_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     conversation: Mapped[ChatConversation] = relationship(back_populates="library_items")
 

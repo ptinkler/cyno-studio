@@ -30,10 +30,9 @@ from web.core.metadata.models import (
     User,
     iso,
 )
-from web.core.metadata.tenant import TENANT_MODELS, current_tenant, reset_tenant, set_tenant
+from web.core.metadata.tenant import current_tenant, reset_tenant, set_tenant
 
 __all__ = [
-    "TENANT_MODELS",
     "Base",
     "Character",
     "ChatConversation",
