@@ -15,6 +15,10 @@ class ModelNotSelectedError(OpenRouterError):
         super().__init__(f"No {kind} model selected")
 
 
+class StorageFullError(OpenRouterError):
+    """The user's files already take all the disk the admin allows them, so nothing new is made."""
+
+
 class PromptRequiredError(OpenRouterError):
     """A direct media mode was sent without any text."""
 

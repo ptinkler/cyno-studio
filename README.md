@@ -189,6 +189,7 @@ Multi-user: each user signs in, gets their own data (chats, projects, media, cha
 
 - **Upgrading a single-user install** — set `ADMIN_EMAILS` **before the first start**: migration `0020` backfills all existing data to that admin (or to a throwaway `admin@local` if unset).
 - **OAuth setup** — set `PUBLIC_BASE_URL` and register each provider's redirect URI as `<PUBLIC_BASE_URL>/api/auth/callback/<provider>`.
+- **Disk limits** — none by default. In Settings → Storage use the admin sees each user's files (their chats, characters, library and import zips; not caches) and can set a limit in GB. A user over their limit gets uploads and new generations refused until they delete something; everyone sees their own use under Account. Import zips nobody has touched for a week are deleted daily.
 
 ## VPN Stack
 

@@ -19,6 +19,7 @@ from PIL import Image
 from web.media import scrub
 from web.media.kinds import AUDIO_EXTS, IMAGE_EXTS
 from web.media.scrub.errors import BadMediaError
+from web.storage import quota
 
 _BLANK_MAX_BRIGHTNESS = 4  # an image whose brightest pixel is at most this (of 255) counts as blank
 
@@ -122,6 +123,7 @@ async def _read_upload(file: UploadFile, rule: _UploadRule) -> tuple[bytes, str]
         raise too_large
     if rule.check and not rule.check(content):
         raise HTTPException(400, f"File is not a valid {rule.kind}")
+    quota.ensure_room(len(content))
     try:
         return scrub.clean_bytes(content, ext), ext  # never stored with its metadata (location, device, times)
     except BadMediaError as e:

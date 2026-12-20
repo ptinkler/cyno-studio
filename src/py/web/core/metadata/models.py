@@ -122,6 +122,8 @@ class User(Created, Base):
     # null = fall back to the instance default. See web/uploads/settings.py.
     upload_prefs_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # How much disk the user's files may take, in MB; null = no limit (the admin sets it)
+    disk_quota_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class JsonIds[OwnerT, ItemT]:

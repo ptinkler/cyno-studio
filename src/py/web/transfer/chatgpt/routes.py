@@ -23,6 +23,7 @@ from web.core.metadata import current_tenant
 from web.core.resets import on_reset
 from web.core.threads import start_as_caller
 from web.safepath import inside
+from web.storage import quota
 from web.transfer import export as chat_export
 from web.transfer.chatgpt.common import NOT_AN_EXPORT
 from web.transfer.chatgpt.importer import run_import
@@ -68,6 +69,13 @@ def reset_jobs() -> None:
 
 def _job_key() -> str:
     return current_tenant() or ""
+
+
+def importing(user_id: str) -> str | None:
+    """The export the user's import is reading right now, if one is running."""
+    job = _jobs.get(user_id, {})
+    file = job.get("file")
+    return file if job.get("state") == "running" and isinstance(file, str) else None
 
 
 def _current_job() -> dict[str, JsonValue]:
@@ -160,6 +168,7 @@ def api_start_upload(data: StartUpload) -> UploadStarted:
     name = Path(data.name.replace("\\", "/")).name
     if not name.lower().endswith(".zip") or name.startswith("."):
         raise HTTPException(400, "Choose a .zip: a chat export from here, or the one ChatGPT's export email links to")
+    quota.ensure_room(data.size)
     folder = _import_dir()
     folder.mkdir(parents=True, exist_ok=True)
     _clear_stale_uploads(folder)
