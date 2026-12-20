@@ -14,6 +14,7 @@ from pathlib import Path
 from web.core import config
 from web.core.env import number_env
 from web.core.metadata import get_db
+from web.core.threads import start_thread
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +87,6 @@ def start_backups() -> threading.Event | None:
         log.info("database backups are off (BACKUP_INTERVAL_HOURS=0)")
         return None
     stop = threading.Event()
-    threading.Thread(target=_loop, args=(stop, interval), daemon=True, name="db-backup").start()
+    start_thread(lambda: _loop(stop, interval), name="db-backup")
     log.info("database backups every %g h, keeping %d, in %s", interval / 3600, keep_count(), config.backup_dir())
     return stop

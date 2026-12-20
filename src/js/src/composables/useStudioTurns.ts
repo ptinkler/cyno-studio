@@ -19,10 +19,6 @@ import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
 import { attType } from '../utils/refItems'
 
-// How long send() waits for a turn before handing the composer back. runTurn marks a chat thread as sending
-// within this time (which then blocks a second send); a gallery send never blocks, so it can go again at once.
-const SEND_HANDOFF_MS = 400
-
 /** Starts one kind of turn (send, retry, edit, reword) and feeds its events to `onEvent`. */
 export type TurnStarter<B> = (
   convId: string,
@@ -241,11 +237,10 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     messages.value.push(tempUser)
     draft.value = ''
     clearAttachments()
-    // Don't wait for the whole reply: once runTurn has started (chat turns are
-    // then guarded by `sending`) a gallery send can go again straight away.
+    // Not awaited: runTurn marks a chat thread as sending before its first await, which blocks a second send;
+    // a gallery send never blocks, so it can go again at once.
     const body = { ...settings, content, attachments: sent.map(a => a.file), lane: lane.value }
-    const turn = runTurn(sendChatMessage, id, body, tempUser)
-    await Promise.race([turn, new Promise(resolve => setTimeout(resolve, SEND_HANDOFF_MS))])
+    void runTurn(sendChatMessage, id, body, tempUser)
   }
 
   // Set from the moment Send is pressed until the turn is under way. `sending`

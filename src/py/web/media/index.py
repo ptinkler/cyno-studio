@@ -1,6 +1,5 @@
 """The media index: every library upload, recorded chat media and orphaned file, built and cached per user."""
 
-import contextvars
 import threading
 import time
 from collections import defaultdict
@@ -12,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from web.core import config
 from web.core.metadata import ChatLibraryItem, ChatMessage, MetadataDB, current_tenant, get_db, iso, write_count
+from web.core.threads import start_as_caller
 from web.jsonutil import as_list, as_number, as_object, as_objects, as_str
 from web.media.digest import file_digest
 from web.media.durations import known_duration
@@ -332,7 +332,7 @@ _building_lock = threading.Lock()
 
 def in_background(work: Callable[[], None]) -> None:
     """Run `work` on its own thread, in this request's context (its tenant). Tests replace it to run inline."""
-    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+    start_as_caller(work, name="media-list-build")
 
 
 def _key() -> _Key:

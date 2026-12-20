@@ -5,6 +5,7 @@ import threading
 
 from web.core import request_log
 from web.core.metadata import get_db
+from web.core.threads import start_thread
 
 log = logging.getLogger(__name__)
 
@@ -37,5 +38,5 @@ def _loop(stop: threading.Event) -> None:
 def start_cleanup() -> threading.Event:
     """Start the cleanup thread; returns the event that stops it."""
     stop = threading.Event()
-    threading.Thread(target=_loop, args=(stop,), daemon=True, name="upload-cleanup").start()
+    start_thread(lambda: _loop(stop), name="upload-cleanup")
     return stop

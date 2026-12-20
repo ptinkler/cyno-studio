@@ -55,9 +55,9 @@ from web.chat.schemas import (
 )
 from web.chat.turn import Turn
 from web.chat.turn_base import Reword, TurnLink
-from web.chat.workers import ctx_thread
 from web.core.metadata import get_db
 from web.core.metadata.models import ChatConversation, ChatMessage
+from web.core.threads import start_as_caller
 from web.media.kinds import kind_of
 from web.media.paths import chat_file
 from web.providers import openrouter, pollo, venice
@@ -365,10 +365,7 @@ def _stream_turn(
             _cancel_events.pop(assistant_id, None)
             events.put(None)
 
-    # Run in a copy of the current context so the turn's DB writes/reads are
-    # scoped to the signed-in user (tenant) and use their keys — a plain thread
-    # would not inherit those contextvars.
-    ctx_thread(worker, name=f"chat-turn-{assistant_id}").start()
+    start_as_caller(worker, name=f"chat-turn-{assistant_id}")
 
     def stream() -> Iterator[str]:
         yield _sse(start)

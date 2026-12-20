@@ -5,7 +5,6 @@ startup resumes unfinished jobs and warms missing thumbnails.
 """
 
 import logging
-import threading
 import time
 import uuid
 from collections.abc import Mapping
@@ -19,6 +18,7 @@ from web.chat.generation import MODERATION
 from web.chat.helpers import add_message_cost, chat_root, conversation_dir
 from web.chat.workers import with_owner_keys
 from web.core.metadata import MetadataDB, get_db
+from web.core.threads import start_thread
 from web.jsonutil import as_objects
 from web.media import scrub
 from web.media.index import remember_message_media
@@ -56,9 +56,7 @@ def _result_name(kind: str | None, job: Mapping[str, JsonValue]) -> str:
 
 def start_video_poller(conv_id: str, message_id: int, media_id: str, job_id: str) -> None:
     """Start a background poller for a submitted media job."""
-    threading.Thread(
-        target=poll_video, args=(conv_id, message_id, media_id, job_id), daemon=True, name=f"chat-video-{media_id}"
-    ).start()
+    start_thread(lambda: poll_video(conv_id, message_id, media_id, job_id), name=f"chat-video-{media_id}")
 
 
 @dataclass(frozen=True)
@@ -222,7 +220,7 @@ def startup_resume_chat() -> None:
         db.update_chat_message(msg.id, status="error", error="Interrupted by server restart")
     if resumed:
         log.info("resumed polling for %d unfinished generation(s)", resumed)
-    threading.Thread(target=warm_missing_thumbnails, daemon=True).start()
+    start_thread(warm_missing_thumbnails, name="warm-thumbs")
 
 
 def warm_missing_thumbnails() -> None:
