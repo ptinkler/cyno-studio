@@ -216,6 +216,20 @@ MAX_IMAGES = 3
 NEEDS_IMAGES = true
 
 # Found by probing the free estimate endpoint (2026-12-06); the spec has no body for it
+[models.nanobanana3]
+PROVIDER = "google"
+MODEL = "nano-banana-3"
+VALID_RATIOS = ["1:1", "9:16", "16:9", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "1:4", "4:1", "8:1", "1:8"]
+VALID_RESOLUTIONS = ["1K", "2K", "4K", "8K"]
+MAX_IMAGES = 14
+
+[models.museimage2]
+PROVIDER = "meta"
+MODEL = "muse-image-2"
+VALID_RATIOS = ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "4:5", "5:4", "21:9"]
+VALID_RESOLUTIONS = ["1K", "2K"]
+MAX_IMAGES = 10
+
 [models.cameraangle]
 V1_URL = "https://pollo.ai/api/platform/v1/generation/camera-angle"
 TOOL = "camera"

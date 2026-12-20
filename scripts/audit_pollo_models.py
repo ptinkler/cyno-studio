@@ -55,10 +55,11 @@ from web.providers.pollo.engine import (
     image_model_url,
     video_model_url,
 )
+from web.providers.pollo.engine.video import cfg as video_cfg
 from web.providers.pollo.models import MODEL_INFO
 
 if TYPE_CHECKING:
-    from web.providers.pollo.engine.video import VideoRow
+    from web.providers.pollo.engine.video import VideoCfg
     from web.providers.pollo.models import ModelInfo, RefMode
     from web.types import JsonValue
 
@@ -80,13 +81,23 @@ class DocRefs(TypedDict):
     limits: dict[LimitKind, int]
 
 
+class DocLimits(TypedDict):
+    """The durations, resolutions and ratios some branches of a model's input accept (empty = not stated)."""
+
+    lengths: set[int]
+    resolutions: set[str]
+    ratios: set[str]
+    scales: set[str]  # an upscaler's `scale`, which our row keeps as its resolutions
+
+
 class DocFeature(TypedDict):
     """One documented model's generation path and feature set."""
 
     path: str
     refs: DocRefs | None
-    resolutions: list[str] | None
-    ratios: list[str] | None
+    plain: DocLimits  # the text, image, keyframe and extend/edit branches
+    ref_limits: DocLimits | None  # the reference-to-video branch
+    fields: set[str]  # the input fields of those branches (of the refs branch for a refs-only model)
 
 
 class OurModel(TypedDict):
@@ -94,7 +105,7 @@ class OurModel(TypedDict):
 
     key: str
     info: ModelInfo
-    cfg: VideoRow
+    cfg: VideoCfg
 
 
 class _Remove(Enum):
@@ -120,9 +131,10 @@ SPEC_URL = "https://docs.pollo.ai/openapi.json"
 # Per-type ref caps live in the free-text "constraints" of the refs description;
 # pull the common phrasings so the audit can compare them to our ref_mode limits.
 _LIMIT_PATTERNS: dict[LimitKind, re.Pattern[str]] = {
-    "image": re.compile(r"(?:up to|most)\s+(\d+)\s+image", re.IGNORECASE),
-    "video": re.compile(r"(?:up to|most)\s+(\d+)\s+(?:reference\s+)?video", re.IGNORECASE),
-    "audio": re.compile(r"(?:up to|most)\s+(\d+)\s+(?:audio|voice)", re.IGNORECASE),
+    # "up to 20 images, 5 audios and 5 videos": the later counts follow a comma or "and", not "up to"
+    "image": re.compile(r"(?:up to|most|,|and)\s+(\d+)\s+(?:reference\s+)?image", re.IGNORECASE),
+    "video": re.compile(r"(?:up to|most|,|and)\s+(\d+)\s+(?:reference\s+)?video", re.IGNORECASE),
+    "audio": re.compile(r"(?:up to|most|,|and)\s+(\d+)\s+(?:audio|voice)", re.IGNORECASE),
 }
 
 
@@ -165,6 +177,39 @@ def _enum(schema: Spec, prop: str) -> list[str] | None:
     return [s for item in as_list(raw) if (s := as_str(item)) is not None]
 
 
+# A branch with none of these is a selector, not a request shape (Seedance 2.5's lone `resolution` branches)
+_CONTENT_FIELDS = ("prompt", "image", "video", "refs", "keyframes", "audio")
+
+
+def _branches(spec: Spec, schema: Spec) -> list[Spec]:
+    """The request shapes of an `input` schema, nested oneOf/anyOf flattened."""
+    schema = _resolve(spec, schema)
+    nested = [*as_objects(schema.get("oneOf")), *as_objects(schema.get("anyOf"))]
+    if not nested:
+        return [schema]
+    return [b for n in nested for b in _branches(spec, n)]
+
+
+def _lengths(prop: Spec) -> set[int]:
+    """A `duration` property's allowed seconds: its enum, or every whole second from minimum to maximum."""
+    if "enum" in prop:
+        return {n for item in as_list(prop["enum"]) if (n := as_int(item)) is not None}
+    low, high = as_int(prop.get("minimum")), as_int(prop.get("maximum"))
+    return set(range(low, high + 1)) if low is not None and high is not None else set()
+
+
+def _limits(spec: Spec, branches: list[Spec]) -> DocLimits:
+    """What these branches accept, together."""
+    out: DocLimits = {"lengths": set(), "resolutions": set(), "ratios": set(), "scales": set()}
+    for b in branches:
+        props = as_object(b.get("properties"))
+        out["lengths"] |= _lengths(_resolve(spec, as_object(props.get("duration"))))
+        out["resolutions"] |= set(_enum(b, "resolution") or ())
+        out["ratios"] |= set(_enum(b, "aspectRatio") or ())
+        out["scales"] |= set(_enum(b, "scale") or ())
+    return out
+
+
 def _docs_feature(spec: Spec, path: str, op: Spec) -> DocFeature:
     """Extract one model's refs/durations/resolutions feature set from its POST op."""
     content = as_object(as_object(op.get("requestBody")).get("content"))
@@ -184,11 +229,17 @@ def _docs_feature(spec: Spec, path: str, op: Spec) -> DocFeature:
             "types": _enum(items, "type") or [t for t in ("image", "video", "audio") if t in desc],
             "limits": limits,
         }
+    shapes = [
+        b for b in _branches(spec, input_schema) if any(f in as_object(b.get("properties")) for f in _CONTENT_FIELDS)
+    ]
+    ref_shapes = [b for b in shapes if "refs" in as_object(b.get("properties"))]
+    plain_shapes = [b for b in shapes if b not in ref_shapes]
     return {
         "path": path,
         "refs": refs,
-        "resolutions": _enum(input_schema, "resolution"),
-        "ratios": _enum(input_schema, "aspectRatio"),
+        "plain": _limits(spec, plain_shapes),
+        "ref_limits": _limits(spec, ref_shapes) if ref_shapes else None,
+        "fields": {f for b in plain_shapes or ref_shapes for f in as_object(b.get("properties"))},
     }
 
 
@@ -218,8 +269,8 @@ def _endpoint(url: str) -> str:
 def _our_models() -> dict[str, OurModel]:
     """Our video registry keyed by endpoint."""
     return {
-        _endpoint(video_model_url(key)): {"key": key, "info": MODEL_INFO.get(key, {}), "cfg": cfg}
-        for key, cfg in VIDEO_MODELS.items()
+        _endpoint(video_model_url(key)): {"key": key, "info": MODEL_INFO.get(key, {}), "cfg": video_cfg(key)}
+        for key in VIDEO_MODELS
     }
 
 
@@ -248,19 +299,79 @@ def _refs_mismatches(rm: RefMode, doc_refs: DocRefs) -> list[str]:
     return msgs
 
 
-def _mismatches(ours: OurModel, docs: DocFeature | None) -> list[str]:
-    """Where our ref_mode config disagrees with the docs (empty = consistent)."""
+def _set_diff[T: (int, str)](what: str, ours: tuple[T, ...], docs: set[T]) -> list[str]:
+    """One line saying how our values differ from the docs' (none when either side states none)."""
+    if not ours or not docs or set(ours) == docs:
+        return []
+    added, dropped = sorted(docs - set(ours)), sorted(set(ours) - docs)
+    return [f"{what}: docs add {added or '-'}, drop {dropped or '-'}"]
+
+
+def _limit_mismatches(c: VideoCfg, docs: DocFeature) -> list[str]:
+    """Where our lengths, resolutions and ratios disagree with the docs' branches.
+
+    Our row has one ratio list for every branch, and one length/resolution list unless the refs branch has its own
+    (REF_VALID_*), so each is compared with the union of the branches it covers.
+    """
+    plain = docs["plain"]
+    refs = docs["ref_limits"] or {"lengths": set(), "resolutions": set(), "ratios": set(), "scales": set()}
+    if c.get("builder") == "upscale":
+        return _set_diff("scales", c["VALID_RESOLUTIONS"], plain["scales"])
+    msgs: list[str] = []
+    if c["REF_VALID_LENGTHS"]:
+        msgs += _set_diff("lengths", c["VALID_LENGTHS"], plain["lengths"])
+        msgs += _set_diff("refs lengths", c["REF_VALID_LENGTHS"], refs["lengths"])
+    else:
+        msgs += _set_diff("lengths", c["VALID_LENGTHS"], plain["lengths"] | refs["lengths"])
+    if not c.get("RESOLUTION_IS_MODE"):  # Kling's std/pro tiers ride on the resolution list
+        if c["REF_VALID_RESOLUTIONS"]:
+            msgs += _set_diff("resolutions", c["VALID_RESOLUTIONS"], plain["resolutions"])
+            msgs += _set_diff("refs resolutions", c["REF_VALID_RESOLUTIONS"], refs["resolutions"])
+        else:
+            msgs += _set_diff("resolutions", c["VALID_RESOLUTIONS"], plain["resolutions"] | refs["resolutions"])
+    return msgs + _set_diff("ratios", c["VALID_RATIOS"], plain["ratios"] | refs["ratios"])
+
+
+# input field -> the row flag that says we send it
+_FLAG_FIELDS: Final = {
+    "seed": "HAS_SEED",
+    "generateAudio": "HAS_GENERATE_AUDIO",
+    "imageTail": "HAS_IMAGE_TAIL",
+    "webSearch": "HAS_WEB_SEARCH",
+    "images": "MAX_IMAGES",
+}
+
+
+def _flag_mismatches(c: VideoCfg, fields: set[str]) -> list[str]:
+    """The optional fields the docs take that our row doesn't send, and the other way round."""
+    if not fields:
+        return []
+    row = cast("dict[str, JsonValue]", c)
+    msgs = [
+        f"{field}: docs {'take' if field in fields else 'lack'} it, we {'send' if row.get(flag) else "don't"}"
+        for field, flag in _FLAG_FIELDS.items()
+        if bool(row.get(flag)) != (field in fields)
+    ]
+    # a mode rides on HAS_MODE (generic), MODES (extend, upscale) or the resolution list (Kling's std/pro)
+    if "mode" in fields and not any(row.get(f) for f in ("HAS_MODE", "MODES", "RESOLUTION_IS_MODE")):
+        msgs.append("mode: docs take it, we don't")
+    return msgs
+
+
+def mismatches(ours: OurModel, docs: DocFeature | None) -> list[str]:
+    """Where our ref_mode config, limits and optional fields disagree with the docs (empty = consistent)."""
     if not docs:
         return []
+    msgs = _limit_mismatches(ours["cfg"], docs) + _flag_mismatches(ours["cfg"], docs["fields"])
     rm = ours["info"].get("ref_mode")
     doc_refs = docs["refs"]
     if doc_refs and not rm:
-        return [f"docs has refs (max {doc_refs['max']}) but we declare no ref_mode"]
+        return [*msgs, f"docs has refs (max {doc_refs['max']}) but we declare no ref_mode"]
     if rm and not doc_refs:
-        return ["we declare ref_mode but docs show no refs branch"]
+        return [*msgs, "we declare ref_mode but docs show no refs branch"]
     if rm and doc_refs:
-        return _refs_mismatches(rm, doc_refs)
-    return []
+        return msgs + _refs_mismatches(rm, doc_refs)
+    return msgs
 
 
 def _enablement(keys: list[str], api_key: str) -> dict[str, str]:
@@ -521,7 +632,7 @@ def main() -> int:
         d = docs.get(endpoint)
         refs = d["refs"] if d else None
         refs_s = f"{refs['max']}:{','.join(refs['types'])}"[:15] if refs else "-"
-        notes = "; ".join(_mismatches(o, d))
+        notes = "; ".join(mismatches(o, d))
         if o["info"].get("hidden"):
             notes = (notes + "; " if notes else "") + "hidden in UI"
         write(f"{o['key']:26} {endpoint:44} {'Y' if d else '-':4} {enabled.get(o['key'], '?'):7} {refs_s:15} {notes}")

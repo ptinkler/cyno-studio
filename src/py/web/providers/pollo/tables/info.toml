@@ -28,6 +28,7 @@ resolutions = ["540p", "720p", "1080p"]
 label = "Pollo 2.5"
 type = "img2vid"
 options = ["generate_audio", "mode"]
+modes = ["basic", "pro"]
 
 [models.pollo30]
 hidden = "Not enabled for API access on this key (403)"  # probe 2026-12-07
@@ -119,6 +120,7 @@ label = "Pollo 2 Extender"
 type = "extend"
 options = []
 video_input = true
+modes = ["fast", "pro"]
 
 [models.geminiomniextend]
 label = "Gemini Omni Extend"
@@ -139,12 +141,14 @@ label = "Vidu Q2 Pro Extend"
 type = "extend"
 options = []
 video_input = true
+modes = ["fast", "pro"]
 
 [models.viduq2turboextend]
 label = "Vidu Q2 Turbo Extend"
 type = "extend"
 options = []
 video_input = true
+modes = ["fast", "pro"]
 
 # "type": "video_edit" rewrites a source video from a text instruction.
 # Selectable like Extend: source video on video_input, the edit instruction
@@ -188,14 +192,14 @@ hidden = "Not enabled for API access on this key (403)"
 [models.viduq2proedit]
 label = "Vidu Q2 Pro Edit"
 type = "video_edit"
-options = []
+options = ["generate_audio"]
 video_input = true
 hidden = "Not enabled for API access on this key (403)"
 
 [models.runwayalephedit]
 label = "Runway Gen-4 Aleph Edit"
 type = "video_edit"
-options = []
+options = ["seed"]
 video_input = true
 hidden = "Not enabled for API access on this key (403)"
 
@@ -398,7 +402,7 @@ hidden = "Pollo says it's currently unavailable (400)"
 [models.veo31]
 label = "Veo 3.1"
 type = "img2vid"
-options = ["generate_audio", "image_tail", "refs"]
+options = ["generate_audio", "seed", "image_tail", "refs"]
 
 [models.veo31.ref_mode]
 types = ["image"]
@@ -407,7 +411,7 @@ max = 3
 [models.veo31fast]
 label = "Veo 3.1 Fast"
 type = "img2vid"
-options = ["generate_audio", "image_tail"]
+options = ["generate_audio", "seed", "image_tail"]
 
 [models.veo31lite]
 label = "Veo 3.1 Lite"
@@ -486,7 +490,7 @@ limits = { image = 10, video = 5, audio = 3 }
 [models.klingv4flash]
 label = "Kling 4.0 Flash"
 type = "img2vid"
-options = ["image_tail", "refs"]
+options = ["refs"]
 
 [models.klingv4flash.ref_mode]
 types = ["image", "video"]
