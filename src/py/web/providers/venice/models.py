@@ -1,4 +1,4 @@
-"""Venice's model catalogue per user: fetched, paired, priced from quotes, cached, listed."""
+"""Venice's model catalogue per user: its rows, priced from the live listing and quotes, paired, cached, listed."""
 
 import contextvars
 import threading
@@ -28,6 +28,7 @@ from web.providers.venice.catalogue import (
     video_entry,
 )
 from web.providers.venice.errors import UnknownModelError, VeniceError
+from web.providers.venice.listed_models import IMAGE_MODELS, INPAINT_MODELS, TEXT_MODELS, ListedModel
 from web.providers.venice.types import (
     Catalogue,
     Entry,
@@ -78,13 +79,19 @@ def _fetch_models(kind: str) -> list[Model]:
     return [model for raw in as_objects(data) if (model := parse_model(raw)) is not None]
 
 
-def _build_catalogue() -> Catalogue:
-    text = [text_entry(m) for m in _fetch_models("text")]
+def _priced(rows: Sequence[ListedModel], kind: str) -> list[Model]:
+    """The rows as catalogue models, priced from Venice's live listing (a model it no longer lists has no price)."""
+    pricing = {m.id: m.pricing for m in _fetch_models(kind)}
+    return [row.model(pricing.get(row.id, {})) for row in rows]
 
-    edits = {m.id: m for m in _fetch_models("inpaint")}
+
+def _build_catalogue() -> Catalogue:
+    text = [text_entry(m) for m in _priced(TEXT_MODELS, "text")]
+
+    edits = {m.id: m for m in _priced(INPAINT_MODELS, "inpaint")}
     image: list[ImageEntry] = []
     paired: set[str] = set()
-    for m in _fetch_models("image"):
+    for m in _priced(IMAGE_MODELS, "image"):
         edit_id = edit_model_for(m.id, set(edits))
         edit = edits.get(edit_id) if edit_id else None
         if edit_id:
