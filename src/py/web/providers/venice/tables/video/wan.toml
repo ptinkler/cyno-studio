@@ -1,0 +1,291 @@
+# Venice's wan video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Wan 3.0"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1785542400
+[models.text]
+id = "wan-3-0-text-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.image]
+id = "wan-3-0-image-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+
+[[models]]
+name = "Wan 3.0 Reference"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1785542400
+[models.image]
+id = "wan-3-0-reference-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.refs]
+image = 10
+video = 5
+audio = 5
+names = "@{kind}{n}"
+
+[[models]]
+name = "Wan 3.0 Prime"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1787529600
+[models.text]
+id = "wan-3-0-prime-text-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.image]
+id = "wan-3-0-prime-image-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+
+[[models]]
+name = "Wan 3.0 Prime Reference"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1787529600
+[models.image]
+id = "wan-3-0-prime-reference-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.refs]
+image = 10
+video = 5
+audio = 5
+names = "@{kind}{n}"
+
+[[models]]
+name = "Wan 3.0 Pro"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1788825600
+[models.text]
+id = "wan-3-0-pro-text-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "2k", "4k"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.image]
+id = "wan-3-0-pro-image-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "2k", "4k"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+
+[[models]]
+name = "Wan 3.0 Pro Reference"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1788825600
+[models.image]
+id = "wan-3-0-pro-reference-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "2k", "4k"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.refs]
+image = 10
+video = 5
+audio = 5
+names = "@{kind}{n}"
+
+[[models]]
+name = "Wan 3.0 Prime Pro"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1788825600
+[models.text]
+id = "wan-3-0-prime-pro-text-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "2k", "4k"]
+aspect_ratios = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.image]
+id = "wan-3-0-prime-pro-image-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "2k", "4k"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+
+[[models]]
+name = "Wan 3.0 Prime Pro Reference"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1788825600
+[models.image]
+id = "wan-3-0-prime-pro-reference-to-video"
+durations = ["2s", "5s", "10s", "15s", "20s", "25s", "30s"]
+resolutions = ["1080p", "2k", "4k"]
+aspect_ratios = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"]
+audio = true
+audio_configurable = true
+[models.refs]
+image = 10
+video = 5
+audio = 5
+names = "@{kind}{n}"
+
+[[models]]
+name = "Wan 2.7"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1775088000
+[models.text]
+id = "wan-2-7-text-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+[models.image]
+id = "wan-2-7-image-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+
+[[models]]
+name = "Wan 2.7 Reference"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1775088000
+[models.image]
+id = "wan-2-7-reference-to-video"
+durations = ["5s", "10s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+[models.refs]
+image = 5
+video = 5
+
+[[models]]
+name = "Wan 2.7 Edit"
+family = "video"
+privacy = "anonymized"
+uncensored = true
+created = 1775088000
+[models.image]
+id = "wan-2-7-video-to-video"
+durations = ["Auto"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Wan 2.7 Enhanced"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1780444800
+[models.text]
+id = "wan-2-7-enhanced-text-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+audio = true
+[models.image]
+id = "wan-2-7-enhanced-image-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "Wan 2.2 Enhanced"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1786665600
+[models.image]
+id = "wan-2-2-enhanced-image-to-video"
+durations = ["5s", "8s"]
+resolutions = ["720p", "480p"]
+aspect_ratios = []
+
+[[models]]
+name = "Wan 2.6"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1765843200
+[models.text]
+id = "wan-2.6-text-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+audio = true
+audio_configurable = true
+[models.image]
+id = "wan-2.6-image-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+audio_configurable = true
+
+[[models]]
+name = "Wan 2.6 Flash"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1768824000
+[models.image]
+id = "wan-2.6-flash-image-to-video"
+durations = ["5s", "10s", "15s"]
+resolutions = ["1080p", "720p"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "Wan 2.5 Preview"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1758825748
+[models.text]
+id = "wan-2.5-preview-text-to-video"
+durations = ["5s", "10s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = ["16:9", "9:16", "1:1"]
+audio = true
+[models.image]
+id = "wan-2.5-preview-image-to-video"
+durations = ["5s", "10s"]
+resolutions = ["1080p", "720p", "480p"]
+aspect_ratios = []
+audio = true

@@ -1,0 +1,221 @@
+# Venice's minimax video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "MiniMax H3 Max"
+family = "standard"
+privacy = "private"
+uncensored = true
+created = 1787788800
+[models.text]
+id = "minimax-h3-max-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480P", "768P", "1080P"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "minimax-h3-max-image-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480P", "768P", "1080P"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "MiniMax H3 Max Multi-Angle"
+family = "angles"
+privacy = "private"
+uncensored = true
+created = 1789171200
+[models.image]
+id = "minimax-h3-max-multi-angle"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480P", "768P", "1080P"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "MiniMax H3 Max R2V"
+family = "reference"
+privacy = "private"
+uncensored = true
+created = 1787788800
+[models.image]
+id = "minimax-h3-max-reference-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480P", "768P", "1080P"]
+aspect_ratios = ["adaptive", "16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.refs]
+image = 9
+video = 3
+audio = 3
+
+[[models]]
+name = "MiniMax H3 Max Recast"
+family = "video"
+privacy = "private"
+uncensored = true
+created = 1791331200
+[models.image]
+id = "minimax-h3-max-recast"
+durations = ["Auto"]
+resolutions = ["768P", "1080P"]
+aspect_ratios = []
+[models.source]
+photos = 4
+photos_required = true
+
+[[models]]
+name = "MiniMax H3 Max Turbo"
+family = "standard"
+privacy = "private"
+uncensored = true
+created = 1788307200
+[models.text]
+id = "minimax-h3-max-turbo-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480P", "768P", "1080P"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "minimax-h3-max-turbo-image-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["480P", "768P", "1080P"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "MiniMax H3 Enhanced"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1785888000
+[models.text]
+id = "minimax-h3-enhanced-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P", "2K"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+
+[[models]]
+name = "MiniMax H3 R2V Enhanced"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1785888000
+[models.image]
+id = "minimax-h3-enhanced-reference-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P", "2K"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.refs]
+image = 9
+audio = 3
+
+[[models]]
+name = "MiniMax H3"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1785369600
+[models.text]
+id = "minimax-h3-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P", "2K"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "minimax-h3-image-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P", "2K"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "MiniMax H3 R2V"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1785369600
+[models.image]
+id = "minimax-h3-reference-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P", "2K"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.refs]
+image = 9
+video = 3
+audio = 3
+
+[[models]]
+name = "MiniMax H3 Hyper"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1791417600
+[models.text]
+id = "minimax-h3-hyper-text-to-video"
+durations = ["4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "minimax-h3-hyper-image-to-video"
+durations = ["4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "MiniMax H3 Hyper R2V"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1791417600
+[models.image]
+id = "minimax-h3-hyper-reference-to-video"
+durations = ["4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P"]
+aspect_ratios = ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+audio = true
+[models.refs]
+image = 9
+video = 3
+audio = 3
+
+[[models]]
+name = "MiniMax H3 Chili"
+family = "standard"
+privacy = "anonymized"
+uncensored = true
+created = 1793750400
+[models.text]
+id = "minimax-h3-chili-text-to-video"
+durations = ["4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P"]
+aspect_ratios = ["16:9", "21:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "minimax-h3-chili-image-to-video"
+durations = ["4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P"]
+aspect_ratios = []
+audio = true
+
+[[models]]
+name = "MiniMax H3 Chili R2V"
+family = "reference"
+privacy = "anonymized"
+uncensored = true
+created = 1793750400
+[models.image]
+id = "minimax-h3-chili-reference-to-video"
+durations = ["4s", "5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s"]
+resolutions = ["768P"]
+aspect_ratios = ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+audio = true
+[models.refs]
+image = 9
+video = 3
+audio = 3

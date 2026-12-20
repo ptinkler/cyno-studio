@@ -1,0 +1,120 @@
+# Venice's topaz video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Topaz Video Upscale"
+family = "upscale"
+privacy = "anonymized"
+created = 1775174400
+[models.image]
+id = "topaz-video-upscale"
+durations = ["Auto"]
+resolutions = ["2x", "4x"]
+aspect_ratios = []
+
+[[models]]
+name = "Topaz Video Precision"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-precision"
+durations = ["Auto"]
+resolutions = ["2x", "4x"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Starlight"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-starlight"
+durations = ["Auto"]
+resolutions = ["2x", "4x"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Starlight Fast"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-starlight-fast"
+durations = ["Auto"]
+resolutions = ["2x", "4x"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Astra"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-astra"
+durations = ["Auto"]
+resolutions = ["2x", "4x"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Hyperion"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-hyperion"
+durations = ["Auto"]
+resolutions = []
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Interpolate"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-interpolate"
+durations = ["Auto"]
+resolutions = []
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Denoise"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-denoise"
+durations = ["Auto"]
+resolutions = ["1x", "2x", "4x"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Deblur"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-deblur"
+durations = ["Auto"]
+resolutions = []
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Topaz Video Colorize"
+family = "video"
+privacy = "anonymized"
+created = 1795564800
+[models.image]
+id = "topaz-video-colorize"
+durations = ["Auto"]
+resolutions = []
+aspect_ratios = []
+[models.source]

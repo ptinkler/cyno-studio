@@ -1,0 +1,130 @@
+# Venice's flux video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Flux 3"
+family = "standard"
+privacy = "anonymized"
+created = 1785801600
+[models.text]
+id = "flux-3-text-to-video"
+durations = ["5s", "10s", "15s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+[models.image]
+id = "flux-3-image-to-video"
+durations = ["5s", "10s", "15s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+
+[[models]]
+name = "Flux 3 First Last Frame"
+family = "frames"
+privacy = "anonymized"
+created = 1785801600
+[models.image]
+id = "flux-3-first-last-frame-to-video"
+durations = ["5s", "10s", "15s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+
+[[models]]
+name = "Flux 3 Extend"
+family = "video"
+privacy = "anonymized"
+created = 1785801600
+[models.image]
+id = "flux-3-extend-video"
+durations = ["5s", "10s", "15s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+[models.source]
+
+[[models]]
+name = "Flux 3 Max"
+family = "standard"
+privacy = "private"
+created = 1792108800
+[models.text]
+id = "flux-3-max-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+[models.image]
+id = "flux-3-max-image-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16"]
+audio = true
+
+[[models]]
+name = "Flux 3.1"
+family = "standard"
+privacy = "anonymized"
+created = 1796774400
+[models.text]
+id = "flux-3-1-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+[models.image]
+id = "flux-3-1-image-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+
+[[models]]
+name = "Flux 3.1"
+family = "reference"
+privacy = "anonymized"
+created = 1796774400
+[models.image]
+id = "flux-3-1-reference-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+[models.refs]
+image = 4
+video = 2
+audio = 2
+
+[[models]]
+name = "Flux 3.1 Fast"
+family = "standard"
+privacy = "anonymized"
+created = 1796774400
+[models.text]
+id = "flux-3-1-fast-text-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+[models.image]
+id = "flux-3-1-fast-image-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+
+[[models]]
+name = "Flux 3.1 Fast"
+family = "reference"
+privacy = "anonymized"
+created = 1796774400
+[models.image]
+id = "flux-3-1-fast-reference-to-video"
+durations = ["5s", "6s", "7s", "8s", "9s", "10s", "11s", "12s", "13s", "14s", "15s", "16s", "17s", "18s", "19s", "20s"]
+resolutions = ["720p", "1080p", "1440p", "2160p"]
+aspect_ratios = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"]
+audio = true
+[models.refs]
+image = 4
+video = 2
+audio = 2

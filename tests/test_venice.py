@@ -83,7 +83,7 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
     ],
 }
 
-# The video rows the tests offer in place of the app's real ones (web/providers/venice/video_models/)
+# The video rows the tests offer in place of the app's real ones (web/providers/venice/tables/video/)
 VIDEO_ROWS: tuple[VideoModel, ...] = (
     VideoModel(
         "Wan 3.0",
