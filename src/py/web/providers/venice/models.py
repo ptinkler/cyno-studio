@@ -1,16 +1,12 @@
-"""Venice's model catalogue per user: its rows, priced from the live listing and quotes, paired, cached, listed."""
+"""Venice's model catalogue per user: its rows, priced from the live listing, paired, cached, listed."""
 
-import contextvars
 import threading
 import time
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import NamedTuple
 
 import httpx2
 
-from web.core.cache import MISS, TTLCache
 from web.jsonutil import as_object, as_objects, as_str, body_of
 from web.providers.venice import client
 from web.providers.venice.catalogue import (
@@ -20,14 +16,11 @@ from web.providers.venice.catalogue import (
     edit_only_entry,
     image_entry,
     image_price,
-    price_tag,
-    res_rank,
-    second_options,
     text_entry,
     usd_or_none,
     video_entry,
 )
-from web.providers.venice.errors import UnknownModelError, VeniceError
+from web.providers.venice.errors import UnknownModelError
 from web.providers.venice.listed_models import IMAGE_MODELS, INPAINT_MODELS, TEXT_MODELS, ListedModel
 from web.providers.venice.types import (
     Catalogue,
@@ -35,11 +28,10 @@ from web.providers.venice.types import (
     ImageEntry,
     ImageTarget,
     Model,
-    VideoEntry,
     parse_model,
 )
 from web.providers.venice.video_models import VIDEO_MODELS
-from web.types import JsonValue, ModelEntry
+from web.types import ModelEntry
 
 CATALOGUE_TTL = 30 * 60
 
@@ -56,16 +48,6 @@ _catalogue: dict[str, _CachedCatalogue] = {}
 
 
 _catalogue_lock = threading.Lock()
-
-
-QUOTE_TTL = 24 * 3600
-
-
-QUOTE_SECONDS = 5  # videos are priced (for sorting) at ~5s, lowest resolution
-
-
-# (model, duration, resolution) -> USD, or None if unpriced
-_quotes: TTLCache[tuple[str, int | None, str | None], float | None] = TTLCache(QUOTE_TTL, maxsize=1024)
 
 
 def is_venice(model_id: str | None) -> bool:
@@ -101,32 +83,7 @@ def _build_catalogue() -> Catalogue:
     image.extend(edit_only_entry(m) for edit_id, m in edits.items() if edit_id not in paired)
 
     video = [video_entry(row) for row in VIDEO_MODELS]
-    _price_videos(video)
     return Catalogue(text=by_price(text), image=by_price(image), video=by_price(video))
-
-
-class _QuoteJob(NamedTuple):
-    entry: VideoEntry
-    model: str
-    duration: int | None
-    resolution: str | None
-
-
-def _quote_video(job: _QuoteJob) -> float | None:
-    """One video's quoted USD price, cached for a day."""
-    key = (job.model, job.duration, job.resolution)
-    cached = _quotes.get(key, MISS)
-    if cached is not MISS:
-        return cached
-    body: dict[str, JsonValue] = {"model": job.model, "duration": f"{job.duration}s" if job.duration else "auto"}
-    if job.resolution:
-        body["resolution"] = job.resolution
-    try:
-        usd = quote_of(client.request(client.Call("POST", "/video/quote", body)))
-    except VeniceError:
-        usd = None
-    _quotes.put(key, usd)
-    return usd
 
 
 def fresh_image_price(target: ImageTarget, resolution: str | None) -> float | None:
@@ -141,33 +98,6 @@ def fresh_image_price(target: ImageTarget, resolution: str | None) -> float | No
 def quote_of(resp: httpx2.Response) -> float | None:
     """The USD price in a ``/video/quote`` reply."""
     return usd_or_none(as_object(body_of(resp)).get("quote"))
-
-
-def _price_videos(video: list[VideoEntry]) -> None:
-    """Set video prices from Venice quotes at about five seconds.
-
-    Quotes use each model's lowest resolution and are cached for a day.
-    Models that work on a chat video remain unpriced because its duration is
-    unknown up front.
-    """
-    jobs: list[_QuoteJob] = []
-    for entry in video:
-        target = entry.text or entry.image
-        if entry.video_input or target is None:
-            entry.public["price"] = None
-            continue
-        c = target.constraints
-        seconds = second_options(c.durations)
-        duration = min(seconds, key=lambda d: (abs(d - QUOTE_SECONDS), d)) if seconds else None
-        res = min(c.resolutions, key=res_rank, default=None)
-        jobs.append(_QuoteJob(entry, target.model, duration, res))
-
-    # Each worker runs in a copy of this request's context, which carries the user's key
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        quotes = [pool.submit(contextvars.copy_context().run, _quote_video, job) for job in jobs]
-        for job, usd in zip(jobs, (q.result() for q in quotes), strict=True):
-            basis = " · ".join(x for x in (f"{job.duration}s" if job.duration else "", job.resolution or "") if x)
-            job.entry.public["price"] = price_tag(usd, basis)
 
 
 def get_catalogue(*, refresh: bool = False) -> Catalogue:
@@ -215,7 +145,6 @@ def model_info(kind: str, model_id: str) -> ModelEntry:
 
 
 def clear() -> None:
-    """Forget every user's catalogue and video quotes."""
+    """Forget every user's catalogue."""
     with _catalogue_lock:
         _catalogue.clear()
-    _quotes.clear()

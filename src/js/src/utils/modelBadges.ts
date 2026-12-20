@@ -63,7 +63,7 @@ function perMillion(price: number | string | null | undefined): string | null {
 
 const CHEAP_USD = 0.1
 
-// Venice prices: per image, or a quote for a ~5s video at the lowest resolution
+// Venice image prices, per image
 const fmtPrice = (usd: number): string => `$${usd < CHEAP_USD ? usd.toFixed(3).replace(/0$/, '') : usd.toFixed(2)}`
 
 function flagBadges(m: Model): MaybeBadge[] {
@@ -83,14 +83,10 @@ function textBadges(m: TextModel): MaybeBadge[] {
   ]
 }
 
-function priceBadge(m: Model, kind: ModelKind): MaybeBadge[] {
+function priceBadge(m: Model): MaybeBadge[] {
   if (!m.price) return []
   const basis = m.price.basis
-  const title =
-    kind === 'video'
-      ? `Quoted price for ${basis || 'a default video'} (longer or sharper costs more)`
-      : `Price per image${basis ? ` (${basis})` : ''}`
-  return [{ t: fmtPrice(m.price.usd), title, cls: 'price' }]
+  return [{ t: fmtPrice(m.price.usd), title: `Price per image${basis ? ` (${basis})` : ''}`, cls: 'price' }]
 }
 
 function imageBadges(m: ImageModel): MaybeBadge[] {
@@ -138,6 +134,6 @@ const tagBadges = (m: Model): Badge[] =>
     }))
 
 export function modelBadges(m: Model, kind: ModelKind): Badge[] {
-  const price = kind === 'text' ? [] : priceBadge(m, kind)
+  const price = kind === 'text' ? [] : priceBadge(m)
   return [...flagBadges(m), ...price, ...kindBadges(m), ...tagBadges(m)].filter((b): b is Badge => !!b)
 }

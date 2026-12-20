@@ -246,7 +246,7 @@ def venice(
     """Point the venice module at a fake client and return the fake."""
     provider_keys["venice"] = "v-test"
     fake = FakeVenice()
-    # Catalogue builds price each video model; tests that queue videos set their own quote
+    # A quote for tests that price or queue a video
     fake.routes["/video/quote"] = _quote
     monkeypatch.setattr(venice_client, "http", fake)
     monkeypatch.setattr(venice_jobs, "_VIDEO_DIR", tmp_path / "venice-videos")
@@ -488,38 +488,12 @@ class TestPriceOrder:
         assert v.generate_image("venice/tiered", "x", resolution="2K")[1] == 0.1
         assert v.generate_image("venice/tiered", "x")[1] == 0.07
 
-    def test_videos_priced_at_5s_lowest_resolution_and_sorted(self, venice: FakeVenice) -> None:
-        """Test that videos priced at 5s lowest resolution and sorted."""
-        by_id = {text(m, "id")[7:]: m for m in v.list_models("video")}
-        assert by_id["wan-3-0-text-to-video"]["price"] == {"usd": 0.65, "basis": "5s · 720p"}
-        wan_quote = next(
-            c.body for c in venice.calls_to("/video/quote") if dig(c.body, "model") == "wan-3-0-text-to-video"
-        )
-        assert wan_quote == {"model": "wan-3-0-text-to-video", "duration": "5s", "resolution": "720p"}
-        assert by_id["wan-2-7-video-to-video"]["price"] is None  # depends on the source video
-        ids = _ids(v.list_models("video"))
-        assert ids.index("ovi-image-to-video") < ids.index("wan-2-7-video-to-video")  # both uncensored: priced first
-        assert ids.index("wan-3-0-reference-to-video") < ids.index("wan-3-0-text-to-video")  # 0.30 < 0.65
-
-    def test_videos_are_priced_with_the_requests_own_key(
-        self, venice: FakeVenice, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that the quote workers see the key a request binds (they run in other threads)."""
-        del venice
-        monkeypatch.setattr(keyctx, "provider_key", REAL_PROVIDER_KEY)
-        token = keyctx.set_keys({"venice": "v-test"})
-        try:
-            by_id = {text(m, "id")[7:]: m for m in v.list_models("video", refresh=True)}
-        finally:
-            keyctx.reset_keys(token)
-        assert by_id["wan-3-0-text-to-video"]["price"] == {"usd": 0.65, "basis": "5s · 720p"}
-
-    def test_quotes_are_cached_across_catalogue_refreshes(self, venice: FakeVenice) -> None:
-        """Test that quotes are cached across catalogue refreshes."""
-        v.list_models("video")
-        n = len(venice.calls_to("/video/quote"))
-        v.list_models("video", refresh=True)
-        assert len(venice.calls_to("/video/quote")) == n
+    def test_listing_videos_asks_for_no_quotes(self, venice: FakeVenice) -> None:
+        """Test that the video list sends no quote requests and its rows carry no price."""
+        models = v.list_models("video", refresh=True)
+        assert models
+        assert not venice.calls_to("/video/quote")
+        assert all(m.get("price") is None for m in models)
 
 
 class TestImages:
@@ -1127,7 +1101,7 @@ class TestVideoFamiliesInChat:
         monkeypatch.setattr(venice_video, "clip_ms", clip_ms)
         items = [self._ref(tmp_path, "image1", "image"), self._ref(tmp_path, "video1", "video")]
         v.submit_video(VideoRequest("venice/seedance-2-6-reference-to-video-basic", "x", ref_items=items))
-        quoted = obj(venice.calls_to("/video/quote")[-1].body)  # the first ones price the catalogue
+        quoted = obj(venice.calls_to("/video/quote")[-1].body)
         assert quoted["reference_video_total_duration"] == 6
 
     def test_a_model_venice_has_pulled_says_so(self, venice: FakeVenice) -> None:
