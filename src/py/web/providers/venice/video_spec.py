@@ -1,4 +1,4 @@
-"""The shape of a Venice video model as written in code (rows live in video_models/).
+"""The shape of a Venice video model's row (rows live in tables/video/*.toml).
 
 Venice's /models doesn't say which inputs a model takes or how many, so every
 model is written down here, from Venice's docs and its free request validator
@@ -8,7 +8,10 @@ stays hidden until its row is added.
 
 from dataclasses import dataclass
 
+from pydantic import with_config
 
+
+@with_config(extra="forbid")  # a row with an unknown key fails to load
 @dataclass(frozen=True, slots=True)
 class Variant:
     """One Venice model id and the settings it accepts."""
@@ -26,6 +29,7 @@ BRACKET_NAMES = "<{kind} {n}>"  # Seedance: <Image 1>
 AT_NAMES = "@{kind}{n}"  # Wan 3.0, Grok Imagine: @Image1
 
 
+@with_config(extra="forbid")  # a row with an unknown key fails to load
 @dataclass(frozen=True, slots=True)
 class RefLimits:
     """How many reference images, videos and sounds a reference model takes (0: not at all).
@@ -40,6 +44,7 @@ class RefLimits:
     names: str | None = None
 
 
+@with_config(extra="forbid")  # a row with an unknown key fails to load
 @dataclass(frozen=True, slots=True)
 class SourceInputs:
     """How a source-video model is fed: where the clip goes and whether photos go beside it."""
@@ -49,6 +54,7 @@ class SourceInputs:
     photos_required: bool = False
 
 
+@with_config(extra="forbid")  # a row with an unknown key fails to load
 @dataclass(frozen=True, slots=True)
 class VideoModel:
     """One picker entry: a family and its model ids (a standard one pairs text→video with image→video)."""

@@ -1,0 +1,14 @@
+# Venice's ovi video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Ovi"
+family = "standard"
+privacy = "private"
+uncensored = true
+created = 1758825748
+[models.image]
+id = "ovi-image-to-video"
+durations = ["5s"]
+resolutions = []
+aspect_ratios = []
+audio = true

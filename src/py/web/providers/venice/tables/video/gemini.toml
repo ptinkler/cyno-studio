@@ -1,0 +1,71 @@
+# Venice's gemini video models (rows printed by scripts/venice_video_rows.py on 2026-12-18).
+
+[[models]]
+name = "Gemini Omni Flash 1.1"
+family = "standard"
+privacy = "anonymized"
+created = 1787788800
+[models.text]
+id = "gemini-omni-flash-1-1-text-to-video"
+durations = ["4s", "6s", "8s", "10s"]
+resolutions = ["360p", "720p", "1080p", "4k"]
+aspect_ratios = ["16:9", "9:16"]
+[models.image]
+id = "gemini-omni-flash-1-1-image-to-video"
+durations = ["4s", "6s", "8s", "10s"]
+resolutions = ["360p", "720p", "1080p", "4k"]
+aspect_ratios = ["16:9", "9:16"]
+
+[[models]]
+name = "Gemini Omni Flash 1.1 R2V"
+family = "reference"
+privacy = "anonymized"
+created = 1787788800
+[models.image]
+id = "gemini-omni-flash-1-1-reference-to-video"
+durations = ["4s", "6s", "8s", "10s"]
+resolutions = ["360p", "720p", "1080p", "4k"]
+aspect_ratios = ["16:9", "9:16"]
+[models.refs]
+image = 10
+
+[[models]]
+name = "Gemini Omni Flash 1.1 Edit"
+family = "video"
+privacy = "anonymized"
+created = 1787788800
+[models.image]
+id = "gemini-omni-flash-1-1-video-to-video"
+durations = ["Auto"]
+resolutions = ["360p", "720p", "1080p", "4k"]
+aspect_ratios = []
+[models.source]
+
+[[models]]
+name = "Gemini Omni Flash"
+family = "standard"
+privacy = "anonymized"
+created = 1782777600
+[models.text]
+id = "gemini-omni-flash-text-to-video"
+durations = ["4s", "6s", "8s", "10s"]
+resolutions = []
+aspect_ratios = ["16:9", "9:16"]
+[models.image]
+id = "gemini-omni-flash-image-to-video"
+durations = ["4s", "6s", "8s", "10s"]
+resolutions = []
+aspect_ratios = ["16:9", "9:16"]
+
+[[models]]
+name = "Gemini Omni Flash R2V"
+family = "reference"
+privacy = "anonymized"
+created = 1782777600
+[models.image]
+id = "gemini-omni-flash-reference-to-video"
+durations = ["4s", "6s", "8s", "10s"]
+resolutions = []
+aspect_ratios = ["16:9", "9:16"]
+[models.refs]
+image = 3

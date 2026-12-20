@@ -1,7 +1,14 @@
-"""Tests for the Venice video models written in code."""
+"""Tests for the Venice video model rows (tables/video/*.toml) and the script that prints new ones."""
 
+import tomllib
+
+from pydantic import TypeAdapter
+
+from scripts import venice_video_rows as video_rows
 from web.providers.venice.catalogue import FAMILY_LABELS, video_entry
 from web.providers.venice.video_models import VIDEO_MODELS
+from web.providers.venice.video_spec import Variant, VideoModel
+from web.types import JsonValue
 
 
 def test_every_entry_has_its_own_id() -> None:
@@ -41,3 +48,29 @@ def test_only_models_whose_naming_venice_documents_get_the_picker() -> None:
         "grok-imagine-reference-to-video-private",
         "grok-imagine-1-5-reference-to-video-private",
     }
+
+
+def _listed(model_id: str, model_type: str) -> dict[str, JsonValue]:
+    constraints: dict[str, JsonValue] = {
+        "model_type": model_type,
+        "durations": ["5s", "10s"],
+        "resolutions": ["720p"],
+        "aspect_ratios": ["16:9"] if model_type == "text-to-video" else [],
+        "audio": True,
+    }
+    return {"id": model_id, "created": 1790000000, "model_spec": {"name": "Pair 1", "constraints": constraints}}
+
+
+def test_a_printed_row_is_a_valid_table_entry() -> None:
+    """Test that the row printer's TOML loads as a VideoModel, a text→video model paired with its image twin."""
+    pair = [_listed("pair-1-text-to-video", "text-to-video"), _listed("pair-1-image-to-video", "image-to-video")]
+    printed = tomllib.loads(video_rows.row(pair))
+    (model,) = TypeAdapter(list[VideoModel]).validate_python(printed["models"])
+    assert model == VideoModel(
+        "Pair 1",
+        "standard",
+        text=Variant("pair-1-text-to-video", ("5s", "10s"), ("720p",), ("16:9",), audio=True),
+        image=Variant("pair-1-image-to-video", ("5s", "10s"), ("720p",), (), audio=True),
+        privacy="private",
+        created=1790000000,
+    )

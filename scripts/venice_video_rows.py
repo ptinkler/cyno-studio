@@ -1,4 +1,4 @@
-"""Print the code rows for Venice video models, to add them to web/providers/venice/video_models/.
+"""Print the TOML rows for Venice video models, to add them to web/providers/venice/tables/video/<maker>.toml.
 
 Settings come from Venice's /models. What a model takes (reference images, videos and sounds and how many,
 where a source clip goes) comes from Venice's request validator: every request here carries a bogus
@@ -8,6 +8,7 @@ request is ever accepted). Review the rows before adding them: the family comes 
     VENICE_API_KEY=… PYTHONPATH=src/py uv run python -m scripts.venice_video_rows seedance-2-6-reference-to-video-basic
 """
 
+import json
 import os
 import re
 import sys
@@ -90,18 +91,16 @@ def takes(model: str, field: str) -> bool:
     return not re.search(rf'"{field}": \{{"_errors": \["This model does not', answer)
 
 
-def variant(m: JsonObject) -> str:
-    """A Variant(...) for one listed model."""
+def variant(m: JsonObject) -> list[str]:
+    """One listed model's settings, as the lines of its variant table."""
     c = as_object(as_object(m.get("model_spec")).get("constraints"))
-    parts = [repr(as_str(m.get("id")))]
-    parts.extend(
-        repr(tuple(str(v) for v in as_list(c.get(key)))) for key in ("durations", "resolutions", "aspect_ratios")
-    )
-    if c.get("audio") is True:
-        parts.append("audio=True")
-    if c.get("audio_configurable") is True:
-        parts.append("audio_configurable=True")
-    return f"Variant({', '.join(parts)})"
+    lines = [f"id = {json.dumps(as_str(m.get('id')))}"]
+    lines += [
+        f"{key} = {json.dumps([str(v) for v in as_list(c.get(key))])}"
+        for key in ("durations", "resolutions", "aspect_ratios")
+    ]
+    lines += [f"{key} = true" for key in ("audio", "audio_configurable") if c.get(key) is True]
+    return lines
 
 
 def _spec(m: JsonObject) -> JsonObject:
@@ -114,42 +113,49 @@ def _model_type(m: JsonObject) -> str | None:
 
 def _variants(family: str, models: list[JsonObject]) -> list[str]:
     if family != "standard":
-        return [f"image={variant(models[0])}"]
+        return ["[models.image]", *variant(models[0])]
     by_type = {_model_type(m): m for m in models}
     return [
-        f"{key}={variant(m)}"
+        line
         for key, kind in (("text", "text-to-video"), ("image", "image-to-video"))
         if (m := by_type.get(kind))
+        for line in (f"[models.{key}]", *variant(m))
     ]
 
 
 def _inputs(family: str, model_id: str) -> list[str]:
-    """What a reference or source-video model takes, read from Venice's validator."""
+    """What a reference or source-video model takes, read from Venice's validator, as its table's lines."""
     if family == "reference":
         counts = {kind: limit(model_id, field) for kind, field in REF_FIELDS.items()}
-        return [f"refs=RefLimits({', '.join(f'{k}={v}' for k, v in counts.items() if v)})"]
+        return ["[models.refs]", *(f"{k} = {v}" for k, v in counts.items() if v)]
     if family == "video":
         clip = "reference_video_urls" if takes(model_id, "reference_video_urls") else "video_url"
         photos = limit(model_id, "reference_image_urls", {clip: "https://example.com/a.mp4"})
-        inputs = ([f"video_field={clip!r}"] if clip != "video_url" else []) + ([f"photos={photos}"] if photos else [])
-        return [f"source=SourceInputs({', '.join(inputs)})"]
+        inputs = ([f"video_field = {json.dumps(clip)}"] if clip != "video_url" else []) + (
+            [f"photos = {photos}"] if photos else []
+        )
+        return ["[models.source]", *inputs]
     return []
 
 
 def row(models: list[JsonObject]) -> str:
-    """A VideoModel(...) for one entry: a model, or a text→video and image→video pair."""
+    """A `[[models]]` entry for one picker row: a model, or a text→video and image→video pair."""
     first = models[0]
     first_id = as_str(first.get("id")) or ""
     family = family_of(first_id, as_object(_spec(first).get("constraints")))
     specs = [_spec(m) for m in models]
     privacy = "anonymized" if any(s.get("privacy") == "anonymized" for s in specs) else "private"
-    fields = [repr(as_str(_spec(first).get("name")) or first_id), repr(family), *_variants(family, models)]
-    fields.append(f"privacy={privacy!r}")
+    lines = [
+        "[[models]]",
+        f"name = {json.dumps(as_str(_spec(first).get('name')) or first_id)}",
+        f"family = {json.dumps(family)}",
+        f"privacy = {json.dumps(privacy)}",
+    ]
     if any(s.get("uncensored") is True for s in specs):
-        fields.append("uncensored=True")
-    fields.append(f"created={as_int(first.get('created')) or 0}")
-    fields.extend(_inputs(family, first_id))
-    return f"VideoModel({', '.join(fields)}),"
+        lines.append("uncensored = true")
+    lines.append(f"created = {as_int(first.get('created')) or 0}")
+    lines += _variants(family, models) + _inputs(family, first_id)
+    return "\n".join(lines) + "\n"
 
 
 def entries(listed: dict[str, JsonObject], ids: list[str]) -> list[list[JsonObject]]:
