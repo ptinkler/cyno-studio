@@ -19,7 +19,6 @@ MIGRATION = "0048_restore_archived_projects.py"
 def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The data folder the migration reads and writes."""
     monkeypatch.setattr(config, "ROOT_DIR", tmp_path / "data")
-    monkeypatch.setattr(config, "ASSETS_DIR", tmp_path / "data" / "assets")
     return tmp_path / "data"
 
 

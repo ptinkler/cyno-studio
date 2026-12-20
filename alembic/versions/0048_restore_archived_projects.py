@@ -44,7 +44,7 @@ def _resolve(stored: object, folder: str) -> Path | None:
     path = Path(stored)
     if path.is_file():
         return path
-    candidate = config.ASSETS_DIR / folder / path.name
+    candidate = config.ROOT_DIR / "assets" / folder / path.name
     return candidate if candidate.is_file() else None
 
 
