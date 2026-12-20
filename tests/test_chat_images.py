@@ -441,17 +441,29 @@ class TestOpenRouterChatImages:
 
     def test_catalogue_marks_and_adds_conversational_models(self, chat: None, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that catalogue marks and adds conversational models."""
+        chats: list[JsonValue] = [openrouter.CHAT_ENDPOINT]
+        batch_only: list[JsonValue] = ["/api/v1/batches"]
 
         def fake_get(path: str, params: dict[str, str] | None = None) -> dict[str, JsonValue]:
             if path == "/images/models":
                 return {"data": [{"id": "google/gem-img", "name": "Gem"}, {"id": "seed/dream", "name": "Seed"}]}
             return {
                 "data": [
-                    {"id": "google/gem-img", "architecture": {"output_modalities": ["image", "text"]}},
+                    {
+                        "id": "google/gem-img",
+                        "architecture": {"output_modalities": ["image", "text"]},
+                        "endpoints": chats,
+                    },
                     {
                         "id": "openai/gpt-img",
                         "name": "GPT Image",
                         "architecture": {"output_modalities": ["image", "text"], "input_modalities": ["text", "image"]},
+                        "endpoints": chats,
+                    },
+                    {
+                        "id": "openai/gpt-img:batch",
+                        "architecture": {"output_modalities": ["image", "text"]},
+                        "endpoints": batch_only,
                     },
                     {"id": "seed/dream", "architecture": {"output_modalities": ["image"]}},
                 ]
@@ -463,6 +475,21 @@ class TestOpenRouterChatImages:
         assert jp.dig(models, "seed/dream", "conversational") is False
         assert jp.dig(models, "openai/gpt-img", "conversational") is True
         assert jp.dig(models, "openai/gpt-img", "name") == "GPT Image"
+        assert "openai/gpt-img:batch" not in models  # batch-API only: it can't chat
+
+    def test_text_list_leaves_out_batch_only_models(self, chat: None, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that the text list leaves out models only the batch API serves."""
+        data: list[JsonValue] = [
+            {"id": "a/chat", "endpoints": [openrouter.CHAT_ENDPOINT, "/api/v1/responses"]},
+            {"id": "a/chat:batch", "endpoints": ["/api/v1/batches"]},
+        ]
+
+        def fake_get(path: str, params: dict[str, str] | None = None) -> dict[str, JsonValue]:
+            del path, params
+            return {"data": data}
+
+        monkeypatch.setattr(openrouter, "_get", fake_get)
+        assert [m["id"] for m in openrouter.list_text_models()] == ["a/chat"]
 
 
 class TestOpenRouterConnection:
