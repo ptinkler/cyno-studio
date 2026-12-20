@@ -1,0 +1,422 @@
+# Venice's image edit models (rows printed by scripts/venice_listed_rows.py on 2026-12-20; prices are read live).
+
+[[models]]
+id = "firered-image-edit"
+name = "FireRed"
+created = 1774396800
+privacy = "private"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+
+[[models]]
+id = "seedream-v5-5-edit"
+name = "Seedream V5.5"
+created = 1794268800
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "1.5K", "2K", "4K"]
+
+[[models]]
+id = "qwen-edit-uncensored"
+name = "Qwen Edit Uncensored"
+created = 1780531200
+uncensored = true
+privacy = "private"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+
+[[models]]
+id = "grok-imagine-edit"
+name = "Grok Imagine"
+created = 1769644800
+privacy = "private"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "4:3", "3:2", "16:9", "2:1", "19.5:9", "20:9", "3:4", "2:3", "9:16", "1:2", "9:19.5", "9:20"]
+maxInputImages = 5
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "grok-imagine-image-2-0-edit"
+name = "Grok Imagine 2.0"
+created = 1786406400
+privacy = "private"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "4:3", "3:2", "16:9", "2:1", "19.5:9", "20:9", "21:9", "5:2", "3:4", "2:3", "9:16", "1:2", "9:19.5", "9:20"]
+maxInputImages = 5
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "krea-3-edit"
+name = "Krea 3"
+created = 1793577600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 8
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "qwen-image-2-edit"
+name = "Qwen Image 2"
+created = 1772582400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+
+[[models]]
+id = "qwen-image-2-pro-edit"
+name = "Qwen Image 2 Pro"
+created = 1772582400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+
+[[models]]
+id = "wan-2-7-pro-edit"
+name = "Wan 2.7 Pro"
+created = 1776902400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto"]
+maxInputImages = 9
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "flux-2-max-edit"
+name = "Flux 2 Max"
+created = 1767571200
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 8
+
+[[models]]
+id = "flux-3-image-edit"
+name = "Flux 3"
+created = 1790812800
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "flux-3-1-image-edit"
+name = "Flux 3.1"
+created = 1796342400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "flux-3-1-image-fast-edit"
+name = "Flux 3.1 Fast"
+created = 1796342400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "gpt-image-2-5-flare-edit"
+name = "GPT Image 2.5 Flare"
+created = 1788825600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 16
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "gpt-image-2-5-sunburst-edit"
+name = "GPT Image 2.5 Sunburst"
+created = 1788825600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 16
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "gpt-image-2-6-sunburst-edit"
+name = "GPT Image 2.6 Sunburst Edit"
+created = 1793836800
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 16
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "gpt-image-2-6-flare-edit"
+name = "GPT Image 2.6 Flare Edit"
+created = 1793836800
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 16
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "gpt-image-2-edit"
+name = "GPT Image 2"
+created = 1776729600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 16
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "ideogram-v4-5-edit"
+name = "Ideogram V4.5"
+created = 1790726400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 5
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "ideogram-v4-6-edit"
+name = "Ideogram V4.6"
+created = 1795132800
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 5
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "nano-banana-2-edit"
+name = "Nano Banana 2"
+created = 1772064000
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1", "4:5", "3:4", "2:3", "9:16", "1:4", "1:8"]
+maxInputImages = 14
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "nano-banana-2-1-edit"
+name = "Nano Banana 2.1"
+created = 1791244800
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1", "4:5", "3:4", "2:3", "9:16", "1:4", "1:8"]
+maxInputImages = 14
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "nano-banana-3-edit"
+name = "Nano Banana 3"
+created = 1796688000
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1", "4:5", "3:4", "2:3", "9:16", "1:4", "1:8"]
+maxInputImages = 14
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "nano-banana-pro-edit"
+name = "Nano Banana Pro"
+created = 1765584000
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1", "4:5", "3:4", "2:3", "9:16", "1:4", "1:8"]
+maxInputImages = 14
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "nano-banana-2-lite-edit"
+name = "Nano Banana 2 Lite"
+created = 1782777600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1", "4:5", "3:4", "2:3", "9:16", "1:4", "1:8"]
+maxInputImages = 14
+
+[[models]]
+id = "luma-uni-1-edit"
+name = "Luma Uni-1"
+created = 1781654400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3", "4:5"]
+maxInputImages = 9
+
+[[models]]
+id = "luma-uni-1-max-edit"
+name = "Luma Uni-1 Max"
+created = 1781654400
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:3", "4:5"]
+maxInputImages = 9
+
+[[models]]
+id = "minimax-h3-image-edit"
+name = "MiniMax H3 Image"
+created = 1794268800
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 16
+defaultResolution = "1K"
+resolutions = ["1K", "2K", "4K"]
+
+[[models]]
+id = "muse-image-edit"
+name = "Muse Image"
+created = 1788393600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4"]
+maxInputImages = 10
+
+[[models]]
+id = "muse-image-2-edit"
+name = "Muse Image 2"
+created = 1797465600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21", "2:1", "1:2", "4:1", "1:4"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "seedream-v5-lite-edit"
+name = "Seedream V5 Lite"
+created = 1771804800
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5", "4:3"]
+maxInputImages = 14
+
+[[models]]
+id = "seedream-v5-pro-edit"
+name = "Seedream V5 Pro"
+created = 1783468800
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:5", "3:4", "2:3", "9:16", "9:21"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "seedream-v4-edit"
+name = "Seedream V4.5"
+created = 1767484800
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 14
+
+[[models]]
+id = "qwen-image-3-edit"
+name = "Qwen Image 3"
+created = 1785888000
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "qwen-image-3-pro-edit"
+name = "Qwen Image 3 Pro"
+created = 1784160000
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "qwen-image-2-1-turbo-edit"
+name = "Qwen Image 2.1 Turbo"
+created = 1791504000
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "qwen-image-2-1-pro-edit"
+name = "Qwen Image 2.1 Pro"
+created = 1789862400
+uncensored = true
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "3:2", "16:9", "21:9", "9:16", "2:3", "3:4", "4:5"]
+maxInputImages = 10
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "kling-v4-image-edit"
+name = "Kling Image 4.0"
+created = 1794873600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]
+maxInputImages = 10
+defaultResolution = "2K"
+resolutions = ["2K", "4K"]
+
+[[models]]
+id = "mai-image-2-7-edit"
+name = "MAI Image 2.7"
+created = 1794873600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]
+maxInputImages = 5
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]
+
+[[models]]
+id = "mai-image-2-7-flash-edit"
+name = "MAI Image 2.7 Flash"
+created = 1794873600
+privacy = "anonymized"
+[models.constraints]
+aspectRatios = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]
+maxInputImages = 5
+defaultResolution = "1K"
+resolutions = ["1K", "2K"]

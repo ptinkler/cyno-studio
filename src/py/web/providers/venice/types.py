@@ -41,6 +41,7 @@ class Model:
     capabilities: dict[str, JsonValue]
     pricing: dict[str, JsonValue]
     constraints: dict[str, JsonValue]
+    max_images: int | None = None  # how many images a text model takes in one request, where known
 
 
 def parse_model(raw: dict[str, JsonValue]) -> Model | None:
