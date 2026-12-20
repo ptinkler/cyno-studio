@@ -239,13 +239,21 @@ def get_credits() -> OpenRouterCredits:
     return {"total_credits": total, "total_usage": used, "remaining": round(total - used, 4)}
 
 
+CHAT_ENDPOINT = "/api/v1/chat/completions"
+
+
+def _chats(m: dict[str, JsonValue]) -> bool:
+    """Whether a /models entry answers chat completions (``:batch`` models only take the batch API)."""
+    return CHAT_ENDPOINT in as_strings(m.get("endpoints") or [])
+
+
 def list_text_models() -> list[dict[str, JsonValue]]:
-    """Return OpenRouter text models and their supported capabilities."""
+    """Return OpenRouter text models that can chat, and their supported capabilities."""
     data = as_objects(_get("/models", {"output_modalities": "text"}).get("data", []))
     models: list[dict[str, JsonValue]] = []
     for m in data:
         model_id = m.get("id")
-        if not isinstance(model_id, str):
+        if not isinstance(model_id, str) or not _chats(m):
             continue
         arch = as_object(m.get("architecture"))
         pricing = as_object(m.get("pricing"))
@@ -291,7 +299,7 @@ def _image_api_models() -> list[dict[str, JsonValue]]:
 def _chat_image_model_id(m: dict[str, JsonValue]) -> str | None:
     """The id of a chat model that can output text and images, else None."""
     model_id = m.get("id")
-    if not isinstance(model_id, str):
+    if not isinstance(model_id, str) or not _chats(m):
         return None
     arch = as_object(m.get("architecture"))
     if not {"text", "image"} <= set(as_strings(arch.get("output_modalities") or [])):

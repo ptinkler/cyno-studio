@@ -26,6 +26,7 @@ _TEXT: list[JsonValue] = [
         "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
         "pricing": {"prompt": "0.000001", "completion": "0.000002"},
         "supported_parameters": ["tools"],
+        "endpoints": ["/api/v1/chat/completions"],
     }
 ]
 _IMAGE: list[JsonValue] = [
