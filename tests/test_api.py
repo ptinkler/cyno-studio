@@ -92,7 +92,6 @@ class TestLoginThrottle:
 
         A brute-force against one account trips the throttle even from fresh IPs.
         """
-        api_mod.reset_login_attempts()
         last: Response | None = None
         for i in range(api_mod.LOGIN_MAX_ATTEMPTS + 2):
             last = client.post(

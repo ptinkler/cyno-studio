@@ -19,7 +19,7 @@ import web.auth.users
 import web.core.config as config_mod
 import web.core.metadata.manager as metadata_manager
 import web.media.index as media_index
-from web.core import metadata
+from web.core import metadata, resets
 
 # Every setting the app reads from the environment. A developer's .env is
 # loaded at import (web/core/config.py), so without this a test would behave
@@ -58,11 +58,9 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_login_throttle() -> Iterator[None]:
-    """Every test starts, and leaves, with no failed logins counted (the test client is one address)."""
-    web.api.reset_login_attempts()
-    yield
-    web.api.reset_login_attempts()
+def _fresh_process_state() -> None:
+    """Every test starts with no in-memory state (caches, throttles, job progress), as a fresh process does."""
+    resets.reset_all()
 
 
 @pytest.fixture(autouse=True)

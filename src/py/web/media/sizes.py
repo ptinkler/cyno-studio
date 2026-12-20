@@ -11,6 +11,7 @@ from typing import Literal
 import cv2
 from PIL import Image, UnidentifiedImageError
 
+from web.core.resets import on_reset
 from web.media import cache as media_cache
 from web.media.paths import LibraryEntry, item_path
 
@@ -31,6 +32,10 @@ class _Sizes:
                 self._known = media_cache.sizes()
             return self._known
 
+    def unload(self) -> None:
+        with self._lock:
+            self._known = None
+
     def update(self, read: list[tuple[str, int, int, int]]) -> None:
         with self._lock:
             if self._known is not None:
@@ -38,6 +43,11 @@ class _Sizes:
 
 
 _sizes = _Sizes()
+
+
+@on_reset
+def _unload() -> None:
+    _sizes.unload()
 
 
 def _read_size(path: Path, kind: str | None) -> tuple[int, int] | None:

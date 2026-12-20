@@ -28,6 +28,7 @@ The package is a facade over its modules:
 """
 
 from web.core.key_caches import on_keys_changed
+from web.core.resets import on_reset
 from web.providers.venice import client, jobs, models
 from web.providers.venice.client import get_api_key, get_balances, is_configured
 from web.providers.venice.images import generate_image
@@ -38,11 +39,12 @@ from web.providers.venice.text import stream_chat
 NAME: str = "venice"
 
 
+@on_reset
 @on_keys_changed
 def clear_caches() -> None:
     """Clear catalogue, quote, balance, and job-state caches.
 
-    Called when a user's keys change and by tests between cases.
+    Called when a user's keys change, and before each test.
     """
     models.clear()
     jobs.clear()

@@ -27,7 +27,6 @@ pytest_plugins = ["tests.chat_fixtures"]
 def imp(chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch) -> None:
     """The importer (``imp_mod``), on the test database."""
     monkeypatch.setattr(imp_importer, "get_db", stub(lambda: db))
-    imp_mod.reset_jobs()
 
 
 def _new_chat(client: TestClient, title: str, text_model: str | None = None) -> ConversationOut:

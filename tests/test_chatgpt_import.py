@@ -128,7 +128,6 @@ def _export(
 def imp(chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch) -> None:
     """Point the importer at the test database (use ``imp_mod`` for the module itself)."""
     monkeypatch.setattr(imp_importer, "get_db", stub(lambda: db))
-    imp_mod.reset_jobs()  # per-tenant import progress, reset between tests
 
 
 @pytest.fixture
