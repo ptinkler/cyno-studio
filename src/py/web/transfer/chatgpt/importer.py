@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 from web.chat import CHAT_PREVIEW_SIZE, ConversationCreate, api_create_conversation
 from web.core.clock import local_now
-from web.core.metadata import get_db
+from web.core.metadata import MediaItem, get_db
 from web.core.metadata.imports import ImportStamp
 from web.core.metadata.models import ChatConversation, ChatMessage
 from web.core.threads import start_thread
@@ -50,7 +50,7 @@ class _Merge:
         self.updates: dict[int, ImportedMessageUpdate] = {}
         self.parent: dict[str, str | int | None] = {"parent_id": None}
 
-    def _add(self, import_id: str, **row: JsonValue | datetime) -> None:
+    def _add(self, import_id: str, **row: JsonValue | datetime | list[MediaItem]) -> None:
         self.rows.append(cast("ImportedMessage", {**self.parent, "import_id": import_id, **row}))
         self.parent = {"parent_import_id": import_id}
 
@@ -64,7 +64,7 @@ class _Merge:
             turn.prompt_id,
             role="user",
             content=turn.prompt,
-            media=[self.media.item(f, "upload") for f in turn.uploads],
+            media=[i for f in turn.uploads if (i := self.media.item(f, "upload"))],
             created_at=_when(turn.time) or local_now(),
         )
 

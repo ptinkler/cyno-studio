@@ -24,7 +24,7 @@ from web.chat import catalogue
 from web.chat import catalogue as chat_catalogue
 from web.chat import generation as chat_generation
 from web.chat import polling as chat_polling
-from web.core.metadata import MetadataDB
+from web.core.metadata import MediaItem, MediaKind, MetadataDB
 from web.providers import openrouter
 from web.providers import pollo as pollo_provider
 from web.types import JsonValue, ModelEntry
@@ -124,7 +124,7 @@ class TestConversations:
         """Test that conversation thumbs returns newest image."""
         cid = jp.text(client.post("/api/chat/conversations", json={}), "id")
 
-        def img(mid: str, f: str) -> list[dict[str, JsonValue]]:
+        def img(mid: str, f: str) -> list[MediaItem]:
             return [{"id": mid, "kind": "image", "status": "done", "file": f}]
 
         db.add_chat_message(cid, "assistant", media=img("m1", "old.png"))
@@ -138,7 +138,7 @@ class TestConversations:
         vids = jp.text(client.post("/api/chat/conversations", json={}), "id")
         mixed = jp.text(client.post("/api/chat/conversations", json={}), "id")
 
-        def one(mid: str, kind: str, f: str) -> list[dict[str, JsonValue]]:
+        def one(mid: str, kind: MediaKind, f: str) -> list[MediaItem]:
             return [{"id": mid, "kind": kind, "file": f, "status": "done"}]
 
         db.add_chat_message(vids, "assistant", media=one("v1", "video", "old.mp4"))

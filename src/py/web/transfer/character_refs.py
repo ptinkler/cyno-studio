@@ -12,8 +12,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from web import characters
-from web.core.metadata import get_db
-from web.jsonutil import as_list, as_object
+from web.core.metadata import MediaItem, get_db
+from web.jsonutil import as_list
 from web.types import JsonValue
 
 _CHAR_REF = re.compile(rf"^{re.escape(characters.REF_PREFIX)}(\d+)/(.+)$")
@@ -48,17 +48,17 @@ def _params(params: Mapping[str, JsonValue], taken: dict[str, Path]) -> dict[str
     return {**params, "refs": [_carry(r, taken) for r in refs]} if refs else dict(params)
 
 
-def snapshot_card(item: Mapping[str, JsonValue], taken: dict[str, Path]) -> dict[str, JsonValue]:
+def snapshot_card(item: MediaItem, taken: dict[str, Path]) -> MediaItem:
     """A media card with its (and its earlier versions') character-image references swapped for chat files.
 
     `taken` collects each copied file's new name and where it is on disk, for the caller to put in the zip.
     """
-    out: dict[str, JsonValue] = {**item}
+    out: MediaItem = {**item}
     if "params" in item:
-        out["params"] = _params(as_object(item.get("params")), taken)
-    if isinstance(item.get("versions"), list):
+        out["params"] = _params(item.get("params") or {}, taken)
+    if "versions" in item:
         out["versions"] = [
-            {**v, "params": _params(as_object(v.get("params")), taken)} if isinstance(v, dict) and "params" in v else v
-            for v in as_list(item.get("versions"))
+            {**v, "params": _params(v.get("params") or {}, taken)} if "params" in v else v
+            for v in item.get("versions") or []
         ]
     return out

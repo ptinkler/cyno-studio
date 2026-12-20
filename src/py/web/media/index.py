@@ -11,13 +11,22 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from web.core import config
-from web.core.metadata import ChatLibraryItem, ChatMessage, MetadataDB, current_tenant, get_db, iso, media_change_count
+from web.core.metadata import (
+    ChatLibraryItem,
+    ChatMessage,
+    MediaItem,
+    MetadataDB,
+    current_tenant,
+    get_db,
+    iso,
+    media_change_count,
+)
 from web.core.threads import start_as_caller
 from web.jsonutil import as_list, as_number, as_object, as_objects, as_str
 from web.media.digest import file_digest
 from web.media.durations import known_duration
 from web.media.folders import Folders, entry_mtime_iso, stat_of
-from web.media.paths import ChatRef, LibraryEntry, MediaItem, chat_dir, library_dir, library_kind, media_thumb_url
+from web.media.paths import ChatRef, LibraryEntry, chat_dir, library_dir, library_kind, media_thumb_url
 
 if TYPE_CHECKING:
     from web.types import JsonValue

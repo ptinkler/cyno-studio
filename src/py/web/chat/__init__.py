@@ -6,17 +6,7 @@ generate_image / generate_video tools and decides itself when to use them;
 the tools run on whichever image/video model is selected. "text", "image"
 and "video" modes bypass that decision and hit one model directly.
 
-Media item shape (stored in ChatMessage.media_json, sent to the frontend):
-    {
-      "id": "a1b2c3d4",              # stable per item; the UI upserts by it
-      "kind": "image" | "video",
-      "source": "upload" | "generated",
-      "status": "pending" | "done" | "error",
-      "file": "img_….png" | None,    # under <data>/chat/<conversation_id>/
-      "prompt", "model", "job_id", "error", "cost": optional,
-      "credits": optional,            # Pollo images bill in credits, not dollars
-      "request", "response": optional # what was sent to the provider and what it answered (web/core/request_log.py)
-    }
+Media items (stored in ChatMessage.media_json, sent to the frontend): see web/core/metadata/media_item.py.
 
 This package is pure wiring. The pieces live in their own modules:
     deps          the shared APIRouter

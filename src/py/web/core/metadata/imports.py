@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
+from web.core.metadata.media_item import MediaItem
 from web.core.metadata.models import ChatConversation, ChatImportSkip, ChatLibraryItem, ChatMessage
 from web.types import JsonValue
 
@@ -24,7 +25,7 @@ class ImportedMessage(TypedDict):
     import_id: str
     role: str
     content: str
-    media: list[dict[str, JsonValue]]
+    media: list[MediaItem]
     created_at: datetime
     parent_id: NotRequired[int | None]
     parent_import_id: NotRequired[str]
@@ -43,7 +44,7 @@ class ImportedMessageUpdate(TypedDict):
     """Represent optional content and media changes to an imported message."""
 
     content: NotRequired[str]
-    media: NotRequired[list[dict[str, JsonValue]]]
+    media: NotRequired[list[MediaItem]]
 
 
 class NativeMessage(TypedDict):
@@ -53,7 +54,7 @@ class NativeMessage(TypedDict):
     parent_import_id: str | None
     role: str
     content: str
-    media: list[dict[str, JsonValue]]
+    media: list[MediaItem]
     model: str | None
     mode: str
     lane: str | None
@@ -68,7 +69,7 @@ class NativeLibraryItem(TypedDict):
     """Detached media from this app's own export."""
 
     media_id: str
-    item: dict[str, JsonValue]
+    item: MediaItem
     created_at: datetime
     detached_at: datetime
 

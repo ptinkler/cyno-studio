@@ -10,6 +10,7 @@ treated as a video in one and fall through to "image" in another.
 """
 
 from pathlib import Path
+from typing import Literal
 
 # media type -> the extension we save it as
 IMAGE_EXTS = {
@@ -37,7 +38,7 @@ VIDEO_SUFFIXES = frozenset(VIDEO_EXTS.values())
 AUDIO_SUFFIXES = frozenset(AUDIO_EXTS.values())
 
 
-def kind_of(name: str | Path) -> str | None:
+def kind_of(name: str | Path) -> Literal["image", "video", "audio"] | None:
     """The kind a filename belongs to: image, video, audio, or None."""
     suffix = Path(name).suffix.lower()
     if suffix in VIDEO_SUFFIXES:

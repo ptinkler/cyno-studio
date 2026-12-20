@@ -4,6 +4,7 @@ import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Unpack
 
 from web import characters
 from web.chat import slots
@@ -14,9 +15,11 @@ from web.chat.generation import (
 from web.chat.helpers import branch_to, effective_ids
 from web.chat.models import TurnSettings
 from web.chat.schemas import DeltaEvent, MediaCard, MediaEvent, TurnEvent
-from web.core.metadata import get_db
+from web.core.metadata import MediaFields, MediaItem, get_db
 from web.core.metadata.models import Character, ChatMessage
-from web.types import JsonValue
+
+if TYPE_CHECKING:
+    from web.types import JsonValue
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +89,7 @@ class TurnBase:
         if reword and (old := self.db.get_chat_message(message_id)):
             self.calls = old.calls
             self.transcript = old.transcript  # new words, the same pictures and calls
-        self.media: list[dict[str, JsonValue]] = []
+        self.media: list[MediaItem] = []
         self.rewrite = reword.rewrite if reword else None
         # Generation calls already run this turn: a model that repeats the
         # exact same call (same tool, same arguments) isn't charged twice
@@ -95,21 +98,21 @@ class TurnBase:
         prompt = next((m for m in reversed(self.history) if m.role == "user"), None)
         self.prompt_version: int = prompt.prompt_version or 0 if prompt else 0
         # The media this turn made, in order (each tool call notes what it made, to keep the call with it)
-        self.made: list[dict[str, JsonValue]] = []
+        self.made: list[MediaItem] = []
 
     def _append(self, text: str) -> None:
         self.content += text
         self.emit(DeltaEvent(type="delta", text=text))
 
-    def _add_media(self, item: dict[str, JsonValue]) -> None:
+    def _add_media(self, item: MediaItem) -> None:
         """Put a new generation in the response: the newest version of its kind's card, or that kind's first card.
 
         `item` is updated in place to the card it became (its id is the card's), so later updates find it.
         """
         item["prompt_version"] = self.prompt_version
-        placed: dict[str, JsonValue] = item
+        placed: MediaItem = item
 
-        def change(media: list[dict[str, JsonValue]]) -> list[dict[str, JsonValue]]:
+        def change(media: list[MediaItem]) -> list[MediaItem]:
             nonlocal placed
             at = slots.slot_of(media, item.get("kind"))
             # A card still rendering keeps its place: its poller writes to it by id
@@ -120,21 +123,18 @@ class TurnBase:
 
         self.db.edit_chat_media(self.message_id, change)
         if placed is not item:
-            item.clear()
-            item.update(placed)
+            item.update(placed)  # placed has every key item has
         self.media = [m for m in self.media if m.get("id") != item["id"]]
         self.media.append(item)
         self.made.append(item)
         self._emit_media(item)
 
-    def _update_media(self, item: dict[str, JsonValue], **fields: JsonValue) -> None:
-        item.update(fields)
-        media_id = item.get("id")
-        if isinstance(media_id, str):
-            self.db.update_chat_media_item(self.message_id, media_id, **fields)
+    def _update_media(self, item: MediaItem, **fields: Unpack[MediaFields]) -> None:
+        item.update(**fields)
+        self.db.update_chat_media_item(self.message_id, item["id"], **fields)
         self._emit_media(item)
 
-    def _emit_media(self, item: dict[str, JsonValue]) -> None:
+    def _emit_media(self, item: MediaItem) -> None:
         self.emit(MediaEvent(type="media", message_id=self.message_id, item=MediaCard.model_validate(item)))
 
     def _accepts_refs(self) -> bool:

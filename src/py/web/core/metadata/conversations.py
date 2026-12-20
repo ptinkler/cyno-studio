@@ -6,17 +6,16 @@ from datetime import datetime
 
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase, set_fields
+from web.core.metadata.media_item import MediaItem
 from web.core.metadata.models import ChatConversation, ChatImportSkip, ChatLibraryItem, ChatMessage, KeptChatFolder
 from web.types import JsonValue
 
 
-def _finished(media: list[dict[str, JsonValue]], kind: str) -> str | None:
+def _finished(media: list[MediaItem], kind: str) -> str | None:
     """The first finished file of this kind among a message's media."""
-    for item in media:
-        file = item.get("file")
-        if item.get("kind") == kind and item.get("status") == "done" and isinstance(file, str):
-            return file
-    return None
+    return next(
+        (i.get("file") for i in media if i.get("kind") == kind and i.get("status") == "done" and i.get("file")), None
+    )
 
 
 class ConversationMixin(DBBase):

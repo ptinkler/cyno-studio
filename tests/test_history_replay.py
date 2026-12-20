@@ -9,13 +9,13 @@ import web.chat as chat_pkg
 from tests import jsonpath as jp
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
 from tests.chat_support import FakeImages, FakeStream
-from web.core.metadata import MetadataDB
+from web.core.metadata import MediaItem, MetadataDB
 from web.providers import openrouter
 from web.types import JsonValue
 
 pytest_plugins = ["tests.chat_fixtures"]
 
-_IMAGE: dict[str, JsonValue] = {
+_IMAGE: MediaItem = {
     "id": "a",
     "kind": "image",
     "source": "generated",

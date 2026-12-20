@@ -25,6 +25,7 @@ from web.chat.generation import (
 from web.chat.helpers import new_media, saved_media
 from web.chat.models import VideoTurnOptions
 from web.chat.turn_history import HistoryTurn
+from web.core.metadata import MediaFields, MediaItem
 from web.providers import openrouter
 from web.types import JsonValue
 
@@ -86,15 +87,19 @@ class GenerationTurn(HistoryTurn):
         ask = ImageAsk(self.content, None if direct else prompt, ref_files)
         return image_context(self.conv_id, self.history, ask, self.instructions, image_model=self.s.image_model)
 
-    def _store_images(
-        self, item: dict[str, JsonValue], params: dict[str, JsonValue], prompt: str, result: ImageResult
-    ) -> None:
+    def _store_images(self, item: MediaItem, params: dict[str, JsonValue], prompt: str, result: ImageResult) -> None:
         """Put the first image on its card; any further images become cards of their own."""
         names, cost, credit_cost, sent = result
         sent, exchange = take_log(sent)
-        self._update_media(
-            item, status="done", file=names[0], cost=cost, credits=credit_cost, params={**params, **sent}, **exchange
-        )
+        done: MediaFields = {
+            "status": "done",
+            "file": names[0],
+            "cost": cost,
+            "credits": credit_cost,
+            "params": {**params, **sent},
+            **exchange,
+        }
+        self._update_media(item, **done)
         for name in names[1:]:
             self._add_media(saved_media("image", "generated", name, prompt=prompt, model=self.s.image_model))
 
@@ -155,9 +160,12 @@ class GenerationTurn(HistoryTurn):
             self._update_media(item, **failure_fields(e))
             raise
         # Pollo reports what it was actually sent, defaults included
-        self._update_media(
-            item, job_id=job["id"], params={**params, **job.get("params", {})}, **exchange_fields(job.get("log"))
-        )
+        submitted: MediaFields = {
+            "job_id": job["id"],
+            "params": {**params, **job.get("params", {})},
+            **exchange_fields(job.get("log")),
+        }
+        self._update_media(item, **submitted)
         polling.start_video_poller(self.conv_id, self.message_id, str(item["id"]), job["id"])
 
     def _video_inputs(
@@ -198,7 +206,10 @@ class GenerationTurn(HistoryTurn):
         except openrouter.OpenRouterError as e:
             self._update_media(item, **failure_fields(e))
             raise
-        self._update_media(
-            item, job_id=job["id"], params={**params, **job.get("params", {})}, **exchange_fields(job.get("log"))
-        )
+        submitted: MediaFields = {
+            "job_id": job["id"],
+            "params": {**params, **job.get("params", {})},
+            **exchange_fields(job.get("log")),
+        }
+        self._update_media(item, **submitted)
         polling.start_video_poller(self.conv_id, self.message_id, str(item["id"]), job["id"])

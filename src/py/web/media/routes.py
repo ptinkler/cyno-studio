@@ -23,7 +23,7 @@ import zipfile
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from anyio import to_thread
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -33,7 +33,6 @@ from pydantic import BaseModel
 from web import characters
 from web.auth.users import require_user
 from web.core.metadata import ChatLibraryItem, get_db
-from web.jsonutil import as_str
 from web.media.blank import blocked_generations
 from web.media.durations import fill_durations
 from web.media.index import (
@@ -67,9 +66,6 @@ from web.uploads.files import (
     safe_filename,
     store_deduped,
 )
-
-if TYPE_CHECKING:
-    from web.types import JsonValue
 
 router = APIRouter(prefix="/api/media", dependencies=[Depends(require_user)])
 
@@ -330,14 +326,14 @@ def api_clear_blocked() -> ClearedBlocked:
     """
     db = get_db()
     found = blocked_generations(db)
-    by_message: dict[int, list[JsonValue]] = {}
+    by_message: dict[int, list[str]] = {}
     for blocked in found:
         owner, item = blocked.owner, blocked.item
         if isinstance(owner, ChatLibraryItem):  # a detached library entry
             db.delete_chat_library_item(owner.media_id)
         else:
-            by_message.setdefault(owner.id, []).append(item.get("id"))
-        file = as_str(item.get("file"))
+            by_message.setdefault(owner.id, []).append(item["id"])
+        file = item.get("file")
         if file and item.get("status") == "done":
             path = chat_dir(owner.conversation_id) / safe_filename(file)
             forget_file(path)

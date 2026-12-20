@@ -4,7 +4,7 @@
 instead. They return ordinary Python values (never wrappers), so what they hand
 back is safe to pass anywhere, including request bodies and URLs.
 
-``root`` is an HTTP response (decoded for you) or an already-decoded value;
+``root`` is an HTTP response (decoded for you), a stored media card, or an already-decoded value;
 ``path`` is a chain of object keys and list indexes, so
 ``dig(reply, "messages", 0, "content")`` reads ``reply["messages"][0]["content"]``.
 A step that doesn't exist yields ``None`` from :func:`dig`; the typed readers
@@ -14,8 +14,9 @@ isn't the expected type.
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Protocol, runtime_checkable
+from typing import Protocol, cast, runtime_checkable
 
+from web.core.metadata import MediaFields
 from web.jsonutil import body_of
 from web.types import JsonValue
 
@@ -29,12 +30,14 @@ class _Decodable(Protocol):
         raise NotImplementedError
 
 
-type Root = _Decodable | JsonValue
+type Root = _Decodable | MediaFields | JsonValue
 
 
 def decode(root: Root) -> JsonValue:
     """The decoded value of a response, or the value itself when already decoded."""
-    return body_of(root) if isinstance(root, _Decodable) else root
+    if isinstance(root, _Decodable):
+        return body_of(root)
+    return cast("JsonValue", root)  # a media card is a JSON object
 
 
 def dig(root: Root, *path: str | int) -> JsonValue:

@@ -3,6 +3,7 @@
 import io
 import os
 import zipfile
+from typing import Literal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +22,7 @@ def _png(color: str) -> bytes:  # each file of a test its own colour, or the lis
     return buf.getvalue()
 
 
-def _chat(db: MetadataDB, title: str, files: dict[str, str]) -> str:
+def _chat(db: MetadataDB, title: str, files: dict[str, Literal["upload", "generated"]]) -> str:
     """A chat with these files (name -> "upload" or "generated"), each recorded on a message, its name as prompt."""
     c = db.create_conversation(title=title)
     d = config.ROOT_DIR / "chat" / c.id
