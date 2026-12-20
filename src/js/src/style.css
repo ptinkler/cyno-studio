@@ -851,6 +851,10 @@ label:has(> input[type='radio']) {
 }
 
 /* The shared bubble behind `v-tip` (see directives/tip.ts) */
+/* a long press shows the tip, not the phone's own callout */
+[data-tip] {
+  -webkit-touch-callout: none;
+}
 .tip-bubble {
   position: fixed;
   z-index: var(--z-popover);
