@@ -36,17 +36,8 @@ class _Sizes:
             if self._known is not None:
                 self._known.update({path: (mtime_ns, w, h) for path, mtime_ns, w, h in read})
 
-    def reset(self) -> None:
-        with self._lock:
-            self._known = None
-
 
 _sizes = _Sizes()
-
-
-def reset_sizes() -> None:
-    """Forget the in-memory sizes (tests; a fresh process starts this way)."""
-    _sizes.reset()
 
 
 def _read_size(path: Path, kind: str | None) -> tuple[int, int] | None:

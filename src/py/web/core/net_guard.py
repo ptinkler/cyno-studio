@@ -154,6 +154,14 @@ def open_public(
     raise TooManyRedirectsError
 
 
+def _buffered(resp: httpx2.Response, max_bytes: int) -> httpx2.Response:
+    """A streamed reply read whole (at most `max_bytes`), as a plain response; its body is already decoded."""
+    chunks: list[bytes] = []
+    _read_capped(resp, max_bytes, chunks.append)
+    kept = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-encoding", "content-length")}
+    return httpx2.Response(resp.status_code, headers=kept, content=b"".join(chunks), request=resp.request)
+
+
 def _read_capped(resp: httpx2.Response, max_bytes: int, sink: Callable[[bytes], object]) -> None:
     """Feed the body to `sink` a chunk at a time, refusing one bigger than `max_bytes`."""
     declared: str = resp.headers.get("content-length") or ""
@@ -181,10 +189,7 @@ def get_public(
         UnsafeURLError: If a URL is unsafe, the redirect limit is exceeded, or the answer is over `max_bytes`.
     """
     with open_public(client, url, timeout=timeout, headers=headers) as resp:
-        chunks: list[bytes] = []
-        _read_capped(resp, max_bytes, chunks.append)
-        kept = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-encoding", "content-length")}
-        return httpx2.Response(resp.status_code, headers=kept, content=b"".join(chunks), request=resp.request)
+        return _buffered(resp, max_bytes)
 
 
 def send_public(client: httpx2.Client, request: httpx2.Request, *, max_bytes: int = MAX_PAGE_BYTES) -> httpx2.Response:
@@ -200,12 +205,9 @@ def send_public(client: httpx2.Client, request: httpx2.Request, *, max_bytes: in
     request.url = target.copy_with(host=ip)
     resp = client.send(request, stream=True)
     try:
-        chunks: list[bytes] = []
-        _read_capped(resp, max_bytes, chunks.append)
+        return _buffered(resp, max_bytes)
     finally:
         resp.close()
-    kept = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-encoding", "content-length")}
-    return httpx2.Response(resp.status_code, headers=kept, content=b"".join(chunks), request=resp.request)
 
 
 def download_public(

@@ -118,7 +118,7 @@ export const audioOptsFrom = (raw: unknown): AudioOpts => ({ ...defaultAudioOpts
 
 export type PickKind = 'text' | 'image' | 'video' | 'audio'
 
-export interface Prefs {
+interface Prefs {
   /** The model last picked per kind; a kind is absent until one was picked ('' is a deliberate "None"). */
   models: Partial<Record<PickKind, string>>
   mode: Mode

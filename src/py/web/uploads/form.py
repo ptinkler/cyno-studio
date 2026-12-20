@@ -7,11 +7,10 @@ import secrets
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
-import httpx2
-
 from web.core import net_guard
 from web.jsonutil import loads
-from web.uploads.errors import NoLinkInReplyError, UploadFailedError, UploadHttpError
+from web.uploads.errors import NoLinkInReplyError
+from web.uploads.send import TIMEOUT, send_file
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -36,21 +35,12 @@ def upload(target: FormTarget, filepath: Path) -> str:
     params = dict(target.params)
     headers = {k: v for k, v in params.items() if _TOKEN.match(k) and v.isascii()}
     name = secrets.token_hex(8) + filepath.suffix.lower()
-    try:
-        with filepath.open("rb") as f:
-            request = net_guard.public_http.build_request(
-                "POST",
-                target.url,
-                data=params,
-                files={FIELD: (name, f)},
-                headers=headers,
-                timeout=httpx2.Timeout(60, connect=8, write=None),  # sending a big file takes as long as it takes
-            )
-            resp = net_guard.send_public(net_guard.public_http, request)
-    except (httpx2.HTTPError, net_guard.UnsafeURLError, OSError) as exc:
-        raise UploadFailedError(exc) from exc
-    if not resp.is_success:
-        raise UploadHttpError(resp.status_code, resp.text)
+    resp = send_file(
+        filepath,
+        lambda f: net_guard.public_http.build_request(
+            "POST", target.url, data=params, files={FIELD: (name, f)}, headers=headers, timeout=TIMEOUT
+        ),
+    )
     link = first_link(resp.text)
     if not link:
         raise NoLinkInReplyError(resp.text)

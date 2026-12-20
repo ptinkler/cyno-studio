@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from tests import jsonpath as jp
 from tests.chat_fixtures import png_bytes
 from web.core.get_task import TaskResult
+from web.core.metadata import ChatLibraryItem, MetadataDB
 from web.jsonutil import as_object
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter
 from web.types import ChatChunk, JsonValue, ModelEntry, VideoJob
@@ -327,3 +328,8 @@ class InlineThread:
 def by_id(models: list[ModelEntry]) -> dict[str, ModelEntry]:
     """Index catalogue entries by their ``id``."""
     return {jp.text(m, "id"): m for m in models}
+
+
+def library_item(db: MetadataDB, media_id: str) -> ChatLibraryItem | None:
+    """The detached library entry with this media id, if there is one."""
+    return next((lib for lib in db.list_chat_library() if lib.media_id == media_id), None)

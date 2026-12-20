@@ -5,9 +5,21 @@ import uuid
 from collections.abc import Mapping
 from datetime import timedelta
 
+from sqlalchemy.orm import Session
+
 from web.core.clock import local_now
 from web.core.metadata._base import DBBase
 from web.core.metadata.models import RevokedSession, User
+
+
+def _admin(session: Session, email: str, name: str) -> User:
+    """The account with this email, made an administrator; a new local one if there is none."""
+    user = session.query(User).filter(User.email == email.lower()).first()
+    if not user:
+        user = User(id=uuid.uuid4().hex, email=email.lower(), name=name, provider="local", provider_sub="admin")
+        session.add(user)
+    user.is_admin = True
+    return user
 
 
 class UserMixin(DBBase):
@@ -101,19 +113,7 @@ class UserMixin(DBBase):
         Promoting an existing user does not change their sign-in provider.
         """
         with self.write_session() as session:
-            user = session.query(User).filter(User.email == email.lower()).first()
-            if user:
-                user.is_admin = True
-            else:
-                user = User(
-                    id=uuid.uuid4().hex,
-                    email=email.lower(),
-                    name=name,
-                    provider="local",
-                    provider_sub="admin",
-                    is_admin=True,
-                )
-                session.add(user)
+            user = _admin(session, email, name)
             session.commit()
             session.refresh(user)
             session.expunge(user)
@@ -152,18 +152,7 @@ class UserMixin(DBBase):
         The caller enforces that the email is allowed for administration.
         """
         with self.write_session() as session:
-            user = session.query(User).filter(User.email == email.lower()).first()
-            if not user:
-                user = User(
-                    id=uuid.uuid4().hex,
-                    email=email.lower(),
-                    name=name,
-                    provider="local",
-                    provider_sub="admin",
-                    is_admin=True,
-                )
-                session.add(user)
-            user.is_admin = True
+            user = _admin(session, email, name)
             if user.password_hash:  # a new password ends the sessions the old one made
                 user.session_version += 1
             user.password_hash = password_hash

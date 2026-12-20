@@ -1,11 +1,7 @@
-import type { components } from '../api/schema'
 import { api } from './useApi'
 
 // Moving chats in and out: ChatGPT exports (and this app's own) in the server's imports folder, imported in
 // the background, and chats downloaded as one zip.
-type Schemas = components['schemas']
-
-export type ImportJob = Schemas['ImportJob']
 
 const enc = encodeURIComponent
 

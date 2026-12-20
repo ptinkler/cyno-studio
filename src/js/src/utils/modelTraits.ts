@@ -47,7 +47,7 @@ export const MODEL_SORTS: readonly ModelSort[] = ['default', 'price-asc', 'price
 
 const sortBy = (sort: ModelSort): SortBy =>
   sort === 'default' ? 'default' : sort.startsWith('price') ? 'price' : 'name'
-export const descending = (sort: ModelSort): boolean => sort.endsWith('-desc')
+const descending = (sort: ModelSort): boolean => sort.endsWith('-desc')
 
 // The name people read, without the provider in front ("Venice: GLM" sorts under G)
 const plainName = (m: Model): string => m.name.replace(/^[^:]+:\s*/, '').toLowerCase()

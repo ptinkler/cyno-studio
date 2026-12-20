@@ -11,9 +11,9 @@ import type { VueWrapper } from '@vue/test-utils'
 import StudioSidebar from '../components/studio/StudioSidebar.vue'
 import StudioBalances from '../components/studio/StudioBalances.vue'
 import type { ConversationSummary } from '../composables/chatConversationsApi'
-import { space, thread, uiMessage } from './models'
+import { conversation, space, uiMessage } from './models'
 
-const sidebar = (threads: ConversationSummary[] = [thread({ id: 't1', title: 'A thread' })]) =>
+const sidebar = (threads: ConversationSummary[] = [conversation({ id: 't1', title: 'A thread' })]) =>
   mount(StudioSidebar, {
     props: {
       threads,
@@ -70,7 +70,7 @@ describe('sidebar navigation is linkable', () => {
   })
 
   it('lets a chat be pinned and unpinned from its row actions', async () => {
-    const row = thread({ id: 't1', title: 'A thread' })
+    const row = conversation({ id: 't1', title: 'A thread' })
     const w = sidebar([row])
 
     expect(w.findAll('.nrow .nact').map(button => button.attributes('data-tip'))).toEqual(['Rename', 'Pin', 'Delete'])
@@ -92,7 +92,7 @@ describe('sidebar navigation is linkable', () => {
 
     await w.find('input.nrename').setValue('Renamed')
     await w.find('button[aria-label="Confirm rename"]').trigger('click')
-    expect(w.emitted('rename')).toEqual([[thread({ id: 't1', title: 'A thread' }), 'Renamed']])
+    expect(w.emitted('rename')).toEqual([[conversation({ id: 't1', title: 'A thread' }), 'Renamed']])
   })
 
   it('collapses the Spaces and Recent sections', async () => {
@@ -115,7 +115,7 @@ describe('sidebar navigation is linkable', () => {
   })
 
   it('collapses the Pinned section', async () => {
-    const w = sidebar([thread({ id: 't1', title: 'A thread', pinned: true })])
+    const w = sidebar([conversation({ id: 't1', title: 'A thread', pinned: true })])
     expect(w.find('button[aria-label="Unpin chat"]').exists()).toBe(true)
 
     await w.find('.section-toggle').trigger('click')

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 
 // A long list to pick one from: it shows the choice; type to narrow the list, arrows and Enter (or a click) pick.
-export interface SearchOption {
+interface SearchOption {
   id: string
   label: string
 }

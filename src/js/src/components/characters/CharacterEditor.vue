@@ -6,18 +6,17 @@ import MediaPicker from '../media/MediaPicker.vue'
 import BaseDialog from '../BaseDialog.vue'
 import type { Character } from '../../composables/charactersApi'
 import type { CharacterSeed } from '../../composables/useChatCharacters'
-import { confirmDialog } from '../../composables/useDialog'
 import type { LibraryEntry } from '../../composables/mediaApi'
 import { importMediaToCharacter } from '../../composables/mediaApi'
 import {
   createCharacter,
   updateCharacter,
-  deleteCharacter,
   promoteCharacter,
   uploadCharacterImage,
   copyChatImageToCharacter,
   characterImageUrl,
 } from '../../composables/charactersApi'
+import { confirmDeleteCharacter } from '../../composables/useCharacters'
 import DropZone from '../DropZone.vue'
 import { describeCharacter } from '../../composables/chatToolsApi'
 import { useModelName } from '../../composables/useModelName'
@@ -231,21 +230,9 @@ async function promote(): Promise<void> {
 
 async function remove(): Promise<void> {
   const character = props.character
-  if (!character) return
-  const confirmed = await confirmDialog({
-    title: `Delete “${character.name}”?`,
-    message: 'Its images are deleted too.',
-    confirmLabel: 'Delete',
-    danger: true,
-  })
-  if (!confirmed) return
-  try {
-    await deleteCharacter(character.id)
-    emit('deleted', character.id)
-    emit('close')
-  } catch (e) {
-    showToast(`Delete failed: ${messageOf(e)}`, 'error')
-  }
+  if (!character || !(await confirmDeleteCharacter(character, showToast))) return
+  emit('deleted', character.id)
+  emit('close')
 }
 </script>
 

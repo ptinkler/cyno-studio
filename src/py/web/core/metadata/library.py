@@ -15,14 +15,6 @@ class LibraryMixin(DBBase):
                 session.expunge(i)
             return items
 
-    def get_chat_library_item(self, media_id: str) -> ChatLibraryItem | None:
-        """Return the detached item with this media id, if present."""
-        with self.read_session() as session:
-            item = session.query(ChatLibraryItem).filter(ChatLibraryItem.media_id == media_id).first()
-            if item:
-                session.expunge(item)
-            return item
-
     def delete_chat_library_item(self, media_id: str) -> bool:
         """Delete a detached media item and report whether it existed."""
         with self.write_session() as session:
