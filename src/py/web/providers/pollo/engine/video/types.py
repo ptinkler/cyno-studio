@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
+from pydantic import with_config
+
 if TYPE_CHECKING:
     from web.providers.pollo.engine._shared import Payload
     from web.types import JsonValue
 
 
+@with_config(extra="forbid")  # a table row with an unknown key fails to load
 class _Optional(TypedDict, total=False):
     """Settings a model may leave out even once its defaults are layered in."""
 

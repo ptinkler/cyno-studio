@@ -1,0 +1,230 @@
+# Image models added from the spec alone, never run (see video/spec_only.py).
+
+[models.klingv4image]
+PROVIDER = "kling-ai"
+MODEL = "kling-v4-image"
+VALID_RATIOS = ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"]
+VALID_RESOLUTIONS = ["2K", "4K", "8K"]
+MAX_IMAGES = 10
+
+[models.seedream40]
+PROVIDER = "bytedance"
+MODEL = "seedream-4-0"
+VALID_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]
+VALID_RESOLUTIONS = ["1K", "2K", "4K"]
+MAX_IMAGES = 10
+
+[models.seedream55]
+PROVIDER = "bytedance"
+MODEL = "seedream-5-5"
+VALID_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]
+VALID_RESOLUTIONS = ["1K", "1.5K", "2K", "4K"]
+MAX_IMAGES = 10
+
+[models.gptimage1]
+PROVIDER = "openai"
+MODEL = "gpt-image-1"
+VALID_RATIOS = ["1:1", "3:2", "2:3"]
+MAX_IMAGES = 1
+
+[models.gptimage15]
+PROVIDER = "openai"
+MODEL = "gpt-image-1-5"
+VALID_RATIOS = ["1:1", "3:2", "2:3"]
+MAX_IMAGES = 1
+
+[models.gptimage2]
+PROVIDER = "openai"
+MODEL = "gpt-image-2"
+VALID_RATIOS = ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4", "21:9", "4:5", "5:4", "auto"]
+VALID_RESOLUTIONS = ["1K", "2K", "4K"]
+MAX_IMAGES = 16
+
+[models.gptimage26]
+PROVIDER = "openai"
+MODEL = "gpt-image-2-6"
+VALID_RATIOS = ["auto", "1:1", "9:16", "16:9", "9:21", "21:9", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "27:16", "16:27", "9:8", "8:9"]
+VALID_RESOLUTIONS = ["1K", "2K", "4K"]
+MAX_IMAGES = 16
+
+[models.grokimage]
+PROVIDER = "xai"
+MODEL = "grok-imagine-image"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.midjourneyv7]
+PROVIDER = "midjourney"
+MODEL = "midjourney-v7"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+
+[models.midjourneyv81]
+PROVIDER = "midjourney"
+MODEL = "midjourney-v8-1"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+VALID_RESOLUTIONS = ["1K", "2K"]
+MAX_IMAGES = 1
+
+[models.polloimage16]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-image-v1-6"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.polloimage2]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-image-v2"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16", "4:5", "5:4"]
+VALID_RESOLUTIONS = ["1K", "2K", "4K"]
+MAX_IMAGES = 8
+
+[models.pollocinemaimage]
+PROVIDER = "pollo-ai"
+MODEL = "pollo-cinema-image-1-0"
+VALID_RATIOS = ["auto", "1:1", "9:16", "16:9", "9:21", "21:9", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "27:16", "16:27", "9:8", "8:9"]
+VALID_RESOLUTIONS = ["1K", "2K", "4K"]
+MAX_IMAGES = 16
+
+[models.wan21image]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-1"
+MAX_IMAGES = 1
+NEEDS_IMAGES = true
+
+[models.wan22flashimage]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-2-flash"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+ACCEPTS_IMAGES = false
+
+[models.wan22plusimage]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-2-plus"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+ACCEPTS_IMAGES = false
+
+[models.wan25image]
+PROVIDER = "alibaba"
+MODEL = "wan-v2-5"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 2
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.wan27image]
+PROVIDER = "alibaba"
+MODEL = "wan2.7-image"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+VALID_RESOLUTIONS = ["1K", "2K"]
+MAX_IMAGES = 9
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.nanobanana]
+PROVIDER = "google"
+MODEL = "nano-banana"
+VALID_RATIOS = ["1:1", "9:16", "16:9", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"]
+MAX_IMAGES = 8
+
+[models.nanobanana2lite]
+PROVIDER = "google"
+MODEL = "nano-banana-2-lite"
+VALID_RATIOS = ["1:1", "9:16", "16:9", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "1:4", "4:1", "8:1", "1:8"]
+MAX_IMAGES = 14
+
+[models.imagen3]
+PROVIDER = "google"
+MODEL = "imagen-3"
+VALID_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4"]
+ACCEPTS_IMAGES = false
+
+[models.imagen4]
+PROVIDER = "google"
+MODEL = "imagen-4"
+VALID_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4"]
+ACCEPTS_IMAGES = false
+
+[models.qwenimage]
+PROVIDER = "alibaba"
+MODEL = "qwen-image"
+VALID_RATIOS = ["1:1", "3:4", "4:3", "16:9", "9:16"]
+MAX_IMAGES = 1
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.fluxdev]
+PROVIDER = "flux"
+MODEL = "flux-dev"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.fluxdevlora]
+PROVIDER = "flux"
+MODEL = "flux-dev-lora"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.fluxschnell]
+PROVIDER = "flux"
+MODEL = "flux-schnell"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+ACCEPTS_IMAGES = false
+
+[models.flux11pro]
+PROVIDER = "flux"
+MODEL = "flux-1.1-pro"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+
+[models.flux11proultra]
+PROVIDER = "flux"
+MODEL = "flux-1.1-pro-ultra"
+VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
+MAX_IMAGES = 1
+
+[models.flux3image]
+PROVIDER = "flux"
+MODEL = "flux-3-image"
+VALID_RATIOS = ["auto", "21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2"]
+VALID_RESOLUTIONS = ["768p", "1K", "2K", "4K"]
+MAX_IMAGES = 10
+ASPECT_RATIO_WITH_IMAGES = false
+
+[models.sd3]
+PROVIDER = "stability"
+MODEL = "stable-diffusion-3"
+VALID_RATIOS = ["1:1", "3:2", "2:3", "16:9", "9:16", "4:5", "5:4"]
+MAX_IMAGES = 1
+ASPECT_RATIO_WITH_IMAGES = false
+
+# Kling 4.0 Long Image: one tall page; the skill is the kind of page
+[models.klingv4longweb]
+PROVIDER = "kling-ai"
+MODEL = "kling-v4-long-image"
+FIXED = { skill = "webpage" }
+VALID_RESOLUTIONS = ["1K", "2K"]
+MAX_IMAGES = 3
+
+[models.klingv4longshop]
+PROVIDER = "kling-ai"
+MODEL = "kling-v4-long-image"
+FIXED = { skill = "ecommerce" }
+VALID_RESOLUTIONS = ["1K", "2K"]
+MAX_IMAGES = 3
+NEEDS_IMAGES = true
+
+# Found by probing the free estimate endpoint (2026-12-06); the spec has no body for it
+[models.cameraangle]
+V1_URL = "https://pollo.ai/api/platform/v1/generation/camera-angle"
+TOOL = "camera"
+MAX_IMAGES = 1
+
+[models.topazimageupscale]
+PROVIDER = "topaz"
+MODEL = "topaz-image-upscale"
+V1_URL = "https://pollo.ai/api/platform/v1/generation/topaz/topaz-image-upscale/image-upscale"
+TOOL = "upscale"
+VALID_RESOLUTIONS = ["1x", "2x", "4x", "8x", "16x"]
+MAX_IMAGES = 1

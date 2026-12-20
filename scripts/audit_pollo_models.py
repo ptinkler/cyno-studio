@@ -103,7 +103,7 @@ class _Remove(Enum):
     REMOVE = "remove"
 
 
-type EditValue = str | _Remove
+type EditValue = str | dict[str, JsonValue] | _Remove
 type Edits = dict[str, dict[str, EditValue]]
 
 
@@ -114,14 +114,6 @@ class _Args(argparse.Namespace):
     key: str | None = None
     verdicts: str | None = None
     write: bool = False
-
-
-class InlineEntryError(ValueError):
-    """A one-line model entry did not have the expected `"key": {...},` shape."""
-
-    def __init__(self, line: str) -> None:
-        """Remember the offending source line."""
-        super().__init__(f"cannot edit one-line entry: {line!r}")
 
 
 SPEC_URL = "https://docs.pollo.ai/openapi.json"
@@ -278,7 +270,7 @@ def _enablement(keys: list[str], api_key: str) -> dict[str, str]:
 
 # ── --write: safe, surgical edits to our source (you review the git diff) ──
 # Only the mechanical, derivable fields are touched: `hidden` (enablement) and
-# `ref_mode` in pollo/models.py, and `HAS_REFS` in video/models.py. Curated bits —
+# `ref_mode` in pollo/tables/info*.toml, and `HAS_REFS` in video*.toml. Curated bits —
 # labels, deliberate "Superseded" hides, ref_mode's own quirks like
 # `no_audio_with_video` — are merged around, never overwritten.
 REMOVE: Final = _Remove.REMOVE
@@ -286,8 +278,8 @@ _REPO = Path(__file__).resolve().parent.parent  # repo root
 _PY = _REPO / "src" / "py"
 _POLLO = _PY / "web" / "providers" / "pollo"
 # A model's rows live in the first file of each pair that has its block.
-MODELS_FILES = (_POLLO / "models.py", _POLLO / "models_spec_only.py")
-ENGINE_FILES = (_POLLO / "engine" / "video" / "models.py", _POLLO / "engine" / "video" / "spec_only.py")
+MODELS_FILES = (_POLLO / "tables" / "info.toml", _POLLO / "tables" / "info_spec_only.toml")
+ENGINE_FILES = (_POLLO / "tables" / "video.toml", _POLLO / "tables" / "video_spec_only.toml")
 # A hide we may clear is one justified by enablement; a deliberate hide is kept.
 _ENABLEMENT_HIDE = re.compile(r"enabled|403|404|unavailable|access", re.IGNORECASE)
 # The docs' refs branch is applied only to these; other types get a note for a human
@@ -302,16 +294,16 @@ _HIDE_FOR = {
 _REF_TYPES = ("image", "video", "audio")
 
 
-def py_literal(v: JsonValue) -> str:
-    """A Python literal using double quotes and True/False (ruff-style)."""
+def toml_literal(v: JsonValue) -> str:
+    """A TOML value: strings JSON-escaped, lowercase booleans, inline tables."""
     if isinstance(v, bool):
-        return "True" if v else "False"
+        return "true" if v else "false"
     if isinstance(v, Mapping):
-        return "{" + ", ".join(f'"{k}": {py_literal(x)}' for k, x in v.items()) + "}"
+        return "{ " + ", ".join(f"{k} = {toml_literal(x)}" for k, x in v.items()) + " }"
     if isinstance(v, (list, tuple)):
-        return "[" + ", ".join(py_literal(x) for x in v) + "]"
+        return "[" + ", ".join(toml_literal(x) for x in v) + "]"
     if isinstance(v, str):
-        return '"' + v.replace('"', '\\"') + '"'
+        return json.dumps(v, ensure_ascii=False)
     return str(v)
 
 
@@ -329,115 +321,84 @@ def _ref_mode_json(rm: RefMode) -> dict[str, JsonValue]:
     return {k: _to_json(v) for k, v in rm.items()}
 
 
-def _block_range(lines: list[str], key: str) -> tuple[int, int] | None:
-    """Find a block's first and last line indices.
-
-    A one-line `    "key": {…},` entry returns (i, i).
-    """
-    opener = re.compile(r'^    "' + re.escape(key) + r'": \{')
+def _table_range(lines: list[str], header: str) -> tuple[int, int] | None:
+    """The `[header]` line and the last line before the next table (or the end); None if there is no such table."""
+    opener = re.compile(r"^\[" + re.escape(header) + r"\]\s*(#.*)?$")
     for i, ln in enumerate(lines):
         if opener.match(ln):
-            if sum(ln.count(c) for c in "{[") - sum(ln.count(c) for c in "}]") <= 0:
-                return i, i  # balanced on one line
-            for j in range(i + 1, len(lines)):
-                if re.match(r"^    \},?$", lines[j]):
-                    return i, j
-            return None
+            end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("[")), len(lines))
+            return i, end - 1
     return None
 
 
-def _edit_inline(line: str, field: str, val: str) -> str:
-    """Add or replace a member inside a one-line dictionary entry.
-
-    Inline values cannot carry comments, so any comment is dropped.
-    """
-    val = re.sub(r"\s+#.*$", "", val)
-    m = re.match(r'^(\s*".*?": \{)(.*?)(\},?\s*)$', line)
-    if not m:
-        raise InlineEntryError(line)
-    prefix, inner, suffix = m.group(1), m.group(2).rstrip(), m.group(3)
-    existing = re.search(r'("' + re.escape(field) + r'": )[^,}]+', inner)
-    if existing:
-        inner = inner[: existing.start(1)] + existing.group(1) + val + inner[existing.end() :]
-    else:
-        inner = f'{inner}{", " if inner else ""}"{field}": {val}'
-    return f"{prefix}{inner}{suffix}"
+def _field_line(lines: list[str], table: tuple[int, int], field: str) -> int | None:
+    pat = re.compile(r"^" + re.escape(field) + r" = ")
+    return next((i for i in range(table[0] + 1, table[1] + 1) if pat.match(lines[i])), None)
 
 
-def _field_range(lines: list[str], start: int, end: int, field: str) -> tuple[int, int] | None:
-    """Find a field's first and last line indices.
-
-    Multi-line dict and list values are followed to their closing line by brace balance.
-    """
-    pat = re.compile(r'^        "' + re.escape(field) + r'":')
-    for i in range(start + 1, end):
-        if pat.match(lines[i]):
-            depth = 0
-            for j in range(i, end):
-                depth += sum(lines[j].count(c) for c in "{[") - sum(lines[j].count(c) for c in "}]")
-                code = re.sub(r"\s+#.*$", "", lines[j])  # ignore a trailing comment
-                if depth <= 0 and code.rstrip().endswith(","):
-                    return i, j
-            return i, i
-    return None
+def _set_table(lines: list[str], model: tuple[int, int], header: str, value: Mapping[str, JsonValue]) -> None:
+    """Replace the `[header]` subtable's keys with `value`'s, or add the subtable after the model's own keys."""
+    body = [f"{k} = {toml_literal(v)}" for k, v in value.items()]
+    sub = _table_range(lines, header)
+    if sub:
+        keep = [ln for ln in lines[sub[0] + 1 : sub[1] + 1] if not re.match(r"^[A-Za-z0-9_\"-]+ = ", ln)]
+        lines[sub[0] + 1 : sub[1] + 1] = body + keep
+        return
+    end = model[1]
+    while end > model[0] and (not lines[end].strip() or lines[end].startswith("#")):  # comments lead the next table
+        end -= 1
+    lines[end + 1 : end + 1] = ["", f"[{header}]", *body]
 
 
-def _member_line(field: str, val: str) -> str:
-    """A new `"field": value,` dict member.
-
-    The comma terminates the member and must sit before any trailing comment,
-    else it gets commented out and breaks the dict.
-    """
-    cm = re.match(r"^(.*?)(\s+#.*)$", val)
-    return f'        "{field}": {cm.group(1)},{cm.group(2)}' if cm else f'        "{field}": {val},'
-
-
-def _apply_edit(lines: list[str], blk: tuple[int, int], field: str, val: EditValue) -> int:
-    """Apply one field edit to a model's block in place; returns 1 if it changed, else 0."""
-    s, e = blk
-    if s == e:  # one-line inline entry
-        if isinstance(val, _Remove):
-            return 0
-        lines[s] = _edit_inline(lines[s], field, val)
+def _apply_edit(lines: list[str], header: str, field: str, val: EditValue) -> int:
+    """Apply one field edit to a model's table in place; returns 1 if it changed, else 0."""
+    table = _table_range(lines, header)
+    if table is None:
+        return 0
+    if isinstance(val, Mapping):
+        _set_table(lines, table, f"{header}.{field}", val)
         return 1
-    fr = _field_range(lines, s, e, field)
+    at = _field_line(lines, table, field)
     if isinstance(val, _Remove):
-        if not fr:
+        if at is None:
             return 0
-        del lines[fr[0] : fr[1] + 1]
+        del lines[at]
         return 1
-    newline = _member_line(field, val)
-    if fr:
-        lines[fr[0] : fr[1] + 1] = [newline]
+    line = f"{field} = {val}"
+    if at is None:
+        lines.insert(table[0] + 1, line)
     else:
-        lines.insert(s + 1, newline)
+        lines[at] = line
     return 1
 
 
-def apply_edits(path: str, edits: Mapping[str, Mapping[str, EditValue]], warnings: list[str]) -> int:
-    """Apply model-field edits to a source file and return the edit count.
+def _header(key: str) -> str:
+    return f"models.{key}" if re.fullmatch(r"[A-Za-z0-9_-]+", key) else f"models.{json.dumps(key)}"
 
-    Re-scan after each change so line indices stay valid.
+
+def apply_edits(path: str, edits: Mapping[str, Mapping[str, EditValue]], warnings: list[str]) -> int:
+    """Apply model-field edits to a table file and return the edit count.
+
+    Tables are found afresh for each change, so line numbers stay valid.
     """
     lines = Path(path).read_text(encoding="utf-8").split("\n")
     n = 0
     for key, fields in edits.items():
         for field, val in fields.items():
-            blk = _block_range(lines, key)
-            if not blk:
+            if _table_range(lines, _header(key)) is None:
                 warnings.append(f"{Path(path).name}: {key!r} not found — skipped {field}")
                 continue
-            n += _apply_edit(lines, blk, field, val)
+            n += _apply_edit(lines, _header(key), field, val)
     Path(path).write_text("\n".join(lines), encoding="utf-8")
     return n
 
 
 def apply_edits_to(paths: tuple[Path, ...], edits: Edits, warnings: list[str]) -> int:
-    """Apply each model's edits to the first file that holds its block."""
+    """Apply each model's edits to the first file that holds its table."""
     texts = {p: p.read_text(encoding="utf-8").split("\n") for p in paths}
     by_file: dict[Path, Edits] = {}
     for key, fields in edits.items():
-        home = next((p for p in paths if _block_range(texts[p], key)), paths[0])
+        home = next((p for p in paths if _table_range(texts[p], _header(key))), paths[0])
         by_file.setdefault(home, {})[key] = fields
     return sum(apply_edits(str(p), e, warnings) for p, e in by_file.items())
 
@@ -449,7 +410,7 @@ def _plan_hidden(info: ModelInfo, verdict: str | None, today: str) -> str | _Rem
         return REMOVE
     reason = _HIDE_FOR.get(verdict or "")
     if reason and not hide:
-        return f'"{reason}"  # probe {today}'
+        return f"{toml_literal(reason)}  # probe {today}"
     return None
 
 
@@ -475,9 +436,9 @@ def _plan_refs(o: OurModel, doc_refs: DocRefs | None, edits: tuple[Edits, Edits]
     elif doc_refs:
         cur, merged = _merged_ref_mode(info, doc_refs)
         if merged != cur:
-            models_edits.setdefault(key, {})["ref_mode"] = py_literal(merged)
+            models_edits.setdefault(key, {})["ref_mode"] = merged
         if not o["cfg"].get("HAS_REFS"):
-            engine_edits.setdefault(key, {})["HAS_REFS"] = "True"
+            engine_edits.setdefault(key, {})["HAS_REFS"] = "true"
     elif info.get("ref_mode"):
         notes.append(f"{key}: we declare ref_mode but docs show none — review by hand (may be a docs gap)")
 
@@ -521,8 +482,8 @@ def _write(ours: Mapping[str, OurModel], docs: Mapping[str, DocFeature], enabled
         write("\nHand-review (not auto-applied):")
         for note in notes:
             write(f"  - {note}")
-    write(f"\nApplied {n} edit(s) to pollo/models.py / video/models.py.")
-    write("Run `ruff format` on them, then review with `git diff` before committing.")
+    write(f"\nApplied {n} edit(s) to pollo/tables/info*.toml / video*.toml.")
+    write("Review them with `git diff` before committing.")
 
 
 def _verdicts(args: _Args, keys: list[str]) -> dict[str, str]:

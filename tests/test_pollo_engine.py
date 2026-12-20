@@ -17,12 +17,9 @@ from pydantic import TypeAdapter
 from tests.jsonpath import must
 from web.providers.pollo import engine as eng
 from web.providers.pollo.engine._shared import Payload
-from web.providers.pollo.engine.image import CORE_IMAGE_MODELS
-from web.providers.pollo.engine.image_spec_only import SPEC_ONLY_IMAGE_MODELS
-from web.providers.pollo.engine.video.models import CORE_VIDEO_MODELS
-from web.providers.pollo.engine.video.spec_only import SPEC_ONLY_VIDEO_MODELS
-from web.providers.pollo.models import CORE_MODEL_INFO, MODEL_INFO
-from web.providers.pollo.models_spec_only import SPEC_ONLY_MODEL_INFO
+from web.providers.pollo.engine.image import CORE_IMAGE_MODELS, SPEC_ONLY_IMAGE_MODELS
+from web.providers.pollo.engine.video.models import CORE_VIDEO_MODELS, SPEC_ONLY_VIDEO_MODELS
+from web.providers.pollo.models import CORE_MODEL_INFO, MODEL_INFO, SPEC_ONLY_MODEL_INFO
 from web.types import JsonValue
 
 pytestmark = pytest.mark.no_tenant

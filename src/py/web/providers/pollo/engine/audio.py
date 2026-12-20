@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict, cast
+
+from pydantic import with_config
 
 from web.core.config import POLLO_GENERATION_BASE
 from web.jsonutil import as_str
@@ -17,11 +20,13 @@ from web.providers.pollo.engine.errors import (
     VoiceReferenceRequiredError,
     VoiceRequiredError,
 )
+from web.providers.tables import load_defaults, load_rows
 
 if TYPE_CHECKING:
     from web.types import JsonValue
 
 
+@with_config(extra="forbid")  # a table row with an unknown key fails to load
 class AudioRow(TypedDict, total=False):
     """One audio model's table row: its endpoint plus overrides of the defaults."""
 
@@ -54,124 +59,9 @@ class AudioCfg(TypedDict):
     URL: str  # the endpoint, when it isn't /<provider>/<model>/<endpoint>
 
 
-_AUDIO_DEFAULTS: AudioRow = {
-    "MAX_PROMPT": 3000,
-    "NEEDS_VOICE": False,  # voiceId is required (ElevenLabs / MiniMax)
-    "HAS_TUNING": False,  # speed / volume / pitch (Seed Audio)
-    "HAS_DURATION": False,
-    "NEEDS_REF": False,  # a reference voice clip (voice cloning)
-    "NEEDS_STYLE": False,  # a style on every song (Suno v6); a title beside it switches to lyrics
-    "URL": "",
-}
-
-# model_id -> overrides (plus PROVIDER / MODEL / endpoint / builder)
-AUDIO_MODELS: dict[str, AudioRow] = {
-    "seedaudio10": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seed-audio-1-0",
-        "endpoint": "text2speech",
-        "builder": "speech",
-        "HAS_TUNING": True,
-    },
-    "seedaudioref10": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seed-audio-1-0",
-        "endpoint": "ref2audio",
-        "builder": "speech",
-        "HAS_TUNING": True,
-        "NEEDS_REF": True,
-    },
-    "minimaxspeech28hd": {
-        "PROVIDER": "minimax",
-        "MODEL": "speech-2-8-hd",
-        "endpoint": "text2speech",
-        "builder": "speech",
-        "MAX_PROMPT": 5000,
-        "NEEDS_VOICE": True,
-    },
-    "elevenv3": {
-        "PROVIDER": "elevenlabs",
-        "MODEL": "eleven-v3",
-        "endpoint": "text2speech",
-        "builder": "speech",
-        "MAX_PROMPT": 5000,
-        "NEEDS_VOICE": True,
-    },
-    "sunov45plus": {
-        "PROVIDER": "suno",
-        "MODEL": "suno-v4-5plus",
-        "endpoint": "text2music",
-        "builder": "music",
-        "MAX_PROMPT": 5000,
-    },
-    "sunov5": {
-        "PROVIDER": "suno",
-        "MODEL": "suno-v5",
-        "endpoint": "text2music",
-        "builder": "music",
-        "MAX_PROMPT": 5000,
-    },
-    "sunov55": {
-        "PROVIDER": "suno",
-        "MODEL": "suno-v5-5",
-        "endpoint": "text2music",
-        "builder": "music",
-        "MAX_PROMPT": 5000,
-        "HAS_DURATION": True,
-    },
-    # Added 2026-12 from the spec, never run
-    "elevenv4": {
-        "PROVIDER": "elevenlabs",
-        "MODEL": "eleven-v4",
-        "endpoint": "text2speech",
-        "builder": "speech",
-        "MAX_PROMPT": 10000,
-        "NEEDS_VOICE": True,
-    },
-    "elevenv4turbo": {
-        "PROVIDER": "elevenlabs",
-        "MODEL": "eleven-v4-turbo",
-        "endpoint": "text2speech",
-        "builder": "speech",
-        "MAX_PROMPT": 10000,
-        "NEEDS_VOICE": True,
-    },
-    "sunov6": {
-        "PROVIDER": "suno",
-        "MODEL": "suno-v6",
-        "endpoint": "text2music",
-        "builder": "music",
-        "MAX_PROMPT": 5000,
-        "HAS_DURATION": True,
-        "NEEDS_STYLE": True,
-    },
-    "sunov6mini": {
-        "PROVIDER": "suno",
-        "MODEL": "suno-v6-mini",
-        "endpoint": "text2music",
-        "builder": "music",
-        "MAX_PROMPT": 5000,
-        "HAS_DURATION": True,
-        "NEEDS_STYLE": True,
-    },
-    "sunov6wild": {
-        "PROVIDER": "suno",
-        "MODEL": "suno-v6-wild",
-        "endpoint": "text2music",
-        "builder": "music",
-        "MAX_PROMPT": 5000,
-        "HAS_DURATION": True,
-        "NEEDS_STYLE": True,
-    },
-    # Speech to text (Seed ASR): a clip on Pollo's CDN in, a transcript out
-    "speech2text": {
-        "PROVIDER": "bytedance",
-        "MODEL": "seed-asr",
-        "endpoint": "speech2text",
-        "builder": "transcribe",
-        "URL": f"{POLLO_GENERATION_BASE}/speech2text",
-    },
-}
+_TABLE = Path(__file__).parents[1] / "tables" / "audio.toml"
+_AUDIO_DEFAULTS = load_defaults(_TABLE, AudioRow)
+AUDIO_MODELS = load_rows(_TABLE, AudioRow)
 
 
 def cfg(model_id: str) -> AudioCfg:
