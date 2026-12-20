@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useEscapeStack } from '../../composables/useEscapeStack'
 import { useFocusTrap } from '../../composables/useFocusTrap'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd } from '../../utils/format'
@@ -83,10 +84,15 @@ function stepOf(event: KeyboardEvent): 'prev' | 'next' | null {
 }
 function onKey(event: KeyboardEvent): void {
   if (!props.item) return
-  if (event.key === 'Escape') emit('close')
-  else if (stepOf(event) === 'prev') emit('prev')
+  if (stepOf(event) === 'prev') emit('prev')
   else if (stepOf(event) === 'next') emit('next')
 }
+useEscapeStack(
+  computed(() => !!props.item),
+  () => {
+    emit('close')
+  },
+)
 onMounted(() => {
   window.addEventListener('keydown', onKey)
 })

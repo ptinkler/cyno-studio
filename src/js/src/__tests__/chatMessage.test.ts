@@ -426,7 +426,7 @@ describe('ChatMessage request view', () => {
       },
     })
     await w.find('button[data-tip="View request"]').trigger('click')
-    const dialog = one('.req-dialog')
+    const dialog = one('[role="dialog"][aria-label="Request and response"]')
     expect(dialog.textContent).toContain('"model": "seedream-v5-pro-edit"')
     expect(dialog.textContent).toContain('Venice: blocked')
     expect(dialog.textContent).toContain('"error": "Your prompt violates the content policy"')
@@ -972,8 +972,8 @@ describe('ChatMessage "View request" on a text reply', () => {
     await w.find('button[data-tip="View request"]').trigger('click')
     await flushPromises()
     expect(calls.map(c => c.url)).toContain('/api/chat/messages/7/request')
-    expect(w.find('.req-dialog').exists()).toBe(true)
-    expect(w.find('.req-dialog').text()).toContain('m/x')
+    expect(w.find('[role="dialog"][aria-label="Request and response"]').exists()).toBe(true)
+    expect(w.find('[role="dialog"][aria-label="Request and response"]').text()).toContain('m/x')
   })
 })
 
