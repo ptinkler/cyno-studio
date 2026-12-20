@@ -14,6 +14,7 @@ import MediaVersionNav from './MediaVersionNav.vue'
 import MediaPending from './MediaPending.vue'
 import MediaFailed from './MediaFailed.vue'
 import TranscriptView from './TranscriptView.vue'
+import MediaPlayer from '../mediaPlayerLazy'
 import { useCopy } from '../../composables/useClipboard'
 import PromptBox from './PromptBox.vue'
 import RedoOptions from './RedoOptions.vue'
@@ -50,6 +51,7 @@ const chatModels = inject(chatModelsKey, { text: [], image: [], video: [], audio
 const params = computed(() => cardParams(props.item.params))
 const specs = computed(() => cardSpecs(props.item.kind, params.value))
 
+const loop = ref(true) // a chat's clips loop, as short generations are meant to be watched
 const mediaUrl = (item: MediaCard): string => chatMediaUrl(props.convId, item.file ?? '')
 // What's shown in the chat: a scaled-down copy (a big chat's full images add up)
 const mediaPreview = (item: MediaCard): string => chatMediaPreviewUrl(props.convId, item.file ?? '')
@@ -97,9 +99,9 @@ const requestItem = ref<MediaCard | null>(null)
         decoding="async"
         @click="emit('open-media', big(item))"
       />
-      <audio v-else-if="item.kind === 'audio'" :src="mediaUrl(item)" class="media-audio" controls></audio>
+      <MediaPlayer v-else-if="item.kind === 'audio'" :src="mediaUrl(item)" kind="audio" class="media-audio" />
       <TranscriptView v-else-if="item.kind === 'transcript'" :text="item.text" />
-      <video v-else :src="mediaUrl(item)" controls loop playsinline preload="metadata"></video>
+      <MediaPlayer v-else v-model:loop="loop" :src="mediaUrl(item)" />
       <div class="top-left">
         <MediaVersionNav
           :item="item"
@@ -234,12 +236,13 @@ const requestItem = ref<MediaCard | null>(null)
   max-width: 100%;
 }
 .frame {
+  --player-max-h: var(--media-max-h, 30.6667rem);
+  --player-radius: var(--r-lg);
   position: relative;
   border-radius: var(--r-lg);
   background: #000;
 }
-.frame img,
-.frame video {
+.frame img {
   display: block;
   max-width: 100%;
   max-height: var(--media-max-h, 30.6667rem);

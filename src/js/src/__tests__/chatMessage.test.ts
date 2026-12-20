@@ -899,15 +899,20 @@ describe('ChatMessage renders one element per media kind', () => {
     expect(w.find('video').exists()).toBe(false)
   })
 
-  it('a video is a <video> and not an <img>', () => {
+  // The player loads on first use, so wait for it
+  it('a video is a <video> and not an <img>', async () => {
     const w = mount(ChatMessage, media({ kind: 'video', file: 'a.mp4' }))
-    expect(w.findAll('video')).toHaveLength(1)
+    await vi.waitFor(() => {
+      expect(w.findAll('video')).toHaveLength(1)
+    })
     expect(w.find('.media-item img').exists()).toBe(false)
   })
 
-  it('audio is an <audio> and not a <video>', () => {
+  it('audio is an <audio> and not a <video>', async () => {
     const w = mount(ChatMessage, media({ kind: 'audio', file: 'a.mp3' }))
-    expect(w.findAll('audio')).toHaveLength(1)
+    await vi.waitFor(() => {
+      expect(w.findAll('audio')).toHaveLength(1)
+    })
     expect(w.find('video').exists()).toBe(false)
   })
 })

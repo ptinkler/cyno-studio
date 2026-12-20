@@ -42,3 +42,11 @@ vi.stubGlobal(
 
 // jsdom lays nothing out, so it has no scrollIntoView (the request log's find scrolls to each match)
 Element.prototype.scrollIntoView = vi.fn()
+
+// jsdom has no matchMedia (media-chrome's player controls ask what the browser can do as they load)
+vi.stubGlobal('matchMedia', (query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+}))

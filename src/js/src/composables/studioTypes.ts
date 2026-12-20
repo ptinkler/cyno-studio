@@ -78,7 +78,10 @@ export interface GenerationItem {
 /** "Edit this image" / "animate this image": which file to attach, the mode to switch to, and the chat it lives in. */
 export interface ImagePick {
   file?: string | null | undefined
-  mode?: Mode | undefined
+  /** A frame saved from a video: a picture not uploaded yet (it goes up like any attached picture). */
+  frame?: File | undefined
+  /** Where it goes: a composer mode, or (a frame only) a new character. */
+  mode?: Mode | 'character' | undefined
   conversation_id?: string | undefined
 }
 
