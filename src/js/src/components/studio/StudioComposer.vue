@@ -21,7 +21,7 @@ const props = withDefaults(
     attachments?: readonly Attachment[] | undefined
     uploading?: boolean | undefined
     enhancing?: boolean | undefined
-    /** Pollo's price for the current setup, or null. */
+    /** The provider's price for the current setup (or why there is none), or null. */
     estimate?: PriceEstimate | null | undefined
     /** Keys of attachments the selected model can't use (dimmed, not sent). */
     unused?: ReadonlySet<string> | undefined
@@ -228,9 +228,9 @@ defineExpose({ focusPrompt })
           <svg class="ic"><use :href="enhancing ? '#s-refresh' : '#s-spark'" /></svg>
         </button>
         <span class="note">{{ uploading ? 'Uploading…' : '' }}</span>
-        <span v-if="estimate && (mediaMode || mode === 'audio')" v-tip="estimate.tip" class="est"
-          >≈ {{ fmtCost(estimate.usd) }}</span
-        >
+        <span v-if="estimate && (mediaMode || mode === 'audio')" v-tip="estimate.tip" class="est">{{
+          estimate.usd == null ? 'No quote' : `≈ ${fmtCost(estimate.usd)}`
+        }}</span>
         <button
           v-tip="sending ? 'Sending…' : 'Send'"
           class="sendbtn"
