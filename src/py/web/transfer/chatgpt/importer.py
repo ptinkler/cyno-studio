@@ -1,7 +1,6 @@
 """Importing a parsed export into chats: merging new turns, the ChatGPT space, and the run itself."""
 
 import logging
-import threading
 import zipfile
 from collections.abc import Mapping
 from datetime import datetime
@@ -13,6 +12,7 @@ from web.core.clock import local_now
 from web.core.metadata import get_db
 from web.core.metadata.imports import ImportStamp
 from web.core.metadata.models import ChatConversation, ChatMessage
+from web.core.threads import start_thread
 from web.media.thumbs import THUMB_SIZE, make_thumb
 from web.transfer import export as chat_export
 from web.transfer.chatgpt.common import (
@@ -240,7 +240,7 @@ def run_import(path: Path, progress: dict[str, JsonValue] | None = None) -> Impo
                 stats[outcome] += 1
             stats["processed"] += 1
     if export.new_files:
-        threading.Thread(target=_warm_thumbnails, args=(export.new_files,), daemon=True).start()
+        start_thread(lambda: _warm_thumbnails(export.new_files), name="import-thumbs")
     return stats
 
 
@@ -248,7 +248,7 @@ def _run_native(zf: zipfile.ZipFile, stats: ImportStats) -> ImportStats:
     """This app's own export (from here or another server)."""
     written = chat_export.import_native(zf, cast("dict[str, JsonValue]", stats))
     if written:
-        threading.Thread(target=_warm_thumbnails, args=(written,), daemon=True).start()
+        start_thread(lambda: _warm_thumbnails(written), name="import-thumbs")
     return stats
 
 

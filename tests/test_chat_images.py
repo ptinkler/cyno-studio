@@ -4,7 +4,7 @@ import base64
 import json
 import socket
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 import web.chat as chat_pkg
 from tests import jsonpath as jp
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
-from tests.chat_support import ChatImageSpy, FakeStream, ImageApiSpy, StreamSpy, loads_object
+from tests.chat_support import ChatImageSpy, FakeStream, ImageApiSpy, InlineThread, StreamSpy, loads_object
 from tests.errors import server_disconnected
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
@@ -385,16 +385,7 @@ class TestConversationalImageModels:
             ],
         )
 
-        class Inline:
-            """A thread that runs its target on ``start`` instead of in the background."""
-
-            def __init__(self, target: Callable[..., object], args: tuple[object, ...], **kw: object) -> None:
-                self.target, self.args = target, args
-
-            def start(self) -> None:
-                self.target(*self.args)
-
-        monkeypatch.setattr(threading, "Thread", Inline)
+        monkeypatch.setattr(threading, "Thread", InlineThread)
         got = self._fake_chat_image(chat, monkeypatch)
         client.post(f"/api/chat/messages/{msg.id}/media/m1/regenerate", json={})
         assert [m["role"] for m in got.messages] == ["user", "assistant", "user"]

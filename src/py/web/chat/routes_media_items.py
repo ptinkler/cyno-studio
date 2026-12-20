@@ -1,7 +1,6 @@
 """Actions on a chat's media cards: pin, favourite, regenerate, switch version, and active generations."""
 
 import logging
-import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import cast
@@ -37,6 +36,7 @@ from web.chat.schemas import ActiveGenerations, Generation, ShownMessage
 from web.chat.workers import with_owner_keys
 from web.core.metadata import get_db, iso
 from web.core.metadata.models import ChatMessage
+from web.core.threads import start_thread
 from web.jsonutil import as_int, as_list, as_object, as_str
 from web.providers import openrouter
 from web.types import JsonValue, VideoJob
@@ -170,12 +170,8 @@ def _regenerate_media(message_id: int, media_id: str, data: RegenerateMedia) -> 
     item, msg = _replace_item(message_id, media_id, item, rerun)
     if msg is None:
         raise HTTPException(404, "Message not found")
-    threading.Thread(
-        target=_regenerate_worker,
-        args=(msg.conversation_id, message_id, dict(item), model),
-        daemon=True,
-        name=f"chat-regen-{media_id}",
-    ).start()
+    conv_id, fields = msg.conversation_id, dict(item)
+    start_thread(lambda: _regenerate_worker(conv_id, message_id, fields, model), name=f"chat-regen-{media_id}")
     return shown_message(msg)
 
 

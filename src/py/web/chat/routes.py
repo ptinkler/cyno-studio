@@ -4,7 +4,6 @@ Turn and SSE routes are in `routes_turns.py`; media-card actions in `routes_medi
 """
 
 import shutil
-import threading
 import uuid
 from collections.abc import Sequence
 from datetime import timedelta
@@ -66,6 +65,7 @@ from web.chat.schemas import (
 from web.core import config
 from web.core.clock import local_now
 from web.core.metadata import MetadataDB, get_db
+from web.core.threads import start_thread
 from web.jsonutil import as_list, as_object, as_objects, as_str
 from web.media.index import remove_unused_file
 from web.media.paths import chat_dir, chat_file
@@ -538,7 +538,7 @@ def api_delete_conversation(conv_id: str, *, delete_media: bool = True) -> Delet
     folder = chat_dir(conv_id)
     if delete_media and folder.exists():
         folder.rename(inside(chat_root(), f".deleting-{conv_id}"))  # out of the way at once
-        threading.Thread(target=_empty_trash, daemon=True).start()
+        start_thread(_empty_trash, name="empty-trash")
     elif folder.exists():
         get_db().keep_chat_folder(conv_id)
     return DeletedConversation(deleted=conv_id)
