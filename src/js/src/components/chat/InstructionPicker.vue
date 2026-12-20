@@ -217,7 +217,7 @@ function onToggle(item: InstructionCard): void {
           <svg class="ic"><use href="#s-close" /></svg>
         </button>
       </span>
-      <button class="add" :aria-label="'Add instructions'" @click="toggle">
+      <button class="addpill" :aria-label="'Add instructions'" @click="toggle">
         <svg class="ic sm"><use href="#s-plus" /></svg><span v-if="!anyAttached">Add instructions</span>
       </button>
     </div>
@@ -326,23 +326,5 @@ function onToggle(item: InstructionCard): void {
 
 .chip-main:hover {
   text-decoration: underline;
-}
-
-.add {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2667rem;
-  padding: 0.2667rem 0.6667rem;
-  border-radius: 66.6rem;
-  border: 1px dashed var(--sborder);
-  background: none;
-  color: var(--smuted);
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-
-.add:hover {
-  color: var(--sfg);
-  border-color: var(--saccent);
 }
 </style>

@@ -368,6 +368,25 @@ a {
   height: 0.8667rem;
 }
 
+/* Dashed round "+ add" pill: adds a character or instructions to a chat */
+.addpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2667rem;
+  padding: 0.2667rem 0.6667rem;
+  border-radius: 66.6rem;
+  border: 1px dashed var(--sborder);
+  background: none;
+  color: var(--smuted);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.addpill:hover {
+  color: var(--sfg);
+  border-color: var(--saccent);
+}
+
 /* Square icon-only button (toolbars, dialog close, row actions) */
 .iconbtn {
   width: 2rem;

@@ -1,16 +1,13 @@
-<script lang="ts">
-// Open dialogs' Esc handlers, newest last, shared by every dialog on the page
-const openStack: ((event: KeyboardEvent) => void)[] = []
-</script>
-
 <script setup lang="ts">
-import { onBeforeUnmount, ref, toRef, watch } from 'vue'
+import { ref, toRef } from 'vue'
+import { useEscapeStack } from '../composables/useEscapeStack'
 import { useFocusTrap } from '../composables/useFocusTrap'
 
 // A modal's shell: the backdrop, the card with its title and ✕, Esc and
 // backdrop clicks to close. Slots: `head` (beside the title), the body, and
 // `actions` (the button row). `form`: the card is a <form> (Enter submits;
-// `submit` is emitted). Emits `close` — the parent decides whether to.
+// `submit` is emitted). `layer`: how high it stacks (a picker or confirm opened from another dialog goes
+// higher). Other attributes land on the card. Emits `close` — the parent decides whether to.
 const props = withDefaults(
   defineProps<{
     open?: boolean | undefined
@@ -19,39 +16,26 @@ const props = withDefaults(
     label?: string | undefined
     width?: string | undefined
     form?: boolean | undefined
+    layer?: 'modal' | 'modal-raised' | 'modal-top' | 'confirm' | undefined
   }>(),
-  { open: false, title: '', label: '', width: '32rem', form: false },
+  { open: false, title: '', label: '', width: '32rem', form: false, layer: 'modal' },
 )
+
 const emit = defineEmits<{ close: []; submit: [] }>()
+
+defineOptions({ inheritAttrs: false })
+
 const card = ref<HTMLElement | null>(null)
 useFocusTrap(card, toRef(props, 'open'))
 
-// Open dialogs, newest last: Esc closes only the top one (a picker opened
-// from inside another dialog mustn't close both)
-function onKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && openStack.at(-1) === onKey) emit('close')
-}
-function release(): void {
-  window.removeEventListener('keydown', onKey)
-  const i = openStack.indexOf(onKey)
-  if (i !== -1) openStack.splice(i, 1)
-}
-watch(
-  () => props.open,
-  open => {
-    if (open) {
-      openStack.push(onKey)
-      window.addEventListener('keydown', onKey)
-    } else release()
-  },
-  { immediate: true },
-)
-onBeforeUnmount(release)
+useEscapeStack(toRef(props, 'open'), () => {
+  emit('close')
+})
 </script>
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="backdrop" @click.self="emit('close')">
+    <div v-if="open" class="backdrop" :style="{ zIndex: `var(--z-${layer})` }" @click.self="emit('close')">
       <component
         :is="form ? 'form' : 'div'"
         ref="card"
@@ -60,6 +44,7 @@ onBeforeUnmount(release)
         aria-modal="true"
         :aria-label="label || title"
         :style="{ width: `min(${width}, 100%)` }"
+        v-bind="$attrs"
         @submit.prevent="emit('submit')"
       >
         <div class="head">
@@ -80,7 +65,6 @@ onBeforeUnmount(release)
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: var(--z-modal);
   background: rgba(0, 0, 0, 0.6);
   display: grid;
   place-items: center;
@@ -124,6 +108,7 @@ onBeforeUnmount(release)
 }
 
 .body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0.6667rem;

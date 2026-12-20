@@ -29,6 +29,33 @@ test('a character can be created, edited and deleted', async ({ page }) => {
   await expect(page.locator('.gcard', { hasText: 'Linh' })).toHaveCount(0)
 })
 
+test('Esc closes only the topmost dialog over the character editor', async ({ page }) => {
+  await page.goto('/characters')
+  await page.getByRole('button', { name: 'New character' }).click()
+  await dialog(page).getByLabel('Name').fill('Linh')
+  await dialog(page).getByRole('button', { name: 'Create' }).click()
+  await page.locator('.gcard', { hasText: 'Linh' }).click()
+  const editor = page.getByRole('dialog', { name: 'Character' })
+  await expect(editor).toBeVisible()
+
+  await editor.getByRole('button', { name: 'Delete' }).click()
+  const confirm = page.getByRole('dialog', { name: /^Delete/ })
+  await expect(confirm).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirm).toHaveCount(0)
+  await expect(editor).toBeVisible()
+
+  await editor.getByRole('button', { name: 'Choose from your media' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add images to the character' })
+  await expect(picker).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(editor).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+})
+
 test('an instruction snippet can be created, found by search and deleted', async ({ page }) => {
   await page.goto('/instructions')
   await page.getByRole('button', { name: 'Snippet' }).click()
