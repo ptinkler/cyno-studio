@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { chatModelsKey, injectRequired } from '../../injection'
 import ModelPicker from '../chat/ModelPicker.vue'
-import { fetchSettings, setTitleModel } from '../../composables/useChat'
+import { fetchSettings, setTitleModel } from '../../composables/chatSettingsApi'
 
 const models = injectRequired(chatModelsKey)
 const current = ref('')

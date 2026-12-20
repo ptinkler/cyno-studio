@@ -2,7 +2,7 @@
 import { vTip } from '../../directives/tip'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { fetchSpendRequests } from '../../composables/useChat'
+import { fetchSpendRequests } from '../../composables/chatConversationsApi'
 import type { SpendPart, SpendRequest } from '../../composables/chatConversationsApi'
 import { creditsToUsd, fmtCost, fmtDuration, shortModel } from '../../utils/format'
 import { PROVIDER_COLOR, providerOf } from '../../composables/modelTags'

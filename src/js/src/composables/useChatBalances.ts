@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import type { ComputedRef } from 'vue'
-import { fetchOpenRouterCredits, fetchVeniceBalance } from './useChat'
+import { fetchOpenRouterCredits, fetchVeniceBalance } from './chatSettingsApi'
 import { useSessionCredits } from './useSessionCredits'
 
 interface Balances {

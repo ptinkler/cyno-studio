@@ -4,7 +4,7 @@ import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import InstructionEditor from '../chat/InstructionEditor.vue'
 import type { Instruction, InstructionGroup } from '../../composables/chatSettingsApi'
-import { fetchInstructions } from '../../composables/useChat'
+import { fetchInstructions } from '../../composables/chatSettingsApi'
 import { instructionColor } from '../../utils/format'
 import { messageOf } from '../../utils/errors'
 

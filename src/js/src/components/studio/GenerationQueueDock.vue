@@ -2,7 +2,7 @@
 import { vTip } from '../../directives/tip'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import type { Generation } from '../../composables/chatFilesApi'
-import { chatMediaUrl, chatMediaPreviewUrl } from '../../composables/useChat'
+import { chatMediaUrl, chatMediaPreviewUrl } from '../../composables/chatFilesApi'
 import { readText, writeText } from '../../utils/storage'
 
 const props = withDefaults(

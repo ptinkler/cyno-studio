@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import type { Ref } from 'vue'
 import type { components } from '../api/schema'
-import { patchConversation } from './useChat'
+import { patchConversation } from './chatConversationsApi'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
 

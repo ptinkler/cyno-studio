@@ -5,7 +5,7 @@
 // the user clears them. Singleton module state → one poller app-wide.
 import { computed, ref } from 'vue'
 import type { Generation } from './chatFilesApi'
-import { fetchActiveGenerations } from './useChat'
+import { fetchActiveGenerations } from './chatFilesApi'
 import { asRecord, readStored, writeStored } from '../utils/storage'
 
 const STORE_KEY = 'studio.genQueue'

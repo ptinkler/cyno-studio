@@ -208,7 +208,7 @@ describe('useChatCharacters reloads for the open chat', () => {
     const fetchCharacters = vi.fn(({ conversationId }: { conversationId?: string }) =>
       Promise.resolve(conversationId ? [character({ id: 1, name: 'Ad hoc', conversation_id: conversationId })] : []),
     )
-    vi.doMock('../composables/useCharacters', () => ({ fetchCharacters }))
+    vi.doMock('../composables/charactersApi', () => ({ fetchCharacters }))
     const { nextTick } = await import('vue')
     const { useChatCharacters } = await import('../composables/useChatCharacters')
     const convId = ref<string | null>(null)
@@ -226,6 +226,6 @@ describe('useChatCharacters reloads for the open chat', () => {
       expect(c.characters.value.map(x => x.name)).toEqual(['Ad hoc'])
     })
     expect(fetchCharacters).toHaveBeenLastCalledWith({ conversationId: 'abc' })
-    vi.doUnmock('../composables/useCharacters')
+    vi.doUnmock('../composables/charactersApi')
   })
 })

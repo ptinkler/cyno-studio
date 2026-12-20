@@ -2,7 +2,7 @@
 import { vTip } from '../../directives/tip'
 import { computed, ref } from 'vue'
 import type { Character } from '../../composables/charactersApi'
-import { characterAvatar } from '../../composables/useCharacters'
+import { characterAvatar } from '../../composables/charactersApi'
 import PickDialog from '../PickDialog.vue'
 import type { PickItem } from '../PickDialog.vue'
 

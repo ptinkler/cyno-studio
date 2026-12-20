@@ -3,14 +3,9 @@ import type { ComputedRef, Ref } from 'vue'
 import type { TurnEvent, TurnEventOf } from './chatStreamApi'
 import type { StudioState, UiMessage } from './studioTypes'
 import type { TurnSettingsBody } from './useComposerSettings'
-import {
-  sendChatMessage,
-  retryChatMessage,
-  editChatMessage,
-  cancelChatMessage,
-  deleteChatBelow,
-  fetchBelowInfo,
-} from './useChat'
+import { deleteChatBelow, fetchBelowInfo } from './chatConversationsApi'
+import { sendChatMessage, retryChatMessage, editChatMessage } from './chatStreamApi'
+import { cancelChatMessage } from './chatToolsApi'
 import { confirmDialog } from './useDialog'
 import { belowDialogOptions } from './studioDelete'
 import { upsert } from './useChatCharacters'

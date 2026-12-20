@@ -12,7 +12,7 @@ import {
   createInstructionGroup,
   updateInstructionGroup,
   deleteInstructionGroup,
-} from '../../composables/useChat'
+} from '../../composables/chatSettingsApi'
 import { confirmDialog } from '../../composables/useDialog'
 import { instructionColor } from '../../utils/format'
 import { sameIds } from '../../utils/sameIds'

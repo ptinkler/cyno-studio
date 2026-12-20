@@ -4,7 +4,7 @@ import SliderRow from './SliderRow.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, watch } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
-import { fetchAudioVoices } from '../../composables/useChat'
+import { fetchAudioVoices } from '../../composables/chatToolsApi'
 
 type Voice = Awaited<ReturnType<typeof fetchAudioVoices>>['voices'][number]
 

@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router'
 import { confirmDialog } from '../../composables/useDialog'
 import CharacterEditor from '../characters/CharacterEditor.vue'
 import type { Character, ListedCharacter } from '../../composables/charactersApi'
-import { fetchCharacters, promoteCharacter, deleteCharacter, characterAvatar } from '../../composables/useCharacters'
+import { fetchCharacters, promoteCharacter, deleteCharacter, characterAvatar } from '../../composables/charactersApi'
 import { messageOf } from '../../utils/errors'
 
 const emit = defineEmits<{ close: [] }>()

@@ -1,14 +1,8 @@
 import type { Ref } from 'vue'
 import type { ConversationSummary } from './chatConversationsApi'
 import { confirmDialog, promptDialog } from './useDialog'
-import {
-  patchConversation,
-  deleteConversation,
-  fetchConversationDeleteInfo,
-  createSpace,
-  updateSpace,
-  deleteSpace,
-} from './useChat'
+import { patchConversation, deleteConversation, fetchConversationDeleteInfo } from './chatConversationsApi'
+import { createSpace, updateSpace, deleteSpace } from './chatSettingsApi'
 import type { Space } from './studioTypes'
 import type { ShowToast } from './useToast'
 import { messageOf } from '../utils/errors'
