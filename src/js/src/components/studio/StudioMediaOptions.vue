@@ -2,6 +2,7 @@
 import InspectorSection from './InspectorSection.vue'
 import VideoModeField from './VideoModeField.vue'
 import CameraAngleField from './CameraAngleField.vue'
+import SeedField from './SeedField.vue'
 import { vTip } from '../../directives/tip'
 import { computed } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
@@ -17,6 +18,7 @@ const {
   showImageOpts,
   showVideoOpts,
   videoInfo,
+  imageInfo,
   imageShowsRatio,
   videoShowsRatio,
   videoShowsDuration,
@@ -62,6 +64,23 @@ function onDuration(event: Event): void {
         </select>
       </label>
     </div>
+    <div v-if="imageInfo?.qualities?.length || imageInfo?.modes?.length" class="orow">
+      <label v-if="imageInfo.qualities?.length" class="ifield">
+        <span class="fcap">Quality</span>
+        <select v-model="imageOpts.quality">
+          <option value="">Model default</option>
+          <option v-for="q in imageInfo.qualities" :key="q" :value="q">{{ q }}</option>
+        </select>
+      </label>
+      <label v-if="imageInfo.modes?.length" class="ifield">
+        <span class="fcap">Mode</span>
+        <select v-model="imageOpts.mode">
+          <option value="">Model default</option>
+          <option v-for="m in imageInfo.modes" :key="m" :value="m">{{ m }}</option>
+        </select>
+      </label>
+    </div>
+    <SeedField v-if="imageInfo?.seed" v-model="imageOpts.seed" />
     <CameraAngleField />
   </InspectorSection>
 
@@ -83,6 +102,7 @@ function onDuration(event: Event): void {
       </label>
     </div>
     <VideoModeField />
+    <SeedField v-if="videoInfo?.seed" v-model="videoOpts.seed" />
     <!-- A card each: a hairline between rows is invisible against the card's
          own fill, and these are two unrelated settings. -->
     <div class="card">

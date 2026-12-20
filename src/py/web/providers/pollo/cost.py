@@ -42,6 +42,8 @@ def estimate_cost(model_id: str, query: CostQuery) -> CreditEstimate | None:
                 aspect_ratio=aspect_ratio if aspect_ratio in generators[key].VALID_RATIOS else None,
                 resolution=resolution,
                 images=[pollo_estimate.PLACEHOLDERS["image"]] * n_images or None,
+                quality=query.quality,
+                mode=query.mode,
             )
         else:
             key = catalogue.generator_key(model_id, VIDEO_GENERATORS)

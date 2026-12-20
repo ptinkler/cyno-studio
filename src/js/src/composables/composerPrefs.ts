@@ -52,6 +52,9 @@ const IMAGE_SHAPE = {
   azimuth: 'amount',
   elevation: 'amount',
   zoom: 'amount',
+  quality: 'text',
+  mode: 'text',
+  seed: 'amount',
 } as const
 const VIDEO_SHAPE = {
   aspect_ratio: 'text',
@@ -59,6 +62,7 @@ const VIDEO_SHAPE = {
   duration: 'length',
   generate_audio: 'flag',
   mode: 'text',
+  seed: 'amount',
 } as const
 const AUDIO_SHAPE = {
   voice: 'text',
@@ -83,6 +87,9 @@ const defaultImageOpts = (): ImageOpts => ({
   azimuth: null,
   elevation: null,
   zoom: null,
+  quality: '',
+  mode: '',
+  seed: null,
 })
 export const defaultVideoOpts = (): VideoOpts => ({
   aspect_ratio: '',
@@ -90,6 +97,7 @@ export const defaultVideoOpts = (): VideoOpts => ({
   duration: '',
   generate_audio: true,
   mode: '',
+  seed: null,
 })
 export const defaultAudioOpts = (): AudioOpts => ({
   voice: '',

@@ -42,6 +42,7 @@ class ImageSpec:
     dropped: list[str] = field(default_factory=list)  # references left out: more than the model takes
     resolution: str | None = None  # None: the model's default (the chat model never picks one)
     camera: dict[str, JsonValue] | None = None  # Pollo camera angle's move
+    picks: dict[str, JsonValue] = field(default_factory=dict)  # the composer's seed, quality and mode, where set
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,7 @@ class GenerationTurn(HistoryTurn):
             params["refs_dropped"] = spec.dropped  # more than the image model takes
         if spec.camera:
             params["camera"] = spec.camera
+        params.update(spec.picks)
         return params
 
     def _conversation_for_image(
@@ -150,6 +152,8 @@ class GenerationTurn(HistoryTurn):
             params["ref_items"] = ref_items
         if opts.mode:
             params["mode"] = opts.mode
+        if opts.seed is not None:
+            params["seed"] = opts.seed
         inputs = self._video_inputs(first_frame, spec.last_frame, spec.attached)
         params.update(inputs)
         item = new_media("video", "generated", prompt=prompt, model=self.s.video_model, params=params)

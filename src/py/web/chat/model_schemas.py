@@ -60,6 +60,9 @@ class ImageModel(ModelBase):
     max_refs: int | None = None  # reference images it takes (null = unknown)
     tool: str | None = None  # a source image in, a result out
     no_prompt: bool | None = None  # the source file is the whole input
+    seed: bool | None = None  # takes a seed
+    qualities: list[str] | None = None  # quality picks, the model's default first
+    modes: list[str] | None = None  # mode picks, the model's default first
 
 
 class VideoModel(ModelBase):
@@ -70,6 +73,7 @@ class VideoModel(ModelBase):
     resolutions: list[str] | None = None
     aspect_ratios: list[str] | None = None
     generate_audio: bool | None = None
+    seed: bool | None = None  # takes a seed
     no_prompt: bool | None = None
     audio_input: bool | None = None  # takes an audio track (lip sync)
     video_input: bool | None = None  # works on a source video

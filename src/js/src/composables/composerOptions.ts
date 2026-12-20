@@ -47,6 +47,15 @@ export function dropUnsupportedMode(
   if (info.styles ? modelChanged : isUnsupported(opts.mode, info.modes ?? [])) opts.mode = ''
 }
 
+/** An image model's quality and mode picks it doesn't offer go back to its default. */
+export function dropUnsupportedImagePicks(
+  opts: { quality: string; mode: string },
+  info: Pick<ImageModel, 'qualities' | 'modes'>,
+): void {
+  if (isUnsupported(opts.quality, info.qualities ?? [])) opts.quality = ''
+  if (isUnsupported(opts.mode, info.modes ?? [])) opts.mode = ''
+}
+
 /** A pick was made (not auto) and the model doesn't offer it. */
 const isUnsupported = (pick: string | number | undefined, offered: readonly (string | number)[]): boolean =>
   !!pick && !offered.map(String).includes(String(pick))
@@ -115,33 +124,47 @@ export function audioSettings(info: Pick<AudioModel, 'options'> | undefined, opt
  * rides along so reusing this generation's settings later lands back on Auto, not on the number Auto resolved to.
  */
 export function videoSettings(
-  info: Pick<VideoModel, 'generate_audio'> | undefined,
+  info: Pick<VideoModel, 'generate_audio' | 'seed'> | undefined,
   opts: VideoOpts,
   clipDuration: number | null,
 ): Schemas['VideoTurnOptions'] {
+  const takes: Partial<Pick<VideoModel, 'generate_audio' | 'seed'>> = info ?? {}
   return {
-    aspect_ratio: opts.aspect_ratio || null,
-    resolution: opts.resolution || null,
+    aspect_ratio: orNull(opts.aspect_ratio),
+    resolution: orNull(opts.resolution),
     duration: opts.duration ? Number(opts.duration) : clipDuration,
     duration_auto: !opts.duration,
-    generate_audio: info?.generate_audio ? opts.generate_audio : null,
-    mode: opts.mode || null,
+    generate_audio: only(takes.generate_audio, opts.generate_audio),
+    mode: orNull(opts.mode),
+    seed: only(takes.seed, opts.seed),
   }
 }
 
+/** A text pick, or null when left on the default ('') */
+const orNull = (value: string): string | null => value || null
+
+/** `value` when the model takes it, else null */
+const only = <T>(takes: boolean | null | undefined, value: T): T | null => (takes ? value : null)
+
 // --- Image ---------------------------------------------------------------------------------------------------
 
-/** An image turn's settings; the camera move goes only to Pollo's Camera Angle tool (unset: Pollo's default). */
-export function imageSettings(
-  info: Pick<ImageModel, 'tool'> | undefined,
-  opts: ImageOpts,
-): Schemas['ImageTurnOptions'] {
-  const camera = info?.tool === 'camera'
+type ImageTakes = Pick<ImageModel, 'tool' | 'seed' | 'qualities' | 'modes'>
+
+/**
+ * An image turn's settings; the camera move goes only to Pollo's Camera Angle tool, quality, mode and seed only to
+ * a model that takes them (unset: the model's default, a random seed).
+ */
+export function imageSettings(info: ImageTakes | undefined, opts: ImageOpts): Schemas['ImageTurnOptions'] {
+  const takes: Partial<ImageTakes> = info ?? {}
+  const camera = takes.tool === 'camera'
   return {
-    aspect_ratio: opts.aspect_ratio || null,
-    resolution: opts.resolution || null,
-    azimuth: camera ? opts.azimuth : null,
-    elevation: camera ? opts.elevation : null,
-    zoom: camera ? opts.zoom : null,
+    aspect_ratio: orNull(opts.aspect_ratio),
+    resolution: orNull(opts.resolution),
+    azimuth: only(camera, opts.azimuth),
+    elevation: only(camera, opts.elevation),
+    zoom: only(camera, opts.zoom),
+    quality: only(!!takes.qualities?.length, orNull(opts.quality)),
+    mode: only(!!takes.modes?.length, orNull(opts.mode)),
+    seed: only(takes.seed, opts.seed),
   }
 }

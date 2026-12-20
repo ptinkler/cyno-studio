@@ -49,7 +49,7 @@ describe('Use settings on a generated video', () => {
       kind: 'video',
       model: 'pollo/b',
       prompt: 'a fox',
-      params: { aspect_ratio: '1:1', resolution: '1080p', duration: 8, generate_audio: false, mode: 'pro' },
+      params: { aspect_ratio: '1:1', resolution: '1080p', duration: 8, generate_audio: false, mode: 'pro', seed: 3 },
     } as unknown as GenerationItem
     await applyGenerationSettings(item)
     await nextTick()
@@ -60,6 +60,7 @@ describe('Use settings on a generated video', () => {
       duration: 8,
       generate_audio: false,
       mode: 'pro',
+      seed: 3,
     })
   })
 

@@ -32,6 +32,7 @@ PROVIDER = "openai"
 MODEL = "gpt-image-1-5"
 VALID_RATIOS = ["1:1", "3:2", "2:3"]
 MAX_IMAGES = 1
+QUALITIES = ["low", "medium", "high"]
 
 [models.gptimage2]
 PROVIDER = "openai"
@@ -39,6 +40,7 @@ MODEL = "gpt-image-2"
 VALID_RATIOS = ["1:1", "3:2", "2:3", "16:9", "9:16", "4:3", "3:4", "21:9", "4:5", "5:4", "auto"]
 VALID_RESOLUTIONS = ["1K", "2K", "4K"]
 MAX_IMAGES = 16
+QUALITIES = ["low", "medium", "high"]
 
 [models.gptimage26]
 PROVIDER = "openai"
@@ -46,6 +48,8 @@ MODEL = "gpt-image-2-6"
 VALID_RATIOS = ["auto", "1:1", "9:16", "16:9", "9:21", "21:9", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "27:16", "16:27", "9:8", "8:9"]
 VALID_RESOLUTIONS = ["1K", "2K", "4K"]
 MAX_IMAGES = 16
+QUALITIES = ["low", "medium", "high", "xhigh", "max"]
+MODES = ["flare", "sunburst"]
 
 [models.grokimage]
 PROVIDER = "xai"
@@ -80,6 +84,7 @@ MODEL = "pollo-image-v2"
 VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16", "4:5", "5:4"]
 VALID_RESOLUTIONS = ["1K", "2K", "4K"]
 MAX_IMAGES = 8
+MODES = ["standard", "fast", "professional"]
 
 [models.pollocinemaimage]
 PROVIDER = "pollo-ai"
@@ -87,6 +92,8 @@ MODEL = "pollo-cinema-image-1-0"
 VALID_RATIOS = ["auto", "1:1", "9:16", "16:9", "9:21", "21:9", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "27:16", "16:27", "9:8", "8:9"]
 VALID_RESOLUTIONS = ["1K", "2K", "4K"]
 MAX_IMAGES = 16
+QUALITIES = ["low", "medium", "high", "xhigh", "max"]
+MODES = ["flare", "sunburst"]
 
 [models.wan21image]
 PROVIDER = "alibaba"
@@ -242,3 +249,4 @@ V1_URL = "https://pollo.ai/api/platform/v1/generation/topaz/topaz-image-upscale/
 TOOL = "upscale"
 VALID_RESOLUTIONS = ["1x", "2x", "4x", "8x", "16x"]
 MAX_IMAGES = 1
+MODES = ["standard", "high-fidelity", "low-resolution", "text-shapes", "art-anime", "strong", "extreme", "lens-blur", "lens-blur-v2", "motion-blur", "natural", "refocus"]

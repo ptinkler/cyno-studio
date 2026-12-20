@@ -90,10 +90,14 @@ class TurnOptions(BaseModel):
     resolution: str | None = None
     duration: int | None = None
     generate_audio: bool | None = None
+    seed: int | None = Field(default=None, ge=0)  # unset: random
 
 
 class ImageTurnOptions(TurnOptions):
-    """Image options carry the camera move for Pollo's Camera Angle tool (unset: Pollo's default)."""
+    """Image options carry a quality and mode, and the camera move for Pollo's Camera Angle tool (unset: defaults)."""
+
+    quality: str | None = None
+    mode: str | None = None  # GPT Image's flare / sunburst, an upscaler's kind
 
     azimuth: int | None = None  # around the subject, in degrees (0, 30 … 330)
     elevation: int | None = None  # camera height, -30 … 30
@@ -165,6 +169,8 @@ class EstimateRequest(BaseModel):
     aspect_ratio: str | None = None
     resolution: str | None = None
     generate_audio: bool | None = None
+    quality: str | None = None  # image quality and mode change Pollo's price
+    mode: str | None = None
     n_images: int = 0
     prompt: str = ""  # audio prices by the text
     audio_options: AudioOptions = AudioOptions()

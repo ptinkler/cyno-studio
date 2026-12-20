@@ -1735,6 +1735,36 @@
               "prompt": "a fox"
             }
           }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "sunburst",
+            "prompt": "a fox",
+            "quality": "high"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "mode": "sunburst",
+              "prompt": "a fox",
+              "quality": "high"
+            }
+          }
+        },
+        {
+          "kw": {
+            "image_url": null,
+            "mode": "std",
+            "prompt": "a fox",
+            "quality": "ultra"
+          },
+          "ok": {
+            "input": {
+              "aspectRatio": "1:1",
+              "prompt": "a fox"
+            }
+          }
         }
       ],
       "url": "https://pollo.ai/api/platform/v1/generation/openai/gpt-image-2-6/image"
@@ -4616,6 +4646,21 @@
           "kw": {
             "image_url": null,
             "prompt": ""
+          }
+        },
+        {
+          "kw": {
+            "image_url": "https://img.example/a.png",
+            "mode": "art-anime",
+            "prompt": "",
+            "resolution": "4x"
+          },
+          "ok": {
+            "input": {
+              "image": "https://img.example/a.png",
+              "mode": "art-anime",
+              "scale": 4
+            }
           }
         }
       ],

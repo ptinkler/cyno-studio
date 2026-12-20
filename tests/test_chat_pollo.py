@@ -257,7 +257,7 @@ class TestPolloImageModels:
         assert fast["name"] == "Pollo: Seedance 2.0 Fast"
         assert fast["durations"] == list(range(4, 16))
         assert fast["resolutions"] == ["480p", "720p"]
-        assert fast["frame_images"] == ["first_frame"]
+        assert fast["frame_images"] == ["first_frame", "last_frame"]  # takes an imageTail
         assert fast["generate_audio"] is True
         assert "pollo/wan27" not in models  # marked deprecated on the Generate page
 
@@ -305,6 +305,38 @@ class TestPolloImageModels:
         assert kwargs["image_url"] == f"https://tmp.example/{up}"
         assert (kwargs["prompt"], kwargs["length"], kwargs["generate_audio"]) == ("make it move", 15, False)
         assert kwargs["aspect_ratio"] == "9:16"  # picked in the composer, so it wins over the image's shape
+
+    def test_a_second_picture_is_the_last_frame_and_the_seed_goes_too(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        pollo: PolloCalls,
+    ) -> None:
+        """A first+last-frame Pollo model gets the second attached picture as its last frame, and the picked seed."""
+        monkeypatch.setattr(openrouter, "submit_video", stub(lambda: pytest.fail("should run on Pollo")))
+        frames = ["first_frame", "last_frame"]
+        chat_catalogue.seed_models({"video": [{"id": "pollo/seedance20fast", "frame_images": frames}]}, stale=True)
+        ups = [
+            jp.text(
+                client.post(
+                    f"/api/chat/conversations/{conv['id']}/attachments",
+                    files={"file": (f"{name}.png", png_bytes(), "image/png")},
+                ),
+                "file",
+            )
+            for name in ("a", "b")
+        ]
+        client.post(
+            f"/api/chat/conversations/{conv['id']}/messages",
+            json={"content": "a to b", "attachments": ups, "mode": "video", **self.VIDEO, "video_options": {"seed": 9}},
+        )
+        key, kwargs = pollo.generators[0]
+        assert key == "seedance20fast"
+        assert kwargs["image_url"] == f"https://tmp.example/{ups[0]}"
+        assert kwargs["image_tail"] == f"https://tmp.example/{ups[1]}"
+        assert kwargs["seed"] == 9
 
     def test_auto_length_is_remembered_on_the_media_item(
         self,
@@ -559,6 +591,31 @@ class TestPolloImageModels:
         assert "zoom" not in kwargs  # left on Pollo's default
         card = jp.rows(msg, "media")[-1]
         assert jp.dig(card, "params", "camera") == {"azimuth": 90, "elevation": -10}
+
+    def test_an_image_gets_the_picked_quality_mode_and_seed(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        pollo: PolloCalls,
+    ) -> None:
+        """The composer's quality, mode and seed reach Pollo and are kept on the card for a retry."""
+        chat_catalogue.seed_models({"image": [{"id": "pollo/gptimage26", "name": "Pollo: GPT Image 2.6"}]}, stale=True)
+        pollo.report([("succeed", None, "https://cdn/a.png", 5)])
+        options = {"quality": "high", "mode": "sunburst", "seed": 7}
+        body = {"content": "a fox", "mode": "image", **SETTINGS, "image_model": "pollo/gptimage26"}
+        msg = jp.obj(
+            sse_events(
+                client.post(f"/api/chat/conversations/{conv['id']}/messages", json={**body, "image_options": options})
+            )[-1],
+            "message",
+        )
+        key, kwargs = pollo.generators[0]
+        assert key == "gptimage26"
+        assert (kwargs["quality"], kwargs["mode"], kwargs["seed"]) == ("high", "sunburst", 7)
+        params = jp.obj(jp.rows(msg, "media")[-1], "params")
+        assert (params["quality"], params["mode"], params["seed"]) == ("high", "sunburst", 7)
 
     def test_poller_keeps_the_result_extension(
         self,

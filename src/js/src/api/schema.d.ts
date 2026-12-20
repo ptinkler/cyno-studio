@@ -3043,6 +3043,8 @@ export interface components {
             generate_audio?: boolean | null;
             /** Kind */
             kind: string;
+            /** Mode */
+            mode?: string | null;
             /** Model */
             model: string;
             /**
@@ -3055,6 +3057,8 @@ export interface components {
              * @default
              */
             prompt?: string;
+            /** Quality */
+            quality?: string | null;
             /** Resolution */
             resolution?: string | null;
         };
@@ -3195,6 +3199,8 @@ export interface components {
             input_modalities: string[];
             /** Max Refs */
             max_refs?: number | null;
+            /** Modes */
+            modes?: string[] | null;
             /** Name */
             name: string;
             /** No Prompt */
@@ -3202,8 +3208,12 @@ export interface components {
             price?: components["schemas"]["ModelPrice"] | null;
             /** Privacy */
             privacy?: ("e2ee" | "tee" | "private" | "anonymized") | null;
+            /** Qualities */
+            qualities?: string[] | null;
             /** Resolutions */
             resolutions?: string[] | null;
+            /** Seed */
+            seed?: boolean | null;
             /** Tags */
             tags: string[];
             /** Tool */
@@ -3213,7 +3223,7 @@ export interface components {
         };
         /**
          * ImageTurnOptions
-         * @description Image options carry the camera move for Pollo's Camera Angle tool (unset: Pollo's default).
+         * @description Image options carry a quality and mode, and the camera move for Pollo's Camera Angle tool (unset: defaults).
          */
         ImageTurnOptions: {
             /** Aspect Ratio */
@@ -3226,8 +3236,14 @@ export interface components {
             elevation?: number | null;
             /** Generate Audio */
             generate_audio?: boolean | null;
+            /** Mode */
+            mode?: string | null;
+            /** Quality */
+            quality?: string | null;
             /** Resolution */
             resolution?: string | null;
+            /** Seed */
+            seed?: number | null;
             /** Zoom */
             zoom?: number | null;
         };
@@ -4639,6 +4655,8 @@ export interface components {
             reference_images?: boolean | null;
             /** Resolutions */
             resolutions?: string[] | null;
+            /** Seed */
+            seed?: boolean | null;
             /** Styles */
             styles?: boolean | null;
             /** Tags */
@@ -4695,6 +4713,8 @@ export interface components {
             mode?: string | null;
             /** Resolution */
             resolution?: string | null;
+            /** Seed */
+            seed?: number | null;
         };
         /**
          * Voice
