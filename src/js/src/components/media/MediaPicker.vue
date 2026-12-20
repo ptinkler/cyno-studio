@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
-import { useFocusTrap } from '../../composables/useFocusTrap'
+import BaseDialog from '../BaseDialog.vue'
 import { useCharacterTiles } from '../../composables/useCharacterTiles'
 import MediaGrid from './MediaGrid.vue'
 import GenerationModal from '../studio/GenerationModal.vue'
@@ -51,11 +51,6 @@ const props = withDefaults(
   },
 )
 const emit = defineEmits<{ pick: [items: LibraryEntry[]]; close: [] }>()
-const card = ref<HTMLElement | null>(null)
-useFocusTrap(
-  card,
-  computed(() => props.open),
-)
 const showToast = inject(showToastKey, noToast)
 
 const browser = useMediaBrowser()
@@ -221,7 +216,8 @@ function onDragOver(event: DragEvent): void {
   if (carriesFiles(event)) dragging.value = true
 }
 function onDragLeave(event: DragEvent): void {
-  if (!card.value?.contains(event.relatedTarget as Node | null)) dragging.value = false
+  const card = event.currentTarget as Node
+  if (!card.contains(event.relatedTarget as Node | null)) dragging.value = false
 }
 
 function confirm(): void {
@@ -231,79 +227,70 @@ function confirm(): void {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="backdrop" @click.self="emit('close')" @keydown.esc="emit('close')">
-      <div
-        ref="card"
-        class="dialog"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title"
-        @dragover.prevent="onDragOver"
-        @dragleave="onDragLeave"
-        @drop.prevent="upload($event.dataTransfer?.files ?? [])"
-      >
-        <div class="head">
-          <h3>{{ title }}</h3>
-          <MediaTabs v-if="kinds.length > 1" v-model="tab" :counts="counts" :kinds="kinds" />
-          <span class="spacer"></span>
-          <button class="iconbtn x" aria-label="Close" @click="emit('close')">
-            <svg class="ic"><use href="#s-close" /></svg>
-          </button>
-        </div>
+  <BaseDialog
+    :open="open"
+    :title="title"
+    width="60rem"
+    layer="modal-raised"
+    :style="{ height: 'min(48rem, calc(100dvh - 2.1333rem))' }"
+    @close="emit('close')"
+    @dragover.prevent="onDragOver"
+    @dragleave="onDragLeave"
+    @drop.prevent="upload($event.dataTransfer?.files ?? [])"
+  >
+    <template #head>
+      <MediaTabs v-if="kinds.length > 1" v-model="tab" :counts="counts" :kinds="kinds" />
+    </template>
+    <MediaToolbar
+      v-model:query="query"
+      :tab="tab"
+      :choices="choices"
+      :rest="rest"
+      :here="chat"
+      :characters="characters"
+    />
 
-        <MediaToolbar
-          v-model:query="query"
-          :tab="tab"
-          :choices="choices"
-          :rest="rest"
-          :here="chat"
-          :characters="characters"
-        />
-
-        <div class="body">
-          <p v-if="busy && !shown.length" class="empty">Loading…</p>
-          <p v-else-if="castView && !shown.length" class="empty">No character pictures yet.</p>
-          <p v-else-if="!shown.length" class="empty">
-            {{
-              filterCount || query.q.trim() || query.favsOnly
-                ? 'Nothing matches these filters.'
-                : query.source === 'upload'
-                  ? `No uploads yet: drop or paste ${takes} below.`
-                  : `Nothing here yet: drop or paste ${takes} below.`
-            }}
-          </p>
-          <MediaGrid
-            v-else
-            :items="shown"
-            :selected="selected"
-            :has-more="hasMore && !castView"
-            selectable
-            favourites
-            previews
-            @toggle="toggle"
-            @favourite="favourite"
-            @preview="viewing = $event"
-            @more="loadMore"
-          />
-        </div>
-
-        <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
-          <template v-if="uploading">Uploading {{ uploading }}…</template>
-          <template v-else>Drag & drop {{ takes }} here</template>
-        </DropZone>
-        <div class="actions">
-          <span class="muted">{{ summary }}</span>
-          <span class="spacer"></span>
-          <button class="btn btn-secondary" @click="emit('close')">Cancel</button>
-          <button class="btn btn-primary" :disabled="!selected.size" @click="confirm">
-            {{ selected.size > 1 ? `Add ${selected.size}` : 'Add' }}
-          </button>
-        </div>
-      </div>
+    <div class="list">
+      <p v-if="busy && !shown.length" class="empty">Loading…</p>
+      <p v-else-if="castView && !shown.length" class="empty">No character pictures yet.</p>
+      <p v-else-if="!shown.length" class="empty">
+        {{
+          filterCount || query.q.trim() || query.favsOnly
+            ? 'Nothing matches these filters.'
+            : query.source === 'upload'
+              ? `No uploads yet: drop or paste ${takes} below.`
+              : `Nothing here yet: drop or paste ${takes} below.`
+        }}
+      </p>
+      <MediaGrid
+        v-else
+        :items="shown"
+        :selected="selected"
+        :has-more="hasMore && !castView"
+        selectable
+        favourites
+        previews
+        @toggle="toggle"
+        @favourite="favourite"
+        @preview="viewing = $event"
+        @more="loadMore"
+      />
     </div>
-  </Teleport>
-  <!-- Outside the dialog's Teleport: nested teleports to <body> crash on teardown -->
+
+    <DropZone :accept="accept" :multiple="multiple" :highlight="dragging" compact @files="upload">
+      <template v-if="uploading">Uploading {{ uploading }}…</template>
+      <template v-else>Drag & drop {{ takes }} here</template>
+    </DropZone>
+    <template #actions>
+      <span class="muted">{{ summary }}</span>
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" @click="emit('close')">Cancel</button>
+      <button class="btn btn-primary" :disabled="!selected.size" @click="confirm">
+        {{ selected.size > 1 ? `Add ${selected.size}` : 'Add' }}
+      </button>
+    </template>
+  </BaseDialog>
+  <!-- Outside the dialog: nested teleports to <body> crash on teardown -->
   <GenerationModal
     v-if="open"
     :item="viewed"
@@ -320,60 +307,9 @@ function confirm(): void {
 </template>
 
 <style scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal-raised);
-  background: rgba(0, 0, 0, 0.6);
-  display: grid;
-  place-items: center;
-  padding: 1.0667rem;
-}
-
-.dialog {
-  position: relative;
-  width: min(60rem, 100%);
-  height: min(48rem, calc(100dvh - 2.1333rem));
-  display: flex;
-  flex-direction: column;
-  gap: 0.6667rem;
-  background: var(--sbg);
-  border: 1px solid var(--sborder);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-modal);
-  padding: 0.9333rem 1.2rem 1.0667rem;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.head h3 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.x {
-  width: 1.8667rem;
-  height: 1.8667rem;
-  margin-right: -6px;
-}
-
-.body {
+.list {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5333rem;
-}
-
-.spacer {
-  flex: 1;
 }
 </style>

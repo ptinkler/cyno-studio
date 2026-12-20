@@ -129,11 +129,11 @@ describe('InstructionPicker', () => {
       props: { instructions: [], groups: [], snippetIds: [], groupIds: [] },
       attachTo: document.body,
     })
-    await w.find('.add').trigger('click')
+    await w.find('.addpill').trigger('click')
     actionButton('New snippet')?.click()
     await flushPromises()
     expect(w.emitted('edit')?.[0]).toEqual([{ kind: 'snippet', id: null }])
-    await w.find('.add').trigger('click')
+    await w.find('.addpill').trigger('click')
     actionButton('New group')?.click()
     await flushPromises()
     expect(w.emitted('edit')?.[1]).toEqual([{ kind: 'group', id: null }])
@@ -178,7 +178,7 @@ describe('InstructionPicker', () => {
       props: { instructions: many, groups: [], snippetIds: [], groupIds: [] },
       attachTo: document.body,
     })
-    await w.find('.add').trigger('click')
+    await w.find('.addpill').trigger('click')
     const search = one(HTMLInputElement, '.dialog .sbox input')
     search.value = 'body 7'
     search.dispatchEvent(new Event('input'))
