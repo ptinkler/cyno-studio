@@ -17,9 +17,9 @@ from web.chat.constants import CHAT_PREVIEW_SIZE, VIDEO_MAX_POLL_ERRORS, VIDEO_P
 from web.chat.generation import MODERATION
 from web.chat.helpers import add_message_cost, chat_root, conversation_dir
 from web.chat.workers import with_owner_keys
-from web.core.metadata import MetadataDB, get_db
+from web.core.metadata import MediaFields, MediaItem, MetadataDB, get_db
 from web.core.threads import start_thread
-from web.jsonutil import as_objects
+from web.jsonutil import as_number, as_object, as_objects, as_str
 from web.media import scrub
 from web.media.index import remember_message_media
 from web.media.kinds import AUDIO_SUFFIXES, IMAGE_SUFFIXES, VIDEO_SUFFIXES
@@ -73,16 +73,15 @@ def _record_completed(
     db: MetadataDB,
     source: _VideoProvider,
     target: _PollTarget,
-    item: dict[str, JsonValue],
+    item: MediaItem,
     job: Mapping[str, JsonValue],
 ) -> None:
     """Download a finished job's file and mark its card done (or errored if the download fails)."""
     transcript = job.get("transcript")
     if isinstance(transcript, Mapping):
-        _record_transcript(db, target, transcript, job.get("credits"))
+        _record_transcript(db, target, transcript, as_number(job.get("credits")))
         return
-    kind = item.get("kind")
-    name = _result_name(kind if isinstance(kind, str) else None, job)
+    name = _result_name(item.get("kind"), job)
     try:
         source.download_video(target.job_id, conversation_dir(target.conv_id) / name)
         scrub.clean_file(conversation_dir(target.conv_id) / name)
@@ -94,7 +93,7 @@ def _record_completed(
     cost = usage.get("cost") if isinstance(usage, Mapping) else None
     cost = float(cost) if isinstance(cost, int | float) and not isinstance(cost, bool) else None
     msg = db.update_chat_media_item(
-        target.message_id, target.media_id, status="done", file=name, cost=cost, credits=job.get("credits")
+        target.message_id, target.media_id, status="done", file=name, cost=cost, credits=as_number(job.get("credits"))
     )
     if msg:
         add_message_cost(target.message_id, cost)
@@ -103,7 +102,7 @@ def _record_completed(
 
 
 def _record_transcript(
-    db: MetadataDB, target: _PollTarget, transcript: Mapping[str, JsonValue], charged: JsonValue
+    db: MetadataDB, target: _PollTarget, transcript: Mapping[str, JsonValue], charged: float | None
 ) -> None:
     """Save a transcript as an .srt beside the chat's files, and put its words on the card."""
     text = transcript.get("text")
@@ -114,34 +113,27 @@ def _record_transcript(
     log.info("transcript %s saved as %s", target.job_id, name)
 
 
-def _record_failed(
-    db: MetadataDB, target: _PollTarget, item: dict[str, JsonValue], job: Mapping[str, JsonValue]
-) -> None:
+def _record_failed(db: MetadataDB, target: _PollTarget, item: MediaItem, job: Mapping[str, JsonValue]) -> None:
     """Mark a card errored with the provider's verdict (failed / cancelled / expired)."""
-    kind = item.get("kind")
-    kind_name = kind if isinstance(kind, str) else "video"
-    error_value = job.get("error")
-    error = error_value if isinstance(error_value, str) else f"{kind_name.title()} {job.get('status')}"
+    kind = item.get("kind") or "video"
+    error = as_str(job.get("error")) or f"{kind.title()} {job.get('status')}"
     # A provider that charges for a failed job says so here; record it so
     # the charge shows up in the usage breakdown like any other. The
     # verdict replaces the submit reply as the stored response, so the
     # request view doesn't still read "accepted".
-    extra = {k: job[k] for k in ("credits", "response") if job.get(k) is not None}
-    db.update_chat_media_item(
-        target.message_id,
-        target.media_id,
-        status="error",
-        error=error,
-        moderated=bool(MODERATION.search(error)),
-        **extra,
-    )
+    failed: MediaFields = {"status": "error", "error": error, "moderated": bool(MODERATION.search(error))}
+    if (charged := as_number(job.get("credits"))) is not None:
+        failed["credits"] = charged
+    if isinstance(response := job.get("response"), Mapping):
+        failed["response"] = as_object(response)
+    db.update_chat_media_item(target.message_id, target.media_id, **failed)
 
 
 def _settle(
     db: MetadataDB,
     source: _VideoProvider,
     target: _PollTarget,
-    item: dict[str, JsonValue],
+    item: MediaItem,
     job: Mapping[str, JsonValue],
 ) -> bool:
     """Record a finished job on its card; False while it is still running."""
@@ -190,12 +182,11 @@ def _resume_message_media(db: MetadataDB) -> int:
         for item in msg.media:
             if item.get("status") != "pending":
                 continue
-            media_id, job_id = item.get("id"), item.get("job_id")
-            if isinstance(media_id, str) and isinstance(job_id, str):
-                start_video_poller(msg.conversation_id, msg.id, media_id, job_id)
+            if job_id := item.get("job_id"):
+                start_video_poller(msg.conversation_id, msg.id, item["id"], job_id)
                 resumed += 1
-            elif isinstance(media_id, str):
-                db.update_chat_media_item(msg.id, media_id, status="error", error="Interrupted by server restart")
+            else:
+                db.update_chat_media_item(msg.id, item["id"], status="error", error="Interrupted by server restart")
     return resumed
 
 
@@ -204,10 +195,9 @@ def _resume_library_media(db: MetadataDB) -> int:
     resumed = 0
     for lib in db.list_chat_library():
         item = lib.item
-        media_id, job_id = item.get("id"), item.get("job_id")
-        if item.get("status") == "pending" and isinstance(media_id, str) and isinstance(job_id, str):
+        if item.get("status") == "pending" and (job_id := item.get("job_id")):
             # message_id 0 never exists, so updates go straight to the library row
-            start_video_poller(lib.conversation_id, 0, media_id, job_id)
+            start_video_poller(lib.conversation_id, 0, item["id"], job_id)
             resumed += 1
     return resumed
 

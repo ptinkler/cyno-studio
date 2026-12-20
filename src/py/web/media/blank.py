@@ -9,9 +9,8 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from web.core import config
-from web.core.metadata import ChatLibraryItem, ChatMessage, MetadataDB
-from web.jsonutil import as_str
-from web.media.paths import MediaItem, chat_dir
+from web.core.metadata import ChatLibraryItem, ChatMessage, MediaItem, MetadataDB
+from web.media.paths import chat_dir
 from web.media.thumbs import thumb_path
 from web.uploads.files import (
     is_blank_image,
@@ -92,7 +91,7 @@ def blocked_reason(conv_id: str, item: MediaItem) -> str | None:
         return None
     if item.get("status") == "error":
         return "moderated" if item.get("moderated") else None
-    file = as_str(item.get("file"))
+    file = item.get("file")
     if item.get("kind") == "image" and item.get("status") == "done" and file:
         path = chat_dir(conv_id) / file
         if path.is_file() and is_blank_file(path):

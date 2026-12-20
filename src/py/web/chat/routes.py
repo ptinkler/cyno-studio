@@ -64,9 +64,9 @@ from web.chat.schemas import (
 )
 from web.core import config
 from web.core.clock import local_now
-from web.core.metadata import MetadataDB, get_db
+from web.core.metadata import MediaFields, MediaItem, MetadataDB, get_db
 from web.core.threads import start_thread
-from web.jsonutil import as_list, as_object, as_objects, as_str
+from web.jsonutil import as_list, as_object, as_str
 from web.media.index import remove_unused_file
 from web.media.paths import chat_dir, chat_file
 from web.safepath import inside
@@ -401,7 +401,7 @@ class _Fork:
     def __init__(self, src: Path, dst: Path, char_map: dict[int, int]) -> None:
         self.src, self.dst, self.char_map = src, dst, char_map
 
-    def media_item(self, item: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    def media_item(self, item: MediaItem) -> MediaItem:
         # The id stays: the chat model knows each picture by it, and the branch's history still names them
         item = {**item, "id": item.get("id") or uuid.uuid4().hex[:8]}
         if item.get("status") == "pending":
@@ -412,21 +412,22 @@ class _Fork:
                 "error": "Still rendering in the original chat when this one was branched",
             }
         self._carry(item)
-        if versions := as_objects(item.get("versions")):
-            for version in versions:
-                self._carry(version)
-            item["versions"] = list[JsonValue](versions)
+        versions: list[MediaFields] = [{**v} for v in item.get("versions") or []]
+        for version in versions:
+            self._carry(version)
+        if versions:
+            item["versions"] = versions
         return item
 
-    def _carry(self, version: dict[str, JsonValue]) -> None:
+    def _carry(self, version: MediaFields) -> None:
         """Link one version's file into the branch and point its settings at the branch (in place).
 
         Every version comes along, not only the one showing, so the branch's arrows reach them all and deleting the
         original chat loses none of them (the files are links: the bytes stay while any chat still has them).
         """
-        if file := as_str(version.get("file")):
+        if file := version.get("file"):
             self._link(file)
-        if params := as_object(version.get("params")):
+        if params := dict(version.get("params") or {}):
             version["params"] = params
             self._remap_params(params)
 
@@ -620,15 +621,11 @@ def _branch_now(db: MetadataDB, conv_id: str) -> ShownBranch:
     return ShownBranch.model_validate({"conversation": conversation.to_dict(), "messages": shown_branch(conv_id)})
 
 
-def _delete_detached_media(db: MetadataDB, conv_id: str, detached: list[dict[str, JsonValue]]) -> None:
+def _delete_detached_media(db: MetadataDB, conv_id: str, detached: list[MediaItem]) -> None:
     """Delete the files and library rows of media detached from a deleted prompt turn."""
     for item in detached:
-        media_id = item.get("id")
-        if not isinstance(media_id, str):
-            raise TypeError(media_id)
-        db.delete_chat_library_item(media_id)
-        file = item.get("file")
-        if isinstance(file, str):
+        db.delete_chat_library_item(item["id"])
+        if file := item.get("file"):
             remove_unused_file(db, conv_id, chat_file(conv_id, file))
 
 

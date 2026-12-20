@@ -16,9 +16,6 @@ from web.uploads.files import (
     safe_filename,
 )
 
-# One media card of a chat message or detached library entry, as stored (see web/chat/__init__.py).
-type MediaItem = dict[str, JsonValue]
-
 
 class ChatRef(TypedDict):
     """A chat a picture is in: its id and title."""

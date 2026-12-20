@@ -21,7 +21,7 @@ from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
 from web.chat import tools as chat_tools
 from web.core import request_log
-from web.core.metadata import MetadataDB
+from web.core.metadata import MediaItem, MetadataDB
 from web.providers import ImageRequest, openrouter
 from web.types import Catalogue, JsonValue
 
@@ -236,7 +236,7 @@ class TestConversationalImageModels:
     def _setup(self, chat: None, db: MetadataDB, conv: ConversationOut, with_prior_image: bool = True) -> None:
         chat_catalogue.seed_models(self.CATALOGUE)
         db.add_chat_message(conv["id"], "user", "write a story about Linh, with a photo")
-        media: list[dict[str, JsonValue]] = []
+        media: list[MediaItem] = []
         if with_prior_image:
             (chat_pkg.conversation_dir(conv["id"]) / "g0.png").write_bytes(png_bytes())
             media = [
@@ -391,7 +391,7 @@ class TestConversationalImageModels:
         assert [m["role"] for m in got.messages] == ["user", "assistant", "user"]
         assert got.messages[1] == {"role": "assistant", "content": "Linh lifted."}
         assert jp.text(got.messages, 2, "content", 0, "text") == "Linh lifting"
-        assert jp.must(db.get_chat_message(msg.id)).media[0]["status"] == "done"
+        assert jp.must(db.get_chat_message(msg.id)).media[0].get("status") == "done"
 
 
 class TestOpenRouterChatImages:

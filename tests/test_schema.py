@@ -87,7 +87,7 @@ def test_adopting_still_runs_the_migrations_after_it(tmp_path: Path) -> None:
     ensure_schema(db2.engine, path, fresh=False)
     assert must(_version(path)) > ADOPT_AT  # moved past the adoption point
     media = must(db2.get_chat_message(msg.id)).media
-    assert media[0]["model"] == "pollo/seedream"  # 0027 ran
+    assert media[0].get("model") == "pollo/seedream"  # 0027 ran
 
 
 def test_a_broken_migration_stops_startup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -31,6 +31,7 @@ from tests.jsonpath import flag, integer, obj, rows, seq, text
 from tests.stubs import stub
 from web.core import metadata
 from web.core.metadata import ChatConversation, MetadataDB
+from web.media.paths import LibraryEntry
 from web.types import JsonValue
 
 pytest_plugins = ["tests.api_fixtures"]
@@ -547,6 +548,56 @@ class TestListWithoutWaiting:
         index_mod.remember_message_media(done)
         assert key in _items(client)
         assert deferred  # a rebuild is still asked for
+
+    def test_only_writes_the_list_shows_make_it_stale(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation, deferred: list[Callable[[], None]]
+    ) -> None:
+        """Test that a text message or a pin keeps the list fresh, while media, a rename or a delete do not."""
+
+        def fresh() -> bool:
+            return flag(client.get("/api/media"), "fresh")
+
+        assert fresh()
+        db.add_chat_message(conv.id, "user", "hello")
+        db.set_conversation_pinned(conv.id, pinned=True)
+        assert fresh()
+        changes: list[Callable[[], object]] = [
+            lambda: db.add_chat_message(conv.id, "assistant", "", media=[{"id": "x", "kind": "image"}]),
+            lambda: db.update_conversation(conv.id, title="Wolf chat"),
+            lambda: db.delete_conversation(conv.id),
+        ]
+        for change in changes:
+            change()
+            assert not fresh()
+            deferred.pop()()
+            assert fresh()
+
+    def test_a_generation_that_lands_during_a_rebuild_stays_listed(
+        self,
+        client: TestClient,
+        db: MetadataDB,
+        conv: ChatConversation,
+        deferred: list[Callable[[], None]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that an item patched in while a rebuild reads an older snapshot is in the rebuilt list too."""
+        _items(client)
+        db.update_conversation(conv.id, title="Wolf chat")
+        _items(client)  # stale: a rebuild is asked for, held back
+        (config.ROOT_DIR / "chat" / conv.id / "vid_new.mp4").write_bytes(b"mp4")
+        real = index_mod.build_items
+
+        def slow_build(db_: MetadataDB) -> list[LibraryEntry]:
+            items = real(db_)  # the snapshot, taken before the generation finishes
+            msg = db.add_chat_message(
+                conv.id, "assistant", "", media=[{"id": "v", "kind": "video", "status": "done", "file": "vid_new.mp4"}]
+            )
+            index_mod.remember_message_media(msg)
+            return items
+
+        monkeypatch.setattr(index_mod, "build_items", slow_build)
+        deferred.pop()()
+        assert f"chat:{conv.id}:vid_new.mp4" in _items(client)  # the rebuilt list, before any further rebuild
 
     def test_each_folder_is_read_once_per_build(
         self, db: MetadataDB, conv: ChatConversation, monkeypatch: pytest.MonkeyPatch

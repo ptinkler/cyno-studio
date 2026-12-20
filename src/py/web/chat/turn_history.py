@@ -40,9 +40,8 @@ class HistoryTurn(TurnBase):
         """Every picture the chat model can name, by its id: the chat's (the version showing) and the characters'."""
         found: dict[str, str] = {}
         for item in [*(i for m in self.history for i in m.media), *self.media]:
-            item_id, file = item.get("id"), item.get("file")
-            if item.get("kind") == "image" and isinstance(item_id, str) and isinstance(file, str):
-                found[item_id] = file
+            if item.get("kind") == "image" and (file := item.get("file")):
+                found[item["id"]] = file
         for char in self.characters:
             found.update(character_pictures(char))
         return found
@@ -64,7 +63,7 @@ class HistoryTurn(TurnBase):
 
     def _latest_media_file(self, *kinds: str) -> str | None:
         for item in [*reversed(self.media), *(i for m in reversed(self.history) for i in reversed(m.media))]:
-            if item["kind"] in kinds and item.get("status") == "done" and isinstance((file := item.get("file")), str):
+            if item.get("kind") in kinds and item.get("status") == "done" and (file := item.get("file")):
                 return file
         return None
 

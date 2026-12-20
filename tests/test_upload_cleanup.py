@@ -25,7 +25,7 @@ def _now() -> datetime:
 
 def _message_with(db: MetadataDB, url: str) -> int:
     conv = db.create_conversation()
-    msg = db.add_chat_message(conv.id, "assistant", media=[{"id": "m1", "log": {"request": {"image": url}}}])
+    msg = db.add_chat_message(conv.id, "assistant", media=[{"id": "m1", "request": {"image": url}}])
     return msg.id
 
 

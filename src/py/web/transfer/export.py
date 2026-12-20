@@ -40,7 +40,7 @@ from starlette.background import BackgroundTask
 from web.auth.users import require_user
 from web.chat import ConversationCreate, api_create_conversation, conversation_dir
 from web.core.clock import local_now
-from web.core.metadata import get_db, iso
+from web.core.metadata import as_json, from_json, get_db, iso
 from web.core.metadata.imports import ImportStamp
 from web.core.metadata.models import ChatConversation
 from web.transfer.character_refs import snapshot_card
@@ -96,7 +96,7 @@ def _conversation_out(
                 "parent_id": m.parent_id,
                 "role": m.role,
                 "content": m.content,
-                "media": [snapshot_card(item, taken) for item in m.media],
+                "media": [as_json(snapshot_card(item, taken)) for item in m.media],
                 "model": m.model,
                 "mode": m.mode,
                 "lane": m.lane,
@@ -111,7 +111,7 @@ def _conversation_out(
         "library": [
             {
                 "media_id": lib.media_id,
-                "item": snapshot_card(lib.item, taken),
+                "item": as_json(snapshot_card(lib.item, taken)),
                 "created_at": iso(lib.created_at),
                 "detached_at": iso(lib.detached_at),
             }
@@ -291,7 +291,7 @@ def _messages(data: Mapping[str, JsonValue]) -> list["NativeMessage"]:
                 "parent_import_id": str(parent) if isinstance(parent, int) else None,
                 "role": role,
                 "content": _str(m.get("content")) or "",
-                "media": [_obj(i) for i in media if isinstance(i, dict)] if isinstance(media, list) else [],
+                "media": [from_json(_obj(i)) for i in media if isinstance(i, dict)] if isinstance(media, list) else [],
                 "model": _str(m.get("model")),
                 "mode": _str(m.get("mode")) or "auto",
                 "lane": _str(m.get("lane")),
@@ -325,7 +325,7 @@ def _library(data: Mapping[str, JsonValue]) -> list["NativeLibraryItem"]:
         out.append(
             {
                 "media_id": media_id,
-                "item": item,
+                "item": from_json(item),
                 "created_at": _when(lib.get("created_at")) or now,
                 "detached_at": _when(lib.get("detached_at")) or now,
             }
