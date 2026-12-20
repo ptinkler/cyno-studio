@@ -2,19 +2,31 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
+from typing import TYPE_CHECKING, Protocol, TypedDict
 
 if TYPE_CHECKING:
     from web.providers.pollo.engine._shared import Payload
     from web.types import JsonValue
 
 
-class VideoRow(TypedDict, total=False):
-    """One video model's table row: overrides of the defaults, plus its endpoint."""
+class _Optional(TypedDict, total=False):
+    """Settings a model may leave out even once its defaults are layered in."""
 
     PROVIDER: str
     MODEL: str
     V1_URL: str
+    FORCE_RESOLUTION: str
+    DEFAULT_RATIO: str
+    DEFAULT_MODE: str
+    MODE_DEFAULT: str
+    MODES: tuple[str, ...]
+    MODE_PRO_RESOLUTIONS: tuple[str, ...]
+    NEEDS_PROMPT: bool
+
+
+class VideoRow(_Optional, total=False):
+    """One video model's table row: overrides of the defaults, plus its endpoint."""
+
     endpoint: str
     builder: str
     VALID_LENGTHS: tuple[int, ...]
@@ -22,12 +34,6 @@ class VideoRow(TypedDict, total=False):
     VALID_RATIOS: tuple[str, ...]
     DEFAULT_RESOLUTION: str
     DEFAULT_LENGTH: int
-    DEFAULT_RATIO: str
-    FORCE_RESOLUTION: str
-    DEFAULT_MODE: str
-    MODE_DEFAULT: str
-    MODES: tuple[str, ...]
-    MODE_PRO_RESOLUTIONS: tuple[str, ...]
     HAS_GENERATE_AUDIO: bool
     HAS_WEB_SEARCH: bool
     HAS_SEED: bool
@@ -43,7 +49,6 @@ class VideoRow(TypedDict, total=False):
     REF_HAS_GENERATE_AUDIO: bool
     REF_VALID_LENGTHS: tuple[int, ...]
     REF_VALID_RESOLUTIONS: tuple[str, ...]
-    NEEDS_PROMPT: bool
     RESOLUTION_IS_MODE: bool
     MODE_ON_TEXT: bool
     TEXT_TO_VIDEO: bool
@@ -52,7 +57,7 @@ class VideoRow(TypedDict, total=False):
     NO_AUDIO_WITH_IMAGE_TAIL: bool
 
 
-class VideoCfg(TypedDict):
+class VideoCfg(_Optional):
     """A video model's settings once the defaults are layered under its row."""
 
     VALID_LENGTHS: tuple[int, ...]
@@ -83,16 +88,6 @@ class VideoCfg(TypedDict):
     IMAGE_AS_REF: bool
     IMAGE_TAIL_NEEDS_PRO: bool
     NO_AUDIO_WITH_IMAGE_TAIL: bool
-    PROVIDER: NotRequired[str]
-    MODEL: NotRequired[str]
-    V1_URL: NotRequired[str]
-    FORCE_RESOLUTION: NotRequired[str]
-    DEFAULT_RATIO: NotRequired[str]
-    DEFAULT_MODE: NotRequired[str]
-    MODE_DEFAULT: NotRequired[str]
-    MODES: NotRequired[tuple[str, ...]]
-    MODE_PRO_RESOLUTIONS: NotRequired[tuple[str, ...]]
-    NEEDS_PROMPT: NotRequired[bool]
 
 
 class Inputs(TypedDict):

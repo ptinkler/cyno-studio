@@ -16,10 +16,8 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-import httpx2
-
 from web.core import net_guard
-from web.uploads.errors import UploadFailedError, UploadHttpError
+from web.uploads.send import TIMEOUT, send_file
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -87,18 +85,15 @@ def upload(target: BucketTarget, filepath: Path) -> str:
     path = "/" + quote(f"{target.bucket}/{key}", safe="/-_.~")
     put_url = object_url(target, Presign("PUT", host, path, PUT_SECONDS, headers), now)
     kind = mimetypes.guess_type(filepath.name)[0] or "application/octet-stream"
-    try:
-        with filepath.open("rb") as body:
-            request = net_guard.public_http.build_request(
-                "PUT",
-                put_url,
-                content=body,
-                headers={**headers, "Content-Type": kind, "Content-Length": str(filepath.stat().st_size)},
-                timeout=httpx2.Timeout(60, connect=8, write=None),
-            )
-            resp = net_guard.send_public(net_guard.public_http, request)
-    except (httpx2.HTTPError, net_guard.UnsafeURLError, OSError) as exc:
-        raise UploadFailedError(exc) from exc
-    if not resp.is_success:
-        raise UploadHttpError(resp.status_code, resp.text)
+    size = str(filepath.stat().st_size)
+    send_file(
+        filepath,
+        lambda body: net_guard.public_http.build_request(
+            "PUT",
+            put_url,
+            content=body,
+            headers={**headers, "Content-Type": kind, "Content-Length": size},
+            timeout=TIMEOUT,
+        ),
+    )
     return object_url(target, Presign("GET", host, path, target.link_seconds, {}), now)

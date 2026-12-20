@@ -1,6 +1,6 @@
 """Which Pollo models exist: the chat catalogues, voices, and model-key lookup."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import httpx2
 
@@ -9,7 +9,7 @@ from web.core.config import POLLO_API_TIMEOUT, POLLO_PLATFORM_BASE
 from web.jsonutil import as_object, as_objects, body_of
 from web.providers.pollo.engine import AUDIO_GENERATORS, IMAGE_GENERATORS, VIDEO_GENERATORS
 from web.providers.pollo.engine.registry import ModelSpec
-from web.providers.pollo.errors import ApiKeyMissingError, StyleListError, UnknownModelError, VoiceListError
+from web.providers.pollo.errors import ApiKeyMissingError, PolloError, StyleListError, UnknownModelError, VoiceListError
 from web.providers.pollo.models import MODEL_INFO, ModelInfo
 from web.types import JsonValue, ModelEntry
 
@@ -151,22 +151,29 @@ def list_audio_models() -> list[ModelEntry]:
 def list_voices(page: int = 1, page_size: int = 50, **filters: str) -> dict[str, JsonValue]:
     """Pollo's official TTS voices ({"voices": [...], "total"}). A free GET."""
     params = {"page": page, "pageSize": page_size, **{k: v for k, v in filters.items() if v}}
-    try:
-        resp = httpx2.get(
-            f"{POLLO_PLATFORM_BASE}/config/voice/items",
-            params=params,
-            headers={"x-api-key": keyctx.provider_key("pollo") or ""},
-            timeout=POLLO_API_TIMEOUT,
-        )
-        resp.raise_for_status()
-        body = as_object(body_of(resp))
-    except (httpx2.HTTPError, ValueError) as e:
-        raise VoiceListError(e) from e
+    body = _config_get("voice/items", params, VoiceListError)
     keep = ("voiceId", "voiceName", "sampleAudio", "language", "gender", "age", "voiceStyle", "accent", "engineCode")
     listing = _page_of(body)
     voices: list[JsonValue] = [{k: v.get(k) for k in keep} for v in as_objects(listing.get("data"))]
     total = listing.get("total")
     return {"voices": voices, "total": total if isinstance(total, int) else len(voices)}
+
+
+def _config_get(
+    path: str, params: Mapping[str, str | int], error: Callable[[Exception], PolloError]
+) -> dict[str, JsonValue]:
+    """A free GET of one of Pollo's config lists; any failure raises `error`."""
+    try:
+        resp = httpx2.get(
+            f"{POLLO_PLATFORM_BASE}/config/{path}",
+            params=params,
+            headers={"x-api-key": keyctx.provider_key("pollo") or ""},
+            timeout=POLLO_API_TIMEOUT,
+        )
+        resp.raise_for_status()
+        return as_object(body_of(resp))
+    except (httpx2.HTTPError, ValueError) as e:
+        raise error(e) from e
 
 
 def _page_of(body: dict[str, JsonValue]) -> dict[str, JsonValue]:
@@ -181,17 +188,7 @@ def _page_of(body: dict[str, JsonValue]) -> dict[str, JsonValue]:
 
 def list_video_styles() -> list[JsonValue]:
     """Pollo's video-to-video styles ([{code, label, img}]). A free GET."""
-    try:
-        resp = httpx2.get(
-            f"{POLLO_PLATFORM_BASE}/config/video/video2video/styles",
-            params={"language": "en"},
-            headers={"x-api-key": keyctx.provider_key("pollo") or ""},
-            timeout=POLLO_API_TIMEOUT,
-        )
-        resp.raise_for_status()
-        body = as_object(body_of(resp))
-    except (httpx2.HTTPError, ValueError) as e:
-        raise StyleListError(e) from e
+    body = _config_get("video/video2video/styles", {"language": "en"}, StyleListError)
     return [
         {"code": s.get("code"), "label": s.get("label"), "img": s.get("coverWebp") or s.get("img")}
         for s in as_objects(body.get("data"))

@@ -2,13 +2,13 @@ import type { DeadFile, DeadGroup } from '../composables/storageApi'
 
 // The storage check's files as groups (in a fixed order), each split by the folder its files are in
 
-export interface DeadFolder {
+interface DeadFolder {
   path: string
   files: DeadFile[]
   size: number
 }
 
-export interface DeadFileGroup {
+interface DeadFileGroup {
   key: DeadGroup
   label: string
   hint: string

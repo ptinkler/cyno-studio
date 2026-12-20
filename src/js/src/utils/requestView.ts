@@ -12,7 +12,7 @@ export type Part =
   | { kind: 'fields'; fields: Field[] }
 
 /** One message of a chat: who it is from, and what's in it. */
-export interface Message {
+interface Message {
   role: string
   parts: Part[]
 }
@@ -32,7 +32,7 @@ interface RequestView {
 const DATA_URL = /^data:(\w+)\/([\w.+-]+);base64,…\s*\(([^)]+)\)$/
 
 /** A value as text: strings as they are, pictures as a label, anything else as compact JSON. */
-export function show(value: unknown): string {
+function show(value: unknown): string {
   if (typeof value === 'string') return imageLabel(value) ?? value
   if (value === null || value === undefined) return '—'
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)

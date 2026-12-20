@@ -118,9 +118,6 @@ export const attachment = (given: Partial<Attachment> = {}): Attachment => ({
   ...given,
 })
 
-/** A thread in the sidebar list (a chat's summary is a chat without its messages). */
-export const thread = conversation
-
 /** A space (folder of threads). */
 export const space = (given: Partial<Space> = {}): Space => ({
   id: 1,

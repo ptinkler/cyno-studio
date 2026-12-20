@@ -11,7 +11,6 @@ export type ConversationView = Schemas['ConversationView']
 export type ShownMessage = Schemas['ShownMessage']
 export type ConversationMessage = Schemas['ConversationMessage']
 export type MediaCard = Schemas['MediaCard']
-export type MediaVersion = Schemas['MediaVersion']
 export type SpendRequest = Schemas['SpendRequest']
 export type SpendPart = Schemas['SpendPart']
 

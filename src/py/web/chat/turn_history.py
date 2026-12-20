@@ -5,12 +5,11 @@ from datetime import datetime
 
 from web.chat.catalogue import RefMode, model_info
 from web.chat.generation import Window, character_pictures, characters_parts, conversation
-from web.chat.helpers import effective_ids
 from web.chat.tools import (
     SYSTEM_PROMPT,
 )
 from web.chat.turn_base import TurnBase
-from web.core.metadata.models import ChatInstruction, ChatMessage
+from web.core.metadata.models import ChatMessage
 from web.types import JsonValue
 
 log = logging.getLogger(__name__)
@@ -106,16 +105,6 @@ class HistoryTurn(TurnBase):
             ]
             messages += rewrite_turn
         return messages
-
-    def _chat_instructions(self) -> list[ChatInstruction]:
-        """The instruction snippets applied to this chat: its own, its defaults', and those in its groups."""
-        conv = self.db.get_conversation(self.conv_id)
-        ids = set(effective_ids(conv, "instruction"))
-        group_ids = set(effective_ids(conv, "instruction_group"))
-        for group in self.db.list_instruction_groups():
-            if group.id in group_ids:
-                ids.update(group.snippet_ids)
-        return [i for i in self.db.list_instructions() if i.id in ids]
 
     def build_ref_items(self, ref_mode: RefMode) -> list[dict[str, str]]:
         """Build the named reference list for a reference-to-video model.

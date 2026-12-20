@@ -3,10 +3,10 @@ import PageBar from './PageBar.vue'
 import { ref, computed, onMounted, inject } from 'vue'
 import { showToastKey, noToast } from '../../injection'
 import { useRouter } from 'vue-router'
-import { confirmDialog } from '../../composables/useDialog'
 import CharacterEditor from '../characters/CharacterEditor.vue'
 import type { Character, ListedCharacter } from '../../composables/charactersApi'
-import { fetchCharacters, promoteCharacter, deleteCharacter, characterAvatar } from '../../composables/charactersApi'
+import { fetchCharacters, promoteCharacter, characterAvatar } from '../../composables/charactersApi'
+import { confirmDeleteCharacter } from '../../composables/useCharacters'
 import { messageOf } from '../../utils/errors'
 
 const emit = defineEmits<{ close: [] }>()
@@ -53,19 +53,7 @@ async function promote(character: ListedCharacter): Promise<void> {
   }
 }
 async function remove(character: ListedCharacter): Promise<void> {
-  const confirmed = await confirmDialog({
-    title: `Delete “${character.name}”?`,
-    message: 'Its images are deleted too.',
-    confirmLabel: 'Delete',
-    danger: true,
-  })
-  if (!confirmed) return
-  try {
-    await deleteCharacter(character.id)
-    onDeleted(character.id)
-  } catch (e) {
-    showToast(`Delete failed: ${messageOf(e)}`, 'error')
-  }
+  if (await confirmDeleteCharacter(character, showToast)) onDeleted(character.id)
 }
 onMounted(load)
 </script>

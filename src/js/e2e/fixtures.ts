@@ -4,10 +4,10 @@ import type { APIRequestContext, Page } from '@playwright/test'
 // What every end-to-end test gets: a signed-in page with a Venice key (pointed at the mock), and the mock's
 // control API, reset before the test.
 
-export const MOCK = 'http://127.0.0.1:5056'
+const MOCK = 'http://127.0.0.1:5056'
 
 /** One request the app sent to a mock provider. */
-export interface MockRequest {
+interface MockRequest {
   provider: string
   method: string
   path: string
@@ -15,7 +15,7 @@ export interface MockRequest {
   params: Record<string, string>
 }
 
-export class Mock {
+class Mock {
   constructor(private readonly http: APIRequestContext) {}
 
   async reset(): Promise<void> {

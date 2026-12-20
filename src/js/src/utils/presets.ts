@@ -8,7 +8,7 @@ interface MediaOptions {
 }
 
 /** A saved Generate-page preset: the mode it opens in, a model per kind and the options for images and video. */
-export interface Preset {
+interface Preset {
   mode?: string
   models?: Partial<Record<MediaKind, string | null>>
   imageOpts?: MediaOptions

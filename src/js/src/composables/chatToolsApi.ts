@@ -4,8 +4,6 @@ import { api } from './useApi'
 // Composer helpers: price a generation, rewrite a prompt, list voices, stop a running reply.
 type Schemas = components['schemas']
 
-export type Voice = Schemas['Voice']
-
 // Pollo's credit estimate for a generation ({ estimate: { credits, full_credits } | null })
 export const estimateChatCost = (data: Schemas['EstimateRequest']) => api.post('/api/chat/estimate', data)
 export const enhanceChatPrompt = (data: Schemas['EnhancePrompt']) => api.post('/api/chat/enhance-prompt', data)

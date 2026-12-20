@@ -18,7 +18,7 @@ import web.core.config as config
 import web.media.index as index_mod
 from tests import jsonpath as jp
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks, tool_chunks
-from tests.chat_support import FakeImages, FakeStream, FakeVideoSubmit, InlineThread, PollerStarts
+from tests.chat_support import FakeImages, FakeStream, FakeVideoSubmit, InlineThread, PollerStarts, library_item
 from tests.jsonpath import dig, integer, must, obj, rows, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
@@ -364,7 +364,7 @@ class TestEditAndLibrary:
 
         monkeypatch.setattr(openrouter, "download_video", fake_download)
         chat_polling.poll_video(conv["id"], msg.id, "v1", "gen-vid-1")
-        item = jp.must(db.get_chat_library_item("v1")).item
+        item = jp.must(library_item(db, "v1")).item
         assert item.get("status") == "done"
         assert jp.text(item, "file").endswith(".mp4")
         assert item.get("cost") == 0.3
@@ -397,7 +397,7 @@ class TestEditAndLibrary:
         )
         db.delete_chat_below(conv["id"], prompt.id)
         client.delete(f"/api/chat/conversations/{conv['id']}")
-        assert db.get_chat_library_item("i2") is None
+        assert library_item(db, "i2") is None
 
     def test_deleting_conversation_can_keep_its_files(
         self, client: TestClient, conv: ConversationOut, chat: None
@@ -434,7 +434,7 @@ class TestEditAndLibrary:
         )
         client.delete(f"/api/chat/messages/{user.id}?delete_media=true")
         assert not (chat_pkg.conversation_dir(conv["id"]) / "img_x.png").exists()
-        assert db.get_chat_library_item("m1") is None
+        assert library_item(db, "m1") is None
 
 
 class TestModerationAndRegenerate:

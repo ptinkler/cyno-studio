@@ -93,26 +93,6 @@ def _updated(db: MetadataDB, character_id: int, **fields: JsonValue) -> Characte
     return char
 
 
-def _copy_files(character_id: int, files: list[Path]) -> list[str]:
-    """Copy image files into the character's folder under fresh names; the names, in order."""
-    d = char_dir(character_id)
-    d.mkdir(parents=True, exist_ok=True)
-    names: list[str] = []
-    for f in files[:MAX_IMAGES]:
-        name_on_disk = f"img_{uuid.uuid4().hex[:12]}{f.suffix.lower()}"
-        shutil.copyfile(f, d / name_on_disk)
-        names.append(name_on_disk)
-    return names
-
-
-def replace_images(char: Character, files: list[Path], db: MetadataDB) -> Character:
-    """Give the character copies of these files as its reference images, dropping the old ones."""
-    names = _copy_files(char.id, files)
-    for old in char.images:
-        char_file(char.id, old).unlink(missing_ok=True)
-    return _updated(db, char.id, images=names)
-
-
 def copy_to_conversation(char: Character, conversation_id: str, db: MetadataDB | None = None) -> Character:
     """Copy a character into another chat as an ad-hoc character.
 
