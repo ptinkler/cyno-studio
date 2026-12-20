@@ -67,10 +67,9 @@ def _fresh_process_state() -> None:
 def _guard_real_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Redirect config paths to a temp directory.
 
-    So no test can accidentally create files in the real data/assets directories.
+    So no test can accidentally create files in the real data directory.
     """
     monkeypatch.setattr(config_mod, "ROOT_DIR", tmp_path)
-    monkeypatch.setattr(config_mod, "ASSETS_DIR", tmp_path / "assets")
     monkeypatch.setattr(config_mod, "DB_PATH", tmp_path / "data" / "metadata.db")
     # Code that calls get_db() opens this test's database, never one an earlier test (or the real app) opened
     metadata_manager.swap_db_instance(None)

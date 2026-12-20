@@ -1,6 +1,6 @@
 """Shared configuration — single source of truth for data paths and API settings.
 
-All modules that need ROOT_DIR, ASSETS_DIR, DB_PATH, or API constants should
+All modules that need ROOT_DIR, DB_PATH, or API constants should
 import from here instead of computing them independently.
 """
 
@@ -48,7 +48,6 @@ def backup_dir() -> Path:
 
 # Support external data directory via the CYNO_DATA_DIR env var
 ROOT_DIR = data_dir()
-ASSETS_DIR = ROOT_DIR / "assets"
 # The database folder (CYNO_DB_DIR, else <data dir>/data) is separate so it can live on local disk while the
 # media sits on a network share.
 DB_PATH = _folder_setting("CYNO_DB_DIR", ROOT_DIR / "data") / "metadata.db"
