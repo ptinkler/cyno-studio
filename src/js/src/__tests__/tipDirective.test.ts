@@ -6,12 +6,16 @@ import { TIP_DELAY_MS, vTip } from '../directives/tip'
 const bubble = () => document.querySelector<HTMLElement>('#tip-bubble')
 const shown = () => (bubble() && !bubble()?.hidden ? bubble()?.textContent : null)
 
-function mountButton(text = ref<string | null>('Rename')) {
+function mountButton(text = ref<string | null>('Rename'), onClick = vi.fn()) {
   const Button = defineComponent({
-    render: () => withDirectives(h('button', { type: 'button' }, 'x'), [[vTip, text.value]]),
+    render: () => withDirectives(h('button', { type: 'button', onClick }, 'x'), [[vTip, text.value]]),
   })
-  return { w: mount(Button, { attachTo: document.body }), text }
+  return { w: mount(Button, { attachTo: document.body }), text, onClick }
 }
+
+// A finger on the element, the way a phone reports it
+const touch = (type: string, x = 0, y = 0): PointerEvent =>
+  new PointerEvent(type, { pointerType: 'touch', clientX: x, clientY: y, bubbles: true })
 
 describe('v-tip', () => {
   beforeEach(() => {
@@ -82,5 +86,59 @@ describe('v-tip', () => {
     await w.trigger('mouseleave')
     vi.advanceTimersByTime(TIP_DELAY_MS)
     expect(shown()).toBeNull()
+  })
+
+  describe('on a touch screen', () => {
+    it('a finger held still shows the tip, and the lift does not press the button', () => {
+      const { w, onClick } = mountButton()
+      const el = w.get('button').element
+      el.dispatchEvent(touch('pointerdown'))
+      vi.advanceTimersByTime(TIP_DELAY_MS)
+      expect(shown()).toBe('Rename')
+      el.dispatchEvent(touch('pointerup'))
+      el.click()
+      expect(onClick).not.toHaveBeenCalled()
+      expect(shown()).toBe('Rename') // stays up to be read
+    })
+
+    it('a quick tap presses the button and shows nothing', () => {
+      const { w, onClick } = mountButton()
+      const el = w.get('button').element
+      el.dispatchEvent(touch('pointerdown'))
+      el.dispatchEvent(touch('pointerup'))
+      el.click()
+      vi.advanceTimersByTime(TIP_DELAY_MS)
+      expect(onClick).toHaveBeenCalledOnce()
+      expect(shown()).toBeNull()
+    })
+
+    it('a finger that moves (a scroll) shows nothing', () => {
+      const { w } = mountButton()
+      w.get('button').element.dispatchEvent(touch('pointerdown'))
+      w.get('button').element.dispatchEvent(touch('pointermove', 0, 40))
+      vi.advanceTimersByTime(TIP_DELAY_MS)
+      expect(shown()).toBeNull()
+    })
+
+    it('a tap elsewhere hides the tip, and the next tap on the button presses it', () => {
+      const { w, onClick } = mountButton()
+      const el = w.get('button').element
+      el.dispatchEvent(touch('pointerdown'))
+      vi.advanceTimersByTime(TIP_DELAY_MS)
+      el.dispatchEvent(touch('pointerup')) // this browser sent no click after the long press
+      document.body.dispatchEvent(touch('pointerdown'))
+      expect(shown()).toBeNull()
+      el.dispatchEvent(touch('pointerdown'))
+      el.dispatchEvent(touch('pointerup'))
+      el.click()
+      expect(onClick).toHaveBeenCalledOnce()
+    })
+
+    it('focus that a tap brings does not open the tip at once', async () => {
+      const { w } = mountButton()
+      w.get('button').element.dispatchEvent(touch('pointerdown'))
+      await w.trigger('focus')
+      expect(shown()).toBeNull()
+    })
   })
 })

@@ -2,9 +2,9 @@
 """Find which Pollo models are enabled for an API key, by submitting real requests with NO credits on the account.
 
 Pollo gates models per key: a model can answer 403 "not enabled for API access" when you submit. Nothing free
-tells: price estimates answer even for models the key can't use. A real submit does, and with a balance of 0 it
-can't spend anything: an enabled model refuses for want of credits, a gated one says it isn't enabled. A model
-that costs nothing (speech to text on a short clip) runs, for free.
+tells: price estimates answer even for models the key can't use. A real submit does, and with a balance of 0 an
+enabled model refuses for want of credits, a gated one says it isn't enabled. A model that costs nothing (speech
+to text on a short clip) runs. Not every model checks the balance first: those in NEVER_PROBE are never sent.
 
 The script checks the balance first and stops unless it is exactly 0, and again afterwards.
 
@@ -56,6 +56,8 @@ VIDEO_URL = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flowe
 TIMEOUT = 30
 PAUSE = 0.3  # between submits, to stay clear of rate limits
 KINDS = ("video", "image", "audio")
+# Models Pollo runs on a zero balance, so a probe would be a real, charged job
+NEVER_PROBE = {"faceswap": "ran and finished on a 0 balance, priced 35 credits (2026-12-20); known ENABLED"}
 SUFFIX_KIND = {
     **dict.fromkeys((".png", ".jpg", ".jpeg", ".webp"), "image"),
     ".mp4": "video",
@@ -130,7 +132,7 @@ def classify(status: int, text: str) -> tuple[str, str]:
     except ValueError:
         data = {}
     if data.get("taskId"):
-        return "ENABLED", f"a job ran (free): {as_str(data.get('taskId'))}"
+        return "ENABLED", f"a job ran (it may be charged): {as_str(data.get('taskId'))}"
     if "not enabled" in low:
         return "DISABLED", "not enabled for API access"
     if "currently unavailable" in low:
@@ -164,7 +166,7 @@ def _requests(models: set[str] | None, kinds: tuple[str, ...]) -> list[tuple[str
     found: list[tuple[str, str, str, JsonValue]] = []
     for kind in kinds:
         for model, entry in as_object(golden.get(kind)).items():
-            if models is not None and model not in models:
+            if model in NEVER_PROBE or (models is not None and model not in models):
                 continue
             cases = as_objects(as_object(entry).get("cases"))
             payload = next((c["ok"] for c in cases if "ok" in c), None)

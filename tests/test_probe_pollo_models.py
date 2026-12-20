@@ -25,6 +25,29 @@ def test_nothing_is_sent_while_the_account_holds_credits(monkeypatch: pytest.Mon
     assert sent == []
 
 
+def test_a_model_pollo_runs_on_a_zero_balance_is_never_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Face swap finished a job on a 0 balance; the probe leaves it out even when asked for by name."""
+    sent: list[str] = []
+
+    def fake_probe(url: str, *_rest: object) -> tuple[str, str]:
+        sent.append(url)
+        return "ENABLED", ""
+
+    def zero(_key: str) -> float:
+        return 0
+
+    def no_media(_folder: object) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(probe, "balance", zero)
+    monkeypatch.setattr(probe, "probe", fake_probe)
+    monkeypatch.setattr(probe, "_media", no_media)
+    monkeypatch.setattr(probe, "_voice", lambda: None)
+    monkeypatch.setattr(probe, "PAUSE", 0)
+    assert probe.scan("sk-test", {"faceswap", "seedance20fast"}, echo=False).keys() == {"seedance20fast"}
+    assert not any("face-swap" in url for url in sent)
+
+
 def test_placeholder_media_and_voice_are_swapped_for_real_ones() -> None:
     """URLs are replaced by kind, wherever they sit; a voice id by the real one; anything else is left alone."""
     media = {"image": "https://cdn/p.png", "video": "https://cdn/v.mp4", "audio": "https://cdn/s.wav"}
