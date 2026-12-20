@@ -28,6 +28,7 @@ Usage:
     PYTHONPATH=src/py python -m scripts.audit_pollo_models --key sk-...
 
 Output per model: docs? | enabled? | refs(cap/types) | mismatches vs our config.
+Then the image rows whose quality / mode / seed disagree with the docs (scripts/audit_pollo_images.py).
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from typing import TYPE_CHECKING, Final, Literal, TypedDict, cast
 
 import httpx2
 
+from scripts import audit_pollo_images, pollo_spec
 from scripts import probe_pollo_models as probe
 from web.jsonutil import as_int, as_list, as_object, as_objects, as_str, body_of
 from web.providers.pollo.engine import (
@@ -59,6 +61,7 @@ from web.providers.pollo.engine.video import cfg as video_cfg
 from web.providers.pollo.models import MODEL_INFO
 
 if TYPE_CHECKING:
+    from scripts.pollo_spec import Spec
     from web.providers.pollo.engine.video import VideoCfg
     from web.providers.pollo.models import ModelInfo, RefMode
     from web.types import JsonValue
@@ -70,7 +73,6 @@ def write(text: str, *, err: bool = False) -> None:
 
 
 type LimitKind = Literal["image", "video", "audio"]
-type Spec = dict[str, JsonValue]
 
 
 class DocRefs(TypedDict):
@@ -149,45 +151,17 @@ def _load_spec(path_or_none: str | None) -> Spec:
     return as_object(body_of(resp))
 
 
-def _resolve(spec: Spec, node: Spec) -> Spec:
-    """Follow a single $ref (one level is enough for these schemas)."""
-    ref = as_str(node.get("$ref"))
-    if not ref:
-        return node
-    cur = spec
-    for part in ref.lstrip("#/").split("/"):
-        cur = as_object(cur.get(part))
-    return cur
-
-
 def _ref_branch(spec: Spec, input_schema: Spec) -> Spec | None:
     """The Reference-To-Video branch of an `input` oneOf — the one with refs (or the whole input, refs-only)."""
     for branch in [*as_objects(input_schema.get("oneOf")), input_schema]:
-        b = _resolve(spec, branch)
+        b = pollo_spec.resolve(spec, branch)
         if "refs" in as_object(b.get("properties")):
             return b
     return None
 
 
-def _enum(schema: Spec, prop: str) -> list[str] | None:
-    """A property's `enum` values (the string ones), or None when it declares none."""
-    raw = as_object(as_object(schema.get("properties")).get(prop)).get("enum")
-    if raw is None:
-        return None
-    return [s for item in as_list(raw) if (s := as_str(item)) is not None]
-
-
 # A branch with none of these is a selector, not a request shape (Seedance 2.5's lone `resolution` branches)
 _CONTENT_FIELDS = ("prompt", "image", "video", "refs", "keyframes", "audio")
-
-
-def _branches(spec: Spec, schema: Spec) -> list[Spec]:
-    """The request shapes of an `input` schema, nested oneOf/anyOf flattened."""
-    schema = _resolve(spec, schema)
-    nested = [*as_objects(schema.get("oneOf")), *as_objects(schema.get("anyOf"))]
-    if not nested:
-        return [schema]
-    return [b for n in nested for b in _branches(spec, n)]
 
 
 def _lengths(prop: Spec) -> set[int]:
@@ -203,34 +177,34 @@ def _limits(spec: Spec, branches: list[Spec]) -> DocLimits:
     out: DocLimits = {"lengths": set(), "resolutions": set(), "ratios": set(), "scales": set()}
     for b in branches:
         props = as_object(b.get("properties"))
-        out["lengths"] |= _lengths(_resolve(spec, as_object(props.get("duration"))))
-        out["resolutions"] |= set(_enum(b, "resolution") or ())
-        out["ratios"] |= set(_enum(b, "aspectRatio") or ())
-        out["scales"] |= set(_enum(b, "scale") or ())
+        out["lengths"] |= _lengths(pollo_spec.resolve(spec, as_object(props.get("duration"))))
+        out["resolutions"] |= set(pollo_spec.enum(b, "resolution") or ())
+        out["ratios"] |= set(pollo_spec.enum(b, "aspectRatio") or ())
+        out["scales"] |= set(pollo_spec.enum(b, "scale") or ())
     return out
 
 
 def _docs_feature(spec: Spec, path: str, op: Spec) -> DocFeature:
     """Extract one model's refs/durations/resolutions feature set from its POST op."""
-    content = as_object(as_object(op.get("requestBody")).get("content"))
-    body = _resolve(spec, as_object(as_object(content.get("application/json")).get("schema")))
-    input_schema = _resolve(spec, as_object(as_object(body.get("properties")).get("input")))
+    input_schema = pollo_spec.input_schema(spec, op)
     refs: DocRefs | None = None
     branch = _ref_branch(spec, input_schema)
     if branch:
         refs_prop = as_object(as_object(branch.get("properties")).get("refs"))
-        items = _resolve(spec, as_object(refs_prop.get("items")))
+        items = pollo_spec.resolve(spec, as_object(refs_prop.get("items")))
         desc = str(refs_prop.get("description") or "") + " " + str(branch.get("description") or "")
         limits: dict[LimitKind, int] = {
             k: int(m.group(1)) for k, pat in _LIMIT_PATTERNS.items() if (m := pat.search(desc))
         }
         refs = {
             "max": as_int(refs_prop.get("maxItems")),
-            "types": _enum(items, "type") or [t for t in ("image", "video", "audio") if t in desc],
+            "types": pollo_spec.enum(items, "type") or [t for t in ("image", "video", "audio") if t in desc],
             "limits": limits,
         }
     shapes = [
-        b for b in _branches(spec, input_schema) if any(f in as_object(b.get("properties")) for f in _CONTENT_FIELDS)
+        b
+        for b in pollo_spec.branches(spec, input_schema)
+        if any(f in as_object(b.get("properties")) for f in _CONTENT_FIELDS)
     ]
     ref_shapes = [b for b in shapes if "refs" in as_object(b.get("properties"))]
     plain_shapes = [b for b in shapes if b not in ref_shapes]
@@ -605,6 +579,14 @@ def _verdicts(args: _Args, keys: list[str]) -> dict[str, str]:
     return _enablement(keys, args.key) if args.key else {}
 
 
+def _report_images(spec: Spec) -> None:
+    """The image rows whose quality, mode or seed disagree with the docs."""
+    notes = audit_pollo_images.mismatches(spec)
+    write("\nImage rows that disagree with the docs (quality / mode / seed):" if notes else "\nImage rows: clean.")
+    for key, msgs in sorted(notes.items()):
+        write(f"  {key:26} {'; '.join(msgs)}")
+
+
 def main() -> int:
     """Audit the local model catalogue against Pollo's docs and API key."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -618,7 +600,8 @@ def main() -> int:
     )
     args = ap.parse_args(namespace=_Args())
 
-    docs = parse_docs(_load_spec(args.spec))
+    spec = _load_spec(args.spec)
+    docs = parse_docs(spec)
     ours = _our_models()
     enabled = _verdicts(args, [v["key"] for v in ours.values()])
 
@@ -644,6 +627,7 @@ def main() -> int:
         for endpoint in missing:
             r = docs[endpoint]["refs"]
             write(f"  {endpoint:60}" + (f"  refs max {r['max']}" if r else ""))
+    _report_images(spec)
     write(f"\n{len(ours)} models in registry, {len(docs)} documented, {len(missing)} documented-but-missing.")
     if enabled:
         write(f"{sum(1 for v in enabled.values() if v == 'ENABLED')}/{len(enabled)} enabled on this key.")
