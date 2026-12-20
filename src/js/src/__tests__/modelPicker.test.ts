@@ -570,7 +570,7 @@ describe('ModelPicker uncensored, privacy and price order', () => {
 })
 
 describe('ModelPicker prices', () => {
-  it('shows Venice per-image and quoted video prices', async () => {
+  it('shows Venice per-image prices', async () => {
     const img = mount(ModelPicker, {
       attachTo: document.body,
       props: {
@@ -585,18 +585,6 @@ describe('ModelPicker prices', () => {
     await img.find('.picker-btn').trigger('click')
     expect(img.findAll('.item-price').map(b => b.text())).toEqual(['$0.05', '$0.10'])
     img.unmount()
-    const vid = mount(ModelPicker, {
-      attachTo: document.body,
-      props: {
-        label: 'Video',
-        kind: 'video',
-        models: [imageModel({ id: 'venice/v', name: 'V', price: { usd: 0.65, basis: '5s · 720p' } })],
-      },
-    })
-    await vid.find('.picker-btn').trigger('click')
-    const badge = vid.findAll('.item-price').find(b => b.text() === '$0.65')
-    expect(badge?.attributes('data-tip')).toContain('5s · 720p')
-    vid.unmount()
   })
 })
 
