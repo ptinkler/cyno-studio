@@ -258,6 +258,9 @@ PROVIDER = "pixverse"
 MODEL = "pixverse-v2"
 VALID_LENGTHS = [5, 10]
 HAS_SEED = true
+HAS_MODE = true
+MODE_DEFAULT = "normal"
+MODES = ["normal", "fast"]
 
 [models.pixverse3]
 PROVIDER = "pixverse"
@@ -267,6 +270,9 @@ VALID_RESOLUTIONS = ["360p", "540p"]
 VALID_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
 DEFAULT_RESOLUTION = "360p"
 HAS_SEED = true
+HAS_MODE = true
+MODE_DEFAULT = "normal"
+MODES = ["normal", "fast"]
 
 [models.pixverse35]
 PROVIDER = "pixverse"
@@ -278,6 +284,9 @@ DEFAULT_RESOLUTION = "360p"
 HAS_GENERATE_AUDIO = true
 HAS_SEED = true
 HAS_IMAGE_TAIL = true
+HAS_MODE = true
+MODE_DEFAULT = "normal"
+MODES = ["normal", "fast"]
 
 [models.pixverse4]
 PROVIDER = "pixverse"
@@ -289,6 +298,9 @@ DEFAULT_RESOLUTION = "360p"
 HAS_GENERATE_AUDIO = true
 HAS_SEED = true
 HAS_IMAGE_TAIL = true
+HAS_MODE = true
+MODE_DEFAULT = "normal"
+MODES = ["normal", "fast"]
 
 [models.pixverse45]
 PROVIDER = "pixverse"
@@ -300,6 +312,9 @@ DEFAULT_RESOLUTION = "360p"
 HAS_GENERATE_AUDIO = true
 HAS_SEED = true
 HAS_IMAGE_TAIL = true
+HAS_MODE = true
+MODE_DEFAULT = "normal"
+MODES = ["normal", "fast"]
 
 [models.pixverse5]
 PROVIDER = "pixverse"
@@ -522,6 +537,9 @@ VALID_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1"]
 DEFAULT_RESOLUTION = "480p"
 HAS_SEED = true
 HAS_IMAGE_TAIL = true
+HAS_MODE = true
+MODE_DEFAULT = "basic"
+MODES = ["basic", "pro"]
 
 [models.pollocinema]
 PROVIDER = "pollo-ai"
@@ -541,15 +559,21 @@ MODEL = "wan-v2-1"
 VALID_LENGTHS = [5]
 VALID_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1"]
 HAS_SEED = true
+HAS_MODE = true
+MODE_DEFAULT = "fast"
+MODES = ["fast", "pro"]
 
 [models.wan22]
 PROVIDER = "alibaba"
 MODEL = "wan-v2-2"
 VALID_LENGTHS = [5]
-VALID_RESOLUTIONS = ["480p", "720p", "1080p"]
+VALID_RESOLUTIONS = ["480p", "1080p"]  # image-to-video also takes 720p and mode "fast"; text-to-video takes neither
 VALID_RATIOS = ["16:9", "1:1", "4:3", "3:4", "9:16"]
 DEFAULT_RESOLUTION = "480p"
 HAS_SEED = true
+HAS_MODE = true
+MODE_DEFAULT = "pro"
+MODES = ["pro"]
 
 [models.wan22flash]
 PROVIDER = "alibaba"
@@ -696,6 +720,9 @@ MODEL = "hunyuan"
 VALID_LENGTHS = [5]
 VALID_RATIOS = ["16:9", "9:16", "1:1"]
 HAS_GENERATE_AUDIO = true
+HAS_MODE = true
+MODE_DEFAULT = "fast"
+MODES = ["fast", "high"]
 
 [models.veo2]
 PROVIDER = "google"

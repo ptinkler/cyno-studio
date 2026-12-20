@@ -347,11 +347,15 @@ def _flag_mismatches(c: VideoCfg, fields: set[str]) -> list[str]:
     if not fields:
         return []
     row = cast("dict[str, JsonValue]", c)
-    return [
+    msgs = [
         f"{field}: docs {'take' if field in fields else 'lack'} it, we {'send' if row.get(flag) else "don't"}"
         for field, flag in _FLAG_FIELDS.items()
         if bool(row.get(flag)) != (field in fields)
     ]
+    # a mode rides on HAS_MODE (generic), MODES (extend, upscale) or the resolution list (Kling's std/pro)
+    if "mode" in fields and not any(row.get(f) for f in ("HAS_MODE", "MODES", "RESOLUTION_IS_MODE")):
+        msgs.append("mode: docs take it, we don't")
+    return msgs
 
 
 def mismatches(ours: OurModel, docs: DocFeature | None) -> list[str]:

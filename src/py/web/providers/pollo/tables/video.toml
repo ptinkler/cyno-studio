@@ -69,6 +69,7 @@ DEFAULT_RESOLUTION = "720p"
 HAS_GENERATE_AUDIO = true
 HAS_MODE = true
 MODE_DEFAULT = "basic"
+MODES = ["basic", "pro"]
 
 [models.pollo30]
 PROVIDER = "pollo-ai"
@@ -492,6 +493,7 @@ VALID_LENGTHS = [1, 2, 3, 4, 5, 6, 7]
 VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
 DEFAULT_RESOLUTION = "720p"
 builder = "extend"
+MODES = ["fast", "pro"]
 
 [models.geminiomniextend]
 PROVIDER = "google"
@@ -520,6 +522,7 @@ VALID_LENGTHS = [1, 2, 3, 4, 5, 6, 7]
 VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
 DEFAULT_RESOLUTION = "720p"
 builder = "extend"
+MODES = ["fast", "pro"]
 
 [models.viduq2turboextend]
 PROVIDER = "vidu"
@@ -529,6 +532,7 @@ VALID_LENGTHS = [1, 2, 3, 4, 5, 6, 7]
 VALID_RESOLUTIONS = ["540p", "720p", "1080p"]
 DEFAULT_RESOLUTION = "720p"
 builder = "extend"
+MODES = ["fast", "pro"]
 
 # Video-edit models (added 2026-11): edit a source video from a text
 # instruction (`video` and `prompt` are both required). Minimal shape —

@@ -93,7 +93,9 @@ def _resolve_mode(c: VideoCfg, resolution: str, mode: str | None) -> str | None:
         return None
     if pro_resolutions := c.get("MODE_PRO_RESOLUTIONS"):
         return "pro" if resolution.upper() in {r.upper() for r in pro_resolutions} else "basic"
-    return mode or c.get("MODE_DEFAULT")
+    modes = c.get("MODES", ())
+    # a mode the model doesn't list (one picked for another model) falls back to its default
+    return mode if mode and (not modes or mode in modes) else c.get("MODE_DEFAULT")
 
 
 def _pick_mode(c: VideoCfg, **kw: JsonValue) -> str | None:

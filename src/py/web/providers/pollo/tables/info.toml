@@ -28,6 +28,7 @@ resolutions = ["540p", "720p", "1080p"]
 label = "Pollo 2.5"
 type = "img2vid"
 options = ["generate_audio", "mode"]
+modes = ["basic", "pro"]
 
 [models.pollo30]
 hidden = "Not enabled for API access on this key (403)"  # probe 2026-12-07
@@ -119,6 +120,7 @@ label = "Pollo 2 Extender"
 type = "extend"
 options = []
 video_input = true
+modes = ["fast", "pro"]
 
 [models.geminiomniextend]
 label = "Gemini Omni Extend"
@@ -139,12 +141,14 @@ label = "Vidu Q2 Pro Extend"
 type = "extend"
 options = []
 video_input = true
+modes = ["fast", "pro"]
 
 [models.viduq2turboextend]
 label = "Vidu Q2 Turbo Extend"
 type = "extend"
 options = []
 video_input = true
+modes = ["fast", "pro"]
 
 # "type": "video_edit" rewrites a source video from a text instruction.
 # Selectable like Extend: source video on video_input, the edit instruction

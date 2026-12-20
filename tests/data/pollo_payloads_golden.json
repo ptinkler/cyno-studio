@@ -7628,6 +7628,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -7642,6 +7643,7 @@
               "duration": 5,
               "generateAudio": true,
               "image": "https://img.example/x.png",
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -7659,6 +7661,7 @@
               "aspectRatio": "16:9",
               "duration": 5,
               "generateAudio": true,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -7681,6 +7684,7 @@
               "duration": 5,
               "generateAudio": false,
               "image": "https://img.example/x.png",
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -7701,6 +7705,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -10769,6 +10774,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "normal",
               "prompt": "a fox runs"
             }
           }
@@ -10782,6 +10788,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs"
             }
           }
@@ -10797,6 +10804,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -10818,6 +10826,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "seed": 42
             }
@@ -10837,6 +10846,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "normal",
               "prompt": "a fox runs"
             }
           }
@@ -10855,6 +10865,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -10869,6 +10880,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -10886,6 +10898,7 @@
             "input": {
               "aspectRatio": "16:9",
               "duration": 8,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -10907,6 +10920,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p",
               "seed": 42
@@ -10928,6 +10942,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -10948,6 +10963,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -10963,6 +10979,7 @@
               "duration": 5,
               "generateAudio": true,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -10981,6 +10998,7 @@
               "aspectRatio": "16:9",
               "duration": 8,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -11004,6 +11022,7 @@
               "generateAudio": false,
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p",
               "seed": 42
@@ -11026,6 +11045,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11046,6 +11066,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11061,6 +11082,7 @@
               "duration": 5,
               "generateAudio": true,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11079,6 +11101,7 @@
               "aspectRatio": "16:9",
               "duration": 8,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -11102,6 +11125,7 @@
               "generateAudio": false,
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p",
               "seed": 42
@@ -11124,6 +11148,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11144,6 +11169,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11159,6 +11185,7 @@
               "duration": 5,
               "generateAudio": true,
               "image": "https://img.example/x.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11177,6 +11204,7 @@
               "aspectRatio": "16:9",
               "duration": 8,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -11200,6 +11228,7 @@
               "generateAudio": false,
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p",
               "seed": 42
@@ -11222,6 +11251,7 @@
               "aspectRatio": "9:16",
               "duration": 5,
               "generateAudio": true,
+              "mode": "normal",
               "prompt": "a fox runs",
               "resolution": "360p"
             }
@@ -11717,6 +11747,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "basic",
               "prompt": "a fox runs",
               "resolution": "480p"
             }
@@ -11731,6 +11762,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "basic",
               "prompt": "a fox runs",
               "resolution": "480p"
             }
@@ -11748,6 +11780,7 @@
             "input": {
               "aspectRatio": "16:9",
               "duration": 5,
+              "mode": "basic",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -11770,6 +11803,7 @@
               "duration": 5,
               "image": "https://img.example/x.png",
               "imageTail": "https://img.example/t.png",
+              "mode": "basic",
               "prompt": "a fox runs",
               "resolution": "480p",
               "seed": 42
@@ -11791,6 +11825,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "basic",
               "prompt": "a fox runs",
               "resolution": "480p"
             }
@@ -11972,7 +12007,7 @@
               "duration": 5,
               "generateAudio": false,
               "image": "https://img.example/x.png",
-              "mode": "std",
+              "mode": "basic",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -12555,6 +12590,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -12570,6 +12606,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -12588,6 +12625,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -12610,6 +12648,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16189,6 +16228,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16204,6 +16244,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16222,6 +16263,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16244,6 +16286,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16337,6 +16380,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16352,6 +16396,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16370,6 +16415,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16392,6 +16438,7 @@
           "ok": {
             "input": {
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p",
               "video": "https://v.example/src.mp4"
@@ -16891,6 +16938,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -16904,6 +16952,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -16920,6 +16969,7 @@
             "input": {
               "aspectRatio": "16:9",
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -16941,6 +16991,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "fast",
               "prompt": "a fox runs",
               "seed": 42
             }
@@ -16961,6 +17012,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "fast",
               "prompt": "a fox runs"
             }
           }
@@ -16979,6 +17031,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "pro",
               "prompt": "a fox runs",
               "resolution": "480p"
             }
@@ -16993,6 +17046,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "pro",
               "prompt": "a fox runs",
               "resolution": "480p"
             }
@@ -17010,6 +17064,7 @@
             "input": {
               "aspectRatio": "16:9",
               "duration": 5,
+              "mode": "pro",
               "prompt": "a fox runs",
               "resolution": "720p"
             }
@@ -17031,6 +17086,7 @@
             "input": {
               "duration": 5,
               "image": "https://img.example/x.png",
+              "mode": "pro",
               "prompt": "a fox runs",
               "resolution": "480p",
               "seed": 42
@@ -17052,6 +17108,7 @@
             "input": {
               "aspectRatio": "9:16",
               "duration": 5,
+              "mode": "pro",
               "prompt": "a fox runs",
               "resolution": "480p"
             }

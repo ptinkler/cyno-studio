@@ -174,27 +174,32 @@ label = "PixVerse 2"
 type = "img2vid"
 options = ["seed"]
 hidden = "Pollo says it's currently unavailable (400)"
+modes = ["normal", "fast"]
 
 [models.pixverse3]
 label = "PixVerse 3"
 type = "img2vid"
 options = ["seed"]
 hidden = "Pollo says it's currently unavailable (400)"
+modes = ["normal", "fast"]
 
 [models.pixverse35]
 label = "PixVerse 3.5"
 type = "img2vid"
 options = ["generate_audio", "seed", "image_tail"]
+modes = ["normal", "fast"]
 
 [models.pixverse4]
 label = "PixVerse 4"
 type = "img2vid"
 options = ["generate_audio", "seed", "image_tail"]
+modes = ["normal", "fast"]
 
 [models.pixverse45]
 label = "PixVerse 4.5"
 type = "img2vid"
 options = ["generate_audio", "seed", "image_tail"]
+modes = ["normal", "fast"]
 
 [models.pixverse5]
 label = "PixVerse 5"
@@ -352,6 +357,7 @@ options = ["image_tail"]
 label = "Pollo 1.6"
 type = "img2vid"
 options = ["seed", "image_tail"]
+modes = ["basic", "pro"]
 
 [models.pollocinema]
 hidden = "Not enabled for API access on this key (403)"  # probe 2026-12-07
@@ -369,6 +375,7 @@ images_as_refs = true
 label = "Wan 2.1"
 type = "img2vid"
 options = ["seed"]
+modes = ["fast", "pro"]
 
 [models.wan22]
 label = "Wan 2.2"
@@ -476,6 +483,7 @@ label = "Hunyuan Video"
 type = "img2vid"
 options = ["generate_audio"]
 hidden = "Pollo says it's currently unavailable (400)"
+modes = ["fast", "high"]
 
 [models.veo2]
 label = "Veo 2"

@@ -253,3 +253,10 @@ def test_optional_fields_are_compared_with_the_row_flags() -> None:
     ours = _ours("m", {}, {"HAS_IMAGE_TAIL": True})["m"]
     docs = _docs("m", None, fields={"prompt", "image", "seed"})["m"]
     assert audit.mismatches(ours, docs) == ["seed: docs take it, we don't", "imageTail: docs lack it, we send"]
+
+
+def test_a_documented_mode_needs_a_way_to_send_it() -> None:
+    """Test that a mode field is reported unless the row sends one (HAS_MODE, MODES or Kling's tiers)."""
+    docs = _docs("m", None, fields={"prompt", "mode"})["m"]
+    assert audit.mismatches(_ours("m", {})["m"], docs) == ["mode: docs take it, we don't"]
+    assert audit.mismatches(_ours("m", {}, {"HAS_MODE": True})["m"], docs) == []

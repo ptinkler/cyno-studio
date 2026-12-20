@@ -95,3 +95,12 @@ def test_spec_only_models_do_not_shadow_tested_ones() -> None:
     assert not set(SPEC_ONLY_VIDEO_MODELS) & set(CORE_VIDEO_MODELS)
     assert not set(SPEC_ONLY_IMAGE_MODELS) & set(CORE_IMAGE_MODELS)
     assert not set(SPEC_ONLY_MODEL_INFO) & set(CORE_MODEL_INFO)
+
+
+def test_a_mode_the_model_does_not_list_falls_back_to_its_default() -> None:
+    """Test that a mode picked for another model (Kling's "std") isn't sent to one that refuses it."""
+    picked = {
+        mode: eng.video_payload("pixverse45", prompt="a fox", image_url=None, mode=mode) for mode in ("fast", "std")
+    }
+    assert picked["fast"]["input"]["mode"] == "fast"
+    assert picked["std"]["input"]["mode"] == "normal"
