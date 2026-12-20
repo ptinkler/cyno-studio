@@ -9,6 +9,8 @@ ACCEPTS_IMAGES = true
 MAX_IMAGES = 0
 ASPECT_RATIO_WITH_IMAGES = true
 NEEDS_IMAGES = false  # edit-only: no text-to-image branch
+QUALITIES = []
+MODES = []
 
 [models.pollojourney]
 PROVIDER = "pollo-ai"
@@ -116,6 +118,8 @@ MODEL = "gpt-image-2-5"
 VALID_RATIOS = ["auto", "1:1", "9:16", "16:9", "21:9", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4"]
 VALID_RESOLUTIONS = ["1K", "2K", "4K"]
 MAX_IMAGES = 16
+QUALITIES = ["low", "medium", "high", "xhigh", "max"]
+MODES = ["flare", "sunburst"]
 
 [models.seedream45]
 PROVIDER = "bytedance"
@@ -137,6 +141,7 @@ MODEL = "grok-imagine-image-2-0"
 VALID_RATIOS = ["auto", "1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16", "2:1", "1:2", "21:9"]
 VALID_RESOLUTIONS = ["1K", "2K"]
 MAX_IMAGES = 1
+QUALITIES = ["medium", "low"]
 
 [models.recraftv3]
 PROVIDER = "recraft"
@@ -194,6 +199,7 @@ V1_URL = "https://pollo.ai/api/platform/v1/generation/image-upscale"
 TOOL = "upscale"
 VALID_RESOLUTIONS = ["1x", "2x", "4x", "8x", "16x"]
 MAX_IMAGES = 1
+MODES = ["standard", "high-fidelity", "low-resolution", "text-shapes", "art-anime", "strong", "extreme", "lens-blur", "lens-blur-v2", "motion-blur", "natural", "refocus"]
 
 [models.imagebgremove]
 V1_URL = "https://pollo.ai/api/platform/v1/generation/image-background-remove"

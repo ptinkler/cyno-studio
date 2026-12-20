@@ -38,7 +38,16 @@ describe('loadPrefs', () => {
     const prefs = loadPrefs()
     expect(prefs.models).toEqual({ image: 'pollo/seedream' })
     expect(prefs.mode).toBe('auto')
-    expect(prefs.imageOpts).toEqual({ aspect_ratio: '', resolution: '2K', azimuth: null, elevation: null, zoom: 4 })
+    expect(prefs.imageOpts).toEqual({
+      aspect_ratio: '',
+      resolution: '2K',
+      azimuth: null,
+      elevation: null,
+      zoom: 4,
+      quality: '',
+      mode: '',
+      seed: null,
+    })
     expect(prefs.videoOpts).toEqual({ ...defaultVideoOpts(), duration: 8 })
   })
 
@@ -85,7 +94,16 @@ describe('audioSettings', () => {
 })
 
 describe('imageSettings', () => {
-  const opts = { aspect_ratio: '', resolution: '2x', azimuth: 90, elevation: -10, zoom: null }
+  const opts = {
+    aspect_ratio: '',
+    resolution: '2x',
+    azimuth: 90,
+    elevation: -10,
+    zoom: null,
+    quality: 'high',
+    mode: 'sunburst',
+    seed: 7,
+  }
 
   it('sends the camera move only to the Camera Angle tool', () => {
     expect(imageSettings({ tool: 'camera' }, opts)).toEqual({
@@ -94,8 +112,21 @@ describe('imageSettings', () => {
       azimuth: 90,
       elevation: -10,
       zoom: null,
+      quality: null,
+      mode: null,
+      seed: null,
     })
     expect(imageSettings({ tool: 'upscale' }, opts)).toMatchObject({ resolution: '2x', azimuth: null, elevation: null })
+  })
+
+  it('sends quality, mode and seed only to a model that takes them', () => {
+    const takes = { tool: null, seed: true, qualities: ['low', 'high'], modes: ['flare', 'sunburst'] }
+    expect(imageSettings(takes, opts)).toMatchObject({ quality: 'high', mode: 'sunburst', seed: 7 })
+    expect(imageSettings({ ...takes, seed: false, qualities: null }, opts)).toMatchObject({
+      quality: null,
+      mode: 'sunburst',
+      seed: null,
+    })
   })
 })
 

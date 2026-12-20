@@ -73,6 +73,7 @@ def _submit_ref_video_job(key: str, req: VideoRequest) -> dict[str, JsonValue]:
         resolution=req.resolution,
         length=req.duration,
         generate_audio=generate_audio,
+        seed=req.seed,
     )
     return tasks.job(generator)
 
@@ -96,6 +97,9 @@ def generate_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], int | No
         aspect_ratio=aspect_ratio,
         resolution=req.resolution,
         images=images or None,
+        seed=req.seed,
+        quality=req.quality,
+        mode=req.mode,
         **(req.camera or {}),
     )
     task = tasks.wait(tasks.submit_task(generator))
@@ -137,7 +141,7 @@ def _source_video_options(typ: str, req: VideoRequest) -> dict[str, JsonValue]:
     """The family-specific generator arguments of a source-video job."""
     if typ in catalogue.IMAGE_AND_VIDEO:  # the reference / face image rides along
         return {"image_url": uploads.upload(req.first_frame) if req.first_frame else None, "mode": req.mode}
-    kw: dict[str, JsonValue] = {"image_url": None, "resolution": req.resolution}
+    kw: dict[str, JsonValue] = {"image_url": None, "resolution": req.resolution, "seed": req.seed}
     if typ in catalogue.TAKES_MODE:  # resolution carries the one pick (scale / language); mode the rest
         kw["mode"] = req.mode
     if typ == "reframe":  # the new shape
@@ -224,10 +228,13 @@ def submit_video(req: VideoRequest) -> dict[str, JsonValue]:
         api_key=keyctx.provider_key("pollo"),
         prompt=req.prompt,
         image_url=uploads.upload(req.first_frame) if req.first_frame else None,
+        # a last frame only goes with a first one (the image-to-video branch)
+        image_tail=uploads.upload(req.last_frame) if req.first_frame and req.last_frame else None,
         aspect_ratio=_video_ratio(key, req.aspect_ratio, req.first_frame),
         resolution=req.resolution,
         length=req.duration,
         generate_audio=req.generate_audio,
+        seed=req.seed,
     )
     return tasks.job(generator)
 

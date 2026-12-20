@@ -22,9 +22,10 @@ type ReuseSettings = Pick<ComposerSettings, 'selected' | 'mode' | 'imageOpts' | 
 
 // A generation's stored params back into the composer's options for its kind
 function applyVideoOptions(settings: ReuseSettings, params: Record<string, unknown>): void {
-  const { generate_audio: audio, duration, mode } = partialVideoOpts(params)
+  const { generate_audio: audio, duration, mode, seed } = partialVideoOpts(params)
   if (typeof audio === 'boolean') settings.videoOpts.generate_audio = audio
   if (mode) settings.videoOpts.mode = mode
+  settings.videoOpts.seed = seed ?? null
   // A generation made on Auto goes back to Auto ('') — its stored duration is
   // what Auto worked out to (the clip's length), not a length that was chosen.
   settings.videoOpts.duration = params['duration_auto'] === true ? '' : (duration ?? settings.videoOpts.duration)
@@ -40,6 +41,15 @@ function applyOptions(settings: ReuseSettings, kind: MediaKind, params: Record<s
   if (ratio) opts.aspect_ratio = ratio
   if (resolution) opts.resolution = resolution
   if (kind === 'video') applyVideoOptions(settings, params)
+  else applyImageOptions(settings, params)
+}
+
+// A picture's quality, mode and seed come back as they were (no seed: random again)
+function applyImageOptions(settings: ReuseSettings, params: Record<string, unknown>): void {
+  const { quality, mode, seed } = partialImageOpts(params)
+  if (quality) settings.imageOpts.quality = quality
+  if (mode) settings.imageOpts.mode = mode
+  settings.imageOpts.seed = seed ?? null
 }
 
 const isChatRef = (ref: string): boolean => ref.startsWith('char:')

@@ -138,6 +138,8 @@ def api_estimate(data: EstimateRequest) -> Estimate:
                 n_images=data.n_images,
                 prompt=data.prompt,
                 audio=audio_params(data.audio_options),
+                quality=data.quality,
+                mode=data.mode,
             ),
         )
     )

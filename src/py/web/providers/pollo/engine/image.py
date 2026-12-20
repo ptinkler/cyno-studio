@@ -34,6 +34,8 @@ class ImageRow(TypedDict, total=False):
     MAX_IMAGES: int
     ASPECT_RATIO_WITH_IMAGES: bool
     NEEDS_IMAGES: bool
+    QUALITIES: tuple[str, ...]  # Pollo's default first
+    MODES: tuple[str, ...]  # Pollo's default first (an upscaler's kind, GPT Image's flare/sunburst)
 
 
 class ImageCfg(TypedDict):
@@ -47,6 +49,8 @@ class ImageCfg(TypedDict):
     MAX_IMAGES: int
     ASPECT_RATIO_WITH_IMAGES: bool
     NEEDS_IMAGES: bool
+    QUALITIES: tuple[str, ...]
+    MODES: tuple[str, ...]
     PROVIDER: NotRequired[str]
     MODEL: NotRequired[str]
     V1_URL: NotRequired[str]
@@ -80,6 +84,8 @@ def _tool_payload(c: ImageCfg, image_url: str | None, **kw: JsonValue) -> Payloa
     if not image:
         raise SourceImageRequiredError
     attrs: dict[str, JsonValue] = {"image": image}
+    if mode := _listed(kw.get("mode"), c["MODES"]):
+        attrs["mode"] = mode
     if c.get("TOOL") == "upscale":
         scale = str(kw.get("resolution") or "2x")
         attrs["scale"] = int(scale[:-1]) if scale in c["VALID_RESOLUTIONS"] else 2
@@ -106,6 +112,12 @@ def _camera_move(kw: dict[str, JsonValue]) -> dict[str, JsonValue]:
     return move
 
 
+def _listed(value: JsonValue, allowed: tuple[str, ...]) -> str | None:
+    """`value` when the model lists it; anything else (one picked for another model) is left to Pollo's default."""
+    picked = as_str(value)
+    return picked if picked in allowed else None
+
+
 def _source_images(c: ImageCfg, image_url: str | None, kw: dict[str, JsonValue]) -> list[str]:
     """The reference images to send: none for text-only models, capped at the model's maximum."""
     if not c["ACCEPTS_IMAGES"]:
@@ -130,6 +142,8 @@ def image_payload(model_id: str, *, prompt: str, image_url: str | None, **kw: Js
         "images": (images or None, True),
         "resolution": (resolution if resolution in c["VALID_RESOLUTIONS"] else None, True),
         "seed": (kw.get("seed") if c["HAS_SEED"] else None, True),
+        "quality": (_listed(kw.get("quality"), c["QUALITIES"]), True),
+        "mode": (_listed(kw.get("mode"), c["MODES"]), True),
     }
     attrs: dict[str, JsonValue] = {"prompt": prompt, **c.get("FIXED", {})}
     attrs.update({k: v for k, (v, allowed) in candidates.items() if v is not None and allowed})

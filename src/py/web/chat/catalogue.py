@@ -62,6 +62,7 @@ class ModelInfo(TypedDict, total=False):
     reference_images: bool
     ref_mode: RefMode | None
     resolutions: list[str] | None
+    seed: bool
     supports_tools: bool
     tool: str | None
 

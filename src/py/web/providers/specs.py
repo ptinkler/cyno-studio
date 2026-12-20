@@ -42,6 +42,9 @@ class ImageRequest:
     context: list[dict[str, JsonValue]] | None = None
     session_id: str | None = None
     camera: dict[str, JsonValue] | None = None  # Pollo camera angle's move: azimuth, elevation, zoom
+    seed: int | None = None  # None: random
+    quality: str | None = None  # None: the model's default
+    mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,7 @@ class VideoRequest:
     source_video: Path | None = None
     source_audio: Path | None = None
     mode: str | None = None
+    seed: int | None = None  # None: random
     refs: list[Path] = field(default_factory=list)
     ref_items: list[dict[str, object]] = field(default_factory=list)
     session_id: str | None = None
@@ -84,3 +88,5 @@ class CostQuery:
     n_images: int = 0
     prompt: str = ""
     audio: Mapping[str, JsonValue] | None = None
+    quality: str | None = None  # an image model's quality and mode (they change Pollo's price)
+    mode: str | None = None

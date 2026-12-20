@@ -10,6 +10,9 @@ export interface CardParams {
   resolution: string
   aspect_ratio: string
   generate_audio: boolean | null
+  /** An image's picked quality, and the seed (null: random) */
+  quality: string
+  seed: number | null
   character_names: string[]
   /** Reference images: chat files or character images ("char:<id>/<file>"). */
   refs: string[]
@@ -33,6 +36,8 @@ export function cardParams(raw: Record<string, unknown> | null | undefined): Car
     resolution: text(p['resolution']),
     aspect_ratio: text(p['aspect_ratio']),
     generate_audio: typeof p['generate_audio'] === 'boolean' ? p['generate_audio'] : null,
+    quality: text(p['quality']),
+    seed: number(p['seed']),
     character_names: asStrings(p['character_names']),
     refs: asStrings(p['refs']),
     refs_used: number(p['refs_used']),
@@ -48,6 +53,12 @@ function videoSource(p: CardParams): string[] {
   const frames = p.last_frame ? 'first+last frame' : p.first_frame && !p.refs.length ? 'from image' : ''
   return [p.source_video ? 'from video' : '', frames]
 }
+
+// The quality and seed picked, where they were
+const picksSpec = (p: CardParams): string[] => [
+  p.quality ? `${p.quality} quality` : '',
+  p.seed === null ? '' : `seed ${String(p.seed)}`,
+]
 
 function audioSpec(p: CardParams): string {
   if (p.generate_audio === null) return ''
@@ -66,6 +77,7 @@ export function cardSpecs(kind: string | null | undefined, p: CardParams): strin
     p.resolution,
     p.aspect_ratio,
     isVideo ? audioSpec(p) : '',
+    ...picksSpec(p),
     p.character_names.length ? `with ${p.character_names.join(', ')}` : '',
   ].filter(Boolean)
 }

@@ -60,6 +60,10 @@ class ModelSpec:
     ACCEPTS_IMAGES: bool = True
     MAX_IMAGES: int = 0
     TEXT_TO_VIDEO: bool = True  # False: a prompt alone isn't enough (image or references needed)
+    IMAGE_TAIL: bool = False  # takes a last frame
+    SEED: bool = False
+    QUALITIES: tuple[str, ...] = ()  # an image model's quality picks (Pollo's default first)
+    MODES: tuple[str, ...] = ()  # an image model's mode picks (Pollo's default first)
 
     def __call__(self, **kwargs: JsonValue) -> PolloGenerator:
         """Create a runtime generator for this model."""
@@ -151,6 +155,8 @@ def _video_spec(model_id: str) -> ModelSpec:
         VALID_RESOLUTIONS=tuple(c["VALID_RESOLUTIONS"]),
         TEXT_TO_VIDEO=c["TEXT_TO_VIDEO"],
         MAX_IMAGES=c["MAX_IMAGES"],
+        IMAGE_TAIL=c["HAS_IMAGE_TAIL"],
+        SEED=c["HAS_SEED"] or c["REF_HAS_SEED"],
     )
 
 
@@ -165,6 +171,9 @@ def _image_spec(model_id: str) -> ModelSpec:
         VALID_RESOLUTIONS=tuple(c["VALID_RESOLUTIONS"]),
         ACCEPTS_IMAGES=c["ACCEPTS_IMAGES"],
         MAX_IMAGES=c["MAX_IMAGES"],
+        SEED=c["HAS_SEED"],
+        QUALITIES=tuple(c["QUALITIES"]),
+        MODES=tuple(c["MODES"]),
     )
 
 

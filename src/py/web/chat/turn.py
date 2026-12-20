@@ -106,7 +106,9 @@ class Turn(ToolsTurn):
         most = self._max_refs() if self._accepts_refs() else 0
         refs, dropped = (attached, []) if most is None else (attached[:most], attached[most:])
         opts = self.s.image_options
-        self._generate_image(ImageSpec(prompt, opts.aspect_ratio, refs, dropped=dropped, resolution=opts.resolution))
+        picks = opts.model_dump(include={"seed", "quality", "mode"}, exclude_none=True)
+        spec = ImageSpec(prompt, opts.aspect_ratio, refs, dropped=dropped, resolution=opts.resolution, picks=picks)
+        self._generate_image(spec)
         return None
 
     def _direct_image_tool(self, user: ChatMessage | None, prompt: str, info: ModelInfo) -> None:
@@ -124,9 +126,11 @@ class Turn(ToolsTurn):
             raise ToolImageRequiredError
         opts = self.s.image_options
         camera: dict[str, JsonValue] = opts.model_dump(include={"azimuth", "elevation", "zoom"}, exclude_none=True)
+        picks = opts.model_dump(include={"mode"}, exclude_none=True)  # an upscaler's kind
         name = prompt or info.get("name") or "Image tool"
         # the resolution picker carries an upscaler's scale
-        self._generate_image(ImageSpec(name, None, files[:1], resolution=opts.resolution, camera=camera or None))
+        spec = ImageSpec(name, None, files[:1], resolution=opts.resolution, camera=camera or None, picks=picks)
+        self._generate_image(spec)
 
     def _direct_video(self) -> None:
         user = self._last_user()

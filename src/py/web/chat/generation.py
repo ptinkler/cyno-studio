@@ -599,6 +599,9 @@ def run_image_generation(
         context=context,
         session_id=conv_id,
         camera=dict(camera) if isinstance(camera, Mapping) else None,
+        seed=_int_param(params, "seed"),
+        quality=_text_param(params, "quality"),
+        mode=_text_param(params, "mode"),
     )
     images, cost, credit_cost, sent = providers.generate_image(request)
     kept = [(data, media_type) for data, media_type in images if not is_blank_image(data)]
@@ -626,6 +629,12 @@ def _text_param(params: Mapping[str, JsonValue], key: str) -> str | None:
     """A parameter's non-empty string value, else None."""
     value = params.get(key)
     return value if isinstance(value, str) and value else None
+
+
+def _int_param(params: Mapping[str, JsonValue], key: str) -> int | None:
+    """A parameter's whole-number value, else None."""
+    value = params.get(key)
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _submit_video(conv_id: str, model: str, prompt: str, params: dict[str, JsonValue]) -> VideoJob:
@@ -656,6 +665,7 @@ def _submit_video(conv_id: str, model: str, prompt: str, params: dict[str, JsonV
         source_video=conv_dir / source_video if source_video else None,
         source_audio=conv_dir / source_audio if source_audio else None,
         mode=_text_param(params, "mode"),
+        seed=_int_param(params, "seed"),
         refs=[_ref_file(conv_id, r) for r in refs],
         # Reference-to-video: named image/video/audio refs the prompt mentions
         # as [@name] (resolve each file to a path; keep its name and type).

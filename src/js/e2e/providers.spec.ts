@@ -21,6 +21,31 @@ test('a Pollo picture comes back, sent to that model', async ({ page, mock }) =>
   expect(sent?.body).toMatchObject({ input: { prompt: 'a purple fox' } })
 })
 
+test('a Pollo picture gets the picked quality and mode', async ({ page, mock }) => {
+  await withAllProviders(page)
+  await pickModel(page, 'Image', 'Pollo: GPT Image 2.6')
+  await setMode(page, 'Image')
+  await expect(page.getByLabel('Seed')).toBeHidden() // GPT Image takes no seed
+  await page.getByLabel('Quality').selectOption('high')
+  await page.getByRole('combobox', { name: /^Mode/ }).selectOption('sunburst')
+  await send(page, 'a purple fox')
+  await expect(replies(page).last().locator('img').first()).toBeVisible()
+  const [sent] = await mock.requests('/gpt-image-2-6/image')
+  expect(sent?.body).toMatchObject({ input: { prompt: 'a purple fox', quality: 'high', mode: 'sunburst' } })
+})
+
+test('a Pollo picture gets the picked seed', async ({ page, mock }) => {
+  await withAllProviders(page)
+  await pickModel(page, 'Image', 'Pollo: Pollo Journey 8.2')
+  await setMode(page, 'Image')
+  await expect(page.getByLabel('Quality')).toBeHidden()
+  await page.getByLabel('Seed').fill('42')
+  await send(page, 'a purple fox')
+  await expect(replies(page).last().locator('img').first()).toBeVisible()
+  const [sent] = await mock.requests('/pollojourney-v8-2-image/image')
+  expect(sent?.body).toMatchObject({ input: { prompt: 'a purple fox', seed: 42 } })
+})
+
 test('a failed Pollo job says why', async ({ page, mock }) => {
   await mock.settings({ pollo_fail: 1 })
   await withAllProviders(page)

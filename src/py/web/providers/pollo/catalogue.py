@@ -68,6 +68,9 @@ def list_image_models() -> list[ModelEntry]:
             "resolutions": list(spec.VALID_RESOLUTIONS) or None,
             "tool": meta.get("tool") or None,  # a source image in, a result out (no prompt)
             "no_prompt": bool(meta.get("tool")),
+            "seed": spec.SEED,
+            "qualities": list(spec.QUALITIES) or None,
+            "modes": list(spec.MODES) or None,
             "created": None,
             "conversational": False,
             # Not enabled for this key — listed only behind "Show hidden"
@@ -93,6 +96,7 @@ def list_video_models() -> list[ModelEntry]:
         # the source-video / audio families derive the length from their input.
         # Extend alone lets the user pick the added duration.
         derived = recast or lipsync or no_image
+        tail = spec.IMAGE_TAIL and not derived  # a last frame: plain image-to-video only
         own_duration = not derived or typ == "extend"
         own_ratio = not derived or typ == "reframe"  # reframing picks the new shape
         out.append(
@@ -105,7 +109,7 @@ def list_video_models() -> list[ModelEntry]:
                 "resolutions": None if recast else (list(spec.VALID_RESOLUTIONS) or None),
                 "aspect_ratios": (list(spec.VALID_RATIOS) or None) if own_ratio else None,
                 # recast/lipsync: the reference image rides on first_frame; extend/edit take none
-                "frame_images": [] if no_image else ["first_frame"],
+                "frame_images": [] if no_image else ["first_frame", "last_frame"] if tail else ["first_frame"],
                 "audio_input": lipsync,  # takes an uploaded audio track (lip sync)
                 # reference-to-video branch (image/video/audio refs, [@name]
                 # mentions): the allowed types, total cap and per-type limits.
@@ -114,6 +118,7 @@ def list_video_models() -> list[ModelEntry]:
                 "modes": meta.get("modes") or None,
                 "styles": bool(meta.get("styles")),  # the mode is a style from Pollo's list (list_video_styles)
                 "generate_audio": "generate_audio" in meta.get("options", []),
+                "seed": spec.SEED,
                 "needs_image": not spec.TEXT_TO_VIDEO,  # no text-to-video branch
                 # a video edit guided by reference pictures (sent as `images`)
                 "reference_images": bool(spec.MAX_IMAGES),

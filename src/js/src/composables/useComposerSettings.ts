@@ -6,6 +6,7 @@ import { isTextModel } from './chatModelsApi'
 import {
   audioSettings,
   dropUnsupported,
+  dropUnsupportedImagePicks,
   dropUnsupportedMode,
   imageSettings,
   ratiosOf,
@@ -95,7 +96,9 @@ export function useComposerSettings(models: Catalogues) {
   const currentMode = computed(() => MODES.find(m => m.id === mode.value) ?? MODES[0])
 
   watch(imageInfo, info => {
-    if (info) dropUnsupported(imageOpts, imageRatioOptions.value, imageResOptions.value)
+    if (!info) return
+    dropUnsupported(imageOpts, imageRatioOptions.value, imageResOptions.value)
+    dropUnsupportedImagePicks(imageOpts, info)
   })
   watch(videoInfo, (info, prev) => {
     if (!info) return
