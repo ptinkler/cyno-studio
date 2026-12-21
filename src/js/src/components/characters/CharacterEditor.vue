@@ -45,7 +45,6 @@ const showToast = inject(showToastKey, noToast)
 /** An image in the editor, main first: one already saved, or one to add when the character is saved. */
 type EditorImage =
   | { kind: 'saved'; saved: string; key: string }
-  | { kind: 'file'; file: File; preview: string; key: number }
   | { kind: 'media'; mediaId: string; preview: string; key: number }
   | (CharacterSeed & { key: number })
 type NewImage = Exclude<EditorImage, { kind: 'saved' }>

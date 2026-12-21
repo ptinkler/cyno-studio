@@ -253,6 +253,24 @@ describe('useStudio', () => {
     expect(conversationsApi.createConversation).toHaveBeenCalledOnce()
   })
 
+  it("a video's saved frame is attached and switches mode, or starts a new character", async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:frame' }))
+    const { studio, settings } = setup()
+    const frame = new File(['x'], 'frame-1_00s.png', { type: 'image/png' })
+    studio.useImage({ frame, mode: 'video' })
+    expect(settings.mode.value).toBe('video')
+    await vi.waitFor(() => {
+      expect(studio.attachments.value.map(a => a.preview)).toEqual(['blob:frame'])
+    })
+
+    studio.useImage({ frame, mode: 'character' })
+    await vi.waitFor(() => {
+      expect(studio.charEditor.open).toBe(true)
+    })
+    expect(studio.charEditor.seed).toEqual([{ kind: 'file', file: frame, preview: 'blob:frame' }])
+    expect(settings.mode.value).toBe('video')
+  })
+
   it('does not send an empty draft', async () => {
     const { studio } = setup()
     await studio.send()

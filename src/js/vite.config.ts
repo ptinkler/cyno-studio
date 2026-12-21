@@ -2,7 +2,8 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
-  plugins: [vue()],
+  // media-chrome's player controls are custom elements, not Vue components
+  plugins: [vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('media-') } } })],
   base: '/',
   server: {
     // The model-tags test reads a Python file from src/py with ?raw

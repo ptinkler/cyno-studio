@@ -7,6 +7,8 @@ import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd } from '../../utils/format'
 import GenerationDetails from './GenerationDetails.vue'
 import RequestDialog from '../chat/RequestDialog.vue'
+import MediaPlayer from '../mediaPlayerLazy'
+import FrameActions from './FrameActions.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -66,15 +68,23 @@ function onImageSize(event: Event): void {
   const img = event.target
   if (img instanceof HTMLImageElement) size.value = { width: img.naturalWidth, height: img.naturalHeight }
 }
-function onVideoSize(event: Event): void {
-  const video = event.target
-  if (video instanceof HTMLVideoElement) size.value = { width: video.videoWidth, height: video.videoHeight }
-}
 const loop = ref(false) // videos don't autoplay; the user opts into looping
+const player = ref<{ handleKey: (event: KeyboardEvent) => boolean } | null>(null)
+const frame = ref<File | null>(null) // a frame saved from the video, until it's used or another item shows
+watch(
+  () => props.item?.url,
+  () => {
+    frame.value = null
+  },
+)
+function useFrame(pick: ImagePick): void {
+  frame.value = null
+  emit('use-image', pick)
+}
 
 // The arrow keys also seek a playing clip and move a text cursor: they step only when nothing like that has focus
 const keepsArrows = (el: EventTarget | null): boolean =>
-  el instanceof HTMLElement && !!el.closest('video, audio, input, textarea, select, [contenteditable]')
+  el instanceof HTMLElement && !!el.closest('media-controller, input, textarea, select, [contenteditable]')
 const plain = (e: KeyboardEvent): boolean => !(e.altKey || e.ctrlKey || e.metaKey)
 const ARROWS: Readonly<Partial<Record<string, 'prev' | 'next'>>> = { ArrowLeft: 'prev', ArrowRight: 'next' }
 function stepOf(event: KeyboardEvent): 'prev' | 'next' | null {
@@ -86,6 +96,12 @@ function onKey(event: KeyboardEvent): void {
   if (!props.item) return
   if (stepOf(event) === 'prev') emit('prev')
   else if (stepOf(event) === 'next') emit('next')
+  else playerKey(event)
+}
+// The player's own keys (space, , . M L) work anywhere in the viewer that isn't typing or a button
+function playerKey(event: KeyboardEvent): void {
+  if (requestOpen.value || keepsArrows(event.target) || event.target instanceof HTMLButtonElement) return
+  player.value?.handleKey(event)
 }
 useEscapeStack(
   computed(() => !!props.item),
@@ -125,14 +141,18 @@ onBeforeUnmount(() => {
               <div class="gm-err-title">{{ item.moderated ? 'Blocked by moderation' : 'Generation failed' }}</div>
               <div class="gm-err-msg">{{ item.error || 'Unknown error' }}</div>
             </div>
-            <template v-else-if="isVideo">
-              <video :src="item.url" controls :loop="loop" playsinline @loadedmetadata="onVideoSize"></video>
-              <label class="gm-loop"><input v-model="loop" type="checkbox" /> Loop</label>
-            </template>
+            <MediaPlayer
+              v-else-if="isVideo"
+              ref="player"
+              v-model:loop="loop"
+              :src="item.url ?? ''"
+              :frames="!lookOnly"
+              @size="s => (size = s)"
+              @frame="f => (frame = f)"
+            />
             <div v-else-if="item.kind === 'audio'" class="gm-sound">
               <svg class="ic lg"><use href="#s-audio" /></svg>
-              <audio :src="item.url" controls :loop="loop"></audio>
-              <label class="gm-loop"><input v-model="loop" type="checkbox" /> Loop</label>
+              <MediaPlayer ref="player" v-model:loop="loop" :src="item.url ?? ''" kind="audio" />
             </div>
             <img v-else :src="item.url" alt="" @load="onImageSize" />
             <button v-if="canPrev" class="overlaybtn gm-nav gm-prev" aria-label="Previous" @click="emit('prev')">
@@ -194,6 +214,9 @@ onBeforeUnmount(() => {
               />
             </div>
 
+            <div v-if="frame && !lookOnly" class="gm-actions">
+              <FrameActions :frame="frame" @use="useFrame" @clear="frame = null" />
+            </div>
             <div v-if="actions" class="gm-actions">
               <div class="gm-grid">
                 <!-- Only a picture can start another picture, a video or a character -->
@@ -258,7 +281,7 @@ onBeforeUnmount(() => {
   width: min(28rem, 100%);
   color: var(--smuted);
 }
-.gm-sound audio {
+.gm-sound .mplayer {
   width: 100%;
 }
 .gm-back {
@@ -322,11 +345,9 @@ onBeforeUnmount(() => {
   padding: 0.6667rem;
 }
 .gm-media img,
-.gm-media video {
-  max-width: 100%;
-  max-height: calc(90dvh - 1.3333rem);
-  object-fit: contain;
-  border-radius: 0.5333rem;
+.gm-media {
+  --player-max-h: calc(90dvh - 1.3333rem);
+  --player-radius: 0.5333rem;
 }
 .gm-media.is-error {
   background: var(--sbg2);
@@ -351,23 +372,6 @@ onBeforeUnmount(() => {
   color: var(--smuted);
   white-space: pre-wrap;
   word-break: break-word;
-}
-.gm-loop {
-  position: absolute;
-  left: 1.0667rem;
-  bottom: 0.9333rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: normal;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.5);
-  padding: 0.2667rem 0.6rem;
-  border-radius: var(--r);
-  cursor: pointer;
 }
 .gm-side {
   flex: 0 0 20rem;
@@ -424,9 +428,11 @@ onBeforeUnmount(() => {
   .gm-scroll {
     padding-top: 0.8rem;
   }
-  .gm-media video,
   .gm-media img {
     max-height: 50dvh;
+  }
+  .gm-media {
+    --player-max-h: 50dvh;
   }
 }
 </style>

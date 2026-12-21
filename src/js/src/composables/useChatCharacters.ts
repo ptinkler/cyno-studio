@@ -15,13 +15,10 @@ export function upsert<T extends { id: unknown }>(list: T[], item: T): void {
   else list.splice(i, 1, item)
 }
 
-/** A picture to start a new character from: a file already in a chat. */
-export interface CharacterSeed {
-  kind: 'chat'
-  conversationId: string
-  file: string
-  preview: string
-}
+/** A picture to start a new character from: a file already in a chat, or one not uploaded yet (a video's frame). */
+export type CharacterSeed =
+  | { kind: 'chat'; conversationId: string; file: string; preview: string }
+  | { kind: 'file'; file: File; preview: string }
 
 // Only the chat model sees the characters (Auto, and words-only redos). Image, Video and Audio mode send just what
 // is written and attached (mirrors TurnBase in web/chat/turn_base.py).

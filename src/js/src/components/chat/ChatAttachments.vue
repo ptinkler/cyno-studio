@@ -4,6 +4,7 @@ import type { MediaCard } from '../../composables/chatConversationsApi'
 import { chatMediaPreviewUrl, chatMediaUrl } from '../../composables/chatFilesApi'
 import type { GenerationItem, UiMessage } from '../../composables/studioTypes'
 import { bigView } from '../../utils/chatMedia'
+import MediaPlayer from '../mediaPlayerLazy'
 
 const props = defineProps<{ message: UiMessage; convId: string }>()
 const emit = defineEmits<{
@@ -22,7 +23,7 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
 <template>
   <div v-if="message.media?.length" class="attachments">
     <div v-for="item in message.media" :key="item.id" class="attachment">
-      <audio v-if="item.kind === 'audio'" :src="mediaUrl(item)" class="attachment-audio" controls></audio>
+      <MediaPlayer v-if="item.kind === 'audio'" :src="mediaUrl(item)" kind="audio" class="attachment-audio" />
       <img
         v-else
         :src="mediaPreview(item)"
@@ -94,7 +95,6 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
 /* Lip-sync audio track attached to a user message */
 .attachment-audio {
   width: 16rem;
-  height: 2.6667rem;
   vertical-align: middle;
 }
 </style>

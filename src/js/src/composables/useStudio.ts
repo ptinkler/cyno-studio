@@ -226,10 +226,28 @@ export function useStudio({
     void refreshBalances()
   }
 
+  const goTo = (target: ImagePick['mode']): void => {
+    if (target && target !== 'character') mode.value = target
+  }
+
+  // A video's saved frame: attached like a dropped picture, or the first picture of a new character
+  function useFrame(frame: File, target: ImagePick['mode']): void {
+    if (target === 'character') {
+      void newCharacter([{ kind: 'file', file: frame, preview: URL.createObjectURL(frame) }])
+      return
+    }
+    addFiles([frame])
+    goTo(target)
+  }
+
   // "Edit this image" / "animate this image": attach it and switch to that mode
-  function useImage({ file, mode: target, conversation_id: fromConv }: ImagePick = {}): void {
+  function useImage({ file, frame, mode: target, conversation_id: fromConv }: ImagePick = {}): void {
+    if (frame) {
+      useFrame(frame, target)
+      return
+    }
     if (file && !addChatImage(file, fromConv ?? null)) return
-    if (target) mode.value = target
+    goTo(target)
   }
 
   return {

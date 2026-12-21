@@ -24,7 +24,10 @@ export default [
       'prefer-const': 'error',
       'no-shadow': 'error',
       'no-console': ['error', { allow: ['warn', 'error'] }],
-      'vue/no-undef-components': ['error', { ignorePatterns: ['^router-', '^RouterView$', '^RouterLink$'] }],
+      // media-* are media-chrome's custom elements (registered in MediaPlayer.vue), like the router's globals
+      'vue/no-undef-components': ['error', { ignorePatterns: ['^router-', '^RouterView$', '^RouterLink$', '^media-'] }],
+      // A custom element takes its parts through native slot="" attributes
+      'vue/no-deprecated-slot-attribute': ['error', { ignoreParents: ['media-controller'] }],
       'vue/no-unused-refs': 'error',
       'vue/define-macros-order': ['error', { order: ['defineProps', 'defineEmits', 'defineModel'] }],
       // Stop the big components and composables regrowing: split before they pass this

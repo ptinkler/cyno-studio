@@ -18,3 +18,19 @@ test('a failed render shows the provider error', async ({ page }) => {
   await send(page, 'waves on a beach')
   await expect(replies(page).last()).toContainText('Mock: render failed', { timeout: 30_000 })
 })
+
+test('the players remember the volume on this device', async ({ page }) => {
+  await newThread(page)
+  await pickModel(page, 'Video', 'Venice: Mock Video')
+  await setMode(page, 'Video')
+  await send(page, 'waves on a beach')
+  const video = replies(page).last().locator('video')
+  await expect(video).toBeVisible({ timeout: 30_000 })
+  await expect(replies(page).last().locator('media-control-bar')).toBeVisible()
+  await expect(video).toHaveJSProperty('loop', true)
+  await video.evaluate((el: HTMLVideoElement) => {
+    el.volume = 0.25
+  })
+  await page.reload()
+  await expect(replies(page).last().locator('video')).toHaveJSProperty('volume', 0.25)
+})
