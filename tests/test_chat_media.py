@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 import web.characters as characters_mod
 import web.chat as chat_pkg
+import web.chat.routes_media_items as media_items
 import web.core.config as config
 import web.media.index as index_mod
 from tests import jsonpath as jp
@@ -149,6 +150,25 @@ class TestEditAndLibrary:
         back = client.post(f"/api/chat/messages/{first['id']}/text-version", json={"index": 0})
         assert (jp.text(back, "content"), jp.dig(back, "prompt_version")) == ("first", 0)
         assert [m["content"] for m in self._messages(client, conv)] == ["first", "two"]
+
+    def test_a_new_picture_is_listed_without_waiting_for_a_rebuild(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a picture a turn just made is in the media list before the list's background rebuild."""
+        monkeypatch.setattr(openrouter, "generate_image", stub(lambda: ([(png_bytes(), "image/png")], None)))
+        monkeypatch.setattr(index_mod, "in_background", stub(lambda: None))  # the rebuild never lands
+        assert jp.integer(client.get("/api/media"), "total") == 0
+        self._send(client, conv, "a dog", mode="image")
+        assert jp.integer(client.get("/api/media"), "total") == 1
+        card = jp.obj(self._messages(client, conv)[-1], "media", 0)
+        redo = f"/api/chat/messages/{self._messages(client, conv)[-1]['id']}/media/{card['id']}/regenerate"
+
+        def inline(work: Callable[[], None], **_kwargs: object) -> None:
+            work()
+
+        monkeypatch.setattr(media_items, "start_thread", inline)
+        assert client.post(redo, json={}).status_code == 200
+        assert jp.integer(client.get("/api/media"), "total") == 2
 
     def test_messages_remember_their_mode(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch

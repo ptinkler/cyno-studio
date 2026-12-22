@@ -36,6 +36,7 @@ from web.core.metadata import MediaFields, MediaItem, get_db, iso
 from web.core.metadata.models import ChatMessage
 from web.core.threads import start_thread
 from web.jsonutil import as_int, as_list, as_str
+from web.media.index import remember_message_media
 from web.providers import openrouter
 from web.types import JsonValue, VideoJob
 
@@ -371,6 +372,8 @@ def _regen_image(r: _Regen) -> None:
         db.append_chat_media_item(
             r.message_id, saved_media("image", "generated", extra, prompt=r.prompt, model=r.model)
         )
+    if msg := db.get_chat_message(r.message_id):
+        remember_message_media(msg)  # in the media list now, not after its rebuild
     add_message_cost(r.message_id, cost)
 
 
