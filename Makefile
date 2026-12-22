@@ -60,7 +60,7 @@ hooks:
 	git config core.hooksPath .githooks
 
 test:
-	.venv/bin/python -m pytest -q
+	.venv/bin/python -m pytest -q -n auto
 	cd src/js && npm test
 
 # End-to-end: build the frontend, then run Playwright against the app + mock providers (tests/mock_providers).

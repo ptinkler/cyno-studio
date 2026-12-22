@@ -1,11 +1,12 @@
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { urls } from './ports'
 import { newThread, picker } from './studio'
 
 // What the user sets up follows them to another browser (regression: favourites and presets lived in localStorage).
 
 async function otherBrowser(browser: Browser): Promise<Page> {
-  const page = await (await browser.newContext({ baseURL: 'http://127.0.0.1:5057' })).newPage()
+  const page = await (await browser.newContext({ baseURL: urls.app })).newPage()
   expect((await page.request.post('/api/auth/dev-login')).ok()).toBe(true)
   await newThread(page)
   return page
