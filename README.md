@@ -304,4 +304,4 @@ Every endpoint requires a login session (an HttpOnly cookie holding a signed, ex
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Copyright © 2026 Pete Tinkler. All rights reserved. No licence is granted to use, copy, modify or distribute this code.
