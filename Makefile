@@ -11,7 +11,7 @@ $(MAKECMDGOALS):
 	@DEV_SERVICE=$(if $(filter dev dev-api dev-frontend,$@),serve,dev) scripts/dev-run.sh make $@
 else
 
-.PHONY: lock build push tag dev dev-api dev-frontend lint format test gen-api hooks vpn-restart vpn-status vpn-logs db-migrate db-upgrade db-downgrade db-history
+.PHONY: install lock build push tag dev dev-api dev-frontend lint format test gen-api hooks vpn-restart vpn-status vpn-logs db-migrate db-upgrade db-downgrade db-history
 
 build:
 	docker build -t $(IMAGE_APP):$(TAG) .
@@ -26,6 +26,11 @@ tag:
 	$(eval PATCH  := $(shell echo $(LATEST) | awk -F. '{print $$3+1}'))
 	$(eval NEXT   := $(shell echo $(LATEST) | awk -F. -v p=$(PATCH) '{print $$1"."$$2"."p}'))
 	git tag $(NEXT) && git push origin $(NEXT)
+
+# Everything `make dev` and the checks need, at the locked versions
+install:
+	uv sync --locked
+	cd src/js && npm ci
 
 # The dev server keeps no database backups (BACKUP_INTERVAL_HOURS=0); the deployed app keeps its default.
 dev-api:
