@@ -17,6 +17,7 @@ from web.chat.models import TurnSettings
 from web.chat.schemas import DeltaEvent, MediaCard, MediaEvent, TurnEvent
 from web.core.metadata import MediaFields, MediaItem, get_db
 from web.core.metadata.models import Character, ChatMessage
+from web.media.index import remember_message_media
 
 if TYPE_CHECKING:
     from web.types import JsonValue
@@ -127,12 +128,19 @@ class TurnBase:
         self.media = [m for m in self.media if m.get("id") != item["id"]]
         self.media.append(item)
         self.made.append(item)
+        self._list_if_done(item)
         self._emit_media(item)
 
     def _update_media(self, item: MediaItem, **fields: Unpack[MediaFields]) -> None:
         item.update(**fields)
         self.db.update_chat_media_item(self.message_id, item["id"], **fields)
+        self._list_if_done(item)
         self._emit_media(item)
+
+    def _list_if_done(self, item: MediaItem) -> None:
+        """Put a finished file in the media list now, not after its rebuild."""
+        if item.get("status") == "done" and (msg := self.db.get_chat_message(self.message_id)):
+            remember_message_media(msg)
 
     def _emit_media(self, item: MediaItem) -> None:
         self.emit(MediaEvent(type="media", message_id=self.message_id, item=MediaCard.model_validate(item)))
