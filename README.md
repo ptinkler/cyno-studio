@@ -217,8 +217,7 @@ Gluetun receives only these variables (listed under `gluetun:` in `docker-compos
 ## Development
 
 ```bash
-uv sync          # creates .venv from uv.lock
-cd src/js && npm install && cd -
+make install    # .venv from uv.lock, node_modules from package-lock.json
 make dev        # API on :5000, Vite dev server on :5173
 make test       # pytest + vitest
 make lint       # what CI checks
