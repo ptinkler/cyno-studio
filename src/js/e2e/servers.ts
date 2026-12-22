@@ -4,7 +4,8 @@ import type { ChildProcess } from 'node:child_process'
 // Starts the mock providers and the app for the whole run, and stops them after (a Playwright global setup).
 // Playwright's own `webServer` first asks whether each port already answers, and where a closed port is not
 // refused but silently dropped (sandboxes, some VPNs) that question waits out a long timeout: minutes per run.
-// Asking with a short timeout and starting at once avoids it. A server that already answers is used as it is.
+// Asking with a short timeout and starting at once avoids it. A server already answering stops the run: it was not
+// started for this run, so what it holds and how it is configured are unknown.
 
 const MOCK = 'http://127.0.0.1:5056'
 const APP = 'http://127.0.0.1:5057'
@@ -46,11 +47,14 @@ function launch(server: Server): ChildProcess {
 }
 
 export default async function globalSetup(): Promise<() => void> {
-  const running = await Promise.all(SERVERS.map(async server => ((await answers(server.url)) ? null : launch(server))))
+  for (const { url } of SERVERS) {
+    if (await answers(url)) throw new Error(`something already answers at ${url}: stop it, then run the tests again`)
+  }
+  const running = SERVERS.map(launch)
   const stop = (): void => {
     for (const child of running) {
       // The whole group: `uv run` starts the server as its own child
-      if (child?.pid) process.kill(-child.pid, 'SIGTERM')
+      if (child.pid) process.kill(-child.pid, 'SIGTERM')
     }
   }
   try {

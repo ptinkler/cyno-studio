@@ -1,0 +1,27 @@
+"""Every setting the app reads from the environment, which no test may take from the machine it runs on."""
+
+APP_ENV = (
+    "ADMIN_EMAILS",
+    "ALLOWED_EMAILS",
+    "ALLOWED_OAUTH_IDS",
+    "CHAT_TITLE_MODEL",
+    "COOKIE_SECURE",
+    "CYNO_BACKUP_DIR",
+    "CYNO_CACHE_DIR",
+    "CYNO_DATA_DIR",
+    "CYNO_DB_DIR",
+    "DEV_EMAIL",
+    "DEV_LOGIN",
+    "ENABLE_API_DOCS",
+    "GLUETUN_API_KEY",
+    "KEYS_SECRET",
+    "OPENROUTER_BASE_URL",
+    "OPEN_SIGNUP",
+    "PASSWORD_PEPPER",
+    "POLLO_BASE_URL",
+    "PUBLIC_BASE_URL",
+    "SESSION_SECRET",
+    "THUMB_WORKERS",
+    "UPLOAD_SELFHOST_BASE",
+    "VENICE_BASE_URL",
+)
