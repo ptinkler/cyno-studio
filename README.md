@@ -253,9 +253,8 @@ mocked today; add a provider as another router next to `tests/mock_providers/ven
 against it, run `make mock-providers` and start the API with `VENICE_BASE_URL=http://127.0.0.1:5056/venice/api/v1`.
 
 When a provider misbehaves in a new way, add a mock model that does the same, and a spec that shows what the
-user should see. Every test starts signed in with no threads, spaces, characters, snippets or presets. Servers you
-started yourself on :5056 and :5057 (`make mock-providers`, `python -m scripts.e2e_app`) are reused outside CI, which
-saves their start-up on every run.
+user should see. Every test starts signed in on its own empty data folder. The run starts its own servers on :5056 and
+:5057 and stops if something already answers there; neither `.env` nor app settings in your shell reach them.
 
 #### Screenshot comparisons
 

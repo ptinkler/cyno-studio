@@ -19,41 +19,14 @@ import web.auth.users
 import web.core.config as config_mod
 import web.core.metadata.manager as metadata_manager
 import web.media.index as media_index
+from tests.app_env import APP_ENV
 from web.core import metadata, resets
-
-# Every setting the app reads from the environment. A developer's .env is
-# loaded at import (web/core/config.py), so without this a test would behave
-# differently on their machine than in CI (DEV_LOGIN, for one, changes how the
-# key routes behave). A test that wants one of these sets it itself.
-_APP_ENV = (
-    "ADMIN_EMAILS",
-    "ALLOWED_EMAILS",
-    "CHAT_TITLE_MODEL",
-    "COOKIE_SECURE",
-    "CYNO_BACKUP_DIR",
-    "CYNO_CACHE_DIR",
-    "CYNO_DATA_DIR",
-    "CYNO_DB_DIR",
-    "DEV_EMAIL",
-    "DEV_LOGIN",
-    "ENABLE_API_DOCS",
-    "GLUETUN_API_KEY",
-    "KEYS_SECRET",
-    "OPENROUTER_BASE_URL",
-    "OPEN_SIGNUP",
-    "PASSWORD_PEPPER",
-    "PUBLIC_BASE_URL",
-    "SESSION_SECRET",
-    "THUMB_WORKERS",
-    "UPLOAD_SELFHOST_BASE",
-    "VENICE_BASE_URL",
-)
 
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Run every test against a bare environment, whatever is in .env."""
-    for name in _APP_ENV:
+    """Run every test against a bare environment: a developer's .env is loaded at import (web/core/config.py)."""
+    for name in APP_ENV:
         monkeypatch.delenv(name, raising=False)
 
 
