@@ -30,7 +30,7 @@ from tests.chat_fixtures import wav_bytes
 from tests.jsonpath import flag, integer, obj, rows, seq, text
 from tests.stubs import stub
 from web.core import metadata
-from web.core.metadata import ChatConversation, MetadataDB
+from web.core.metadata import ChatConversation, MediaItem, MetadataDB
 from web.media.paths import LibraryEntry
 from web.types import JsonValue
 
@@ -528,6 +528,30 @@ class TestListWithoutWaiting:
         assert client.delete(f"/api/media/{gen_id}").status_code == 200
         assert gen_id not in _items(client)
         assert deferred  # a rebuild was still asked for, to catch anything else that changed
+
+    def test_a_deleted_chats_files_leave_the_list_without_waiting_for_a_rebuild(
+        self, client: TestClient, conv: ChatConversation, deferred: list[Callable[[], None]]
+    ) -> None:
+        """Test that deleting a chat with its media takes its files off the list before any rebuild."""
+        key = f"chat:{conv.id}:img_1.png"
+        assert key in _items(client)
+        assert client.delete(f"/api/chat/conversations/{conv.id}").status_code == 200
+        assert key not in _items(client)
+        assert deferred
+
+    def test_a_deleted_turns_files_leave_the_list_without_waiting_for_a_rebuild(
+        self, client: TestClient, db: MetadataDB, conv: ChatConversation, deferred: list[Callable[[], None]]
+    ) -> None:
+        """Test that deleting a turn with its media takes its files off the list before any rebuild."""
+        (config.ROOT_DIR / "chat" / conv.id / "img_turn.png").write_bytes(_png("navy"))
+        prompt = db.add_chat_message(conv.id, "user", "a fox")
+        media: list[MediaItem] = [{"id": "t", "kind": "image", "status": "done", "file": "img_turn.png"}]
+        db.add_chat_message(conv.id, "assistant", "", media=media)
+        key = f"chat:{conv.id}:img_turn.png"
+        assert key in _items(client)
+        assert client.delete(f"/api/chat/messages/{prompt.id}?delete_media=true").status_code == 200
+        assert key not in _items(client)
+        assert deferred
 
     def test_a_finished_generation_shows_without_waiting_for_a_rebuild(
         self, client: TestClient, db: MetadataDB, conv: ChatConversation, deferred: list[Callable[[], None]]

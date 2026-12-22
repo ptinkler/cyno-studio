@@ -177,6 +177,7 @@ def remove_unused_file(db: MetadataDB, conv_id: str, path: Path) -> bool:
     if file_in_use(db, conv_id, path.name):
         return False
     path.unlink(missing_ok=True)
+    forget_file_urls(f"/api/chat/media/{conv_id}/{path.name}")
     return True
 
 
@@ -451,6 +452,16 @@ def remember_message_media(msg: ChatMessage) -> None:
 def forget_items(ids: set[str]) -> None:
     """Take deleted items out of the current user's cached list straight away."""
     _patch(lambda items: [i for i in items if i["id"] not in ids])
+
+
+def forget_file_urls(url: str) -> None:
+    """Take a deleted file's rows out of the cached list; a `url` ending in "/" means everything under it."""
+
+    def gone(item: LibraryEntry) -> bool:
+        found = as_str(item.get("url")) or ""
+        return found.startswith(url) if url.endswith("/") else found == url
+
+    _patch(lambda items: [i for i in items if not gone(i)])
 
 
 def origin_label(item: LibraryEntry) -> str:

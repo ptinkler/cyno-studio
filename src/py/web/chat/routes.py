@@ -67,7 +67,7 @@ from web.core.clock import local_now
 from web.core.metadata import MediaFields, MediaItem, MetadataDB, get_db
 from web.core.threads import start_thread
 from web.jsonutil import as_list, as_object, as_str
-from web.media.index import remove_unused_file
+from web.media.index import forget_file_urls, remove_unused_file
 from web.media.paths import chat_dir, chat_file
 from web.safepath import inside
 from web.types import JsonValue
@@ -539,6 +539,7 @@ def api_delete_conversation(conv_id: str, *, delete_media: bool = True) -> Delet
     folder = chat_dir(conv_id)
     if delete_media and folder.exists():
         folder.rename(inside(chat_root(), f".deleting-{conv_id}"))  # out of the way at once
+        forget_file_urls(f"/api/chat/media/{conv_id}/")
         start_thread(_empty_trash, name="empty-trash")
     elif folder.exists():
         get_db().keep_chat_folder(conv_id)
