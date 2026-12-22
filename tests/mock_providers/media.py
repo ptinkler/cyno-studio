@@ -1,6 +1,7 @@
 """Small real media files for the mock's answers (thumbnailing and probing need valid ones)."""
 
 import io
+import itertools
 import tempfile
 from functools import cache
 from pathlib import Path
@@ -9,12 +10,21 @@ import cv2
 import numpy as np
 from PIL import Image
 
+_serial = itertools.count()  # numbers the pictures, so no two are the same file
 
-@cache
+
 def png(color: str = "teal") -> bytes:
-    """A 64x64 PNG of one colour."""
+    """A 64x64 PNG of one colour, unlike any other it has made.
+
+    The Media list shows identical files once, so two tests' pictures that matched would be one row there.
+    """
+    image = Image.new("RGB", (64, 64), color)
+    number = next(_serial)
+    for bit in range(32):
+        if number >> bit & 1:
+            image.putpixel((bit, 63), (0, 0, 0))
     buf = io.BytesIO()
-    Image.new("RGB", (64, 64), color).save(buf, "PNG")
+    image.save(buf, "PNG")
     return buf.getvalue()
 
 
