@@ -29,6 +29,7 @@ dev = [
     "basedpyright",
     "pre-commit",
     "pytest",
+    "pytest-xdist>=3.9.0",
     "ruff",
 ]
 

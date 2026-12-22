@@ -48,6 +48,32 @@ jobs:
           passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq .total_count)
           if [ "$passed" -gt 0 ]; then echo "already=true" >> "$GITHUB_OUTPUT"; fi
 
+  # A pull request can only reuse download caches saved on main, where the jobs that would fill them are skipped
+  cache:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          prune-cache: false # keep the downloaded packages: fetching them is what the cache saves
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/js/.nvmrc
+          cache: npm
+          cache-dependency-path: src/js/package-lock.json
+
+      - run: uv sync --frozen
+      - run: npm ci
+        working-directory: src/js
+
   lint:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.already != 'true' }}
@@ -59,13 +85,19 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          prune-cache: false # keep the downloaded packages: fetching them is what the cache saves
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/js/.nvmrc
+          cache: npm
+          cache-dependency-path: src/js/package-lock.json
 
       - name: Python — ruff
         run: |
-          pip install uv
           uv sync --frozen --only-group dev
           uv run ruff check .
           uv run ruff format --check .
@@ -73,7 +105,6 @@ jobs:
       # Strict type check with no baseline; needs the project's deps to resolve imports.
       - name: Python — basedpyright
         run: |
-          pip install uv
           uv sync --frozen
           uv run basedpyright
 
@@ -105,13 +136,17 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          prune-cache: false # keep the downloaded packages: fetching them is what the cache saves
+
       - name: Install Python deps
         run: |
-          pip install uv
           uv sync --frozen
 
       - name: Run Python tests
-        run: uv run pytest
+        run: uv run pytest -n auto
 
   test-frontend:
     needs: tested
@@ -123,6 +158,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/js/.nvmrc
+          cache: npm
+          cache-dependency-path: src/js/package-lock.json
 
       - name: Install deps
         working-directory: src/js
@@ -144,13 +181,19 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          prune-cache: false # keep the downloaded packages: fetching them is what the cache saves
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/js/.nvmrc
+          cache: npm
+          cache-dependency-path: src/js/package-lock.json
 
       - name: Install deps
         run: |
-          pip install uv
           uv sync --frozen
           cd src/js
           npm ci
@@ -159,15 +202,11 @@ jobs:
         working-directory: src/js
         run: npm run build
 
-      # The browser comes from Playwright's Docker image (the same one the visual job uses) instead of
-      # `playwright install --with-deps`, whose apt step took minutes on a slow Ubuntu mirror.
-      - name: Start the browser
-        run: scripts/visual-browser.sh start
-
+      # The runner's own Chrome: nothing to download. (The screenshot job needs Playwright's image to match its pictures.)
       - name: Run end-to-end tests
         working-directory: src/js
         env:
-          E2E_REMOTE_BROWSER: "1"
+          E2E_BROWSER_CHANNEL: chrome
         run: npm run e2e
 
       - name: Keep the report of a failed run
@@ -193,13 +232,19 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          prune-cache: false # keep the downloaded packages: fetching them is what the cache saves
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/js/.nvmrc
+          cache: npm
+          cache-dependency-path: src/js/package-lock.json
 
       - name: Install deps
         run: |
-          pip install uv
           uv sync --frozen
           cd src/js
           npm ci
@@ -239,9 +284,16 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          prune-cache: false # keep the downloaded packages: fetching them is what the cache saves
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/js/.nvmrc
+          cache: npm
+          cache-dependency-path: src/js/package-lock.json
 
       - name: Python dependencies
         continue-on-error: true
