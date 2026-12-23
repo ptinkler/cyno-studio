@@ -56,6 +56,8 @@ const emit = defineEmits<{
   'use-image': [pick: ImagePick]
   reword: [instruction: string]
   'text-version': [index: number]
+  /** Bring back the pictures a redo set aside. */
+  'show-media': []
   'media-version': [pick: { mediaId: string; index: number }]
   'media-hide': [pick: { mediaId: string; index: number; hidden: boolean; then: number | null }]
   delete: []
@@ -115,11 +117,7 @@ watch(
 const setAside = computed(() =>
   marksAtStart.value !== null ? mediaMarks() === marksAtStart.value : !!props.message.media_set_aside,
 )
-const showAnyway = ref(false)
-watch(setAside, aside => {
-  if (aside) showAnyway.value = false
-})
-const mediaAside = computed(() => hasMedia.value && setAside.value && !showAnyway.value)
+const mediaAside = computed(() => hasMedia.value && setAside.value)
 const showsMedia = computed(() => hasMedia.value && !mediaAside.value)
 
 // The bar under the words: Copy, Redo text, the wordings' ‹ ›. A reply with no pictures also keeps its
@@ -397,7 +395,8 @@ const { copiedKey, copy } = useCopy()
             v-tip="'Show the earlier pictures'"
             class="iconbtn"
             aria-label="Show the earlier pictures"
-            @click="showAnyway = true"
+            :disabled="!canSwitch"
+            @click="emit('show-media')"
           >
             <svg class="ic"><use href="#s-image" /></svg>
           </button>

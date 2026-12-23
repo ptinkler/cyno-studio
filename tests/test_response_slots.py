@@ -111,3 +111,68 @@ class TestRetryInPlace:
         (card,) = jp.rows(done, "media")
         assert (card["prompt"], jp.text(card, "versions", 0, "prompt")) == ("a cat, again", "a cat")
         assert len(db.get_chat_messages(conv["id"])) == 2  # the prompt and its one response
+
+
+class TestSetAsidePictures:
+    """A redo that made no picture sets the earlier one aside: off the screen and out of what the model gets."""
+
+    @pytest.fixture
+    def reply_id(self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch) -> int:
+        """A reply that made a picture, then was redone with words only."""
+        first = [tool_chunks("generate_image", {"prompt": "a cat"}, text="Old words."), text_chunks("")]
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(*first))
+        monkeypatch.setattr(openrouter, "generate_image", FakeImages())
+        reply_id = _send(client, conv)
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(text_chunks("Only words.")))
+        self._again(client, conv, "retry", reply_id)
+        return reply_id
+
+    @staticmethod
+    def _again(client: TestClient, conv: ConversationOut, how: str, reply_id: int) -> None:
+        sse_events(
+            client.post(f"/api/chat/conversations/{conv['id']}/{how}", json={"message_id": reply_id, **SETTINGS})
+        )
+
+    @staticmethod
+    def _next_request(client: TestClient, conv: ConversationOut, monkeypatch: pytest.MonkeyPatch) -> str:
+        """What the chat model is sent with the next prompt."""
+        stream = FakeStream(text_chunks("ok"))
+        monkeypatch.setattr(openrouter, "stream_chat", stream)
+        _send(client, conv, "next")
+        return json.dumps(stream.calls[0].messages)
+
+    def test_the_model_does_not_get_them(
+        self, client: TestClient, conv: ConversationOut, reply_id: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that neither the picture, its tag nor the call that made it is sent; the words are."""
+        sent = self._next_request(client, conv, monkeypatch)
+        assert "Only words." in sent
+        for gone in ("image_url", "picture id: ", "a cat"):
+            assert gone not in sent.split("Only words.")[1]
+
+    def test_new_words_leave_them_aside(
+        self, client: TestClient, conv: ConversationOut, reply_id: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that writing only the words again doesn't bring the picture back."""
+        monkeypatch.setattr(openrouter, "stream_chat", FakeStream(text_chunks("Other words.")))
+        self._again(client, conv, "reword", reply_id)
+        assert "image_url" not in self._next_request(client, conv, monkeypatch)
+
+    def test_showing_them_again_sends_them_again(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        reply_id: int,
+        db: MetadataDB,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Test that the show button brings the picture back for good, on screen and for the model."""
+        shown = client.post(f"/api/chat/messages/{reply_id}/show-media")
+        assert jp.dig(shown, "media_set_aside") is False
+        assert jp.dig(shown, "content") == "Only words."
+        assert jp.must(db.get_chat_message(reply_id)).media_set_aside is False
+        assert "image_url" in self._next_request(client, conv, monkeypatch)
+
+    def test_showing_media_of_no_message_is_a_404(self, client: TestClient) -> None:
+        """Test that an unknown message is reported."""
+        assert client.post("/api/chat/messages/999999/show-media").status_code == 404

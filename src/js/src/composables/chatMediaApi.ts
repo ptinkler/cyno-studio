@@ -15,6 +15,8 @@ export const regenerateChatMedia = (messageId: number, mediaId: string, options:
 // Show one of a reply's wordings (0 = first); its pictures are untouched
 export const showChatTextVersion = (messageId: number, index: number) =>
   api.post(`/api/chat/messages/${id(messageId)}/text-version`, { index })
+// Bring back the pictures a redo set aside: on screen and in what the chat model gets
+export const showSetAsideChatMedia = (messageId: number) => api.post(`/api/chat/messages/${id(messageId)}/show-media`)
 // Make one of a card's pictures the real one (0 = first): the chat uses it from then on
 export const showChatMediaVersion = (messageId: number, mediaId: string, index: number) =>
   api.post(`/api/chat/messages/${id(messageId)}/media/${enc(mediaId)}/version`, { index })

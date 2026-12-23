@@ -428,7 +428,7 @@ def _reword_finisher(
     """A callback that files the new words as the latest version (or restores the old ones).
 
     `made` is the chat model that writes them and the wording of the prompt they answer. `pictures`: the media
-    before a whole redo; when the redo made none, the new words are marked to show without them.
+    to set aside if the turn makes none of its own; the new words are then marked to show without them.
     """
     text_model, prompt_version = made
 
@@ -478,7 +478,11 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
             {"content": previous, "model": msg.model, "prompt_version": (parent.prompt_version or 0) if parent else 0}
         ]
     after = _reword_finisher(
-        message_id, previous, items, (settings.text_model, parent.prompt_version or 0 if parent else 0)
+        message_id,
+        previous,
+        items,
+        (settings.text_model, parent.prompt_version or 0 if parent else 0),
+        pictures=msg.media if msg.media_set_aside else None,  # new words don't bring them back
     )
 
     with start_lock:
@@ -528,3 +532,21 @@ def api_show_text_version(message_id: int, data: ShowTextVersion) -> ShownMessag
     if not updated:
         raise HTTPException(404, "Message not found")
     return shown_message(updated)
+
+
+@router.post("/messages/{message_id}/show-media")
+def api_show_set_aside_media(message_id: int) -> ShownMessage:
+    """Bring back the pictures a redo set aside: they show with the words again, and the chat model gets them again."""
+    db = get_db()
+    msg = db.get_chat_message(message_id)
+    if not msg:
+        raise HTTPException(404, "Message not found")
+    if msg.status == "streaming":
+        raise HTTPException(409, "Wait for the reply to finish first")
+    items, shown = msg.text_versions
+    if msg.media_set_aside:
+        items[shown] = {k: v for k, v in items[shown].items() if k != "no_media"}
+        msg = db.update_chat_message(message_id, text_versions_json=_text_versions_json(items, shown))
+    if not msg:
+        raise HTTPException(404, "Message not found")
+    return shown_message(msg)

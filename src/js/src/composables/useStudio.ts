@@ -179,19 +179,26 @@ export function useStudio({
     settings,
     attachments: { clearAttachments, addChatMedia, addChatImage },
   })
-  const { regenerateMedia, reword, showMediaVersion, hideMediaVersion, showTextVersion, favouriteMedia } =
-    useStudioMedia({
-      messages,
-      messageIndex,
-      replaceMessage,
-      polling,
-      showToast,
-      selected,
-      sending,
-      runTurn,
-      turnSettings,
-      active,
-    })
+  const {
+    regenerateMedia,
+    reword,
+    showMediaVersion,
+    hideMediaVersion,
+    showTextVersion,
+    showSetAsideMedia,
+    favouriteMedia,
+  } = useStudioMedia({
+    messages,
+    messageIndex,
+    replaceMessage,
+    polling,
+    showToast,
+    selected,
+    sending,
+    runTurn,
+    turnSettings,
+    active,
+  })
   const { toggleFav, renameThread, removeThread, moveThread, addSpace, renameSpace, removeSpace } = useStudioSidebar({
     threads,
     spaces,
@@ -327,6 +334,7 @@ export function useStudio({
     useImage,
     reword,
     showTextVersion,
+    showSetAsideMedia,
     showMediaVersion,
     hideMediaVersion,
     toggleFav,
