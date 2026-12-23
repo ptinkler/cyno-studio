@@ -344,10 +344,15 @@ onBeforeUnmount(() => {
   background: #000;
   padding: 0.6667rem;
 }
-.gm-media img,
 .gm-media {
   --player-max-h: calc(90dvh - 1.3333rem);
   --player-radius: 0.5333rem;
+}
+.gm-media img {
+  max-width: 100%;
+  max-height: var(--player-max-h);
+  object-fit: contain;
+  border-radius: var(--player-radius);
 }
 .gm-media.is-error {
   background: var(--sbg2);
@@ -427,9 +432,6 @@ onBeforeUnmount(() => {
   }
   .gm-scroll {
     padding-top: 0.8rem;
-  }
-  .gm-media img {
-    max-height: 50dvh;
   }
   .gm-media {
     --player-max-h: 50dvh;

@@ -74,3 +74,43 @@ test('a window narrowed after loading folds the panels away', async ({ page }) =
   await page.locator('.side:not(.right) .rail').click() // the user's own choice is not undone by widening again
   await expect(page.locator('.side:not(.right)')).not.toHaveClass(/collapsed/)
 })
+
+// The mock pictures are tiny: these are larger than any window, one tall and one wide
+for (const [shape, width, height] of [
+  ['tall', 2000, 6000],
+  ['wide', 6000, 2000],
+] as const) {
+  for (const window of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`a ${shape} picture shows whole in the viewer at ${String(window.width)}px`, async ({ page }) => {
+      await newThread(page)
+      await pickModel(page, 'Image', 'Venice: Mock Image')
+      await setMode(page, 'Image')
+      await send(page, 'a large picture')
+      await expect(replies(page).last().locator('.media-item.image img')).toBeVisible()
+
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}"><rect width="100%" height="100%" fill="teal"/></svg>`
+      await page.route('**/*', route =>
+        route.request().resourceType() === 'image'
+          ? route.fulfill({ contentType: 'image/svg+xml', body: svg })
+          : route.fallback(),
+      )
+      await page.setViewportSize(window)
+      await page.goto('/media')
+      await page.locator('.media-grid .tile').first().click()
+      const picture = page.locator('.gm-media img')
+      await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(width)
+
+      const card = await page.locator('.gm-card').boundingBox()
+      const box = await picture.boundingBox()
+      if (!card || !box) throw new Error('the viewer is not showing')
+      expect(box.x).toBeGreaterThanOrEqual(card.x)
+      expect(box.y).toBeGreaterThanOrEqual(card.y)
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height)
+      expect(box.width / box.height).toBeCloseTo(width / height, 1)
+    })
+  }
+}
