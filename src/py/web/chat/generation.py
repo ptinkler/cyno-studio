@@ -239,7 +239,7 @@ def conversation(
         elif msg.role == "assistant":
             carried += [
                 p
-                for i in msg.media
+                for i in msg.shown_media
                 if i.get("kind") == "image"
                 for p in _tagged(i, pixels(i)) or (_not_shown(i) if vision else [])
             ]
@@ -259,7 +259,7 @@ def _image_keys(history: list[ChatMessage], limit: int | None) -> set[str | None
     keys = [
         _image_key(item)
         for msg in history
-        for item in msg.media
+        for item in msg.shown_media
         if item.get("kind") == "image" and item.get("file") and item.get("status") == "done"
     ]
     return set(keys if limit is None else keys[max(len(keys) - limit, 0) :])
@@ -311,8 +311,10 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     """A reply as messages: the tool calls it really made, or (older replies) ones rebuilt from its media, or notes.
 
     Media made straight from the user's message (Image / Video / Audio mode) is a note, never a call the model
-    didn't make.
+    didn't make. Media set aside by a redo that made none leaves only the words.
     """
+    if msg.media_set_aside:
+        return [{"role": "assistant", "content": msg.content}] if msg.content else []
     called = [i for i in msg.media if i.get("call")]
     if as_tool_calls and called:
         return _replayed_versions(msg, called)

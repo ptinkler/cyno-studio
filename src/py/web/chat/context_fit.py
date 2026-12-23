@@ -16,7 +16,7 @@ def message_tokens(msg: ChatMessage, *, vision: bool) -> int:
     """A rough count of what a message costs in the request: its words, its media's prompts and its pictures."""
     chars = len(msg.content or "")
     images = 0
-    for item in msg.media:
+    for item in msg.shown_media:
         prompt = item.get("prompt")
         chars += len(prompt) if isinstance(prompt, str) else 0
         images += item.get("kind") == "image"

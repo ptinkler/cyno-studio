@@ -1033,9 +1033,13 @@ describe('ChatMessage pictures during a redo', () => {
   })
 
   it('a redo that made no picture leaves them aside, a click away', async () => {
-    const w = mount(ChatMessage, { props: { convId: 'c1', message: redoing({ media_set_aside: true }) } })
+    const w = mount(ChatMessage, {
+      props: { convId: 'c1', canSwitch: true, message: redoing({ media_set_aside: true }) },
+    })
     expect(w.find('.media-grid').exists()).toBe(false)
     await w.find('button[aria-label="Show the earlier pictures"]').trigger('click')
+    expect(w.emitted('show-media')).toHaveLength(1)
+    await w.setProps({ message: redoing({ media_set_aside: false }) })
     expect(w.find('.media-grid').exists()).toBe(true)
     expect(w.find('button[aria-label="Show the earlier pictures"]').exists()).toBe(false)
   })

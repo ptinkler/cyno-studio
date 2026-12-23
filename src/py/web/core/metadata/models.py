@@ -538,6 +538,17 @@ class ChatMessage(TenantOwned, Created, Base):
         made_from = items[shown].get("prompt_version") if items else None
         return made_from if isinstance(made_from, int) and not isinstance(made_from, bool) else None
 
+    @property
+    def media_set_aside(self) -> bool:
+        """The words showing came from a redo that made no picture: the earlier ones wait behind a show button."""
+        items, shown = self.text_versions
+        return bool(items and items[shown].get("no_media"))
+
+    @property
+    def shown_media(self) -> list[MediaItem]:
+        """The media that counts as part of the chat now: all of it, or none while it is set aside."""
+        return [] if self.media_set_aside else self.media
+
     def to_dict(self) -> dict[str, JsonValue]:
         """Serialize the message and its attached media."""
         items, shown = self.text_versions
@@ -560,8 +571,7 @@ class ChatMessage(TenantOwned, Created, Base):
             # Only the count and position: the words themselves come with each switch
             "text_versions": len(items),
             "text_shown": shown,
-            # The words shown came from a redo that made no picture: the earlier pictures wait behind a show button
-            "media_set_aside": bool(items and items[shown].get("no_media")),
+            "media_set_aside": self.media_set_aside,
             "prompt_version": self.prompt_version,
             # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
             "prompt_history": [str(i["content"]) for i in items] if self.role == "user" else [],

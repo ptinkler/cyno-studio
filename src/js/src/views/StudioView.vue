@@ -125,6 +125,7 @@ const {
   useImage,
   reword,
   showTextVersion,
+  showSetAsideMedia,
   showMediaVersion,
   hideMediaVersion,
   toggleFav,
@@ -378,6 +379,7 @@ onMounted(() => {
           @use-image="useImage"
           @reword="reword"
           @text-version="showTextVersion"
+          @show-media="showSetAsideMedia"
           @media-version="showMediaVersion"
           @media-hide="hideMediaVersion"
           @regenerate="regenerateMedia"

@@ -20,6 +20,7 @@ defineEmits<{
   'use-image': [pick: ImagePick]
   reword: [message: UiMessage, instruction: string]
   'text-version': [message: UiMessage, index: number]
+  'show-media': [message: UiMessage]
   'media-version': [message: UiMessage, pick: { mediaId: string; index: number }]
   'media-hide': [message: UiMessage, pick: { mediaId: string; index: number; hidden: boolean; then: number | null }]
   regenerate: [message: UiMessage, request: RegenerateRequest]
@@ -109,6 +110,7 @@ watch(
           @use-image="$emit('use-image', $event)"
           @reword="instruction => $emit('reword', m, instruction)"
           @text-version="index => $emit('text-version', m, index)"
+          @show-media="$emit('show-media', m)"
           @media-version="payload => $emit('media-version', m, payload)"
           @media-hide="payload => $emit('media-hide', m, payload)"
           @regenerate="payload => $emit('regenerate', m, payload)"

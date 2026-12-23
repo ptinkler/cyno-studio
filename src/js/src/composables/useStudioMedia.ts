@@ -10,6 +10,7 @@ import {
   showChatMediaVersion,
   hideChatMediaVersion,
   showChatTextVersion,
+  showSetAsideChatMedia,
 } from './chatMediaApi'
 import { rewordChatMessage } from './chatStreamApi'
 import type { ShowToast } from './useToast'
@@ -136,6 +137,17 @@ export function useStudioMedia({
     }
   }
 
+  // Bring back the pictures a redo set aside (it made none of its own)
+  async function showSetAsideMedia(msg: UiMessage): Promise<void> {
+    const id = savedId(msg)
+    if (sending.value || id === null) return
+    try {
+      replaceMessage(await showSetAsideChatMedia(id))
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   // The message as it is now, with another set of cards
   function withMedia(messageId: number, media: MediaCard[]): void {
     const current = messages.value[messageIndex(messageId)]
@@ -163,6 +175,7 @@ export function useStudioMedia({
     showMediaVersion,
     hideMediaVersion,
     showTextVersion,
+    showSetAsideMedia,
     favouriteMedia,
   }
 }

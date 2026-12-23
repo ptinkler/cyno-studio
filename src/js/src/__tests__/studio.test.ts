@@ -145,6 +145,7 @@ const SURFACE = [
   'useImage',
   'reword',
   'showTextVersion',
+  'showSetAsideMedia',
   'showMediaVersion',
   'hideMediaVersion',
   'toggleFav',
