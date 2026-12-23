@@ -3,7 +3,7 @@
 import json
 import logging
 from collections.abc import Mapping
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from web.chat.calls import ChatCall
 from web.chat.catalogue import ModelInfo, auto_ratio, model_info
@@ -71,30 +71,39 @@ class ToolsTurn(GenerationTurn):
         model = self.s.text_model
         info = model_info("text", model)
         vision = info is None or "image" in (info.get("input_modalities") or [])
-        # The tools go with every request the model can take them in, Chat mode included, so the request starts
-        # the same whichever mode it's in (and stays cached). Where they may not be used (Chat mode, the last
-        # round) they are sent with tool_choice "none".
+        # The tools go with every request the model can take them in. Where they may not be used (words only, the
+        # last round) tool_choice is "none": providers then drop the tools from the prompt, so its cache misses.
         shown = (info is None or bool(info.get("supports_tools"))) and bool(self._tools())
         messages = self._build_llm_messages(vision=vision, as_tool_calls=shown)
 
-        offer_tools = tools_enabled
         for round_no in range(MAX_TOOL_ROUNDS):
             # Rebuilt each round: a character created mid-turn brings the character tools
             tools = self._tools() if shown else None
-            may_call = offer_tools and round_no < MAX_TOOL_ROUNDS - 1  # the last round can't, so the loop ends
+            may_call = tools_enabled and round_no < MAX_TOOL_ROUNDS - 1  # the last round can't, so the loop ends
             text, tool_calls = self._stream_round(model, messages, tools, may_call=may_call)
-            if not may_call:
-                tool_calls = []  # a model that calls one anyway isn't obeyed
-            if self.cancel.is_set() or not tool_calls:
+            if self.cancel.is_set() or not may_call or not tool_calls:  # a call made when it may not isn't run
                 return
             messages.append({"role": "assistant", "content": text or None, "tool_calls": _as_json(tool_calls)})
             results = self._run_tool_calls(tool_calls, messages)
             if results is None:
                 return
-            offer = self._offer_tools_next(offer_tools=offer_tools, text=text, tool_calls=tool_calls, results=results)
-            if offer is None:
+            after = self._after_tools(text, tool_calls, results)
+            if after == "write":
+                self._write_after_media(model, messages, tools)
+            if after != "again":
                 return
-            offer_tools = offer
+
+    def _write_after_media(
+        self, model: str, messages: list[dict[str, JsonValue]], tools: list[dict[str, JsonValue]] | None
+    ) -> None:
+        """The reply's words, once its media is made. A call made here isn't run.
+
+        Asked with the tools still allowed, so the request reads the cache the one before it wrote. Only a model
+        that calls a tool instead of writing is asked again with them off, at full price.
+        """
+        text, calls = self._stream_round(model, messages, tools, may_call=True)
+        if calls and not text.strip() and not self.cancel.is_set():
+            self._stream_round(model, messages, tools, may_call=False)
 
     def _run_tool_calls(
         self, tool_calls: list[_ToolCall], messages: list[dict[str, JsonValue]]
@@ -110,25 +119,25 @@ class ToolsTurn(GenerationTurn):
         return results
 
     @staticmethod
-    def _offer_tools_next(
-        *, offer_tools: bool, text: str, tool_calls: list[_ToolCall], results: list[dict[str, JsonValue]]
-    ) -> bool | None:
-        """Whether the next round still offers tools; None when the turn is over."""
+    def _after_tools(
+        text: str, tool_calls: list[_ToolCall], results: list[dict[str, JsonValue]]
+    ) -> Literal["done", "write", "again"]:
+        """What follows a round's calls: nothing, the reply's words, or another round with tools."""
         # A moderation block ends the turn: the user chooses Retry or
         # another model on the failed card (no automatic re-attempt)
         if any(r.get("moderated") for r in results):
-            return None
+            return "done"
         # Saving or changing a character or an instruction makes nothing to show — carry on
         made_media = any(c["function"]["name"] in MEDIA_TOOLS for c in tool_calls)
         if made_media and all(r.get("ok") for r in results):
             # The media was made. If the model also wrote its reply, the
             # reply is complete — asking it to continue just makes it
             # start over (duplicate story + duplicate image). If it called
-            # the tool before writing anything, let it write, without tools.
-            return None if text.strip() else False
+            # the tool before writing anything, let it write.
+            return "done" if text.strip() else "write"
         # (After a non-moderation failure the model keeps its tools and
         # can explain or try again.)
-        return offer_tools
+        return "again"
 
     def _tools(self) -> list[dict[str, JsonValue]]:
         tools: list[dict[str, JsonValue]] = []

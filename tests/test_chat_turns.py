@@ -846,8 +846,28 @@ class TestFollowUpRounds:
                 text_chunks("Here is the story."),
             ],
         )
-        assert calls == [None, "none"]  # may call, then only write
+        assert calls == [None, None]  # the same both times, so the second reads the first's prompt cache
         assert done["content"] == "Here is the story."
+
+    def test_a_second_picture_asked_for_instead_of_words_is_not_made(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Test that a model calling again after its picture is asked once more, tools off, for the words."""
+        calls, done = self._run(
+            client,
+            conv,
+            chat,
+            monkeypatch,
+            [
+                tool_chunks("generate_image", {"prompt": "scene"}),
+                tool_chunks("generate_image", {"prompt": "another"}),
+                text_chunks("Here is the story."),
+            ],
+        )
+        assert calls == [None, None, "none"]
+        assert done["content"] == "Here is the story."
+        (card,) = jp.rows(done, "media")
+        assert (card["prompt"], card.get("versions")) == ("scene", None)
         assert len(jp.seq(done, "media")) == 1
 
     def test_no_second_image_even_if_the_model_tries(
