@@ -11,7 +11,7 @@ import httpx2
 
 from web.core.cloudflare import is_cloudflare_block
 from web.core.config import POLLO_API_TIMEOUT, POLLO_PLATFORM_BASE, POLLO_TASK_BASE
-from web.jsonutil import as_int, as_object, as_objects, as_str, body_of
+from web.jsonutil import as_number, as_object, as_objects, as_str, body_of
 from web.types import JsonValue, PolloBalance
 
 log = logging.getLogger(__name__)
@@ -115,10 +115,9 @@ def get_credit_balance(api_key: str) -> PolloBalance | None:
             resp_json = as_object(body_of(response))
             # API wraps response in {"code":"SUCCESS","data":{...}}
             data = as_object(resp_json.get("data", resp_json))
-            return {
-                "availableCredits": as_int(data.get("availableCredits")) or 0,
-                "totalCredits": as_int(data.get("totalCredits")) or 0,
-            }
+            available, total = as_number(data.get("availableCredits")), as_number(data.get("totalCredits"))
+            if available is not None:
+                return {"availableCredits": available, "totalCredits": available if total is None else total}
         log.warning("credit balance fetch returned HTTP %s from %s: %s", response.status_code, url, response.text[:300])
     except (httpx2.HTTPError, ValueError) as e:
         log.warning("could not fetch the credit balance: %s", e)

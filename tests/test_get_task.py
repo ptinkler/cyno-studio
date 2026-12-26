@@ -179,6 +179,18 @@ class TestGetCreditBalance:
             result = get_credit_balance("api-key-123")
         assert result == {"availableCredits": 500, "totalCredits": 1000}
 
+    def test_fractional_credits(self) -> None:
+        """A fractional balance keeps its value (it used to read as 0)."""
+        mock_resp = FakeResponse(200, {"code": "SUCCESS", "data": {"availableCredits": 487.36, "totalCredits": 500}})
+        with patch("web.core.get_task.httpx2.get", return_value=mock_resp):
+            result = get_credit_balance("api-key-123")
+        assert result == {"availableCredits": 487.36, "totalCredits": 500}
+
+    def test_unreadable_balance_is_not_zero(self) -> None:
+        """An answer without a balance is a failure, not 0 credits."""
+        with patch("web.core.get_task.httpx2.get", return_value=FakeResponse(200, {"data": {}})):
+            assert get_credit_balance("api-key-123") is None
+
     def test_failure(self) -> None:
         """Test that failure."""
         mock_resp = FakeResponse(401)
