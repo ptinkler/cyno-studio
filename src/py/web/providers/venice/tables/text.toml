@@ -94,6 +94,16 @@ supportsFunctionCalling = true
 supportsVision = true
 
 [[models]]
+id = "z-ai-glm-5-4"
+name = "GLM 5.4"
+created = 1795392000
+context_length = 1000000
+privacy = "private"
+[models.capabilities]
+supportsFunctionCalling = true
+supportsVision = true
+
+[[models]]
 id = "z-ai-glm-5-3"
 name = "GLM 5.3"
 created = 1787011200
@@ -537,6 +547,16 @@ supportsFunctionCalling = true
 supportsVision = true
 
 [[models]]
+id = "claude-opus-5-6"
+name = "Claude Opus 5.6"
+created = 1797638400
+context_length = 1000000
+privacy = "anonymized"
+[models.capabilities]
+supportsFunctionCalling = true
+supportsVision = true
+
+[[models]]
 id = "claude-opus-5"
 name = "Claude Opus 5"
 created = 1784764800
@@ -617,6 +637,16 @@ supportsFunctionCalling = true
 supportsVision = true
 
 [[models]]
+id = "claude-sonnet-5-6"
+name = "Claude Sonnet 5.6"
+created = 1797638400
+context_length = 1000000
+privacy = "anonymized"
+[models.capabilities]
+supportsFunctionCalling = true
+supportsVision = true
+
+[[models]]
 id = "claude-sonnet-5"
 name = "Claude Sonnet 5"
 created = 1782691200
@@ -672,6 +702,16 @@ created = 1796774400
 context_length = 1000000
 uncensored = true
 privacy = "private"
+[models.capabilities]
+supportsFunctionCalling = true
+supportsVision = true
+
+[[models]]
+id = "kimi-k3-2-flash"
+name = "Kimi K3.2 Flash"
+created = 1798156800
+context_length = 1000000
+privacy = "anonymized"
 [models.capabilities]
 supportsFunctionCalling = true
 supportsVision = true
@@ -799,6 +839,28 @@ id = "deepseek-v4-1-flash-1214"
 name = "DeepSeek V4.1 Flash (1214)"
 created = 1797206400
 context_length = 1000000
+privacy = "private"
+[models.capabilities]
+supportsFunctionCalling = true
+supportsVision = true
+
+[[models]]
+id = "deepseek-v4-1-flash-1214-unrestricted"
+name = "DeepSeek V4.1 Flash 1214 Unrestricted"
+created = 1797379200
+context_length = 1000000
+uncensored = true
+privacy = "private"
+[models.capabilities]
+supportsFunctionCalling = true
+supportsVision = true
+
+[[models]]
+id = "arlen-1"
+name = "Arlen"
+created = 1797984000
+context_length = 1000000
+uncensored = true
 privacy = "private"
 [models.capabilities]
 supportsFunctionCalling = true
