@@ -148,7 +148,6 @@ max = 50
 limits = { image = 30, video = 10, audio = 10 }
 
 [models.seedance26flash]
-hidden = "Not enabled for API access on this key (403)"  # probe 2026-12-19
 label = "Seedance 2.6 Flash"
 type = "img2vid"
 options = ["generate_audio", "web_search", "seed", "image_tail", "refs"]
