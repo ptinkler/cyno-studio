@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
+import { vRatio } from '../../directives/ratio'
 import { vTip } from '../../directives/tip'
 import type { LibraryEntry } from '../../composables/mediaApi'
 import type { GenerationItem } from '../../composables/studioTypes'
@@ -151,6 +152,7 @@ function onThumbError(item: LibraryEntry, event: Event): void {
       :is="selectable ? 'button' : 'a'"
       v-for="item in visible"
       :key="item.id"
+      v-ratio
       v-tip="[item.prompt || item.name, mediaOrigin(item)].filter(Boolean).join(' — ')"
       :type="selectable ? 'button' : undefined"
       :href="selectable ? undefined : item.url"

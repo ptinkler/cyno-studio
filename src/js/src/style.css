@@ -696,6 +696,22 @@ label:has(> input[type='radio']) {
   color: var(--smuted);
 }
 
+/* A picture's or video's ratio, in its corner (v-ratio) */
+[data-ratio]::after {
+  content: attr(data-ratio);
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  padding: 1px 0.4rem;
+  border-radius: 0.4rem;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 0.7333rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 .loading {
   color: var(--smuted);
 }

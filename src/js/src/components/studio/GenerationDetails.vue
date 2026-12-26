@@ -6,6 +6,7 @@ import { useCopy } from '../../composables/useClipboard'
 import { useModelName } from '../../composables/useModelName'
 import { ALL_PROVIDERS, PROVIDER_COLOR, providerOf } from '../../composables/modelTags'
 import { cardParams, cardSpecs, refUrl } from '../../utils/cardSpecs'
+import { ratioLabel } from '../../utils/ratio'
 import { ago } from '../../utils/ago'
 import { asRecord } from '../../utils/storage'
 
@@ -30,13 +31,13 @@ const provider = computed(() => (props.item.model ? providerOf(props.item.model)
 const when = computed(() => props.item.created_at ?? '')
 const fullWhen = computed(() => (when.value ? new Date(when.value).toLocaleString() : ''))
 
-/** "1024 × 1024 · square" */
+/** "1344 × 768 · 16:9 landscape" */
 const sizeLine = computed(() => {
   const s = props.size
   if (!s?.width || !s.height) return ''
   const ratio = s.width / s.height
   const shape = ratio > 1.05 ? 'landscape' : ratio < 0.95 ? 'portrait' : 'square'
-  return `${String(s.width)} × ${String(s.height)} · ${shape}`
+  return `${String(s.width)} × ${String(s.height)} · ${ratioLabel(s.width, s.height)} ${shape}`
 })
 const params = computed(() => cardParams(props.item.params))
 const specs = computed(() => cardSpecs(props.item.kind, params.value))

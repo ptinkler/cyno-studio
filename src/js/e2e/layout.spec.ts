@@ -99,7 +99,9 @@ for (const [shape, width, height] of [
       )
       await page.setViewportSize(window)
       await page.goto('/media')
-      await page.locator('.media-grid .tile').first().click()
+      const tile = page.locator('.media-grid .tile').first()
+      await expect(tile).toHaveAttribute('data-ratio', width > height ? '3:1' : '1:3')
+      await tile.click()
       const picture = page.locator('.gm-media img')
       await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(width)
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vRatio } from '../../directives/ratio'
 import { vTip } from '../../directives/tip'
 import { ref, computed, inject } from 'vue'
 import { chatModelsKey } from '../../injection'
@@ -90,7 +91,7 @@ const requestItem = ref<MediaCard | null>(null)
 
 <template>
   <div class="media-item" :class="[item.kind, { failed: item.status === 'error' }]">
-    <div v-if="item.status === 'done' && item.file" class="frame">
+    <div v-if="item.status === 'done' && item.file" v-ratio class="frame">
       <img
         v-if="item.kind === 'image'"
         :src="mediaPreview(item)"
@@ -252,6 +253,10 @@ const requestItem = ref<MediaCard | null>(null)
 }
 .frame img {
   cursor: zoom-in;
+}
+/* Clear of the player's controls */
+.media-item.video .frame::after {
+  bottom: 2.6667rem;
 }
 /* Audio has no picture to float over: a dark strip holds the controls above the player */
 .media-item.audio .frame,

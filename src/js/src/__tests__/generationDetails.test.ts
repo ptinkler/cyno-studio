@@ -26,7 +26,7 @@ describe('GenerationDetails', () => {
     expect(facts[0]).toContain('Venice')
     expect(facts[0]).toContain('$0.01')
     expect(facts[0]).toContain('5 min ago')
-    expect(facts[1]).toBe('1024 × 768 · landscape')
+    expect(facts[1]).toBe('1024 × 768 · 4:3 landscape')
     expect(w.find('.gd-specs').text()).toBe('1K · 1:1')
     expect(w.findAll('.gd-thumbs img').map(i => i.attributes('src'))).toEqual([
       '/api/chat/media/c1/up_a.png',
