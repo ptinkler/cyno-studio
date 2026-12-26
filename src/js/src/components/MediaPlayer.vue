@@ -207,6 +207,16 @@ defineExpose({ handleKey })
   width: auto;
   height: auto;
 }
+/* Fullscreen: the video fills the screen, centred with its shape kept */
+.mplayer:fullscreen {
+  border-radius: 0;
+}
+.mplayer:fullscreen video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
 .mplayer.audio {
   display: block;
   width: 100%;
