@@ -50,3 +50,9 @@ vi.stubGlobal('matchMedia', (query: string) => ({
   addEventListener: () => undefined,
   removeEventListener: () => undefined,
 }))
+
+// jsdom's track lists can't be listened to (media-chrome's player listens to them as it starts)
+for (const name of ['textTracks', 'audioTracks', 'videoTracks']) {
+  const none = Object.assign([], { addEventListener: () => undefined, removeEventListener: () => undefined })
+  Object.defineProperty(HTMLMediaElement.prototype, name, { configurable: true, get: () => none })
+}
