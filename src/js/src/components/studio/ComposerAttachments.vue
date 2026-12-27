@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vRatio } from '../../directives/ratio'
 import { vTip } from '../../directives/tip'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { RefItem } from '../../utils/refItems'
@@ -57,7 +58,7 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
       :class="{ uploading: a.uploading, ins: canInsert(a, props.insertable), unused: props.unused.has(a.key) }"
       @click="$emit('insert', a)"
     >
-      <div class="att-media">
+      <div v-ratio class="att-media">
         <div v-if="a.audio" v-tip="'Audio reference'" class="att-audio">
           <svg class="ic"><use href="#s-audio" /></svg>
         </div>
@@ -135,11 +136,20 @@ const canInsert = (attachment: Attachment, insertable: Readonly<Record<string, R
   cursor: pointer;
 }
 .att-media {
+  position: relative;
   width: 100%;
   height: 100%;
   border-radius: 0.6rem;
   overflow: hidden;
   border: 1px solid var(--sborder);
+}
+/* A small tile: its ratio runs along the bottom */
+.att-media[data-ratio]::after {
+  inset: auto 0 0;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.6667rem;
+  text-align: center;
 }
 .att.ins:hover .att-media {
   border-color: var(--saccent);
