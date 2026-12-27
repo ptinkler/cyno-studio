@@ -261,6 +261,7 @@ def video_entry(row: VideoModel) -> VideoEntry:
         "durations": second_options(c.durations) or None,
         "resolutions": c.resolutions or None,
         "aspect_ratios": c.aspect_ratios or None,
+        "ratio_from_image": bool(c.aspect_ratios and row.image and not video_constraints(row.image).aspect_ratios),
         "frame_images": frames,
         "reference_images": family == "reference" or bool(row.source and row.source.photos),
         "video_input": video_input,

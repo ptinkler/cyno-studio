@@ -4764,6 +4764,8 @@ export interface components {
             price?: components["schemas"]["ModelPrice"] | null;
             /** Privacy */
             privacy?: ("e2ee" | "tee" | "private" | "anonymized") | null;
+            /** Ratio From Image */
+            ratio_from_image?: boolean | null;
             ref_mode?: components["schemas"]["RefMode"] | null;
             /** Reference Images */
             reference_images?: boolean | null;

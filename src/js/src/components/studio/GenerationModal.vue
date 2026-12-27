@@ -3,6 +3,7 @@ import { vTip } from '../../directives/tip'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useEscapeStack } from '../../composables/useEscapeStack'
 import { useFocusTrap } from '../../composables/useFocusTrap'
+import { useItemRequest } from '../../composables/useItemRequest'
 import type { GenerationItem, ImagePick } from '../../composables/studioTypes'
 import { fmtCost, creditsToUsd } from '../../utils/format'
 import GenerationDetails from './GenerationDetails.vue'
@@ -46,7 +47,7 @@ useFocusTrap(
 
 const isVideo = computed(() => props.item?.kind === 'video')
 const isError = computed(() => props.item?.status === 'error')
-const requestOpen = ref(false) // the "exactly what was sent" dialog
+const { exchange, view: viewRequest, close: closeRequest } = useItemRequest() // the "exactly what was sent" dialog
 // Pollo bills in credits, everything else in dollars
 const costLabel = computed(() => {
   const { credits, cost } = props.item ?? {}
@@ -62,12 +63,19 @@ watch(
   () => props.item?.url,
   () => {
     size.value = null
+    closeRequest()
   },
 )
 function onImageSize(event: Event): void {
   const img = event.target
   if (img instanceof HTMLImageElement) size.value = { width: img.naturalWidth, height: img.naturalHeight }
 }
+// The card widens to show a video at its own size where the window has room; it's only ever scaled down to fit
+const cardStyle = computed(() =>
+  isVideo.value && size.value
+    ? { '--vw': `${String(size.value.width)}px`, '--vr': size.value.width / size.value.height }
+    : {},
+)
 const loop = ref(false) // videos don't autoplay; the user opts into looping
 const player = ref<{ handleKey: (event: KeyboardEvent) => boolean } | null>(null)
 const frame = ref<File | null>(null) // a frame saved from the video, until it's used or another item shows
@@ -88,7 +96,7 @@ const keepsArrows = (el: EventTarget | null): boolean =>
 const plain = (e: KeyboardEvent): boolean => !(e.altKey || e.ctrlKey || e.metaKey)
 const ARROWS: Readonly<Partial<Record<string, 'prev' | 'next'>>> = { ArrowLeft: 'prev', ArrowRight: 'next' }
 function stepOf(event: KeyboardEvent): 'prev' | 'next' | null {
-  if (requestOpen.value || keepsArrows(event.target) || !plain(event)) return null
+  if (exchange.value || keepsArrows(event.target) || !plain(event)) return null
   const step = ARROWS[event.key]
   return step && { prev: props.canPrev, next: props.canNext }[step] ? step : null
 }
@@ -100,7 +108,7 @@ function onKey(event: KeyboardEvent): void {
 }
 // The player's own keys (space, , . M L) work anywhere in the viewer that isn't typing or a button
 function playerKey(event: KeyboardEvent): void {
-  if (requestOpen.value || keepsArrows(event.target) || event.target instanceof HTMLButtonElement) return
+  if (exchange.value || keepsArrows(event.target) || event.target instanceof HTMLButtonElement) return
   player.value?.handleKey(event)
 }
 useEscapeStack(
@@ -130,7 +138,15 @@ onBeforeUnmount(() => {
       :data-theme="theme || undefined"
       @click="emit('close')"
     >
-      <div ref="card" class="gm-card" role="dialog" aria-modal="true" aria-label="Generation" @click.stop>
+      <div
+        ref="card"
+        class="gm-card"
+        :style="cardStyle"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Generation"
+        @click.stop
+      >
         <button class="overlaybtn gm-x" aria-label="Close" @click="emit('close')">
           <svg class="ic"><use href="#s-close" /></svg>
         </button>
@@ -187,11 +203,11 @@ onBeforeUnmount(() => {
                 <svg class="ic"><use href="#s-download" /></svg>
               </a>
               <button
-                v-if="item.request"
+                v-if="item.request || item.request_in_message"
                 v-tip="'What was sent and what came back'"
                 class="iconbtn boxed"
                 aria-label="View request"
-                @click="requestOpen = true"
+                @click="viewRequest(item)"
               >
                 <svg class="ic"><use href="#s-code" /></svg>
               </button>
@@ -264,11 +280,11 @@ onBeforeUnmount(() => {
   <!-- Its own Teleport, so it must NOT be nested inside the modal's Teleport
        (nested teleports to <body> crash on teardown — emitsOptions null). -->
   <RequestDialog
-    v-if="requestOpen && item"
-    :request="item.request"
-    :response="item.response"
-    :error="isError ? (item.error ?? '') : ''"
-    @close="requestOpen = false"
+    v-if="exchange && item"
+    :request="exchange.request"
+    :response="exchange.response"
+    :error="exchange.error"
+    @close="closeRequest"
   />
 </template>
 
@@ -303,7 +319,9 @@ onBeforeUnmount(() => {
   gap: 0;
   /* The card, not the window, decides when the picture and its details stack (see the @container below) */
   container-type: inline-size;
-  width: min(73.3333rem, 100% - 1.5rem);
+  /* A video's own width (or what the window's height leaves of it), its padding, the details and the borders */
+  --video-w: calc(min(var(--vw, 0px), (90dvh - 1.3333rem) * var(--vr, 1)) + 21.3333rem + 3px);
+  width: min(max(73.3333rem, var(--video-w)), 100% - 1.5rem);
   max-height: 90dvh;
   background: var(--sbg);
   border: 1px solid var(--sborder);

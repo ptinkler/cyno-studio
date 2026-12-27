@@ -61,6 +61,7 @@ class ModelSpec:
     MAX_IMAGES: int = 0
     TEXT_TO_VIDEO: bool = True  # False: a prompt alone isn't enough (image or references needed)
     IMAGE_TAIL: bool = False  # takes a last frame
+    RATIO_FROM_IMAGE: bool = False  # animating a picture takes no ratio: the video has the picture's shape
     SEED: bool = False
     QUALITIES: tuple[str, ...] = ()  # an image model's quality picks (Pollo's default first)
     MODES: tuple[str, ...] = ()  # an image model's mode picks (Pollo's default first)
@@ -156,6 +157,7 @@ def _video_spec(model_id: str) -> ModelSpec:
         TEXT_TO_VIDEO=c["TEXT_TO_VIDEO"],
         MAX_IMAGES=c["MAX_IMAGES"],
         IMAGE_TAIL=c["HAS_IMAGE_TAIL"],
+        RATIO_FROM_IMAGE=bool(c["VALID_RATIOS"]) and not (c["HAS_ASPECT_RATIO_ON_IMAGE"] or c["IMAGE_AS_REF"]),
         SEED=c["HAS_SEED"] or c["REF_HAS_SEED"],
     )
 

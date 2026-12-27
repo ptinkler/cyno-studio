@@ -83,3 +83,12 @@ test('Download gives what the list shows, under its tab, filters and search', as
   expect((await (await download.createReadStream()).toArray()).length).toBeGreaterThan(0)
   await expect(pop).toHaveCount(0)
 })
+
+test('the request of a picture made in a gallery can be read there', async ({ page }) => {
+  await page.goto('/?new=gallery')
+  await pickModel(page, 'Image', 'Venice: Mock Image')
+  await send(page, 'a lighthouse at dusk')
+  await page.locator('.media-grid .tile:not(.state)').click()
+  await page.getByRole('button', { name: 'View request' }).click()
+  await expect(page.locator('.req-json').first()).toContainText('a lighthouse at dusk')
+})
