@@ -70,6 +70,8 @@ export interface GenerationItem {
   /** What was sent to the provider and what came back, as the server recorded them. */
   request?: unknown
   response?: unknown
+  /** From the media library, whose rows leave the request out: its message has it, read when asked for. */
+  request_in_message?: boolean
   conversation_title?: string | null
   /** Every chat it's in (its own, branches sharing the file, chats holding a copy), oldest first. */
   chats?: readonly { id: string; title: string | null }[] | null

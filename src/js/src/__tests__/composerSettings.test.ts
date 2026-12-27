@@ -71,3 +71,18 @@ describe('useComposerSettings: remembered models that no longer exist', () => {
     expect(s.selected.audio).toBe('pollo/elevenv3')
   })
 })
+
+describe('useComposerSettings: a video that takes the shape of its picture', () => {
+  it('offers and sends no ratio while that is so, and keeps the pick for after', () => {
+    localStorage.clear()
+    const s = useComposerSettings(catalogue())
+    s.applyDefaults()
+    s.videoOpts.aspect_ratio = '16:9'
+    s.shapeFromImage.value = true
+    expect(s.videoShowsRatio.value).toBe(false)
+    expect(s.turnSettings().video_options.aspect_ratio).toBeNull()
+    s.shapeFromImage.value = false
+    expect(s.videoShowsRatio.value).toBe(true)
+    expect(s.turnSettings().video_options.aspect_ratio).toBe('16:9')
+  })
+})

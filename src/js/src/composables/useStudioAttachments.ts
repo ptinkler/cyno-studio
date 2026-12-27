@@ -20,16 +20,31 @@ export function videoImageLimit(v: VideoModel | undefined): number {
   return v.frame_images.includes('last_frame') ? 2 : 1
 }
 
+// Pictures go as references, not a first frame, beside a clip or sound, with an [@name] in the prompt, or to a model
+// with only a references branch (the backend's rule, chat/turn.py)
+const sentAsRefs = (v: VideoModel, files: readonly { video: boolean; audio: boolean }[], prompt: string): boolean =>
+  files.some(f => f.video || f.audio) || (!!v.ref_mode && (prompt.includes('[@') || !!v.ref_mode.images_as_refs))
+
 interface StudioAttachmentHooks {
   active: Ref<string | null>
-  settings: Pick<ComposerSettings, 'selected' | 'mode' | 'videoInfo' | 'durationOptions' | 'clipDuration'>
+  settings: Pick<
+    ComposerSettings,
+    'selected' | 'mode' | 'videoInfo' | 'durationOptions' | 'clipDuration' | 'shapeFromImage'
+  >
+  draft: Ref<string>
   showToast: ShowToast
   ensureConversation: () => Promise<string>
 }
 
 // The composer's attachments on top of the chat layer: how many of each kind the selected model takes, which
 // attachments it can't use, and the clip length a reference-to-video send follows.
-export function useStudioAttachments({ active, settings, showToast, ensureConversation }: StudioAttachmentHooks) {
+export function useStudioAttachments({
+  active,
+  settings,
+  draft,
+  showToast,
+  ensureConversation,
+}: StudioAttachmentHooks) {
   const { selected, mode } = settings
 
   // Images the next message may carry: a video model takes one start frame (two with
@@ -61,6 +76,19 @@ export function useStudioAttachments({ active, settings, showToast, ensureConver
     const caps = { image: imageLimit(), video: refTypeLimit('video'), audio: refTypeLimit('audio') }
     return unusedKeys(attachments.value, info, caps)
   })
+
+  // Some models take a video's shape from its first frame
+  const animates = computed(() => {
+    const info = mode.value === 'video' ? settings.videoInfo.value : undefined
+    return !!info?.ratio_from_image && attachments.value.length > 0 && !sentAsRefs(info, attachments.value, draft.value)
+  })
+  watch(
+    animates,
+    now => {
+      settings.shapeFromImage.value = now
+    },
+    { immediate: true, flush: 'sync' },
+  )
 
   // Reference-to-video with a source clip (recast): the output runs as long as
   // the clip, so on Auto the length is the clip's, snapped to what the model

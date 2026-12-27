@@ -59,6 +59,8 @@ export function useComposerSettings(models: Catalogues) {
   const videoOpts = reactive(prefs.videoOpts)
   // Length of the attached source clip, snapped to what the model allows (set by useStudio)
   const clipDuration = ref<number | null>(null)
+  // An attached picture gives the video its shape, so no ratio is offered or sent (set by useStudio)
+  const shapeFromImage = ref(false)
   // Speech / music settings; '' / null = the model's own default
   const audioOpts = reactive(prefs.audioOpts)
 
@@ -87,7 +89,9 @@ export function useComposerSettings(models: Catalogues) {
   const durationOptions = computed(() => videoInfo.value?.durations ?? [])
   // Source-file tools (upscale, face swap…) carry no ratio / duration of their own
   const imageShowsRatio = computed(() => !imageInfo.value?.tool)
-  const videoShowsRatio = computed(() => !(videoInfo.value?.type && !videoInfo.value.aspect_ratios))
+  const videoShowsRatio = computed(
+    () => !shapeFromImage.value && !(videoInfo.value?.type && !videoInfo.value.aspect_ratios),
+  )
   const videoShowsDuration = computed(() => !(videoInfo.value?.type && !videoInfo.value.durations))
   // Image / Video mode only: in Auto and Chat the chat model picks each picture's and video's shape and length
   const showImageOpts = computed(() => !!selected.image && mode.value === 'image')
@@ -226,7 +230,10 @@ export function useComposerSettings(models: Catalogues) {
       video_model: selected.video || null,
       audio_model: selected.audio || null,
       image_options: imageSettings(imageInfo.value, imageOpts),
-      video_options: videoSettings(videoInfo.value, videoOpts, clipDuration.value),
+      video_options: {
+        ...videoSettings(videoInfo.value, videoOpts, clipDuration.value),
+        ...(shapeFromImage.value ? { aspect_ratio: null } : {}),
+      },
       audio_options: audioSettings(audioInfo.value, audioOpts),
     }
   }
@@ -280,6 +287,7 @@ export function useComposerSettings(models: Catalogues) {
     applyChat,
     turnSettings,
     clipDuration,
+    shapeFromImage,
   }
 }
 

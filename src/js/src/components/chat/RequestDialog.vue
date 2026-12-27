@@ -29,13 +29,15 @@ const both = computed(() => JSON.stringify({ request: props.request, response: p
       <RouterLink class="btn btn-sm" :to="{ name: 'studio-requests' }" @click="emit('close')">All requests</RouterLink>
     </template>
     <p v-if="error" class="req-error">{{ error }}</p>
-    <h4>Sent</h4>
-    <pre class="req-json">{{ requestJson }}</pre>
-    <h4>Response</h4>
-    <pre v-if="responseJson" class="req-json">{{ responseJson }}</pre>
-    <p v-else class="req-none">
-      Nothing recorded (the connection failed, or this was made before responses were logged).
-    </p>
+    <template v-if="request != null">
+      <h4>Sent</h4>
+      <pre class="req-json">{{ requestJson }}</pre>
+      <h4>Response</h4>
+      <pre v-if="responseJson" class="req-json">{{ responseJson }}</pre>
+      <p v-else class="req-none">
+        Nothing recorded (the connection failed, or this was made before responses were logged).
+      </p>
+    </template>
   </BaseDialog>
 </template>
 

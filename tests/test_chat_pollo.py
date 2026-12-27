@@ -32,6 +32,7 @@ from web.core.get_task import TaskReply, TaskResult
 from web.core.metadata import MetadataDB, User
 from web.providers import openrouter
 from web.providers import pollo as pollo_provider
+from web.providers.pollo import catalogue as pollo_catalogue
 from web.providers.pollo import submit as pollo_submit
 from web.providers.pollo import tasks as pollo_tasks
 from web.providers.pollo import uploads as pollo_uploads
@@ -120,6 +121,15 @@ class TestPolloImageModels:
         assert not any(
             jp.text(m, "id").startswith("pollo/") for m in chat_catalogue.get_models(refresh=True).get("image", [])
         )
+
+    def test_video_models_say_when_a_picture_sets_the_shape(self) -> None:
+        """Only a model that is sent no ratio with a first frame says so."""
+        models = by_id(pollo_catalogue.list_video_models())
+        follows = {
+            k: jp.dig(models[f"pollo/{k}"], "ratio_from_image") for k in ("seedance26", "seedance25", "seedance20")
+        }
+        assert follows == {"seedance26": True, "seedance25": True, "seedance20": False}
+        assert jp.dig(models["pollo/viduq3"], "ratio_from_image") is False  # its picture goes in as a reference
 
     def test_tool_call_runs_on_pollo(
         self,

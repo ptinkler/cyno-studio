@@ -66,7 +66,7 @@ export function useStudio({
     if (i !== -1) messages.value.splice(i, 1, fresh)
   }
 
-  const att = useStudioAttachments({ active, settings, showToast, ensureConversation: ensureThread })
+  const att = useStudioAttachments({ active, settings, draft, showToast, ensureConversation: ensureThread })
   const {
     attachments,
     addFiles,
