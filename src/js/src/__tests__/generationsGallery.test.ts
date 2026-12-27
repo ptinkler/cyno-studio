@@ -10,12 +10,19 @@ import StudioGenerations from '../components/studio/StudioGenerations.vue'
 import MediaLibrary from '../components/media/MediaLibrary.vue'
 import MediaGrid from '../components/media/MediaGrid.vue'
 import * as media from '../composables/mediaApi'
+import * as conversations from '../composables/chatConversationsApi'
 import type { GenerationItem } from '../composables/studioTypes'
-import { generationItem, libraryEntry, mediaCard, uiMessage } from './models'
+import { libraryToGeneration } from '../utils/libraryItem'
+import { generationItem, libraryEntry, mediaCard, shownMessage, uiMessage } from './models'
 
 vi.mock('../composables/mediaApi', async importOriginal => ({
   ...(await importOriginal<typeof media>()),
   fetchMediaPage: vi.fn(),
+}))
+
+vi.mock('../composables/chatConversationsApi', async importOriginal => ({
+  ...(await importOriginal<typeof conversations>()),
+  fetchChatMessage: vi.fn(),
 }))
 
 const page = (ids: string[]) => ({
@@ -284,5 +291,55 @@ describe('GenerationModal teleport', () => {
     expect(actions.some(t => t.includes('Download'))).toBe(false) // nothing to download
     w.unmount()
     studio.remove()
+  })
+})
+
+describe('GenerationModal: the request of something opened from a gallery', () => {
+  const sent = (model: string) => ({ model })
+  const open = async (file: string) => {
+    const entry = libraryEntry({ id: 'v', kind: 'video', source: 'generated', name: file, message_id: 7 })
+    const w = mount(GenerationModal, {
+      props: { item: libraryToGeneration(entry) },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: true } },
+    })
+    document.body.querySelector<HTMLElement>('[aria-label="View request"]')?.click()
+    await flushPromises()
+    return w
+  }
+  const dialog = () => document.body.querySelector('.req-json, .req-error')?.textContent
+
+  beforeEach(() => {
+    const card = mediaCard({
+      id: 'm1',
+      kind: 'video',
+      source: 'generated',
+      status: 'done',
+      file: 'new.mp4',
+      request: sent('newer'),
+      versions: [
+        { file: 'old.mp4', status: 'done', request: sent('older') },
+        { file: 'bare.mp4', status: 'done' },
+      ],
+    })
+    vi.mocked(conversations.fetchChatMessage).mockResolvedValue(shownMessage({ id: 7, media: [card] }))
+  })
+
+  it.each([
+    ['new.mp4', 'newer'],
+    ['old.mp4', 'older'],
+    ['bare.mp4', 'No request was kept'],
+  ])('reads it from the message: %s', async (file, text) => {
+    const w = await open(file)
+    expect(conversations.fetchChatMessage).toHaveBeenCalledWith(7)
+    expect(dialog()).toContain(text)
+    w.unmount()
+  })
+
+  it('is not offered for an upload', () => {
+    const item = libraryToGeneration(libraryEntry({ id: 'u', message_id: 7 }))
+    const w = mount(GenerationModal, { props: { item }, attachTo: document.body })
+    expect(document.body.querySelector('[aria-label="View request"]')).toBeNull()
+    w.unmount()
   })
 })

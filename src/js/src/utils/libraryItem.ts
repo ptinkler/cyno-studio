@@ -26,6 +26,7 @@ export function libraryToGeneration(e: LibraryEntry): GenerationItem {
     created_at: e.created_at,
     favourite: e.favourite ?? null,
     orphan: e.origin === 'orphan',
+    request_in_message: e.source === 'generated' && e.message_id != null,
     ...madeWith(e),
   }
 }

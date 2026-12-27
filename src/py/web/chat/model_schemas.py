@@ -72,6 +72,7 @@ class VideoModel(ModelBase):
     durations: list[int] | None = None
     resolutions: list[str] | None = None
     aspect_ratios: list[str] | None = None
+    ratio_from_image: bool | None = None  # a first frame sets the shape: no ratio is sent with one
     generate_audio: bool | None = None
     seed: bool | None = None  # takes a seed
     no_prompt: bool | None = None

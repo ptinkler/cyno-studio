@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import MediaPlayer from '../components/MediaPlayer.vue'
@@ -18,6 +18,18 @@ const press = (w: Wrapper, key: string): Promise<void> => w.find('media-controll
 
 beforeEach(() => {
   localStorage.clear()
+})
+
+it('starts its controls on a page without an error', async () => {
+  const failed = vi.fn()
+  process.on('uncaughtException', failed)
+  process.on('unhandledRejection', failed)
+  const w = mount(MediaPlayer, { props: { src: '/a.mp4' }, attachTo: document.body })
+  await new Promise(resolve => setTimeout(resolve, 50)) // the controls look for the video a moment after they mount
+  w.unmount()
+  process.off('uncaughtException', failed)
+  process.off('unhandledRejection', failed)
+  expect(failed).not.toHaveBeenCalled()
 })
 
 describe('volume memory', () => {

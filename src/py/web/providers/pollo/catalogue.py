@@ -108,6 +108,7 @@ def list_video_models() -> list[ModelEntry]:
                 "no_prompt": typ in NO_PROMPT,  # the source file is the whole input
                 "resolutions": None if recast else (list(spec.VALID_RESOLUTIONS) or None),
                 "aspect_ratios": (list(spec.VALID_RATIOS) or None) if own_ratio else None,
+                "ratio_from_image": spec.RATIO_FROM_IMAGE and not derived,
                 # recast/lipsync: the reference image rides on first_frame; extend/edit take none
                 "frame_images": [] if no_image else ["first_frame", "last_frame"] if tail else ["first_frame"],
                 "audio_input": lipsync,  # takes an uploaded audio track (lip sync)
