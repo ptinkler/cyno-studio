@@ -696,8 +696,8 @@ label:has(> input[type='radio']) {
   color: var(--smuted);
 }
 
-/* A picture's or video's ratio, in its corner (v-ratio) */
-[data-ratio]::after {
+/* A picture's or video's ratio, in its corner while it's pointed at or focused (v-ratio) */
+[data-ratio]:is(:hover, :focus-visible)::after {
   content: attr(data-ratio);
   position: absolute;
   left: 0.4rem;
