@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vRatio } from '../../directives/ratio'
 import { vTip } from '../../directives/tip'
 import type { MediaCard } from '../../composables/chatConversationsApi'
 import { chatMediaPreviewUrl, chatMediaUrl } from '../../composables/chatFilesApi'
@@ -23,7 +22,7 @@ const big = (item: MediaCard): GenerationItem => bigView(item, props.message, pr
 
 <template>
   <div v-if="message.media?.length" class="attachments">
-    <div v-for="item in message.media" :key="item.id" v-ratio class="attachment">
+    <div v-for="item in message.media" :key="item.id" class="attachment">
       <MediaPlayer v-if="item.kind === 'audio'" :src="mediaUrl(item)" kind="audio" class="attachment-audio" />
       <img
         v-else

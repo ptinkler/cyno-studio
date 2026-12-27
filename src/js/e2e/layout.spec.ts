@@ -101,6 +101,12 @@ for (const [shape, width, height] of [
       await page.goto('/media')
       const tile = page.locator('.media-grid .tile').first()
       await expect(tile).toHaveAttribute('data-ratio', width > height ? '3:1' : '1:3')
+      // Its ratio shows only while it's pointed at
+      const badge = () => tile.evaluate(el => getComputedStyle(el, '::after').content)
+      await page.mouse.move(0, 0)
+      expect(await badge()).toBe('none')
+      await tile.hover()
+      expect(await badge()).toContain(width > height ? '3:1' : '1:3')
       await tile.click()
       const picture = page.locator('.gm-media img')
       await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(width)
