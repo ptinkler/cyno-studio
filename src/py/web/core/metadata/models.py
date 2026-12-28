@@ -419,7 +419,7 @@ class ChatSettings(TenantOwned, Edited, Base):
     # The composer's presets (named model + option snapshots); the frontend owns their shape
     presets_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The chat model looks at each picture it makes and may try once more
-    allow_retries: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    check_pictures: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     @property
     def model_favourites(self) -> dict[str, list[str]]:
@@ -455,7 +455,7 @@ class ChatSettings(TenantOwned, Edited, Base):
             "title_model": self.title_model,
             "model_favourites": favourites,
             "presets": None if presets is None else list[JsonValue](presets),
-            "allow_retries": bool(self.allow_retries),
+            "check_pictures": bool(self.check_pictures),
         }
 
 

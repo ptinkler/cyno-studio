@@ -1663,7 +1663,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/settings/allow-retries": {
+    "/api/chat/settings/check-pictures": {
         parameters: {
             query?: never;
             header?: never;
@@ -1672,10 +1672,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Api Set Allow Retries
-         * @description Let the chat model look at each picture it makes and try once more (off by default).
+         * Api Set Check Pictures
+         * @description Let the chat model look at each picture it makes, and ask what to do if something is off (off by default).
          */
-        put: operations["api_set_allow_retries_api_chat_settings_allow_retries_put"];
+        put: operations["api_set_check_pictures_api_chat_settings_check_pictures_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2423,14 +2423,6 @@ export interface components {
             known?: number[];
         };
         /**
-         * AllowRetriesIn
-         * @description Whether the chat model may look at a picture it made and try once more.
-         */
-        AllowRetriesIn: {
-            /** Allow Retries */
-            allow_retries: boolean;
-        };
-        /**
          * AnswerQuestion
          * @description Turn settings and the answer to the question a reply stopped at.
          */
@@ -2716,8 +2708,8 @@ export interface components {
          * @description The user's chat settings: the title model, starred models, presets and whether pictures are retried.
          */
         ChatSettings: {
-            /** Allow Retries */
-            allow_retries: boolean;
+            /** Check Pictures */
+            check_pictures: boolean;
             /** Model Favourites */
             model_favourites: {
                 [key: string]: string[];
@@ -2740,6 +2732,14 @@ export interface components {
             openrouter: boolean;
             /** Venice */
             venice: boolean;
+        };
+        /**
+         * CheckPicturesIn
+         * @description Whether the chat model looks at a picture it made and asks what to do if something is off.
+         */
+        CheckPicturesIn: {
+            /** Check Pictures */
+            check_pictures: boolean;
         };
         /**
          * ClearedBlocked
@@ -8247,7 +8247,7 @@ export interface operations {
             };
         };
     };
-    api_set_allow_retries_api_chat_settings_allow_retries_put: {
+    api_set_check_pictures_api_chat_settings_check_pictures_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -8258,7 +8258,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AllowRetriesIn"];
+                "application/json": components["schemas"]["CheckPicturesIn"];
             };
         };
         responses: {

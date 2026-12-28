@@ -6,7 +6,7 @@ import type { ThemeChoice } from '../../composables/useStudioTheme'
 import { TEXT_SIZES, useTextSize } from '../../composables/useTextSize'
 import StudioAccount from './StudioAccount.vue'
 import StudioTitleModel from './StudioTitleModel.vue'
-import StudioRetries from './StudioRetries.vue'
+import StudioPictureCheck from './StudioPictureCheck.vue'
 import StudioKeys from './StudioKeys.vue'
 import StudioUploads from './StudioUploads.vue'
 import StudioSigninRequests from './StudioSigninRequests.vue'
@@ -66,7 +66,7 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
 
       <StudioTitleModel />
 
-      <StudioRetries />
+      <StudioPictureCheck />
 
       <StudioAccount @user="onUser" @sign-out="$emit('sign-out')" />
 

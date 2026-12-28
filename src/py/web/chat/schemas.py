@@ -31,7 +31,7 @@ class ChatSettings(BaseModel):
     title_model: str | None
     model_favourites: dict[str, list[str]]
     presets: list[dict[str, JsonValue]] | None  # None = never saved
-    allow_retries: bool  # the chat model looks at a picture it made and may try once more
+    check_pictures: bool  # the chat model looks at a picture it made, and asks if something is off
 
 
 class Space(BaseModel):

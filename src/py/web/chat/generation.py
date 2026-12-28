@@ -288,7 +288,10 @@ def _made_messages(msg: ChatMessage, words: str, *, as_tool_calls: bool) -> list
         return [{"role": "assistant", "content": words}] if words else []
     called = [i for i in msg.media if i.get("call")]
     if as_tool_calls and called:
-        return _replayed_versions(msg, words, called)
+        told = questions.made_calls(msg.questions)
+        if left := [i for i in called if i.get("call") not in told]:
+            return _replayed_versions(msg, words, left)
+        return [{"role": "assistant", "content": words}] if words else []
     if as_tool_calls and msg.transcript:
         return _replayed(msg, words)
     generated = [i for i in msg.media if i.get("source") == "generated" and i.get("prompt")]

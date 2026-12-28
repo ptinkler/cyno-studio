@@ -566,7 +566,8 @@ def api_answer(conv_id: str, data: AnswerQuestion) -> StreamingResponse:
         )
         # The chat model asked, so it gets the answer, whatever mode the composer is in
         settings = data.model_copy(update={"mode": "auto"})
-        return _stream_turn(conv_id, settings, msg.id, start, Reword(msg.cost or 0.0, None, after, msg.content))
+        reword = Reword(msg.cost or 0.0, None, after, msg.content, tuple(msg.shown_media))
+        return _stream_turn(conv_id, settings, msg.id, start, reword)
 
 
 class ShowTextVersion(BaseModel):

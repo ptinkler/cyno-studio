@@ -2,6 +2,7 @@
 
 A reply's `questions` are {"question", "options": [{"label", "picture", "file"}], "answer"} in the order it asked them.
 Each question's text is also in the reply's words, where it was asked; the words after it were written with its answer.
+One asked after media was made has `made`: the calls that made it, [{"call": {"name", "arguments"}, "result"}].
 """
 
 import json
@@ -67,10 +68,13 @@ def as_text(content: str, questions: Sequence[Question]) -> str:
 
 
 def as_calls(message_id: int, content: str, questions: Sequence[Question]) -> list[dict[str, JsonValue]]:
-    """The questions as the calls the model made, each with the answer it got."""
+    """The questions as the calls the model made, each with the answer it got, after the media calls before it."""
     out: list[dict[str, JsonValue]] = []
     for n, (words, question, _) in enumerate(_asked(content, questions)):
         call_id = f"m{message_id}_ask{n}"
+        made = as_objects(question.get("made"))
+        if made:
+            out += _made(call_id, words, made)
         options = as_objects(question.get("options"))
         shown = [{k: o[k] for k in ("label", "picture") if o.get(k)} for o in options]
         arguments = json.dumps({"question": question.get("question"), "options": shown})
@@ -79,9 +83,26 @@ def as_calls(message_id: int, content: str, questions: Sequence[Question]) -> li
             "type": "function",
             "function": {"name": ASK_USER, "arguments": arguments},
         }
-        out.append({"role": "assistant", "content": words or None, "tool_calls": [call]})
+        out.append({"role": "assistant", "content": None if made else words or None, "tool_calls": [call]})
         out.append({"role": "tool", "tool_call_id": call_id, "content": _result(question, options)})
     return out
+
+
+def made_calls(questions: Sequence[Question]) -> list[JsonValue]:
+    """The media calls `as_calls` already tells of."""
+    return [m.get("call") for q in questions for m in as_objects(q.get("made"))]
+
+
+def _made(call_id: str, words: str, made: list[dict[str, JsonValue]]) -> list[dict[str, JsonValue]]:
+    """The media calls made before a question, and what each got back."""
+    calls: list[JsonValue] = [
+        {"id": f"{call_id}_made{i}", "type": "function", "function": m.get("call")} for i, m in enumerate(made)
+    ]
+    results: list[dict[str, JsonValue]] = [
+        {"role": "tool", "tool_call_id": f"{call_id}_made{i}", "content": as_str(m.get("result")) or "{}"}
+        for i, m in enumerate(made)
+    ]
+    return [{"role": "assistant", "content": words or None, "tool_calls": calls}, *results]
 
 
 def _result(question: Question, options: list[dict[str, JsonValue]]) -> str:

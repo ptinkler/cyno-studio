@@ -1,11 +1,11 @@
 import { expect, test } from './fixtures'
 import { newThread, pickModel, replies, send, setMode } from './studio'
 
-// "Allow retries": the chat model looks at its picture and tries once more; both stay in view until one is kept.
+// "Check pictures": the chat model looks at its picture and asks; both tries stay in view until one is kept.
 
-test('both tries are shown side by side until one is kept', async ({ page }) => {
+test('another picture is made only when asked for, and shown beside the first until one is kept', async ({ page }) => {
   await page.goto('/settings')
-  const setting = page.getByRole('group', { name: 'Allow retries' })
+  const setting = page.getByRole('group', { name: 'Check pictures' })
   await expect(setting.getByRole('button', { name: 'Off' })).toHaveClass(/\bon\b/)
   await setting.getByRole('button', { name: 'On' }).click()
   await page.reload()
@@ -15,7 +15,11 @@ test('both tries are shown side by side until one is kept', async ({ page }) => 
   await pickModel(page, 'Chat', 'Venice: Mock Fixer')
   await pickModel(page, 'Image', 'Venice: Mock Image')
   await send(page, 'a robot with two arms')
-  const tries = replies(page).last().getByRole('group', { name: 'Pick a picture' })
+  const reply = replies(page).last()
+  await expect(reply).toContainText('One arm is missing.')
+  await expect(reply.locator('.media-grid img')).toHaveCount(1)
+  await reply.getByRole('button', { name: 'Try again' }).click()
+  const tries = reply.getByRole('group', { name: 'Pick a picture' })
   await expect(tries.getByRole('img')).toHaveCount(2)
   await expect(replies(page).last()).toContainText('Here it is.')
 
