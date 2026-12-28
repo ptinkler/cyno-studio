@@ -3,8 +3,9 @@
 import logging
 from datetime import datetime
 
+from web.chat.cast import cast_parts, picture_refs
 from web.chat.catalogue import RefMode, model_info
-from web.chat.generation import Window, character_pictures, characters_parts, conversation
+from web.chat.generation import Window, conversation
 from web.chat.tools import (
     SYSTEM_PROMPT,
 )
@@ -41,9 +42,7 @@ class HistoryTurn(TurnBase):
         for item in [*(i for m in self.history for i in m.shown_media), *self.media]:
             if item.get("kind") == "image" and (file := item.get("file")):
                 found[item["id"]] = file
-        for char in self.characters:
-            found.update(character_pictures(char))
-        return found
+        return {**found, **picture_refs(self.characters)}
 
     def _latest_video(self) -> str | None:
         """The most recent finished video (this turn first, then history)."""
@@ -79,7 +78,7 @@ class HistoryTurn(TurnBase):
         info = model_info("text", self.s.text_model) or {}
         # A model that takes few pictures gets the characters' first, then the chat's newest
         limit = info.get("max_images")
-        cast = characters_parts(self.characters, vision=vision, max_images=limit)
+        cast = cast_parts(self.characters, vision=vision, max_images=limit)
         left = None if limit is None else limit - sum(p["type"] == "image_url" for p in cast)
         messages += conversation(
             self.conv_id,

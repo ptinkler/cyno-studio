@@ -10,6 +10,7 @@ from typing import TypedDict
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from PIL import Image
 
 import web.characters as characters_mod
 import web.chat as chat_pkg
@@ -21,7 +22,7 @@ from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
 from web.core.metadata import MediaItem, MetadataDB
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter
-from web.types import ChatChunk, JsonValue, VideoJob
+from web.types import ChatChunk, JsonValue, ModelEntry, VideoJob
 from web.uploads.files import file_to_data_url
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -248,7 +249,7 @@ class TestInChat:
     def test_chat_model_sees_each_character_and_their_tagged_pictures(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The cast and each picture, tagged with its id, lead the first message; the tool takes ids."""
+        """The cast and one grid each, tagged with its ids, lead the first message; the tool takes ids."""
         linh = _make(client, images=2)
         self._attach(client, conv, linh)
         seen = _capture_chat(monkeypatch)
@@ -257,9 +258,12 @@ class TestInChat:
         parts = seq(first, "content")
         texts = [dig(p, "text") for p in parts]
         assert texts[0] == "Characters in this chat:\n- Linh: Short black hair, red scarf"
-        assert texts[1] == f"[picture id: c{linh['id']}-1] Linh"
-        assert dig(parts[2], "type") == "image_url"
-        assert texts[3] == f"[picture id: c{linh['id']}-2] Linh"
+        grid = f"c{linh['id']}"
+        assert must(texts[1]) == (
+            f"[picture id: {grid}] Linh, a grid of 2 pictures: {grid}-1 left, {grid}-2 right. Reference {grid} "
+            "(the whole grid) unless one picture alone suits the shot better; then use that one's id."
+        )
+        assert [dig(p, "type") for p in parts] == ["text", "text", "image_url", "text"]
         assert texts[-1] == "hi"
         image_tool = _find_tool(seen.tools, "generate_image")
         assert dig(image_tool, "function", "parameters", "properties", "references", "type") == "array"
@@ -290,6 +294,75 @@ class TestInChat:
         assert dig(item, "params", "refs") == ["g.png", f"char:{linh['id']}/{linh['images'][1]}"]
         assert "characters" not in obj(item, "params")
         assert len(must(got.input_images)) == 2
+
+    def _asked(
+        self, client: TestClient, conv: ConversationOut, monkeypatch: pytest.MonkeyPatch, tool: str, refs: list[str]
+    ) -> dict[str, JsonValue]:
+        """The settings on the card made when the chat model calls `tool` with these picture ids."""
+        replies = iter([tool_chunks(tool, {"prompt": "A beach", "references": list(refs)}), text_chunks("Done.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
+        return obj(_item(sse_events(_post(client, conv, "go"))), "params")
+
+    @pytest.mark.parametrize("named", [["c{}"], ["c{}-1", "c{}-2"], ["c{}", "c{}-2"]])
+    def test_the_grid_goes_as_one_picture_and_outlives_the_look(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        named: list[str],
+    ) -> None:
+        """The grid, or several pictures of one character, is one file in the chat, kept when the look changes."""
+        linh = _make(client, images=3)
+        self._attach(client, conv, linh)
+        got = _capture_images(monkeypatch)
+        params = self._asked(client, conv, monkeypatch, "generate_image", [n.format(linh["id"]) for n in named])
+        assert len(must(got.input_images)) == 1
+        (ref,) = seq(params, "refs")
+        client.delete(f"/api/characters/{linh['id']}")
+        with Image.open(chat_pkg.conversation_dir(conv["id"]) / str(ref)) as grid:
+            assert grid.width == grid.height == 2048
+
+    def test_each_character_sends_one_picture(
+        self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One character's single picture and another's grid go side by side; a lone picture is its own grid."""
+        linh, bao, kim = _make(client, images=2), _make(client, name="Bao", images=2), _make(client, "Kim", images=1)
+        self._attach(client, conv, linh, bao, kim)
+        _capture_images(monkeypatch)
+        ids = [f"c{linh['id']}-2", f"c{bao['id']}", f"c{kim['id']}"]
+        refs = seq(self._asked(client, conv, monkeypatch, "generate_image", ids), "refs")
+        assert refs[0] == f"char:{linh['id']}/{linh['images'][1]}"
+        assert str(refs[1]).startswith("up_")
+        assert refs[2] == f"char:{kim['id']}/{kim['images'][0]}"
+
+    @pytest.mark.parametrize(
+        ("model", "grid"),
+        [
+            ({"frame_images": ["first_frame"]}, False),
+            ({"frame_images": ["first_frame"], "reference_images": True}, False),
+            ({"frame_images": [], "reference_images": True}, True),
+        ],
+    )
+    def test_a_video_never_opens_on_the_grid(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        model: ModelEntry,
+        *,
+        grid: bool,
+    ) -> None:
+        """An opening frame is the character's main picture; a model that only looks at pictures takes the grid."""
+        entry: ModelEntry = {"id": SETTINGS["video_model"], **model}
+        chat_catalogue.seed_models({"text": [], "image": [], "video": [entry]})
+        linh = _make(client, images=2)
+        self._attach(client, conv, linh)
+        monkeypatch.setattr(openrouter, "submit_video", stub(lambda: {"id": "job1"}))
+        params = self._asked(client, conv, monkeypatch, "generate_video", [f"c{linh['id']}"])
+        main = f"char:{linh['id']}/{linh['images'][0]}"
+        assert (params["first_frame"] != main) is grid
 
     def test_no_references_sends_no_pictures(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch

@@ -103,7 +103,7 @@ def with_choices(
 
 
 REFERENCES_HOW = (
-    'Ids of pictures from this chat or its characters, from their "[picture id: …]" tags, e.g. ["a3f9c2e1", "c12-1"]. '
+    'Ids of pictures from this chat or its characters, from their "[picture id: …]" tags, e.g. ["a3f9c2e1", "c12"]. '
     "Leave out to send none."
 )
 

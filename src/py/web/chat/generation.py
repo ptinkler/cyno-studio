@@ -21,7 +21,7 @@ from web.chat.helpers import branch_to, conversation_dir, effective_ids
 from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
 from web.core import request_log
 from web.core.metadata import MediaFields, MediaItem, get_db
-from web.core.metadata.models import Character, ChatMessage
+from web.core.metadata.models import ChatMessage
 from web.jsonutil import as_list, as_object, as_objects
 from web.media import scrub, thumbs
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter, pollo, stream_chat
@@ -152,44 +152,6 @@ def clean_title(text: str) -> str | None:
     if not line or len(line) > _MAX_TITLE_LINE:
         return None
     return line
-
-
-def character_picture_id(char: Character, n: int) -> str:
-    """The id the chat model knows a character's nth picture by (from 1)."""
-    return f"c{char.id}-{n}"
-
-
-def character_pictures(char: Character) -> list[tuple[str, str]]:
-    """A character's pictures that exist: (the id the chat model knows it by, its reference)."""
-    return [
-        (character_picture_id(char, n), characters.image_ref(char.id, f))
-        for n, f in enumerate(char.images, 1)
-        if (characters.char_dir(char.id) / f).is_file()
-    ]
-
-
-def characters_parts(
-    attached: list[Character], *, vision: bool, max_images: int | None = None
-) -> list[dict[str, JsonValue]]:
-    """What the chat model is told about the attached characters: who they are, and their tagged pictures.
-
-    The first `max_images` pictures go as pixels; any more are named by their tag alone.
-    """
-    if not attached:
-        return []
-    parts: list[dict[str, JsonValue]] = [
-        {"type": "text", "text": "Characters in this chat:\n" + characters.cast_list(attached)}
-    ]
-    shown = 0
-    for char in attached:
-        for pid, ref in character_pictures(char):
-            parts.append({"type": "text", "text": f"{picture_tag(pid)} {char.name}"})
-            path = characters.ref_path(ref)
-            if vision and path and (max_images is None or shown < max_images):
-                shown += 1
-                picture = thumbs.make_thumb(path, CHAT_PREVIEW_SIZE) or path
-                parts.append({"type": "image_url", "image_url": {"url": file_to_data_url(picture)}})
-    return parts
 
 
 def _ref_file(conv_id: str, ref: str) -> Path:

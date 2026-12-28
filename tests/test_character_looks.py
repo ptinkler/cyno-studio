@@ -17,6 +17,7 @@ from PIL import Image
 import web.characters as characters_mod
 from tests.chat_fixtures import ConversationOut, png_bytes
 from tests.jsonpath import dig, integer, must, seq, text
+from web.character_sheet import places
 from web.chat import catalogue as chat_catalogue
 from web.chat.helpers import conversation_dir
 from web.core.metadata import MetadataDB
@@ -91,6 +92,12 @@ class TestSheet:
         """Test the columns and rows for each number of pictures."""
         char_id, look = _character(client, *["red", "blue", "lime", "pink", "gold", "navy"][:count])
         assert _sheet(client, char_id, look).size == (768 * cells[0], 1024 * cells[1])
+
+    def test_the_places_are_named_in_the_order_drawn(self) -> None:
+        """Test the words the chat model gets for where each picture sits."""
+        assert places(2) == ["left", "right"]
+        assert places(3) == ["top left", "top right", "bottom left"]
+        assert places(5) == ["top left", "top middle", "top right", "bottom left", "bottom middle"]
 
     def test_a_picture_of_another_shape_is_shown_whole(self, client: TestClient) -> None:
         """Test that nothing is cropped off a picture that isn't the main one's shape."""
