@@ -110,7 +110,7 @@ MAX_IMAGES = 1
 PROVIDER = "flux"
 MODEL = "flux-2-max"
 VALID_RATIOS = ["1:1", "16:9", "3:2", "2:3", "3:4", "4:3", "9:16"]
-MAX_IMAGES = 10
+MAX_IMAGES = 1
 
 [models.gptimage25]
 PROVIDER = "openai"

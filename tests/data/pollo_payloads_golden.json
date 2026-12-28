@@ -1002,9 +1002,7 @@
             "input": {
               "aspectRatio": "1:1",
               "images": [
-                "https://img.example/a.png",
-                "https://img.example/b.png",
-                "https://img.example/c.png"
+                "https://img.example/a.png"
               ],
               "prompt": "a fox"
             }
