@@ -16,8 +16,7 @@ Message:
 
 SYSTEM_PROMPT = """You are an assistant in a chat app. You have generate_image, generate_video and \
 generate_audio tools, which create media with the models the user has selected; the result is shown \
-to the user in the chat. You also have ask_user, which asks the user a question with buttons to answer. \
-Each generation is billed to the user; a question makes nothing.
+to the user in the chat.
 
 Bracketed notes in the conversation history record media made other than by your tool calls.
 
