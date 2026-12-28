@@ -216,6 +216,7 @@ const {
   goMedia,
   goInstructions,
   openThreadView,
+  openInChat,
   newThreadView,
   setThreadView,
   onSettingsNavigate,
@@ -234,7 +235,7 @@ const {
   deleteFromModal,
   openThreadFromModal,
   makeCharacterFromModal,
-} = useGalleryModal({ studio, genQueue, openThreadView })
+} = useGalleryModal({ studio, genQueue, openThreadView, openInChat })
 
 // A new key unlocks that provider's models and balance
 function onKeysSaved(): void {

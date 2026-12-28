@@ -89,3 +89,24 @@ test('New chat opens an empty composer without touching the old thread', async (
   await expect(replies(page)).toHaveCount(0)
   await expect(row(page, 'an older thread')).toBeVisible()
 })
+
+test('Chat on a gallery picture opens the thread’s chat in Auto with the picture attached', async ({ page }) => {
+  await page.goto('/?new=gallery')
+  await pickModel(page, 'Image', 'Venice: Mock Image')
+  await send(page, 'a lighthouse')
+  const tile = page.locator('.media-grid .tile').first()
+  await expect(tile.locator('img')).toBeVisible()
+  // From the gallery itself, then from the Media page with another thread open
+  for (const from of ['gallery', 'media']) {
+    if (from === 'media') {
+      await newThread(page)
+      await page.locator('.side a[href="/media"]').click()
+    }
+    await page.locator('.media-grid .tile').first().click()
+    await page.locator('.gm-btn', { hasText: /^\s*Chat\s*$/ }).click()
+    await expect(page).toHaveURL(/\/[0-9a-f]{32}\/chat$/)
+    await expect(page.locator('.compose .modes button', { hasText: /^Auto$/ })).toHaveClass(/on/)
+    await expect(page.locator('.compose .att')).toHaveCount(1)
+    if (from === 'gallery') await page.reload()
+  }
+})

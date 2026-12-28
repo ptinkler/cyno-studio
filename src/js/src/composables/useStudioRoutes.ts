@@ -132,6 +132,16 @@ export function useStudioRoutes({ router, route, studio, threadView }: RouteHook
     void router.push(`/${id}`)
   }
 
+  // A thread's chat, whatever view it opens on (which stays as it was); the open thread, or a new one, for no id.
+  // Settles once the thread is loaded, so the composer can be filled.
+  async function openInChat(id?: string): Promise<void> {
+    if (id && id !== active.value) await openThread(id)
+    await router.push(active.value ? `/${active.value}/chat` : '/')
+    await nextTick()
+    threadView.value = 'chat'
+    await nextTick()
+  }
+
   const composerRef = ref<{ focusPrompt: () => void } | null>(null)
   async function newThreadView(kind: ThreadKind = 'chat'): Promise<void> {
     pendingKind = kind
@@ -220,6 +230,7 @@ export function useStudioRoutes({ router, route, studio, threadView }: RouteHook
     goMedia,
     goInstructions,
     openThreadView,
+    openInChat,
     newThreadView,
     setThreadView,
     onSettingsNavigate,

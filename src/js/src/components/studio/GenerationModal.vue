@@ -54,7 +54,7 @@ const costLabel = computed(() => {
   if (credits) return `${fmtCost(creditsToUsd(credits))} (${String(credits)} cr)`
   return fmtCost(cost)
 })
-// Only what fits where it was opened: a picture can start an edit, a video or a character; its own gallery can
+// Only what fits where it was opened: a picture can start an edit, a video, a chat or a character; its own gallery can
 // remake it; a look from the picker leads nowhere
 const actions = computed(() => !props.lookOnly && ((!isError.value && props.item?.kind === 'image') || props.canManage))
 // The picture's or video's own size, once loaded
@@ -87,7 +87,7 @@ watch(
 )
 function useFrame(pick: ImagePick): void {
   frame.value = null
-  emit('use-image', pick)
+  emit('use-image', { ...pick, conversation_id: props.item?.conversation_id })
 }
 
 // The arrow keys also seek a playing clip and move a text cursor: they step only when nothing like that has focus
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
             </div>
             <div v-if="actions" class="gm-actions">
               <div class="gm-grid">
-                <!-- Only a picture can start another picture, a video or a character -->
+                <!-- Only a picture can start another picture, a video, a chat or a character -->
                 <template v-if="!isError && item.kind === 'image'">
                   <button
                     v-tip="'Use in Image mode'"
@@ -254,6 +254,12 @@ onBeforeUnmount(() => {
                     "
                   >
                     <svg class="ic"><use href="#s-film" /></svg>Animate
+                  </button>
+                  <button
+                    class="btn gm-btn"
+                    @click="emit('use-image', { file: item.file, mode: 'auto', conversation_id: item.conversation_id })"
+                  >
+                    <svg class="ic"><use href="#s-chat" /></svg>Chat
                   </button>
                   <button class="btn gm-btn" @click="emit('make-character', item)">
                     <svg class="ic"><use href="#s-user" /></svg>Character

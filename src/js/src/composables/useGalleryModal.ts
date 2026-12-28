@@ -10,6 +10,7 @@ export function useGalleryModal({
   studio,
   genQueue,
   openThreadView,
+  openInChat,
 }: {
   studio: Pick<
     Studio,
@@ -24,6 +25,7 @@ export function useGalleryModal({
   >
   genQueue: { refresh: () => Promise<void> }
   openThreadView: (id: string) => void
+  openInChat: (id?: string) => Promise<void>
 }) {
   const {
     messages,
@@ -79,9 +81,11 @@ export function useGalleryModal({
     galleryItem.value = null
   }
 
-  // "Picture/Video from this": attach the image, switch mode, and close the modal.
-  function useImageFromModal(pick: ImagePick): void {
+  // Edit / Animate / Chat: attach the image, switch mode, and close the modal. Chat goes to its thread's chat first
+  // (opening a thread puts back that thread's own mode, and a gallery has no chat mode).
+  async function useImageFromModal(pick: ImagePick): Promise<void> {
     galleryItem.value = null
+    if (pick.mode === 'auto') await openInChat(pick.conversation_id)
     useImage(pick)
   }
 

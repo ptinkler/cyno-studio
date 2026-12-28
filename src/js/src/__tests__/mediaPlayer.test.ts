@@ -119,13 +119,14 @@ describe('MediaPlayer', () => {
 describe('FrameActions', () => {
   const frame = new File(['x'], 'frame-1_00s.png', { type: 'image/png' })
 
-  it('sends the frame to Edit, Animate or a new character', async () => {
+  it('sends the frame to Edit, Animate, Chat or a new character', async () => {
     const w = mount(FrameActions, { props: { frame } })
     const buttons = w.findAll('.fa-grid button')
     for (const b of buttons) await b.trigger('click')
     expect(w.emitted('use')).toEqual([
       [{ frame, mode: 'image' }],
       [{ frame, mode: 'video' }],
+      [{ frame, mode: 'auto' }],
       [{ frame, mode: 'character' }],
     ])
   })

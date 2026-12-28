@@ -77,7 +77,7 @@ export interface GenerationItem {
   chats?: readonly { id: string; title: string | null }[] | null
 }
 
-/** "Edit this image" / "animate this image": which file to attach, the mode to switch to, and the chat it lives in. */
+/** "Edit", "Animate" or "Chat" about this image: which file to attach, the mode to switch to, and the chat it lives in. */
 export interface ImagePick {
   file?: string | null | undefined
   /** A frame saved from a video: a picture not uploaded yet (it goes up like any attached picture). */

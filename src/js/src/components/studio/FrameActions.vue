@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import type { ImagePick } from '../../composables/studioTypes'
 
-// A frame saved from the viewer's video: a picture with the same ways on as any other (Edit, Animate, Character),
+// A frame saved from the viewer's video: a picture with the same ways on as any other (Edit, Animate, Chat, Character),
 // and a download. It is uploaded only when it's used.
 const props = defineProps<{ frame: File }>()
 const emit = defineEmits<{
@@ -42,6 +42,9 @@ const use = (mode: ImagePick['mode']): void => {
       <button class="btn" @click="use('video')">
         <svg class="ic"><use href="#s-film" /></svg>Animate
       </button>
+      <button class="btn" @click="use('auto')">
+        <svg class="ic"><use href="#s-chat" /></svg>Chat
+      </button>
       <button class="btn" @click="use('character')">
         <svg class="ic"><use href="#s-user" /></svg>Character
       </button>
@@ -72,9 +75,6 @@ const use = (mode: ImagePick['mode']): void => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
-}
-.fa-grid .btn:last-child {
-  grid-column: 1 / -1;
 }
 .fa-name {
   flex: 1;

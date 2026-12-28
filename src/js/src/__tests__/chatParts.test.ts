@@ -17,12 +17,14 @@ describe('GenerationModal: the big view, also used for chat images', () => {
   const btn = (label: string): HTMLElement | undefined =>
     [...document.querySelectorAll<HTMLElement>('.gm-btn')].find(b => b.textContent.trim() === label)
 
-  it('offers Edit, Animate and Character on a picture', () => {
+  it('offers Edit, Animate, Chat and Character on a picture', () => {
     const w = open()
     btn('Edit')?.click()
     expect(w.emitted('use-image')).toEqual([[{ file: 'x.png', mode: 'image', conversation_id: 'c1' }]])
     btn('Animate')?.click()
     expect(w.emitted('use-image')?.[1]).toEqual([expect.objectContaining({ mode: 'video' })])
+    btn('Chat')?.click()
+    expect(w.emitted('use-image')?.[2]).toEqual([{ file: 'x.png', mode: 'auto', conversation_id: 'c1' }])
     btn('Character')?.click()
     expect(w.emitted('make-character')).toEqual([[chatImage]])
     w.unmount()
