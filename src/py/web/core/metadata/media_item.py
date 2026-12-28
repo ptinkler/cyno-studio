@@ -37,6 +37,7 @@ class MediaFields(TypedDict, total=False):
     prompt_version: int | None
     versions: "list[MediaFields] | None"  # the card's other versions (VERSION_FIELDS of each)
     version_shown: int | None
+    tries_from: int | None  # the versions from here on are one reply's tries, until the user picks one
     call: dict[str, JsonValue] | None  # the chat model's tool call that asked for it
     call_result: str | None  # what that call got back
     import_file: str | None  # the ChatGPT export file it came from

@@ -15,6 +15,7 @@ from web.chat.helpers import (
 )
 from web.chat.model_schemas import ModelCatalogue, parse_catalogue
 from web.chat.models import (
+    AllowRetriesIn,
     InstructionGroupIn,
     InstructionIn,
     ModelFavouritesIn,
@@ -135,6 +136,12 @@ def api_set_title_model(data: TitleModelIn) -> ChatSettings:
     """The text model that names new chats (empty = the chat's own model)."""
     saved = get_db().save_settings(title_model=(data.title_model or "").strip() or None)
     return ChatSettings.model_validate(saved.to_dict())
+
+
+@router.put("/settings/allow-retries")
+def api_set_allow_retries(data: AllowRetriesIn) -> ChatSettings:
+    """Let the chat model look at each picture it makes and try once more (off by default)."""
+    return ChatSettings.model_validate(get_db().save_settings(allow_retries=data.allow_retries).to_dict())
 
 
 @router.put("/settings/model-favourites")

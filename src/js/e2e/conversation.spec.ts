@@ -60,7 +60,8 @@ test('retrying a reply asks the provider again and keeps one reply on screen', a
   const reply = replies(page).last()
   await reply.hover()
   await reply.getByRole('button', { name: 'Redo the whole response' }).click()
-  await expect.poll(async () => (await mock.requests('/chat/completions')).length).toBe(2)
+  // the chat's title, the reply, and the redo
+  await expect.poll(async () => (await mock.requests('/chat/completions')).length).toBe(3)
   await expect(replies(page)).toHaveCount(1)
   await expect(replies(page).last()).toContainText('You said: say it again')
 })

@@ -1,6 +1,7 @@
 """A look's pictures joined into one grid, so a character goes to an image model as a single reference picture."""
 
 import hashlib
+import threading
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -10,6 +11,7 @@ _EMPTY = (24, 24, 24)  # around pictures of another shape, and the corner an odd
 _PAIR = 2  # up to this many pictures share one row
 _SQUARE = 4  # up to this many make a 2 x 2 grid; more are three to a row
 _PREFIX = "sheet_"
+_drawing = threading.Lock()  # a look's preview and its attachment ask for the same grid at the same moment
 
 
 def _grid(count: int) -> tuple[int, int]:
@@ -55,11 +57,12 @@ def sheet(folder: Path, look_id: str, images: list[str]) -> Path | None:
         return paths[0] if paths else None
     key = hashlib.sha256("/".join(path.name for path in paths).encode()).hexdigest()[:12]
     out = folder / f"{_PREFIX}{look_id}_{key}.jpg"
-    if not out.is_file():
-        forget(folder, look_id)
-        part = out.with_suffix(".part")
-        _draw(paths, part)
-        part.replace(out)
+    with _drawing:
+        if not out.is_file():
+            forget(folder, look_id)
+            part = out.with_suffix(".part")
+            _draw(paths, part)
+            part.replace(out)
     return out
 
 

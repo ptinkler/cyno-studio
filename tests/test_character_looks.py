@@ -4,6 +4,7 @@ import base64
 import importlib.util
 import io
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import cast
 
@@ -17,7 +18,7 @@ from PIL import Image
 import web.characters as characters_mod
 from tests.chat_fixtures import ConversationOut, png_bytes
 from tests.jsonpath import dig, integer, must, seq, text
-from web.character_sheet import places
+from web.character_sheet import forget, places, sheet
 from web.chat import catalogue as chat_catalogue
 from web.chat.helpers import conversation_dir
 from web.core.metadata import MetadataDB
@@ -121,6 +122,17 @@ class TestSheet:
         _add(client, char_id, "lime")
         assert _sheet(client, char_id, look).size == (768 * 2, 1024 * 2)
         assert len(list(characters_mod.char_dir(char_id).glob("sheet_*"))) == 1
+
+    def test_asked_for_twice_at_once_it_is_drawn_once(self, client: TestClient) -> None:
+        """The preview and the attachment come together: both get the grid, neither fails."""
+        char_id, look = _character(client, "red", "blue")
+        folder = characters_mod.char_dir(char_id)
+        names = [p.name for p in sorted(folder.iterdir())]
+        with ThreadPoolExecutor(8) as pool:
+            for n in range(5):
+                forget(folder, look)
+                asked = [pool.submit(sheet, folder, look, names) for _ in range(8)]
+                assert {must(a.result()).is_file() for a in asked} == {True}, n
 
     def test_it_attaches_to_a_chat_as_one_picture(self, client: TestClient, conv: ConversationOut) -> None:
         """Test that a look's reference imports its grid into a chat, the same file each time."""

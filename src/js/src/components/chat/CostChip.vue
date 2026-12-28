@@ -2,7 +2,7 @@
 import { vTip } from '../../directives/tip'
 import { computed, ref } from 'vue'
 import { costRows, fmtCost } from '../../utils/format'
-import type { CostRow } from '../../utils/format'
+import type { CostRow, Words } from '../../utils/format'
 
 // A reply's one cost. Hovering (or focusing, or tapping) it opens what the cost is made of.
 const props = defineProps<{
@@ -14,10 +14,11 @@ const props = defineProps<{
     status?: string | null
     versions?: readonly { cost?: number | null; credits?: number | null; status?: string | null }[] | null
   }[]
+  words?: Words | undefined
 }>()
 
 const open = ref(false)
-const rows = computed<CostRow[]>(() => costRows(props.total, props.media))
+const rows = computed<CostRow[]>(() => costRows(props.total, props.media, props.words))
 </script>
 
 <template>

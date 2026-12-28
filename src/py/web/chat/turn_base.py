@@ -70,6 +70,7 @@ class TurnBase:
         self.emit = link.emit
         self.cancel = link.cancel
         self.db = get_db()
+        self.allow_retries = self.db.get_settings().allow_retries
         # Only this reply's own branch — other versions of earlier turns aren't context
         self.history = branch_to(self.db.get_chat_messages(conv_id), message_id)[:-1]
         self.instructions = conversation_instructions(conv_id)
