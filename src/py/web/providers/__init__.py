@@ -71,7 +71,7 @@ def provider_for_job(job_id: str | None) -> Provider:
 
 def generate_image(
     req: ImageRequest,
-) -> tuple[list[tuple[bytes, str]], float | None, int | None, dict[str, JsonValue]]:
+) -> tuple[list[tuple[bytes, str]], float | None, float | None, dict[str, JsonValue]]:
     """Generate images on whichever provider owns `req.model`, and wait for them.
 
     Returns ([(bytes, media type)], cost in USD, Pollo credits, the settings

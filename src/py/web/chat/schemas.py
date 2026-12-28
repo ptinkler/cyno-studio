@@ -98,7 +98,7 @@ class MediaVersion(BaseModel):
     prompt: str | None = None
     model: str | None = None
     cost: float | None = None
-    credits: int | None = None
+    credits: float | None = None
     params: JsonObject | None = None
     request: JsonObject | None = None
     response: JsonObject | None = None
@@ -130,7 +130,7 @@ class MediaCard(BaseModel):
     error: str | None = None
     moderated: bool | None = None
     cost: float | None = None  # dollars
-    credits: int | None = None  # Pollo bills in credits instead
+    credits: float | None = None  # Pollo bills in credits instead
     text: str | None = None  # a transcript's words (its file is the .srt)
     request: JsonObject | None = None
     response: JsonObject | None = None
@@ -235,9 +235,9 @@ class Spend(BaseModel):
     """What a chat has cost, and how much of that came with the messages copied in by a branch."""
 
     usd: float
-    credits: int
+    credits: float
     inherited_usd: float
-    inherited_credits: int
+    inherited_credits: float
 
 
 class ForkOrigin(BaseModel):
@@ -309,7 +309,7 @@ class SpendGroup(BaseModel):
     model: str
     kind: str
     usd: float
-    credits: int
+    credits: float
     count: int
 
 
@@ -328,7 +328,7 @@ class SpendPart(BaseModel):
     label: str
     model: str | None
     usd: float
-    credits: int
+    credits: float
     prompt_tokens: int
     completion_tokens: int
     reasoning_tokens: int
@@ -351,7 +351,7 @@ class SpendRequest(BaseModel):
     status: str
     total_usd: float  # dollars, with Pollo credits converted
     usd: float
-    credits: int
+    credits: float
     incomplete: bool  # some call's cost is unknown, so the real charge may be higher
     parts: list[SpendPart]
 

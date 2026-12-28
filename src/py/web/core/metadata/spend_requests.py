@@ -23,7 +23,7 @@ class SpendPart(TypedDict):
     label: str
     model: str | None
     usd: float
-    credits: int
+    credits: float
     prompt_tokens: int
     completion_tokens: int
     reasoning_tokens: int
@@ -45,11 +45,11 @@ class SpendRequest(TypedDict):
     model: str | None
     status: str
     usd: float
-    credits: int
+    credits: float
     parts: list[SpendPart]
 
 
-def _part(kind: str, label: str, model: str | None, usd: float = 0.0, credit_cost: int = 0) -> SpendPart:
+def _part(kind: str, label: str, model: str | None, usd: float = 0.0, credit_cost: float = 0.0) -> SpendPart:
     return {
         "kind": kind,
         "label": label,
@@ -83,7 +83,7 @@ def _call_part(call: dict[str, JsonValue]) -> SpendPart:
 
 
 def _media_part(item: MediaItem) -> SpendPart | None:
-    usd, credit_cost = item_charge(item, "cost"), int(item_charge(item, "credits"))
+    usd, credit_cost = item_charge(item, "cost"), item_charge(item, "credits")
     if not usd and not credit_cost:
         return None
     return _part("media", f"Generated {item.get('kind') or 'image'}", item.get("model"), usd, credit_cost)
@@ -143,7 +143,7 @@ class RequestSpendMixin(DBBase):
                     "model": msg.model,
                     "status": msg.status,
                     "usd": round(sum(p["usd"] for p in parts), 6),
-                    "credits": sum(p["credits"] for p in parts),
+                    "credits": round(sum(p["credits"] for p in parts), 2),
                     "parts": parts,
                 }
                 for msg, parts in rows

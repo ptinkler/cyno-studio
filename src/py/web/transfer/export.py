@@ -267,7 +267,7 @@ def _new_conversation(data: Mapping[str, JsonValue], spaces: dict[str, int]) -> 
         pinned=data.get("pinned") is True,
         settings_json=json.dumps(settings) if isinstance(settings, dict) and settings else None,
         inherited_cost=_num(data.get("inherited_cost")),
-        inherited_credits=int(n) if (n := _num(data.get("inherited_credits"))) is not None else None,
+        inherited_credits=_num(data.get("inherited_credits")),
         created_at=_when(data.get("created_at")) or local_now(),
     )
     if conv is None:

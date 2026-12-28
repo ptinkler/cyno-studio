@@ -27,7 +27,7 @@ class SpendRow(TypedDict):
     model: str | None
     kind: str
     usd: float
-    credits: int
+    credits: float
 
 
 class _ChatExchangePlan(TypedDict):
@@ -97,7 +97,7 @@ def _media_row(conv_id: str, at: datetime, item: MediaItem) -> SpendRow:
         "model": model if isinstance(model, str) else None,
         "kind": kind if isinstance(kind, str) else "image",
         "usd": item_charge(item, "cost"),
-        "credits": int(item_charge(item, "credits")),
+        "credits": item_charge(item, "credits"),
     }
 
 
@@ -335,22 +335,22 @@ class MessageMixin(DBBase):
                 session.expunge(msg)
             return msg
 
-    def get_chat_spend(self, conversation_id: str) -> tuple[float, int]:
+    def get_chat_spend(self, conversation_id: str) -> tuple[float, float]:
         """Return a chat's total dollars and Pollo credits across all branches.
 
         A reply's dollar cost includes its media, and detached library media
         remains included even after its message is gone.
         """
         with self.read_session() as session:
-            usd, credit_cost = 0.0, 0
+            usd, credit_cost = 0.0, 0.0
             for msg in session.query(ChatMessage).filter(ChatMessage.conversation_id == conversation_id):
                 usd += msg.cost or 0
                 for item in msg.media:
-                    credit_cost += int(item_charge(item, "credits"))
+                    credit_cost += item_charge(item, "credits")
             for lib in session.query(ChatLibraryItem).filter(ChatLibraryItem.conversation_id == conversation_id):
                 usd += item_charge(lib.item, "cost")
-                credit_cost += int(item_charge(lib.item, "credits"))
-            return round(usd, 6), int(credit_cost)
+                credit_cost += item_charge(lib.item, "credits")
+            return round(usd, 6), round(credit_cost, 2)
 
     def spend_rows(self, conversation_ids: list[str]) -> list[SpendRow]:
         """Return one usage-breakdown row per charge across the given chats.
