@@ -41,7 +41,8 @@ class Reword:
     `spent` is what the reply already cost (its pictures, and the words being replaced), so the total stays
     right. `rewrite` is (the reply's current words, how to change them): the chat model sees its reply and
     the instruction, and writes it again; None = write them afresh from the conversation alone. `kept` is the start of
-    the reply that stays (up to its last answered question): the new words go after it. `after` is for
+    the reply that stays (up to its last answered question): the new words go after it. `media` is what the reply had
+    made when it goes on from an answer. `after` is for
     the stream that runs the turn, not the turn: it runs once the turn has saved, and a message it returns goes
     out as a final "done".
     """
@@ -50,6 +51,7 @@ class Reword:
     rewrite: tuple[str, str] | None = None
     after: Callable[[], ChatMessage | None] | None = None
     kept: str = ""
+    media: tuple[MediaItem, ...] = ()
 
 
 class TurnBase:
@@ -73,7 +75,7 @@ class TurnBase:
         self.emit = link.emit
         self.cancel = link.cancel
         self.db = get_db()
-        self.allow_retries = self.db.get_settings().allow_retries
+        self.check_pictures = self.db.get_settings().check_pictures
         # Only this reply's own branch — other versions of earlier turns aren't context
         self.history = branch_to(self.db.get_chat_messages(conv_id), message_id)[:-1]
         self.instructions = conversation_instructions(conv_id)
@@ -97,7 +99,16 @@ class TurnBase:
             self.calls = old.calls
             self.questions = old.questions
             self.transcript = old.transcript  # new words, the same pictures and calls
-        self.media: list[MediaItem] = []
+        self.media: list[MediaItem] = list(reword.media) if reword else []
+        # The picture the reply had when it asked: one made after the answer is another try at it
+        self.before: MediaItem | None = next(
+            (
+                m
+                for m in self.media
+                if m.get("kind") == "image" and m.get("status") == "done" and m.get("source") == "generated"
+            ),
+            None,
+        )
         self.rewrite = reword.rewrite if reword else None
         # Generation calls already run this turn: a model that repeats the
         # exact same call (same tool, same arguments) isn't charged twice

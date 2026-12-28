@@ -2,9 +2,9 @@
 
 The model picks the behaviour:
 
-text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-fixer (the same, and once more
-       when shown its picture), mock-asker (asks which picture is meant, then draws the answer), mock-chat-drop (cuts
-       the stream)
+text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-fixer (the same, and asks
+       whether to try again when shown its picture), mock-asker (asks which picture is
+       meant, then draws the answer), mock-chat-drop (cuts the stream)
 image  mock-image (+ its edit twin), mock-image-slow, mock-image-drop (connection cut, like the VPN's 60 s idle cut),
        mock-image-filtered (content filter), mock-image-rejected (HTTP 400 with Venice's message)
 video  mock-text-to-video / mock-image-to-video (one entry), mock-reference-to-video, mock-broken-text-to-video
@@ -213,8 +213,11 @@ def reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) 
     usage: dict[str, JsonValue] = {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.0001}
     asked = sum(as_object(m).get("role") == "tool" for m in messages)
     asked_tool = asked > 0
-    looking = asked == 1 and "call generate_image once more" in _last_text(messages)
-    draws = (model in ("mock-artist", "mock-fixer") and not asked_tool) or (model == "mock-fixer" and looking)
+    if model == "mock-fixer" and asked == 1 and "the picture you just made" in _last_text(messages):
+        options: list[JsonValue] = [{"label": "Try again"}, {"label": "Keep it"}]
+        return _call_chunks("ask_user", {"question": "One arm is missing.", "options": options}, usage)
+    again = asked == 2 and '"answer": "Try again"' in _text(as_object(messages[-2]).get("content"))
+    draws = (model in ("mock-artist", "mock-fixer") and not asked_tool) or (model == "mock-fixer" and again)
     if draws and tools:
         return _call_chunks("generate_image", {"prompt": _last_text(messages)}, usage)
     if model == "mock-asker":

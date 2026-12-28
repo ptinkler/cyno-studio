@@ -188,14 +188,16 @@ for (const choice of THEMES) {
     })
 
     test('two tries at a picture', async ({ page }) => {
-      const on = await page.request.put('/api/chat/settings/allow-retries', { data: { allow_retries: true } })
+      const on = await page.request.put('/api/chat/settings/check-pictures', { data: { check_pictures: true } })
       expect(on.ok()).toBe(true)
       await newThread(page)
       await pickModel(page, 'Chat', 'Venice: Mock Fixer')
       await pickModel(page, 'Image', 'Venice: Mock Image')
       await setMode(page, 'Auto')
       await send(page, 'a robot with two arms')
+      await replies(page).last().getByRole('button', { name: 'Try again' }).click()
       await expect(replies(page).last().locator('.tries img')).toHaveCount(2)
+      await expect(replies(page).last()).toContainText('Here it is.')
       await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
       await shoot(page, `two-tries-${choice}`)
     })

@@ -6,17 +6,23 @@ from datetime import datetime
 from web.chat import questions
 from web.chat.cast import cast_parts, picture_refs
 from web.chat.catalogue import RefMode, model_info
-from web.chat.generation import Window, conversation
+from web.chat.constants import CHAT_PREVIEW_SIZE
+from web.chat.generation import Window, conversation, picture_tag
+from web.chat.helpers import conversation_dir
 from web.chat.tools import (
     SYSTEM_PROMPT,
 )
 from web.chat.turn_base import TurnBase
+from web.core.metadata import MediaItem
 from web.core.metadata.models import ChatMessage
+from web.media import thumbs
 from web.types import JsonValue
+from web.uploads.files import file_to_data_url
 
 log = logging.getLogger(__name__)
 
 REVIEW_PICTURES = 2  # both tries of a picture, when the chat model may look at what it made
+MADE_LABEL = "[The picture this reply made, added here by the app]"
 
 
 def _with_cast(messages: list[dict[str, JsonValue]], parts: list[dict[str, JsonValue]]) -> None:
@@ -44,7 +50,7 @@ class HistoryTurn(TurnBase):
         info = model_info("text", self.s.text_model)
         limit = (info or {}).get("max_images")
         sees = info is None or "image" in (info.get("input_modalities") or [])
-        return self.allow_retries and sees and (limit is None or limit > REVIEW_PICTURES)
+        return self.check_pictures and sees and (limit is None or limit > REVIEW_PICTURES)
 
     def pictures(self) -> dict[str, str]:
         """Every picture the chat model can name, by its id: the chat's (the version showing) and the characters'."""
@@ -126,9 +132,23 @@ class HistoryTurn(TurnBase):
         if not self.kept:
             return []
         if as_tool_calls:
-            return questions.as_calls(self.message_id, self.kept, self.questions)
+            calls = questions.as_calls(self.message_id, self.kept, self.questions)
+            return [*calls, self._shown(self.before, MADE_LABEL)] if self.before and self._reviews() else calls
         said: dict[str, JsonValue] = {"role": "assistant", "content": questions.as_text(self.kept, self.questions)}
         return [said] if self.rewrite else [said, {"role": "user", "content": "[your reply goes on from here]"}]
+
+    def _shown(self, picture: MediaItem, words: str) -> dict[str, JsonValue]:
+        """A picture this reply made, as the chat model gets to see it, with `words` after it."""
+        path = conversation_dir(self.conv_id) / (picture.get("file") or "")
+        preview = thumbs.make_thumb(path, CHAT_PREVIEW_SIZE) or path
+        return {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": picture_tag(picture["id"])},
+                {"type": "image_url", "image_url": {"url": file_to_data_url(preview)}},
+                {"type": "text", "text": words},
+            ],
+        }
 
     def build_ref_items(self, ref_mode: RefMode) -> list[dict[str, str]]:
         """Build the named reference list for a reference-to-video model.

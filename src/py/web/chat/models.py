@@ -77,10 +77,10 @@ class TitleModelIn(BaseModel):
     title_model: str | None = None  # None / empty = use the chat's own model
 
 
-class AllowRetriesIn(BaseModel):
-    """Whether the chat model may look at a picture it made and try once more."""
+class CheckPicturesIn(BaseModel):
+    """Whether the chat model looks at a picture it made and asks what to do if something is off."""
 
-    allow_retries: bool
+    check_pictures: bool
 
 
 class SpaceIn(BaseModel):
