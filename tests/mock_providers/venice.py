@@ -3,7 +3,8 @@
 The model picks the behaviour:
 
 text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-fixer (the same, and once more
-       when shown its picture), mock-chat-drop (cuts the stream)
+       when shown its picture), mock-asker (asks which picture is meant, then echoes the answer), mock-chat-drop (cuts
+       the stream)
 image  mock-image (+ its edit twin), mock-image-slow, mock-image-drop (connection cut, like the VPN's 60 s idle cut),
        mock-image-filtered (content filter), mock-image-rejected (HTTP 400 with Venice's message)
 video  mock-text-to-video / mock-image-to-video (one entry), mock-reference-to-video, mock-broken-text-to-video
@@ -13,6 +14,7 @@ video  mock-text-to-video / mock-image-to-video (one entry), mock-reference-to-v
 import asyncio
 import base64
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator, Mapping
 
@@ -63,6 +65,14 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
             "id": "mock-fixer",
             "model_spec": {
                 "name": "Mock Fixer",
+                "pricing": {"input": {"usd": 0.1}, "output": {"usd": 0.2}},
+                "capabilities": {"supportsVision": True, "supportsFunctionCalling": True},
+            },
+        },
+        {
+            "id": "mock-asker",
+            "model_spec": {
+                "name": "Mock Asker",
                 "pricing": {"input": {"usd": 0.1}, "output": {"usd": 0.2}},
                 "capabilities": {"supportsVision": True, "supportsFunctionCalling": True},
             },
@@ -176,6 +186,33 @@ def _sse(chunk: Mapping[str, JsonValue]) -> bytes:
     return f"data: {json.dumps(chunk)}\n\n".encode()
 
 
+def _call_chunks(
+    name: str, arguments: Mapping[str, JsonValue], usage: dict[str, JsonValue]
+) -> list[dict[str, JsonValue]]:
+    call = {
+        "index": 0,
+        "id": f"call_{uuid.uuid4().hex[:8]}",
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(arguments)},
+    }
+    return [
+        {"choices": [{"delta": {"tool_calls": [call]}}]},
+        {"choices": [{"delta": {}, "finish_reason": "tool_calls"}], "usage": usage},
+    ]
+
+
+def _asked_question(messages: list[JsonValue]) -> bool:
+    """Whether the chat already has an ask_user call."""
+    return '"name": "ask_user"' in json.dumps(messages)
+
+
+def _which_picture(messages: list[JsonValue]) -> dict[str, JsonValue]:
+    """A question offering the chat's first two pictures and an answer in words alone."""
+    ids = list(dict.fromkeys(m[1] for m in re.finditer(r"\[picture id: (\w+)\]", json.dumps(messages))))[:2]
+    options: list[JsonValue] = [{"label": f"Picture {n}", "picture": i} for n, i in enumerate(ids, 1)]
+    return {"question": "Which picture should I start from?", "options": [*options, {"label": "Start afresh"}]}
+
+
 def reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) -> list[dict[str, JsonValue]]:
     """The streamed chunks of a reply: text, or (mock-artist and mock-fixer) a tool call."""
     usage: dict[str, JsonValue] = {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.0001}
@@ -184,16 +221,11 @@ def reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) 
     looking = asked == 1 and "call generate_image once more" in _last_text(messages)
     draws = (model in ("mock-artist", "mock-fixer") and not asked_tool) or (model == "mock-fixer" and looking)
     if draws and tools:
-        call = {
-            "index": 0,
-            "id": f"call_{uuid.uuid4().hex[:8]}",
-            "type": "function",
-            "function": {"name": "generate_image", "arguments": json.dumps({"prompt": _last_text(messages)})},
-        }
-        return [
-            {"choices": [{"delta": {"tool_calls": [call]}}]},
-            {"choices": [{"delta": {}, "finish_reason": "tool_calls"}], "usage": usage},
-        ]
+        return _call_chunks("generate_image", {"prompt": _last_text(messages)}, usage)
+    if model == "mock-asker":
+        if not _asked_question(messages):
+            return _call_chunks("ask_user", _which_picture(messages), usage)
+        asked_tool = False
     text = "Here it is." if asked_tool else f"You said: {_last_text(messages)}"
     words = [f"{w} " for w in text.split(" ")]
     return [

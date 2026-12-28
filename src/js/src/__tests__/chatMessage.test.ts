@@ -1053,3 +1053,37 @@ describe('ChatMessage pictures during a redo', () => {
     expect(w.find('button[aria-label="Show the earlier pictures"]').exists()).toBe(false)
   })
 })
+
+describe("ChatMessage's question", () => {
+  const message = uiMessage({
+    content: 'Which one?',
+    question: {
+      question: 'Which one?',
+      options: [
+        { label: 'The side view', file: 'img_a.png' },
+        { label: 'Neither', file: null },
+      ],
+    },
+  })
+  const buttons = (w: { findAll: (selector: string) => DOMWrapper<Element>[] }): DOMWrapper<Element>[] =>
+    w.findAll('[aria-label="Answers"] button')
+
+  it('offers its options, and sends the one clicked', async () => {
+    const w = mount(ChatMessage, { props: { convId: 'c1', message, canAnswer: true } })
+    expect(buttons(w).map(b => b.text())).toEqual(['The side view', 'Neither'])
+    await buttons(w)[1]?.trigger('click')
+    expect(w.emitted('answer')).toEqual([['Neither']])
+  })
+
+  it('leaves the words of an option whose picture is gone', async () => {
+    const w = mount(ChatMessage, { props: { convId: 'c1', message, canAnswer: true } })
+    await w.find('[aria-label="Answers"] img').trigger('error')
+    expect(w.findAll('[aria-label="Answers"] img')).toHaveLength(0)
+    expect(buttons(w)).toHaveLength(2)
+  })
+
+  it('can no longer be answered once something follows it', () => {
+    const w = mount(ChatMessage, { props: { convId: 'c1', message } })
+    expect(buttons(w).every(b => b.attributes('disabled') !== undefined)).toBe(true)
+  })
+})

@@ -2869,6 +2869,7 @@ export interface components {
             prompt_history?: string[];
             /** Prompt Version */
             prompt_version?: number | null;
+            question?: components["schemas"]["Question"] | null;
             /**
              * Role
              * @enum {string}
@@ -4204,6 +4205,26 @@ export interface components {
             ip: string | null;
         };
         /**
+         * Question
+         * @description What a reply asks the user.
+         */
+        Question: {
+            /** Options */
+            options: components["schemas"]["QuestionOption"][];
+            /** Question */
+            question: string;
+        };
+        /**
+         * QuestionOption
+         * @description An answer to pick: its words, and the picture shown on it.
+         */
+        QuestionOption: {
+            /** File */
+            file: string | null;
+            /** Label */
+            label: string;
+        };
+        /**
          * QuotaUpdate
          * @description A user's new limit in MB; null removes it.
          */
@@ -4502,6 +4523,7 @@ export interface components {
             prompt_history?: string[];
             /** Prompt Version */
             prompt_version?: number | null;
+            question?: components["schemas"]["Question"] | null;
             /**
              * Role
              * @enum {string}

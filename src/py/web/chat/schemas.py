@@ -143,6 +143,20 @@ class MediaCard(BaseModel):
     tries_from: int | None = None  # the versions from here on are one reply's tries, side by side until one is picked
 
 
+class QuestionOption(BaseModel):
+    """An answer to pick: its words, and the picture shown on it."""
+
+    label: str
+    file: str | None
+
+
+class Question(BaseModel):
+    """What a reply asks the user."""
+
+    question: str
+    options: list[QuestionOption]
+
+
 class Message(BaseModel):
     """One message of a conversation: a prompt or a reply, with its media."""
 
@@ -163,6 +177,7 @@ class Message(BaseModel):
     text_shown: int  # which of them is shown
     text_cost: float | None  # dollars the wording shown cost (null: written once, or not known)
     media_set_aside: bool = False  # the words shown came from a redo that made no picture
+    question: Question | None = None  # what the words shown end by asking
     # A prompt: its wording now (0 until first edited). A reply: the wording its words showing came from.
     prompt_version: int | None = None
     prompt_history: list[str] = []  # a prompt's wordings, oldest first (empty until it's first edited)
