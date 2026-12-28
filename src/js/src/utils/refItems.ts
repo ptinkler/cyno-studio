@@ -18,7 +18,7 @@ export interface RefItem {
   key: string
   name: string // the handle the prompt uses: [@image1]
   label: string
-  type: RefType
+  type: RefType | 'character'
   preview: string | null | undefined
 }
 

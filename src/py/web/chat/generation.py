@@ -79,7 +79,8 @@ ENHANCE_SECONDS = 45
 ENHANCE_PROMPT = (
     "Rewrite the user's {kind} prompt into a richer, more specific one for an {kind} generation model: "
     "keep their intent, subjects and any style they named, and add concrete detail about composition, "
-    "lighting, setting and mood. Reply with ONLY the improved prompt - no preamble, quotes or notes.\n\n"
+    "lighting, setting and mood. Tags like [@image1] or [@c2] stand for attached pictures and characters: keep each "
+    "exactly as written. Reply with ONLY the improved prompt - no preamble, quotes or notes.\n\n"
     "Prompt: {prompt}"
 )
 

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
 import { ref, computed } from 'vue'
+import { characterAvatar } from '../../composables/charactersApi'
+import type { Character } from '../../composables/charactersApi'
 import type { PriceEstimate } from '../../composables/useStudioPrompt'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { Mode } from '../../composables/composerPrefs'
 import { fmtCost } from '../../utils/format'
+import { characterItem } from '../../utils/characterMentions'
 import { buildRefItems } from '../../utils/refItems'
 import type { RefItem, RefMode } from '../../utils/refItems'
 import { useMentionEditor } from '../../composables/useMentionEditor'
@@ -33,6 +36,10 @@ const props = withDefaults(
     clipInput?: boolean | undefined
     /** The selected video model's reference-to-video config (image/video/audio refs the prompt mentions as [@name]), or null. */
     refMode?: RefMode | null | undefined
+    /** Image mode: how many attached pictures the prompt can mention (0: the model takes none). */
+    mentionableImages?: number | undefined
+    /** Characters a prompt can mention as [@c<id>]. */
+    characters?: readonly Character[] | undefined
   }>(),
   {
     modes: () => [],
@@ -49,6 +56,8 @@ const props = withDefaults(
     audioInput: false,
     clipInput: false,
     refMode: null,
+    mentionableImages: 0,
+    characters: () => [],
   },
 )
 const emit = defineEmits<{
@@ -60,6 +69,8 @@ const emit = defineEmits<{
   clear: []
   library: []
   enhance: []
+  /** A character was put in the prompt: their pictures should go with it. */
+  'mention-character': [id: number]
 }>()
 
 const drag = ref(false)
@@ -74,15 +85,27 @@ const clipZone = computed(
 const mediaMode = computed(() => props.mode === 'image' || props.mode === 'video')
 // Where references can be added with the + tile (Auto can make images too)
 const canAdd = computed(() => mediaMode.value || props.mode === 'auto')
-const refsActive = computed(() => !!props.refMode && props.mode === 'video')
-const refItems = computed(() =>
-  refsActive.value && props.refMode ? buildRefItems(props.attachments, props.refMode) : [],
+// What the prompt can mention: a reference video model's inputs, or the pictures an image model takes
+const mentionMode = computed<RefMode | null>(() => {
+  if (props.mode === 'video') return props.refMode
+  if (props.mode !== 'image' || !props.mentionableImages) return null
+  return { types: ['image'], max: props.mentionableImages }
+})
+const refItems = computed(() => (mentionMode.value ? buildRefItems(props.attachments, mentionMode.value) : []))
+const characterItems = computed(() => props.characters.map(c => characterItem(c, characterAvatar(c))))
+// Offered by @. A character already in the draft stays a pill in every mode (it is sent as their name)
+const offered = computed(() =>
+  props.mode === 'image' && mentionMode.value
+    ? [...characterItems.value.filter(c => c.preview), ...refItems.value]
+    : refItems.value,
 )
+const mentionable = computed(() => [...refItems.value, ...characterItems.value])
 const placeholder = computed(() => {
   if (props.mode === 'audio' && props.clipInput) return 'Nothing to type: send to transcribe the clip'
-  return refsActive.value && refItems.value.length
+  if (!offered.value.length) return 'Describe what you want to create…'
+  return props.mode === 'video'
     ? 'Describe what to change… Type @ to add a reference'
-    : 'Describe what you want to create…'
+    : 'Describe what you want to create… Type @ to add a character or picture'
 })
 function removeUnused(): void {
   for (const attachment of props.attachments) {
@@ -90,21 +113,36 @@ function removeUnused(): void {
   }
 }
 
-const { ed, atMenu, insertMention, toggleMentionMenu, syncDraft, onKey, onCopy, onCut, onPaste, focusPrompt } =
-  useMentionEditor({
-    draft: () => props.draft,
-    refItems,
-    canMention: () => refsActive.value && refItems.value.length > 0,
-    onUpdate: text => {
-      emit('update:draft', text)
-    },
-    onFiles: files => {
-      emit('files', files)
-    },
-    onSend: () => {
-      emit('send')
-    },
-  })
+const {
+  ed,
+  atMenu,
+  choices,
+  highlighted,
+  insertMention,
+  toggleMentionMenu,
+  onInput,
+  onKey,
+  onCopy,
+  onCut,
+  onPaste,
+  focusPrompt,
+} = useMentionEditor({
+  draft: () => props.draft,
+  mentionable,
+  offered,
+  onMention: item => {
+    if (item.type === 'character') emit('mention-character', Number(item.name.slice(1)))
+  },
+  onUpdate: text => {
+    emit('update:draft', text)
+  },
+  onFiles: files => {
+    emit('files', files)
+  },
+  onSend: () => {
+    emit('send')
+  },
+})
 
 // Click-to-insert: map each attachment to its ref so clicking its thumbnail
 // drops the [@name] pill into the prompt.
@@ -171,7 +209,7 @@ defineExpose({ focusPrompt })
         role="textbox"
         :data-placeholder="placeholder"
         :data-empty="!draft"
-        @input="syncDraft"
+        @input="onInput"
         @keydown="onKey"
         @paste="onPaste"
         @copy="onCopy"
@@ -190,7 +228,7 @@ defineExpose({ focusPrompt })
             {{ md.label }}
           </button>
         </div>
-        <div v-if="refsActive && refItems.length" class="atwrap">
+        <div v-if="offered.length" class="atwrap">
           <button
             v-tip="'Mention a reference'"
             class="clip at"
@@ -201,8 +239,14 @@ defineExpose({ focusPrompt })
             @
           </button>
           <div v-if="atMenu" class="pop atmenu" @mouseleave="atMenu = false">
-            <button v-for="r in refItems" :key="r.key" @click="insertMention(r)">
-              <img v-if="r.type === 'image'" :src="r.preview ?? undefined" alt="" />
+            <button
+              v-for="(r, i) in choices"
+              :key="r.key"
+              :class="{ on: i === highlighted }"
+              @mousedown.prevent
+              @click="insertMention(r)"
+            >
+              <img v-if="r.type === 'image' || r.type === 'character'" :src="r.preview ?? undefined" alt="" />
               <svg v-else class="ic sm pill-ic"><use :href="r.type === 'audio' ? '#s-audio' : '#s-film'" /></svg
               >{{ r.label }}
             </button>
@@ -375,7 +419,8 @@ defineExpose({ focusPrompt })
   border-radius: 0.4667rem;
   cursor: pointer;
 }
-.atmenu button:hover {
+.atmenu button:hover,
+.atmenu button.on {
   background: var(--shover);
 }
 .atmenu img {

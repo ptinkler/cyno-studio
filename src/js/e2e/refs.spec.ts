@@ -46,3 +46,44 @@ test('the composer offers no chat pictures to pick and no Chat mode', async ({ p
   await expect(page.locator('.compose .att')).toHaveCount(0)
   await expect(page.locator('.compose .modes button', { hasText: /^Chat$/ })).toHaveCount(0)
 })
+
+test('@ in Image mode brings a character’s pictures and names them in the prompt', async ({ page, mock }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const made = await fetch('/api/characters', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Mira', description: '' }),
+    })
+    const { id } = (await made.json()) as { id: number }
+    for (const color of ['red', 'blue']) {
+      const canvas = new OffscreenCanvas(16, 16)
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 16, 16)
+      }
+      const form = new FormData()
+      form.append('file', await canvas.convertToBlob({ type: 'image/png' }), `${color}.png`)
+      await fetch(`/api/characters/${String(id)}/images`, { method: 'POST', body: form })
+    }
+  })
+  await newThread(page)
+  await pickModel(page, 'Image', 'Venice: Mock Image')
+  await setMode(page, 'Image')
+  const box = page.locator('.compose .ed')
+  await box.click()
+  await page.keyboard.type('portrait of @mir')
+  await expect(page.locator('.atmenu button')).toHaveText(['Mira'])
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('at dawn')
+  await expect(page.locator('.compose .att')).toHaveCount(2)
+  await expect(page.locator('.compose .att.uploading')).toHaveCount(0)
+  await expect(box.locator('.pill')).toHaveText('Mira')
+  await page.keyboard.type(', smiling')
+  await page.locator('.compose .sendbtn').click()
+  await expect(replies(page).last().locator('.media-item.image img')).toBeVisible()
+  await expect(page.locator('.msg-user').last()).toContainText('portrait of Mira (images 1 and 2)')
+  const sent = JSON.stringify(await mock.requests('/image/multi-edit'))
+  expect(sent).toContain('at dawn, smiling')
+})

@@ -115,6 +115,7 @@ export const attachment = (given: Partial<Attachment> = {}): Attachment => ({
   video: false,
   audio: false,
   uploading: false,
+  characters: [],
   ...given,
 })
 

@@ -21,10 +21,11 @@ export interface Attachment {
   video: boolean
   audio: boolean
   uploading: boolean
+  characters: number[] // the characters whose picture it is
 }
 
 /** Something from the media library (or a stand-in for a chat file) that can be attached. */
-interface LibrarySource {
+export interface LibrarySource {
   id: string
   kind?: string | null
   url?: string | null
@@ -40,6 +41,13 @@ interface AttachmentHooks {
   limit?: () => number
   videoLimit?: () => number
   audioLimit?: () => number
+}
+
+// A character's picture is picked by its reference, "char:<id>/<file>"
+const CHARACTER_PICTURE = /^char:(\d+)\//
+function charactersIn(source: LibrarySource): number[] {
+  const id = CHARACTER_PICTURE.exec(source.id)?.[1]
+  return id === undefined ? [] : [Number(id)]
 }
 
 const VIDEO_FILE = /\.(mp4|webm|mov)$/i
@@ -76,6 +84,7 @@ export function useChatAttachments({
       video,
       audio,
       uploading: !file,
+      characters: [],
     })
     attachments.value.push(attachment)
     return attachment
@@ -107,7 +116,9 @@ export function useChatAttachments({
     sending
       .then(result => {
         // The same picture is already attached (the server keeps one copy per picture): don't show it twice
-        if (attachments.value.some(other => other !== attachment && other.file === result.file)) {
+        const twin = attachments.value.find(other => other !== attachment && other.file === result.file)
+        if (twin) {
+          twin.characters = [...new Set([...twin.characters, ...attachment.characters])]
           attachments.value = attachments.value.filter(other => other !== attachment)
           return
         }
@@ -136,12 +147,15 @@ export function useChatAttachments({
     send: (source: S, chatId: string) => Promise<{ file: string }>,
     video = false,
     audio = false,
+    characters: (source: S) => number[] = () => [],
   ): Promise<void> {
     const single = video || audio // a video / audio rides singly, outside the image-count cap
     const id = await chatId()
     if (id === null) return
     for (const source of fitting(sources, single)) {
-      settle(add(preview(source), null, video, audio), send(source, id))
+      const attachment = add(preview(source), null, video, audio)
+      attachment.characters = characters(source)
+      settle(attachment, send(source, id))
     }
   }
 
@@ -192,6 +206,7 @@ export function useChatAttachments({
         (it, id) => importMediaToChat(it.id, id),
         item.kind === 'video',
         item.kind === 'audio',
+        charactersIn,
       )
     }
   }
