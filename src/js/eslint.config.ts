@@ -29,6 +29,7 @@ export default [
       // A custom element takes its parts through native slot="" attributes
       'vue/no-deprecated-slot-attribute': ['error', { ignoreParents: ['media-controller'] }],
       'vue/no-unused-refs': 'error',
+      'vue/no-restricted-html-elements': ['error', { element: 'select', message: 'Use PickMenu.vue.' }],
       'vue/define-macros-order': ['error', { order: ['defineProps', 'defineEmits', 'defineModel'] }],
       // Stop the big components and composables regrowing: split before they pass this
       'max-lines': ['error', { max: 600, skipBlankLines: true, skipComments: true }],

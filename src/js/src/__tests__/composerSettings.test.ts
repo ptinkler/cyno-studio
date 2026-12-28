@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { useComposerSettings } from '../composables/useComposerSettings'
 import type { Catalogues } from '../composables/useComposerSettings'
 import { audioModel, composerSettings, conversation, imageModel, textModel, videoModel } from './models'
@@ -84,5 +84,22 @@ describe('useComposerSettings: a video that takes the shape of its picture', () 
     s.shapeFromImage.value = false
     expect(s.videoShowsRatio.value).toBe(true)
     expect(s.turnSettings().video_options.aspect_ratio).toBe('16:9')
+  })
+})
+
+describe('useComposerSettings: picks the model does not offer', () => {
+  it('go back to the default when a chat or a reused request brings them in', async () => {
+    localStorage.clear()
+    const models = catalogue()
+    models.video = [videoModel({ id: 'v', aspect_ratios: ['16:9', 'adaptive'], resolutions: ['480p'], durations: [5] })]
+    const s = useComposerSettings(models)
+    s.applyDefaults()
+    await nextTick()
+    Object.assign(s.videoOpts, { aspect_ratio: 'adaptive', resolution: '4k', duration: 9 })
+    await nextTick()
+    expect(s.videoOpts).toMatchObject({ aspect_ratio: '', resolution: '', duration: '' })
+    Object.assign(s.videoOpts, { aspect_ratio: '16:9', resolution: '480p', duration: 5 })
+    await nextTick()
+    expect(s.videoOpts).toMatchObject({ aspect_ratio: '16:9', resolution: '480p', duration: 5 })
   })
 })

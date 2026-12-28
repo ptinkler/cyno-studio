@@ -160,6 +160,40 @@ for (const choice of THEMES) {
       await shoot(page, `audio-tuning-${choice}`)
     })
 
+    test('video options, with a dropdown open', async ({ page }) => {
+      const keys = { venice: 'mock-key', pollo: 'mock-key' }
+      expect((await page.request.put('/api/keys', { data: { keys } })).ok()).toBe(true)
+      await newThread(page)
+      await page.reload()
+      await pickModel(page, 'Video', 'Pollo: Seedance 2.6')
+      await setMode(page, 'Video')
+      await page.getByRole('button', { name: 'Custom' }).click()
+      await expect(page.getByText('≈ $')).toBeVisible()
+      await shoot(page, `video-options-${choice}`)
+      await page.getByRole('combobox', { name: 'Ratio', exact: true }).click()
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await shoot(page, `video-options-open-${choice}`)
+    })
+
+    test('a picture being made again', async ({ page }) => {
+      await imageReply(page, 'a red fox')
+      await replies(page).last().locator('.media-item.image').hover()
+      await page.getByRole('button', { name: 'Redo picture', exact: true }).press('Enter') // the mock's tiny picture leaves its buttons under the sidebar
+      await expect(page.locator('.redo-opts')).toBeVisible()
+      await shoot(page, `redo-box-${choice}`)
+    })
+
+    test('a new preset, with a dropdown open', async ({ page }) => {
+      await page.goto('/presets')
+      await page
+        .getByRole('button', { name: /new preset/i })
+        .first()
+        .click()
+      await page.getByRole('combobox', { name: 'Mode', exact: true }).click()
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await shoot(page, `preset-editor-${choice}`)
+    })
+
     test('tools and library', async ({ page }) => {
       await page.goto('/tools')
       await expect(page.getByRole('heading', { level: 1, name: 'Tools & library' })).toBeVisible()

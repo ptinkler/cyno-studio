@@ -67,6 +67,7 @@
   --z-modal-raised: 1200;
   --z-modal-top: 1300;
   --z-confirm: 1400;
+  --z-pick: 1500; /* a dropdown's list: its button can be in any dialog */
   --z-toast: 2000;
 
   /* Shape + elevation */
@@ -158,7 +159,6 @@ body {
    different family and size), at the Studio control size. */
 button,
 input,
-select,
 textarea {
   font-family: inherit;
   font-size: 0.8667rem;
@@ -184,7 +184,7 @@ a {
   outline-offset: 2px;
 }
 
-:root :is(input, select, textarea, [contenteditable='true']):focus-visible {
+:root :is(input, textarea, [contenteditable='true']):focus-visible {
   outline: none;
   border-color: var(--saccent);
   box-shadow: 0 0 0 3px var(--saccent-soft);
@@ -611,7 +611,6 @@ a {
 
 /* ---- Inputs */
 input,
-select,
 textarea {
   background: var(--spanel2);
   border: 1px solid var(--sborder);
@@ -630,19 +629,16 @@ textarea::placeholder {
 }
 
 input:hover,
-select:hover,
 textarea:hover {
   border-color: var(--sfaint);
 }
 
 input:focus,
-select:focus,
 textarea:focus {
   border-color: var(--saccent);
 }
 
 input:disabled,
-select:disabled,
 textarea:disabled {
   opacity: 0.5;
 }
@@ -660,10 +656,6 @@ textarea {
   resize: vertical;
   min-height: 6.4rem;
   line-height: 1.5;
-}
-
-select {
-  cursor: pointer;
 }
 
 /* Field captions. A label wrapping a control (checkbox rows, upload buttons)

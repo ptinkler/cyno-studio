@@ -58,8 +58,8 @@ onMounted(load)
     <div v-for="u in users ?? []" :key="u.id" class="urow">
       <span class="uname">{{ whoOf(u) }}</span>
       <span class="uused" :class="{ over: over(u) }">{{ bytes(u.used_bytes) }}</span>
-      <label class="ifield ulimit">
-        <span class="fcap">Limit</span>
+      <label class="ofield ulimit">
+        <span>Limit</span>
         <input
           type="text"
           inputmode="decimal"
@@ -96,6 +96,9 @@ onMounted(load)
   color: var(--sdanger);
 }
 .ulimit {
-  width: 7rem;
+  width: 8rem;
+  border: 1px solid var(--sborder);
+  border-radius: var(--r);
+  background: var(--spanel2);
 }
 </style>

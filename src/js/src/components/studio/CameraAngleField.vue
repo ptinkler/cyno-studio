@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import SliderRow from './SliderRow.vue'
+import PickMenu from '../PickMenu.vue'
+import { withDefault } from '../../utils/pickOptions'
 import { computed } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
 
@@ -12,13 +14,14 @@ const SIDES: Readonly<Record<number, string>> = { 0: 'front', 90: 'right side', 
 const AZIMUTHS = Array.from({ length: 12 }, (_, i) => i * 30)
 const angleLabel = (deg: number): string => `${String(deg)}°${SIDES[deg] ? ` (${SIDES[deg]})` : ''}`
 
-// The select works on text; '' is Pollo's default
+// '' in the menu is Pollo's default
 const azimuth = computed({
-  get: () => (imageOpts.azimuth === null ? '' : String(imageOpts.azimuth)),
-  set: (value: string) => {
-    imageOpts.azimuth = value === '' ? null : Number(value)
+  get: () => imageOpts.azimuth ?? '',
+  set: (value: number | '') => {
+    imageOpts.azimuth = value === '' ? null : value
   },
 })
+const angles = withDefault('Model default', AZIMUTHS, angleLabel)
 const degrees = (v: number): string => `${v > 0 ? '+' : ''}${String(v)}°`
 const times = (v: number): string => String(v)
 const moved = computed(() => [imageOpts.azimuth, imageOpts.elevation, imageOpts.zoom].some(v => v !== null))
@@ -33,12 +36,9 @@ function reset(): void {
       <span class="fcap">Camera</span>
       <button v-if="moved" class="linkbtn" @click="reset">Reset</button>
     </div>
-    <label class="ifield angle">
-      <span class="fcap">Around</span>
-      <select v-model="azimuth">
-        <option value="">Model default</option>
-        <option v-for="deg in AZIMUTHS" :key="deg" :value="String(deg)">{{ angleLabel(deg) }}</option>
-      </select>
+    <label class="ofield">
+      <span>Around</span>
+      <PickMenu v-model="azimuth" bare label="Around" :options="angles" />
     </label>
     <SliderRow
       v-model="imageOpts.elevation"
@@ -66,8 +66,5 @@ function reset(): void {
   align-items: center;
   justify-content: space-between;
   padding: 0.3333rem 0.6667rem 0;
-}
-.angle {
-  padding: 0.2667rem 0.6667rem;
 }
 </style>

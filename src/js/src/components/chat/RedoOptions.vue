@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import PickMenu from '../PickMenu.vue'
+import { withDefault } from '../../utils/pickOptions'
 import type { RedoChoice } from '../../composables/studioTypes'
 
 // The shape, size and length a picture or video is remade at, from what its model takes. Starts on what the card
@@ -25,17 +27,16 @@ function onLength(event: Event): void {
   <div v-if="props.ratios.length || props.resolutions.length || props.durations.length" class="redo-opts">
     <label v-if="props.ratios.length">
       <span>Ratio</span>
-      <select v-model="choice.aspect_ratio">
-        <option value="">Default</option>
-        <option v-for="r in props.ratios" :key="r" :value="r">{{ r }}</option>
-      </select>
+      <PickMenu v-model="choice.aspect_ratio" bare label="Ratio" :options="withDefault('Default', props.ratios)" />
     </label>
     <label v-if="props.resolutions.length">
       <span>Resolution</span>
-      <select v-model="choice.resolution">
-        <option value="">Default</option>
-        <option v-for="r in props.resolutions" :key="r" :value="r">{{ r }}</option>
-      </select>
+      <PickMenu
+        v-model="choice.resolution"
+        bare
+        label="Resolution"
+        :options="withDefault('Default', props.resolutions)"
+      />
     </label>
     <label v-if="props.durations.length" class="length">
       <span>Length</span>
@@ -73,16 +74,6 @@ label {
   font-weight: 400;
   text-transform: none;
   letter-spacing: normal;
-}
-select {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--sfg);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-  box-shadow: none;
 }
 .length input {
   width: 6rem;
