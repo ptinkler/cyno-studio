@@ -45,6 +45,7 @@ test('while a reply is redone, what it cost before is not put down as its new te
 
   await reply.getByRole('button', { name: 'Redo the whole response' }).click()
   await expect(reply.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(reply.locator('.media-grid .media-pending')).toBeVisible() // the cost moves below it when it comes
   await reply.getByRole('button', { name: 'Cost breakdown' }).hover()
   await expect(reply.locator('.pop-label')).toHaveText(['Text, other versions', 'mock-image-slow, other versions'])
 })
