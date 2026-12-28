@@ -95,7 +95,9 @@ def _capture(*, readable: bool, releases: list[int]) -> types.SimpleNamespace:
     def release() -> None:
         releases.append(1)
 
-    return types.SimpleNamespace(isOpened=stub(lambda: True), read=stub(lambda: (readable, frame)), release=release)
+    return types.SimpleNamespace(
+        isOpened=stub(lambda: True), read=stub(lambda: (readable, frame)), get=stub(lambda: 0.0), release=release
+    )
 
 
 class _CaptureError(cv2.error):

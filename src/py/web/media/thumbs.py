@@ -19,6 +19,7 @@ THUMB_SIZE = 320  # px, the thumbnail's shorter side (grid tiles are square, cro
 
 
 DEFAULT_THUMB_WORKERS = 2
+THUMB_VERSION = 2  # raised when thumbnails are made differently, so the cached ones are made again
 
 
 # Thumbnails made at once (env THUMB_WORKERS, default 2): a grid asks for many together, each costs CPU
@@ -26,7 +27,7 @@ THUMB_WORKERS = int(number_env("THUMB_WORKERS", DEFAULT_THUMB_WORKERS, minimum=1
 
 
 def thumb_path(path: Path, size: int = THUMB_SIZE) -> Path:
-    """Return a file's thumbnail cache path, keyed by path, mtime, and size.
+    """Return a file's thumbnail cache path, keyed by path, mtime, size, and how it is made.
 
     An edited file therefore receives a fresh thumbnail.
     """
@@ -34,7 +35,7 @@ def thumb_path(path: Path, size: int = THUMB_SIZE) -> Path:
         mtime = path.stat().st_mtime
     except OSError:
         mtime = 0
-    key = f"{path}:{mtime}" + (f":{size}" if size != THUMB_SIZE else "")
+    key = f"{THUMB_VERSION}:{path}:{mtime}" + (f":{size}" if size != THUMB_SIZE else "")
     return thumb_dir() / f"{hashlib.sha256(key.encode()).hexdigest()}.jpg"
 
 

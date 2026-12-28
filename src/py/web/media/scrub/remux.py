@@ -1,7 +1,8 @@
 """Video and audio without metadata: the sound and picture streams copied into a fresh container.
 
 Nothing is re-encoded. Tags (location, device, times, titles), cover art, timed-metadata and other
-non-media tracks are left behind; a phone video's rotation travels with its picture stream, so it stays.
+non-media tracks are left behind; a phone video's rotation travels with its picture stream, so it stays. The shape
+its pixels are shown at is carried over by hand: the container can hold one the stream doesn't.
 """
 
 from collections.abc import Mapping
@@ -12,6 +13,7 @@ import av
 import av.error
 from av.container import InputContainer
 from av.stream import Disposition, Stream
+from av.video.stream import VideoStream
 
 from web.media.scrub.errors import BadMediaError
 
@@ -72,6 +74,14 @@ def is_clean(path: Path) -> bool:
         raise BadMediaError(path.suffix) from e
 
 
+def _add_stream(out: _Output, stream: Stream) -> Stream:
+    """A copy of `stream`'s setup in `out`, shown at the same shape (else a video is stretched)."""
+    added = out.add_stream_from_template(stream)
+    if isinstance(stream, VideoStream) and isinstance(added, VideoStream) and stream.sample_aspect_ratio:
+        added.sample_aspect_ratio = stream.sample_aspect_ratio
+    return added
+
+
 def remux(src: Path, dst: Path) -> None:
     """Copy `src`'s sound and picture streams into a fresh container at `dst`, in `src`'s format.
 
@@ -84,7 +94,7 @@ def remux(src: Path, dst: Path) -> None:
         with av.open(str(src)) as inp, av.open(str(dst), "w", format=fmt, options=options) as container:
             out = cast("_Output", container)
             keep = _media_streams(inp)
-            streams = {s.index: out.add_stream_from_template(s) for s in keep}
+            streams = {s.index: _add_stream(out, s) for s in keep}
             for packet in inp.demux(keep):
                 if packet.dts is None:  # the demuxer's end-of-stream marker
                     continue
