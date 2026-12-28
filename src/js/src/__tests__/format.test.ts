@@ -20,7 +20,17 @@ describe('costRows', () => {
         { model: 'a/img', cost: 0.05, versions: [{ cost: 0.04 }, { cost: 0.03 }] },
         { model: 'pollo/vid', credits: 3 },
       ]),
-    ).toEqual(rows(['Text', '$0.08'], ['img', '$0.05'], ['img, earlier versions', '$0.07'], ['vid', '$0.18']))
+    ).toEqual(rows(['Text', '$0.08'], ['img', '$0.05'], ['img, other versions', '$0.07'], ['vid', '$0.18']))
+  })
+
+  it('keeps the words showing apart from the other wordings paid for', () => {
+    const media = [{ model: 'a/img', cost: 0.03 }]
+    expect(costRows(0.3, media, { versions: 3, shown: 0.04 })).toEqual(
+      rows(['Text', '$0.04'], ['Text, other versions', '$0.23'], ['img', '$0.03']),
+    )
+    expect(costRows(0.3, media, { versions: 3, shown: null })).toEqual(
+      rows(['Text, all 3 versions', '$0.27'], ['img', '$0.03']),
+    )
   })
 
   it('treats a cent-fraction of rounding as nothing', () => {
@@ -39,7 +49,7 @@ describe('replyCost', () => {
     ]
     expect(replyCost(0.03, media)).toBeCloseTo(0.0774)
     expect(costRows(replyCost(0.03, media), media)).toEqual(
-      rows(['Text', '$0.03'], ['seedream55', '$0.02'], ['seedream55, earlier versions', '$0.03']),
+      rows(['Text', '$0.03'], ['seedream55', '$0.02'], ['seedream55, other versions', '$0.03']),
     )
     expect(replyCost(null, [{ model: 'a/img', cost: 0.06 }])).toBe(0) // dollars are in the reply's own cost already
   })

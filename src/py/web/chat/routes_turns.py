@@ -59,6 +59,7 @@ from web.core.metadata import MediaItem, get_db
 from web.core.metadata.models import ChatConversation, ChatMessage
 from web.core.resets import on_reset
 from web.core.threads import start_as_caller
+from web.jsonutil import as_number
 from web.media.kinds import kind_of
 from web.media.paths import chat_file
 from web.providers import openrouter, pollo, venice
@@ -256,11 +257,9 @@ def _rerun_in_place(
         raise HTTPException(409, "Wait for the reply to finish first")
     previous = msg.content or ""
     parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
-    items: list[dict[str, JsonValue]] = msg.text_versions[0] or (
-        [{"content": previous, "model": msg.model, "prompt_version": answered}] if previous.strip() else []
-    )
+    items = msg.text_versions[0] or ([_first_words(msg, answered)] if previous.strip() else [])
     after = _reword_finisher(
-        msg.id, previous, items, (data.text_model, parent.prompt_version or 0 if parent else 0), pictures=msg.media
+        msg, items, (data.text_model, parent.prompt_version or 0 if parent else 0), pictures=msg.media
     )
     # The rerun goes in the mode selected now; the prompt's mode tag follows it
     if parent:
@@ -405,6 +404,21 @@ def _text_versions_json(items: list[dict[str, JsonValue]], shown: int) -> str:
     return json.dumps({"items": items, "shown": shown})
 
 
+def _words_usd(calls: list[dict[str, JsonValue]]) -> float | None:
+    """What the chat model calls behind some words cost together (None: none were noted)."""
+    return round(sum(as_number(c.get("usd")) or 0 for c in calls), 6) if calls else None
+
+
+def _first_words(msg: ChatMessage, answered: int) -> dict[str, JsonValue]:
+    """The words a reply has before it is first written again, as its first version."""
+    return {
+        "content": msg.content or "",
+        "model": msg.model,
+        "prompt_version": answered,
+        "usd": _words_usd(msg.calls),
+    }
+
+
 def _require_rewordable(msg: ChatMessage | None, conv_id: str, instruction: str) -> ChatMessage:
     """The assistant message to reword, or the HTTP error saying why it can't be."""
     if not msg or msg.conversation_id != conv_id or msg.role != "assistant":
@@ -419,18 +433,19 @@ def _require_rewordable(msg: ChatMessage | None, conv_id: str, instruction: str)
 
 
 def _reword_finisher(
-    message_id: int,
-    previous: str,
+    msg: ChatMessage,
     items: list[dict[str, JsonValue]],
     made: tuple[str | None, int],
     pictures: list[MediaItem] | None = None,
 ) -> Callable[[], ChatMessage | None]:
     """A callback that files the new words as the latest version (or restores the old ones).
 
-    `made` is the chat model that writes them and the wording of the prompt they answer. `pictures`: the media
-    to set aside if the turn makes none of its own; the new words are then marked to show without them.
+    `msg` is the reply before the turn. `made` is the chat model that writes them and the wording of the prompt
+    they answer. `pictures`: the media to set aside if the turn makes none of its own; the new words are then
+    marked to show without them.
     """
     text_model, prompt_version = made
+    message_id, previous, calls_before = msg.id, msg.content or "", len(msg.calls)
 
     def after() -> ChatMessage | None:
         """File the new words as the latest version — or, if none came, put the old ones back."""
@@ -440,7 +455,12 @@ def _reword_finisher(
             return None
         if not (done.content or "").strip():
             return db.update_chat_message(message_id, content=previous)
-        newest: dict[str, JsonValue] = {"content": done.content, "model": text_model, "prompt_version": prompt_version}
+        newest: dict[str, JsonValue] = {
+            "content": done.content,
+            "model": text_model,
+            "prompt_version": prompt_version,
+            "usd": _words_usd(done.calls[calls_before:]),
+        }
         if pictures and done.media == pictures:
             newest["no_media"] = True  # this redo made no picture: the old ones are not its pictures
         versions: list[dict[str, JsonValue]] = [*items, newest]
@@ -474,12 +494,9 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
     parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
     items: list[dict[str, JsonValue]] = msg.text_versions[0]
     if not items:  # first rewrite: the words it has become version 1
-        items = [
-            {"content": previous, "model": msg.model, "prompt_version": (parent.prompt_version or 0) if parent else 0}
-        ]
+        items = [_first_words(msg, (parent.prompt_version or 0) if parent else 0)]
     after = _reword_finisher(
-        message_id,
-        previous,
+        msg,
         items,
         (settings.text_model, parent.prompt_version or 0 if parent else 0),
         pictures=msg.media if msg.media_set_aside else None,  # new words don't bring them back

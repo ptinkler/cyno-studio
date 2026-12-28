@@ -2878,6 +2878,8 @@ export interface components {
             siblings: number[];
             /** Status */
             status: string;
+            /** Text Cost */
+            text_cost: number | null;
             /** Text Shown */
             text_shown: number;
             /** Text Versions */
@@ -4509,6 +4511,8 @@ export interface components {
             siblings: number[];
             /** Status */
             status: string;
+            /** Text Cost */
+            text_cost: number | null;
             /** Text Shown */
             text_shown: number;
             /** Text Versions */

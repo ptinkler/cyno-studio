@@ -66,16 +66,30 @@ function pictureRows(item: PricedPicture): CostRow[] {
   const name = shortModel(item.model) || 'Picture'
   return [
     ...costRow(name, sum(charges({ ...item, versions: [] }).map(charge))),
-    ...costRow(`${name}, earlier versions`, sum(charges({ ...item, status: 'error' }).map(charge))),
+    ...costRow(`${name}, other versions`, sum(charges({ ...item, status: 'error' }).map(charge))),
   ]
+}
+
+export interface Words {
+  /** How many wordings the reply has had (0 or 1: written once). */
+  versions?: number | undefined
+  /** Dollars the wording showing cost (null: not noted, for one written again before costs were kept apart). */
+  shown?: number | null | undefined
+}
+
+function textRows(text: number, { versions = 0, shown }: Words): CostRow[] {
+  if (versions < 2) return costRow('Text', text)
+  if (shown == null) return costRow(`Text, all ${String(versions)} versions`, text)
+  const earlier = text - shown
+  return [...costRow('Text', shown), ...(earlier > COST_EPSILON ? costRow('Text, other versions', earlier) : [])]
 }
 
 /**
  * What a reply's one total is made of: the text, then every picture or clip (and the earlier versions of it
- * that were paid for). Whatever the pictures don't account for is the text, including the wordings it was
- * rewritten from.
+ * that were paid for). Whatever the pictures don't account for is the text; `words` says how much of it the
+ * wording showing cost, so the ones before it get their own row.
  */
-export function costRows(total: number, media: readonly PricedPicture[]): CostRow[] {
+export function costRows(total: number, media: readonly PricedPicture[], words: Words = {}): CostRow[] {
   const text = total - sum(media.flatMap(charges).map(charge))
-  return [...(text > COST_EPSILON ? costRow('Text', text) : []), ...media.flatMap(pictureRows)]
+  return [...(text > COST_EPSILON ? textRows(text, words) : []), ...media.flatMap(pictureRows)]
 }

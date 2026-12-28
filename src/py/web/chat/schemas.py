@@ -161,6 +161,7 @@ class Message(BaseModel):
     has_request: bool  # the reply's request to the chat model was kept (see /messages/{id}/request)
     text_versions: int  # how many earlier wordings the reply (or prompt) has
     text_shown: int  # which of them is shown
+    text_cost: float | None  # dollars the wording shown cost (null: written once, or not known)
     media_set_aside: bool = False  # the words shown came from a redo that made no picture
     # A prompt: its wording now (0 until first edited). A reply: the wording its words showing came from.
     prompt_version: int | None = None

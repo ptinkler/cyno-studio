@@ -98,6 +98,7 @@ const showTextModel = computed(() => !!props.message.content || !props.message.m
 // again) replaces just the words; the pictures stay. Each wording is kept and
 // the ‹ › under the text switch between them, apart from the pictures' own.
 const textVersions = computed(() => props.message.text_versions)
+const words = computed(() => ({ versions: props.message.text_versions, shown: props.message.text_cost }))
 const textShown = computed(() => props.message.text_shown)
 const hasPendingMedia = computed(() => props.message.media.some(m => m.status === 'pending'))
 const canRewordNow = computed(() => props.canReword && !hasPendingMedia.value)
@@ -418,7 +419,7 @@ const { copiedKey, copy } = useCopy()
           <span v-if="!showsMedia && (modelsLine || message.cost)" class="meta-info">
             <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
             <template v-if="modelsLine && cost"> · </template>
-            <CostChip v-if="cost" :total="cost" :media="message.media" />
+            <CostChip v-if="cost" :total="cost" :media="message.media" :words="words" />
           </span>
         </div>
         <PromptBox
@@ -478,7 +479,7 @@ const { copiedKey, copy } = useCopy()
           <span v-if="modelsLine || message.cost" class="meta-info">
             <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
             <template v-if="modelsLine && cost"> · </template>
-            <CostChip v-if="cost" :total="cost" :media="message.media" />
+            <CostChip v-if="cost" :total="cost" :media="message.media" :words="words" />
           </span>
         </div>
         <PromptBox

@@ -1377,6 +1377,7 @@ class TestEditAndRewordInPlace:
         after = must(db.get_chat_message(msg.id))
         assert after.to_dict()["text_versions"] == 2
         assert after.to_dict()["text_shown"] == 1
+        assert after.to_dict()["text_cost"] == 0.001  # these words alone, not the ones before
         back = obj(client.post(f"/api/chat/messages/{msg.id}/text-version", json={"index": 0}))
         assert back["content"] == "Here is your fox."
         assert back["text_shown"] == 0

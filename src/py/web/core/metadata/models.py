@@ -567,6 +567,13 @@ class ChatMessage(TenantOwned, Created, Base):
         return made_from if isinstance(made_from, int) and not isinstance(made_from, bool) else None
 
     @property
+    def text_cost(self) -> float | None:
+        """What the words showing cost in dollars (None: never written again, or from before it was noted)."""
+        items, shown = self.text_versions
+        usd = items[shown].get("usd") if items else None
+        return float(usd) if isinstance(usd, int | float) and not isinstance(usd, bool) else None
+
+    @property
     def media_set_aside(self) -> bool:
         """The words showing came from a redo that made no picture: the earlier ones wait behind a show button."""
         items, shown = self.text_versions
@@ -599,6 +606,7 @@ class ChatMessage(TenantOwned, Created, Base):
             # Only the count and position: the words themselves come with each switch
             "text_versions": len(items),
             "text_shown": shown,
+            "text_cost": self.text_cost,
             "media_set_aside": self.media_set_aside,
             "prompt_version": self.prompt_version,
             # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
