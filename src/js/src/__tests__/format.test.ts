@@ -33,6 +33,14 @@ describe('costRows', () => {
     )
   })
 
+  it('puts the text from before a redo with the other versions while it runs', () => {
+    const media = [{ model: 'pollo/seedream55', status: 'pending', versions: [{ credits: 1.18 }] }]
+    expect(costRows(0.09, media, { versions: 0, shown: 0 }).map(r => r.label)).toEqual([
+      'Text, other versions',
+      'seedream55, other versions',
+    ])
+  })
+
   it('treats a cent-fraction of rounding as nothing', () => {
     expect(costRows(0.06000001, [{ model: 'a/img', cost: 0.06 }])).toEqual(rows(['img', '$0.06']))
   })

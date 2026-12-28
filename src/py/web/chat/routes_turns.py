@@ -265,7 +265,12 @@ def _rerun_in_place(
     if parent:
         db.update_chat_message(parent.id, mode=data.mode)
     remember_settings(conv, data)
-    db.update_chat_message(msg.id, content="", status="streaming", error=None, mode=data.mode)
+    msg = (
+        db.update_chat_message(
+            msg.id, content="", status="streaming", error=None, mode=data.mode, calls_json=_calls_json(msg.calls)
+        )
+        or msg
+    )
     start = StartEvent(
         type="start",
         user_message=shown_message(prompt) if prompt else None,
@@ -404,6 +409,12 @@ def _text_versions_json(items: list[dict[str, JsonValue]], shown: int) -> str:
     return json.dumps({"items": items, "shown": shown})
 
 
+def _calls_json(earlier: list[dict[str, JsonValue]], now: list[dict[str, JsonValue]] | None = None) -> str | None:
+    """A reply's calls, those not behind what it shows (or is about to show) marked `earlier`."""
+    calls: list[dict[str, JsonValue]] = [*(now or []), *({**c, "earlier": True} for c in earlier)]
+    return json.dumps(calls) if calls else None
+
+
 def _words_usd(calls: list[dict[str, JsonValue]]) -> float | None:
     """What the chat model calls behind some words cost together (None: none were noted)."""
     return round(sum(as_number(c.get("usd")) or 0 for c in calls), 6) if calls else None
@@ -415,7 +426,7 @@ def _first_words(msg: ChatMessage, answered: int) -> dict[str, JsonValue]:
         "content": msg.content or "",
         "model": msg.model,
         "prompt_version": answered,
-        "usd": _words_usd(msg.calls),
+        "usd": _words_usd([c for c in msg.calls if not c.get("earlier")]),
     }
 
 
@@ -454,7 +465,12 @@ def _reword_finisher(
         if not done:
             return None
         if not (done.content or "").strip():
-            return db.update_chat_message(message_id, content=previous)
+            if not previous.strip():
+                return done
+            # The old words stay, so it is the calls of this failed redo that aren't behind them
+            return db.update_chat_message(
+                message_id, content=previous, calls_json=_calls_json(done.calls[calls_before:], msg.calls)
+            )
         newest: dict[str, JsonValue] = {
             "content": done.content,
             "model": text_model,
@@ -507,7 +523,10 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
         if (db.get_chat_message(message_id) or msg).status == "streaming":
             raise HTTPException(409, "Wait for the reply to finish first")
         remember_settings(conv, data)
-        db.update_chat_message(message_id, content="", status="streaming", error=None)
+        calls_json = _calls_json(msg.calls)
+        msg = (
+            db.update_chat_message(message_id, content="", status="streaming", error=None, calls_json=calls_json) or msg
+        )
         start = StartEvent(
             type="start",
             user_message=None,

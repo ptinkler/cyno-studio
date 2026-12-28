@@ -15,6 +15,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from web.core.metadata.media_item import MediaItem, as_json
+from web.jsonutil import as_number
 from web.types import JsonValue
 
 _JSON_IDS = TypeAdapter(list[int])
@@ -587,10 +588,16 @@ class ChatMessage(TenantOwned, Created, Base):
 
     @property
     def text_cost(self) -> float | None:
-        """What the words showing cost in dollars (None: never written again, or from before it was noted)."""
+        """What the words showing, or being written, cost in dollars (None: never redone, or not noted).
+
+        A redo marks the calls before it `earlier`: they tell while it runs, and for a reply that has no words.
+        """
         items, shown = self.text_versions
-        usd = items[shown].get("usd") if items else None
-        return float(usd) if isinstance(usd, int | float) and not isinstance(usd, bool) else None
+        if len(items) > 1 and self.status != "streaming":
+            return as_number(items[shown].get("usd"))
+        if not any(c.get("earlier") for c in self.calls):
+            return None
+        return round(sum(as_number(c.get("usd")) or 0 for c in self.calls if not c.get("earlier")), 6)
 
     @property
     def media_set_aside(self) -> bool:
