@@ -1,4 +1,4 @@
-import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import type { Ref } from 'vue'
 import type { RefItem } from '../utils/refItems'
 import { imagesIn } from '../utils/files'
@@ -19,10 +19,12 @@ const PILL_CSS =
 interface MentionHooks {
   /** The current prompt text. */
   draft: () => string
-  /** The references that can be mentioned. */
-  refItems: Ref<readonly RefItem[]>
-  /** Whether "@" opens the picker. */
-  canMention: () => boolean
+  /** Everything a [@name] can stand for: those show as pills. */
+  mentionable: Ref<readonly RefItem[]>
+  /** What the picker offers; "@" opens it when there is anything. */
+  offered: Ref<readonly RefItem[]>
+  /** One was picked. */
+  onMention?: (item: RefItem) => void
   onUpdate: (text: string) => void
   onFiles: (files: File[]) => void
   onSend: () => void
@@ -40,13 +42,16 @@ function nodeText(node: Node): string {
   return text
 }
 
+const PILL_ICONS = { image: '#s-image', video: '#s-film', audio: '#s-audio', character: '#s-user' } as const
+
 function makePill(refItem: RefItem): HTMLElement {
   const span = document.createElement('span')
   span.className = 'pill'
   span.contentEditable = 'false'
   span.dataset['name'] = refItem.name
+  span.dataset['key'] = refItem.key
   span.style.cssText = PILL_CSS
-  if (refItem.type === 'image' && refItem.preview) {
+  if ((refItem.type === 'image' || refItem.type === 'character') && refItem.preview) {
     const image = document.createElement('img')
     image.src = refItem.preview
     image.style.cssText = 'width:18px;height:18px;border-radius:4px;object-fit:cover;flex:none'
@@ -57,7 +62,7 @@ function makePill(refItem: RefItem): HTMLElement {
     const icon = document.createElementNS(svgNs, 'svg')
     icon.setAttribute('class', 'ic sm')
     const use = document.createElementNS(svgNs, 'use')
-    use.setAttribute('href', refItem.type === 'audio' ? '#s-audio' : '#s-film')
+    use.setAttribute('href', PILL_ICONS[refItem.type])
     icon.appendChild(use)
     span.appendChild(icon)
   }
@@ -66,16 +71,26 @@ function makePill(refItem: RefItem): HTMLElement {
 }
 
 // The Studio prompt box: a contenteditable where reference mentions ([@name]) show as inline pills while the
-// [@name] text stays the source of truth. `draft()` reads the current text; `refItems` is a ref of the
-// mentionable references; `canMention()` says whether "@" opens the picker. The rest are the box's outputs.
-export function useMentionEditor({ draft, refItems, canMention, onUpdate, onFiles, onSend }: MentionHooks) {
+// [@name] text stays the source of truth. Typing after the "@" narrows the picker; Enter takes the highlighted one.
+export function useMentionEditor({ draft, mentionable, offered, onMention, onUpdate, onFiles, onSend }: MentionHooks) {
   const ed = ref<HTMLElement | null>(null) // the contenteditable prompt
   const atMenu = ref(false) // the @-mention picker
-  const mentionRange = ref<Range | null>(null)
+  const mentionRange = shallowRef<Range | null>(null) // from the "@" to the caret: what a pick replaces
+  const query = ref('')
+  const highlighted = ref(0)
+  let typedAt = false // opened by typing "@", so it closes when that "@" goes
+  const choices = computed(() => offered.value.filter(r => r.label.toLowerCase().includes(query.value)))
 
   const closeMenu = (): void => {
     atMenu.value = false
     mentionRange.value = null
+  }
+  function openMenu(byTyping: boolean): void {
+    saveMentionRange()
+    typedAt = byTyping
+    query.value = ''
+    highlighted.value = 0
+    atMenu.value = true
   }
   const onEsc = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') closeMenu()
@@ -93,7 +108,7 @@ export function useMentionEditor({ draft, refItems, canMention, onUpdate, onFile
     let last = 0
     for (const match of text.matchAll(MENTION)) {
       if (match.index > last) nodes.push(document.createTextNode(text.slice(last, match.index)))
-      const refItem = refItems.value.find(r => r.name === match[1])
+      const refItem = mentionable.value.find(r => r.name === match[1])
       nodes.push(refItem ? makePill(refItem) : document.createTextNode(match[0]))
       last = match.index + match[0].length
     }
@@ -178,14 +193,36 @@ export function useMentionEditor({ draft, refItems, canMention, onUpdate, onFile
   function insertMention(refItem: RefItem): void {
     atMenu.value = false
     insertNode(makePill(refItem), true)
+    onMention?.(refItem)
+  }
+
+  /** The text from the "@" to the caret (null when the caret isn't in the box). */
+  function typedSinceOpen(range: Range): string | null {
+    const selection = window.getSelection()
+    if (!selection?.anchorNode || !ed.value?.contains(selection.anchorNode)) return null
+    range.setEnd(selection.anchorNode, selection.anchorOffset)
+    return range.toString()
+  }
+
+  // Typing with the picker open: what follows the "@" narrows it, and it closes when nothing fits
+  function followTyping(): void {
+    const typed = atMenu.value && mentionRange.value ? typedSinceOpen(mentionRange.value) : null
+    if (typed === null) return
+    query.value = typed.replace(/^@/, '').toLowerCase()
+    highlighted.value = 0
+    if ((typedAt && !typed.startsWith('@')) || !choices.value.length) closeMenu()
+  }
+
+  function onInput(): void {
+    syncDraft()
+    followTyping()
   }
 
   function toggleMentionMenu(): void {
     if (atMenu.value) {
       closeMenu()
     } else {
-      saveMentionRange()
-      atMenu.value = true
+      openMenu(false)
     }
   }
 
@@ -200,31 +237,50 @@ export function useMentionEditor({ draft, refItems, canMention, onUpdate, onFile
       }
     },
   )
-  // Attachments changed: stale pills may need to re-pill or drop back to text.
+  // What can be mentioned changed: stale pills may need to re-pill or drop back to text. Left alone when the
+  // prompt's own pills still hold, so typing isn't interrupted.
+  const pillsIn = (nodes: Iterable<Node>): string =>
+    [...nodes]
+      .flatMap(node => (isPill(node) ? `${node.dataset['name'] ?? ''}:${node.dataset['key'] ?? ''}` : []))
+      .join()
   watch(
-    () => refItems.value.map(r => `${r.name}:${r.key}`).join(','),
+    () => mentionable.value.map(r => `${r.name}:${r.key}`).join(','),
     () => {
-      if (ed.value) {
-        renderDraft(serialize())
-        syncDraft()
-      }
+      const el = ed.value
+      if (!el || pillsIn(el.querySelectorAll('.pill')) === pillsIn(draftNodes(serialize()))) return
+      renderDraft(serialize())
+      syncDraft()
     },
   )
   onMounted(() => {
     renderDraft(draft())
   })
 
+  /** The open picker's own keys: up and down move, Enter or Tab picks. */
+  function menuKey(key: string): boolean {
+    const count = choices.value.length
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      highlighted.value = (highlighted.value + (key === 'ArrowDown' ? 1 : count - 1)) % count
+      return true
+    }
+    const picked = key === 'Enter' || key === 'Tab' ? choices.value[highlighted.value] : undefined
+    if (picked) insertMention(picked)
+    return !!picked
+  }
+
+  function enter(newLine: boolean): void {
+    if (newLine) insertNode(document.createTextNode('\n'))
+    else onSend()
+  }
+
   function onKey(event: KeyboardEvent): void {
-    if (event.key === '@' && canMention()) {
+    if (atMenu.value && !event.shiftKey && menuKey(event.key)) {
       event.preventDefault()
-      saveMentionRange()
-      atMenu.value = true
-    } else if (event.key === 'Enter' && !event.shiftKey) {
+    } else if (event.key === 'Enter') {
       event.preventDefault()
-      onSend()
-    } else if (event.key === 'Enter' && event.shiftKey) {
-      event.preventDefault()
-      insertNode(document.createTextNode('\n'))
+      enter(event.shiftKey)
+    } else if (event.key === '@' && offered.value.length) {
+      openMenu(true) // before the "@" lands, so the range starts at it
     }
   }
 
@@ -283,5 +339,18 @@ export function useMentionEditor({ draft, refItems, canMention, onUpdate, onFile
     ed.value?.focus()
   }
 
-  return { ed, atMenu, insertMention, toggleMentionMenu, syncDraft, onKey, onCopy, onCut, onPaste, focusPrompt }
+  return {
+    ed,
+    atMenu,
+    choices,
+    highlighted,
+    insertMention,
+    toggleMentionMenu,
+    onInput,
+    onKey,
+    onCopy,
+    onCut,
+    onPaste,
+    focusPrompt,
+  }
 }

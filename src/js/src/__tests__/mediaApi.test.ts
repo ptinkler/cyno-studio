@@ -60,13 +60,13 @@ describe('importing a library item', () => {
 
   it('into a character answers with the character', async () => {
     stubFetch({ id: 3, name: 'Ada', images: ['i.png'] })
-    expect((await importMediaToCharacter('lib:a.png', 3)).images).toEqual(['i.png'])
+    expect((await importMediaToCharacter('lib:a.png', 3, 'l1')).images).toEqual(['i.png'])
   })
 
   it('refuses an answer of the wrong kind rather than passing it on as the right one', async () => {
     stubFetch({ id: 3, name: 'Ada', images: [] })
     await expect(importMediaToChat('lib:a.png', 'c1')).rejects.toThrow('Unexpected answer')
     stubFetch({ file: 'up_1.png' })
-    await expect(importMediaToCharacter('lib:a.png', 3)).rejects.toThrow('Unexpected answer')
+    await expect(importMediaToCharacter('lib:a.png', 3, 'l1')).rejects.toThrow('Unexpected answer')
   })
 })

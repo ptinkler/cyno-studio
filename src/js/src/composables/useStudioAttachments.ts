@@ -21,9 +21,9 @@ export function videoImageLimit(v: VideoModel | undefined): number {
 }
 
 // Pictures go as references, not a first frame, beside a clip or sound, with an [@name] in the prompt, or to a model
-// with only a references branch (the backend's rule, chat/turn.py)
+// with only a references branch (the backend's rule, chat/turn.py). A character's [@c12] is sent as a plain name.
 const sentAsRefs = (v: VideoModel, files: readonly { video: boolean; audio: boolean }[], prompt: string): boolean =>
-  files.some(f => f.video || f.audio) || (!!v.ref_mode && (prompt.includes('[@') || !!v.ref_mode.images_as_refs))
+  files.some(f => f.video || f.audio) || (!!v.ref_mode && (/\[@(?!c\d)/.test(prompt) || !!v.ref_mode.images_as_refs))
 
 interface StudioAttachmentHooks {
   active: Ref<string | null>

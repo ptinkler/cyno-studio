@@ -143,6 +143,30 @@ for (const choice of THEMES) {
       await shoot(page, `character-editor-full-${choice}`)
     })
 
+    test('a character with looks, and the dialog for a new one', async ({ page }) => {
+      await page.goto('/')
+      await pickModel(page, 'Image', 'Venice: Mock Image')
+      await page.goto('/characters')
+      await page.getByRole('button', { name: 'New character' }).click()
+      await page.locator('#char-name').fill('Linh')
+      const shades = ['#c0392b', '#2980b9', '#27ae60']
+      const files = await Promise.all(shades.map((c, i) => picture(page, c, `p${String(i)}.png`)))
+      await page.locator('.dropzone input[type=file]').setInputFiles(files)
+      await page.getByRole('button', { name: 'New look' }).click()
+      const dialog = page.getByRole('dialog', { name: 'New look' })
+      await expect(dialog).toContainText('Mock Image')
+      await shoot(page, `character-new-look-${choice}`)
+      // Made for real, by the mock image model: saved with the character and ticked
+      await dialog.getByLabel('Name').fill('Winter coat')
+      await dialog.getByLabel('What changes').fill('a long navy coat')
+      await dialog.getByRole('button', { name: 'Make look' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(page.locator('.looks .tile.on')).toHaveText('Winter coat')
+      await expect(page.locator('.pictures .img')).toHaveCount(1)
+      await expect(page.locator('.toast-message')).toHaveCount(0, { timeout: 15_000 })
+      await shoot(page, `character-looks-${choice}`)
+    })
+
     test('settings', async ({ page }) => {
       await page.goto('/settings')
       await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()

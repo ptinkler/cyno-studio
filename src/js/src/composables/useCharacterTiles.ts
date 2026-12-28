@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { characterImageUrl, fetchCharacters } from './charactersApi'
 import type { LibraryEntry } from './mediaApi'
+import { lookLabel } from '../utils/characterMentions'
 
 // The picker's Characters: every picture of the characters this chat can use, as tiles picked like any other.
 // Their id is the character's own reference ("char:<id>/<file>"), which attaching copies into the chat.
@@ -13,17 +14,19 @@ export function useCharacterTiles(chat: () => string | null) {
     try {
       const characters = await fetchCharacters({ conversationId: chat() })
       tiles.value = characters.flatMap(c =>
-        c.images.map((file, n): LibraryEntry => ({
-          id: `char:${String(c.id)}/${file}`,
-          kind: 'image',
-          source: 'upload',
-          origin: 'library',
-          name: c.images.length > 1 ? `${c.name} ${String(n + 1)}` : c.name,
-          url: characterImageUrl(c.id, file),
-          thumb_url: characterImageUrl(c.id, file),
-          created_at: null,
-          duration: null,
-        })),
+        c.looks.flatMap(look =>
+          look.images.map((file, n): LibraryEntry => ({
+            id: `char:${String(c.id)}/${file}`,
+            kind: 'image',
+            source: 'upload',
+            origin: 'library',
+            name: `${lookLabel(c, look)}${look.images.length > 1 ? ` ${String(n + 1)}` : ''}`,
+            url: characterImageUrl(c.id, file),
+            thumb_url: characterImageUrl(c.id, file),
+            created_at: null,
+            duration: null,
+          })),
+        ),
       )
     } catch {
       tiles.value = []

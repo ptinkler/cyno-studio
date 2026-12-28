@@ -2,26 +2,22 @@
 import { vTip } from '../../directives/tip'
 import { ref, computed, watch, nextTick, inject } from 'vue'
 import { composerSettingsKey, showToastKey, noToast } from '../../injection'
-import MediaPicker from '../media/MediaPicker.vue'
 import BaseDialog from '../BaseDialog.vue'
 import type { Character } from '../../composables/charactersApi'
 import type { CharacterSeed } from '../../composables/useChatCharacters'
-import type { LibraryEntry } from '../../composables/mediaApi'
-import { importMediaToCharacter } from '../../composables/mediaApi'
-import {
-  createCharacter,
-  updateCharacter,
-  promoteCharacter,
-  uploadCharacterImage,
-  copyChatImageToCharacter,
-  characterImageUrl,
-} from '../../composables/charactersApi'
+import { makeLook, promoteCharacter } from '../../composables/charactersApi'
+import { editorLook, newKey, saveCharacter } from '../../composables/characterEditor'
+import type { EditorImage, EditorLook } from '../../composables/characterEditor'
 import { confirmDeleteCharacter } from '../../composables/useCharacters'
-import DropZone from '../DropZone.vue'
+import { confirmDialog } from '../../composables/useDialog'
+import LookList from './LookList.vue'
+import LookPictures from './LookPictures.vue'
+import NewLook from './NewLook.vue'
 import { describeCharacter } from '../../composables/chatToolsApi'
 import { useModelName } from '../../composables/useModelName'
 import { shrinkPicture } from '../../utils/shrinkPicture'
 import { messageOf } from '../../utils/errors'
+import { creditsToUsd, fmtCost } from '../../utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -39,24 +35,25 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ close: []; saved: [character: Character]; deleted: [id: number] }>()
 
-const MAX_IMAGES = 6 // mirrors MAX_IMAGES in web/characters.py
 const showToast = inject(showToastKey, noToast)
-
-/** An image in the editor, main first: one already saved, or one to add when the character is saved. */
-type EditorImage =
-  | { kind: 'saved'; saved: string; key: string }
-  | { kind: 'media'; mediaId: string; preview: string; key: number }
-  | (CharacterSeed & { key: number })
-type NewImage = Exclude<EditorImage, { kind: 'saved' }>
 
 const name = ref('')
 const description = ref('')
-const images = ref<EditorImage[]>([])
-const dragFrom = ref<number | null>(null) // index of the image being dragged
+const looks = ref<EditorLook[]>([])
+const chosen = ref('') // the ticked look's key
+const look = computed(() => looks.value.find(k => k.key === chosen.value))
+const images = computed<EditorImage[]>({
+  get: () => look.value?.images ?? [],
+  set: list => {
+    if (look.value) look.value.images = list
+  },
+})
+// The character as last saved: null until a new one is
+const stored = ref<Character | null>(null)
 const saving = ref(false)
-const pickerOpen = ref(false)
+const newLookOpen = ref(false)
+const making = ref(false)
 const nameInput = ref<HTMLInputElement | null>(null)
-let keySeq = 0
 
 // Describe: the chat model writes the description from the story and the pictures; the user changes or keeps it
 const composer = inject(composerSettingsKey, null)
@@ -73,7 +70,6 @@ const describeTip = computed(() => {
 })
 function pictureOf(img: EditorImage): Promise<string> {
   if (img.kind === 'file') return shrinkPicture(img.file)
-  if (img.kind === 'saved') return shrinkPicture(characterImageUrl(props.character?.id ?? 0, img.saved))
   return shrinkPicture(img.preview)
 }
 async function describe(): Promise<void> {
@@ -95,17 +91,32 @@ async function describe(): Promise<void> {
   }
 }
 
-const isNew = computed(() => !props.character)
-const total = computed(() => images.value.length)
+const isNew = computed(() => !stored.value)
+const suggestedLook = computed(() => `Look ${String(looks.value.length + 1)}`)
 
-// The form starts from the character being edited (or empty), plus any seed pictures for a new one
+function showLooks(saved: Character): void {
+  stored.value = saved
+  looks.value = saved.looks.map(k => editorLook(saved, k))
+  chosen.value = saved.look_id
+}
+
+// The form starts from the character being edited, or empty with any seed pictures for a new one
 function loadForm(): void {
   name.value = props.character?.name ?? ''
   description.value = props.character?.description ?? ''
-  images.value = [
-    ...(props.character?.images ?? []).map((saved): EditorImage => ({ kind: 'saved', saved, key: saved })),
-    ...props.seed.map((seed): EditorImage => ({ ...seed, key: ++keySeq })),
-  ]
+  if (props.character) {
+    showLooks(props.character)
+    return
+  }
+  stored.value = null
+  const first: EditorLook = {
+    key: newKey(),
+    id: null,
+    name: 'Look 1',
+    images: props.seed.map(seed => ({ ...seed, key: newKey() })),
+  }
+  looks.value = [first]
+  chosen.value = first.key
 }
 
 watch(
@@ -117,120 +128,100 @@ watch(
   },
 )
 
-function addFiles(files: Iterable<File>): void {
-  for (const file of [...files].filter(f => f.type.startsWith('image/'))) {
-    if (total.value >= MAX_IMAGES) {
-      showToast(`Up to ${String(MAX_IMAGES)} images per character`, 'error')
-      return
-    }
-    images.value.push({ kind: 'file', file, preview: URL.createObjectURL(file), key: ++keySeq })
-  }
+async function removeLook(key: string): Promise<void> {
+  const gone = looks.value.find(k => k.key === key)
+  if (!gone) return
+  const confirmed =
+    !gone.images.length ||
+    (await confirmDialog({
+      title: `Delete “${gone.name}”?`,
+      message: 'Its pictures go when you save the character.',
+      confirmLabel: 'Delete',
+      danger: true,
+    }))
+  if (!confirmed) return
+  looks.value = looks.value.filter(k => k.key !== key)
+  if (chosen.value === key) chosen.value = looks.value[0]?.key ?? ''
 }
 
-function addFromLibrary(items: readonly LibraryEntry[]): void {
-  for (const item of items.slice(0, MAX_IMAGES - total.value)) {
-    images.value.push({ kind: 'media', mediaId: item.id, preview: item.thumb_url || item.url, key: ++keySeq })
-  }
+function addOwnLook(lookName: string): void {
+  const added: EditorLook = { key: newKey(), id: null, name: lookName, images: [] }
+  looks.value.push(added)
+  chosen.value = added.key
+  newLookOpen.value = false
 }
 
-function imageUrl(img: EditorImage): string {
-  if (img.kind !== 'saved') return img.preview
-  return props.character ? characterImageUrl(props.character.id, img.saved) : ''
-}
-
-function removeImage(img: EditorImage): void {
-  if (img.kind === 'file') URL.revokeObjectURL(img.preview)
-  images.value = images.value.filter(x => x !== img)
-}
-
-function moveImage(from: number | null, to: number): void {
-  if (from === null || from === to) return
-  const list = [...images.value]
-  list.splice(to, 0, ...list.splice(from, 1))
-  images.value = list
-}
-
-// Drag a thumbnail onto another to put it there (images dropped from outside are added)
-function onDragStart(event: DragEvent, i: number): void {
-  dragFrom.value = i
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
-}
-
-function onDropOn(event: DragEvent, i: number): void {
-  if (dragFrom.value === null) {
-    addFiles(event.dataTransfer?.files ?? [])
-    return
-  }
-  moveImage(dragFrom.value, i)
-  dragFrom.value = null
-}
-
-function addImage(id: number, img: NewImage): Promise<Character> {
-  switch (img.kind) {
-    case 'chat':
-      return copyChatImageToCharacter(id, img.conversationId, img.file)
-    case 'media':
-      return importMediaToCharacter(img.mediaId, id)
-    case 'file':
-      return uploadCharacterImage(id, img.file)
-  }
-}
-
-/** The character as saved, with all of the editor's new images added and in the order shown. */
-async function saveImages(start: Character): Promise<Character> {
-  let saved = start
-  // New images are added at the end; then put everything in the order shown
-  const order: string[] = []
-  for (const img of images.value) {
-    if (img.kind === 'saved') {
-      order.push(img.saved)
-      continue
-    }
-    saved = await addImage(saved.id, img)
-    const added = saved.images.at(-1)
-    if (added !== undefined) order.push(added)
-  }
-  return order.join('/') === saved.images.join('/') ? saved : updateCharacter(saved.id, { images: order })
-}
-
-async function save(): Promise<void> {
+/** Save the form; null (after telling the user) when it can't be. */
+async function persist(): Promise<Character | null> {
   if (!name.value.trim()) {
     showToast('Give the character a name', 'error')
-    return
+    return null
   }
   saving.value = true
   try {
-    const fields = { name: name.value.trim(), description: description.value.trim() }
-    const kept = images.value.flatMap(img => (img.kind === 'saved' ? img.saved : []))
-    const existing = props.character
-    const first = existing
-      ? await updateCharacter(existing.id, { ...fields, images: kept })
-      : await createCharacter({ ...fields, conversation_id: props.conversationId })
-    const saved = await saveImages(first)
+    const form = { name: name.value, description: description.value, looks: looks.value, chosen: chosen.value }
+    const saved = await saveCharacter(stored.value, form, props.conversationId)
+    showLooks(saved)
     emit('saved', saved)
-    emit('close')
+    return saved
   } catch (e) {
     showToast(`Save failed: ${messageOf(e)}`, 'error')
+    return null
   } finally {
     saving.value = false
   }
 }
 
-async function promote(): Promise<void> {
-  const character = props.character
-  if (!character) return
+async function save(): Promise<void> {
+  if (await persist()) emit('close')
+}
+
+// A look just made joins the form, ticked; anything edited meanwhile stays
+function addMade(saved: Character): void {
+  const had = new Set(looks.value.map(k => k.id))
+  stored.value = saved
+  looks.value.push(...saved.looks.filter(k => !had.has(k.id)).map(k => editorLook(saved, k)))
+  chosen.value = saved.look_id
+}
+
+const costOf = (made: { cost: number | null; credits: number | null }): number | null =>
+  made.cost ?? (made.credits == null ? null : creditsToUsd(made.credits))
+
+// The image model works from the saved pictures, so what is in the form is saved first
+async function make(wanted: { model: string; name: string; change: string; clothing: string | null }): Promise<void> {
+  making.value = true
   try {
-    emit('saved', await promoteCharacter(character.id))
-    showToast(`${character.name} saved — attach it to any chat or generation`, 'success')
+    const saved = await persist()
+    if (!saved) return
+    const made = await makeLook(saved.id, wanted)
+    if (stored.value?.id === saved.id) addMade(made.character)
+    emit('saved', made.character)
+    newLookOpen.value = false
+    const cost = costOf(made)
+    showToast(`${wanted.name} made${cost == null ? '' : ` for ${fmtCost(cost)}`}`, 'success')
+  } catch (e) {
+    showToast(`Couldn't make the look: ${messageOf(e)}`, 'error')
+  } finally {
+    making.value = false
+  }
+}
+
+async function promote(): Promise<void> {
+  if (!stored.value) return
+  try {
+    const saved = await promoteCharacter(stored.value.id)
+    stored.value = saved
+    emit('saved', saved)
+    showToast(`${saved.name} saved — attach it to any chat or generation`, 'success')
   } catch (e) {
     showToast(`Couldn't save: ${messageOf(e)}`, 'error')
   }
 }
 
 async function remove(): Promise<void> {
-  const character = props.character
-  if (!character || !(await confirmDeleteCharacter(character, showToast))) return
-  emit('deleted', character.id)
+  const gone = stored.value
+  if (!gone || !(await confirmDeleteCharacter(gone, showToast))) return
+  emit('deleted', gone.id)
   emit('close')
 }
 </script>
@@ -238,112 +229,81 @@ async function remove(): Promise<void> {
 <template>
   <BaseDialog
     :open="open"
-    :title="character ? character.name : 'New character'"
+    :title="stored ? stored.name : 'New character'"
     label="Character"
-    width="37.3333rem"
+    width="62rem"
     @close="emit('close')"
   >
     <template #head>
-      <span v-if="character?.adhoc || (isNew && conversationId)" v-tip="'Only in this chat until saved'" class="tag"
+      <span v-if="stored?.adhoc || (isNew && conversationId)" v-tip="'Only in this chat until saved'" class="tag"
         >this chat only</span
       >
     </template>
     <p class="sub">
-      The chat model always knows the description; the images go to the image model as references, so the character
-      looks the same every time (the description goes with them only when none of the images can). Drag the images into
-      order: the first is the main one, and when an image model takes fewer images than there are, each character's
-      first ones go before the rest.
+      In Auto the chat model reads the description and picks from the ticked look's images. In Image mode, @ sends a
+      look as one picture: the grid of its images, the first one leading.
     </p>
 
-    <label for="char-name">Name</label>
-    <input id="char-name" ref="nameInput" v-model="name" maxlength="100" placeholder="e.g. Linh" />
-    <div class="fhead">
-      <label for="char-desc">Description</label>
-      <button
-        v-if="describeModel"
-        v-tip="describeTip"
-        class="btn btn-secondary btn-sm"
-        type="button"
-        :disabled="describing || !canDescribe"
-        @click="describe"
-      >
-        <svg class="ic sm"><use href="#s-spark" /></svg>{{ describing ? 'Describing…' : 'Describe' }}
-      </button>
-    </div>
-    <textarea
-      id="char-desc"
-      v-model="description"
-      maxlength="4000"
-      placeholder="Appearance and anything that should stay the same: age, hair, build, clothing, style…"
-    ></textarea>
+    <div class="cols">
+      <div class="col">
+        <label for="char-name">Name</label>
+        <input id="char-name" ref="nameInput" v-model="name" maxlength="100" placeholder="e.g. Linh" />
+        <div class="fhead">
+          <label for="char-desc">Description</label>
+          <button
+            v-if="describeModel"
+            v-tip="describeTip"
+            class="btn btn-secondary btn-sm"
+            type="button"
+            :disabled="describing || !canDescribe"
+            @click="describe"
+          >
+            <svg class="ic sm"><use href="#s-spark" /></svg>{{ describing ? 'Describing…' : 'Describe' }}
+          </button>
+        </div>
+        <textarea
+          id="char-desc"
+          v-model="description"
+          maxlength="4000"
+          placeholder="Appearance and anything that should stay the same: age, hair, build, clothing, style…"
+        ></textarea>
 
-    <label
-      >Images <span class="count">{{ total }}/{{ MAX_IMAGES }}</span></label
-    >
-    <div
-      v-if="images.length"
-      class="images"
-      :style="{ '--max-images': MAX_IMAGES }"
-      @dragover.prevent
-      @drop.prevent="addFiles($event.dataTransfer?.files ?? [])"
-    >
-      <div
-        v-for="(img, i) in images"
-        :key="img.key"
-        v-tip="'Drag to reorder'"
-        class="img"
-        :class="{ main: i === 0, pending: img.kind !== 'saved', dragging: dragFrom === i }"
-        draggable="true"
-        @dragstart="onDragStart($event, i)"
-        @dragend="dragFrom = null"
-        @dragover.prevent
-        @drop.prevent.stop="onDropOn($event, i)"
-      >
-        <img :src="imageUrl(img)" alt="" draggable="false" />
-        <span v-if="i === 0" class="main-tag">main</span>
-        <span v-else class="pos-tag">{{ i + 1 }}</span>
-        <button
-          v-if="i > 0"
-          v-tip="'Make this the main image'"
-          class="img-btn star"
-          aria-label="Make this the main image"
-          @click="moveImage(i, 0)"
-        >
-          <svg class="ic sm"><use href="#s-star" /></svg>
-        </button>
-        <button v-tip="'Remove'" class="xbtn onpic img-btn x-btn" aria-label="Remove" @click="removeImage(img)">
-          <svg class="ic"><use href="#s-close" /></svg>
-        </button>
+        <template v-if="look && looks.length > 1">
+          <label for="char-look">Look</label>
+          <input id="char-look" v-model="look.name" maxlength="100" />
+        </template>
+        <LookPictures v-model="images" :covered="newLookOpen" />
+      </div>
+      <div class="col">
+        <label>Looks</label>
+        <LookList
+          :looks="looks"
+          :chosen="chosen"
+          @choose="chosen = $event"
+          @add="newLookOpen = true"
+          @remove="removeLook"
+        />
       </div>
     </div>
-    <template v-if="total < MAX_IMAGES">
-      <button type="button" class="btn frommedia" @click="pickerOpen = true">
-        <svg class="ic"><use href="#s-grid" /></svg> Choose from your media
-      </button>
-      <p class="or" aria-hidden="true"><span>or</span></p>
-      <DropZone class="zone" :compact="total > 0" accept="image/png,image/jpeg,image/webp,image/gif" @files="addFiles">
-        Drag & drop pictures here
-        <template #hint>PNG, JPG, WebP or GIF · {{ MAX_IMAGES - total }} more allowed</template>
-      </DropZone>
-    </template>
 
-    <MediaPicker
-      :open="pickerOpen"
-      title="Add images to the character"
-      :max="MAX_IMAGES - total"
-      source="all"
-      @pick="addFromLibrary"
-      @close="pickerOpen = false"
+    <NewLook
+      :open="newLookOpen"
+      :suggested="suggestedLook"
+      :has-pictures="images.length > 0"
+      :making="making"
+      @close="newLookOpen = false"
+      @own="addOwnLook"
+      @make="make"
     />
 
     <template #actions>
-      <button v-if="character" class="btn btn-danger" @click="remove">Delete</button>
-      <button v-if="character?.adhoc" v-tip="'Save for every chat'" class="btn btn-secondary" @click="promote">
+      <button v-if="stored" class="btn btn-danger" @click="remove">Delete</button>
+      <button v-if="stored?.adhoc" v-tip="'Save for every chat'" class="btn btn-secondary" @click="promote">
         <svg class="ic"><use href="#s-bookmark" /></svg> Save to characters
       </button>
       <span class="spacer"></span>
       <button class="btn btn-secondary" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="saving || !name.trim()" @click="save">
+      <button class="btn btn-primary" :disabled="saving || making || !name.trim()" @click="save">
         {{ saving ? 'Saving…' : isNew ? 'Create' : 'Save' }}
       </button>
     </template>
@@ -376,11 +336,6 @@ label {
   margin-top: 0.2667rem;
 }
 
-.count {
-  text-transform: none;
-  letter-spacing: 0;
-}
-
 input,
 textarea {
   width: 100%;
@@ -390,105 +345,21 @@ textarea {
   min-height: 7.3333rem;
 }
 
-/* All the images a character can have fit on one line, each as big as that allows */
-.images {
+/* What the character is on the left, the looks on the right */
+.cols {
   display: grid;
-  grid-template-columns: repeat(var(--max-images), minmax(0, 1fr));
-  gap: 0.5333rem;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 1.3333rem;
 }
-
-.img {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 0.6667rem;
-  overflow: hidden;
-  border: 1px solid var(--sborder);
-  background: var(--spanel2);
-}
-
-.img.main {
-  border-color: var(--saccent);
-}
-
-.img[draggable='true'] {
-  cursor: grab;
-}
-
-.img.dragging {
-  opacity: 0.4;
-}
-
-.img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* The two ways in, one under the other: the library, or a drop */
-.or {
+.col {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 0.6667rem;
-  margin: 0.5333rem 0;
-  color: var(--sfaint);
-  font-size: 0.8rem;
+  min-width: 0;
 }
-.or::before,
-.or::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--sborder2);
-}
-.images + .frommedia {
-  margin-top: 0.5333rem;
-}
-.frommedia {
-  width: 100%;
-  min-height: 2.6667rem;
-  justify-content: center;
-}
-
-.main-tag {
-  position: absolute;
-  left: 0.2667rem;
-  bottom: 0.2667rem;
-  font-size: 0.7333rem;
-  padding: 1px 0.4rem;
-  border-radius: 0.4rem;
-  background: var(--saccent-fill);
-  color: #fff;
-}
-
-.pos-tag {
-  position: absolute;
-  left: 0.2667rem;
-  bottom: 0.2667rem;
-  font-size: 0.7333rem;
-  padding: 1px 0.4rem;
-  border-radius: 0.4rem;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-}
-
-.img-btn {
-  position: absolute;
-  top: 0.2667rem;
-  width: 1.4667rem;
-  height: 1.4667rem;
-  border-radius: 50%;
-  border: none;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.x-btn {
-  right: 0.2667rem;
-}
-
-.star {
-  left: 0.2667rem;
+@media (max-width: 900px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

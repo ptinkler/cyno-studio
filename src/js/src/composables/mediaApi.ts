@@ -79,11 +79,16 @@ export async function importMediaToChat(mediaId: string, conversationId: string)
 }
 
 /** Copy an image into a character; answers with the updated character. */
-export async function importMediaToCharacter(mediaId: string, characterId: number): Promise<Schemas['CharacterInfo']> {
+export async function importMediaToCharacter(
+  mediaId: string,
+  characterId: number,
+  look: string,
+): Promise<Schemas['CharacterInfo']> {
   const result = await api.post('/api/media/import', {
     media_id: mediaId,
     target: 'character',
     character_id: characterId,
+    look,
   })
   if (!('images' in result)) throw new Error('Unexpected answer to a character import')
   return result

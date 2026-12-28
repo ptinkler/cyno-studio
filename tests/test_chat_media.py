@@ -997,7 +997,7 @@ class TestFork:
         d = characters_mod.char_dir(own.id)
         d.mkdir(parents=True)
         (d / "img_bob.png").write_bytes(png_bytes())
-        own = must(db.update_character(own.id, images=["img_bob.png"]))
+        own = must(db.set_looks(own.id, [{"id": "a", "name": "Look 1", "images": ["img_bob.png"]}]))
         unused = db.create_character("Ann", "", conversation_id=conv["id"])
         client.patch(f"/api/chat/conversations/{conv['id']}", json={"character_ids": [saved.id, own.id]})
         (chat_pkg.conversation_dir(conv["id"]) / "bob.png").write_bytes(png_bytes())
