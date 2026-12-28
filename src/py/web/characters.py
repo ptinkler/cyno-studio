@@ -1,7 +1,7 @@
 """Reusable characters for chats and image generation.
 
-Characters have a name, description and reference images.
-few reference images.
+Characters have a name, a description and one or more looks: each a few reference images. One look is chosen;
+its images are the ones used unless another look is picked (web/character_looks.py).
 
 Attached to a chat (ChatConversation.character_ids), a character's description
 is added to the prompt and its images go to the model as reference images, so
@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from web.auth.users import require_user
 from web.core import config
 from web.core.metadata import Character, MetadataDB, get_db
+from web.core.metadata.models import Look
 from web.media.paths import chat_file
 from web.safepath import inside
 from web.types import JsonValue
@@ -34,7 +35,7 @@ from web.uploads.files import image_media_type, link_or_copy, read_image_upload,
 
 router = APIRouter(prefix="/api/characters", dependencies=[Depends(require_user)])
 
-MAX_IMAGES = 6  # stored per character
+MAX_IMAGES = 6  # stored per look
 REF_PREFIX = "char:"
 
 
@@ -85,6 +86,40 @@ def available(conv_id: str | None, db: MetadataDB | None = None) -> list[Charact
     return [c for c in db.list_characters() if c.conversation_id is None or c.conversation_id == conv_id]
 
 
+def find_look(char: Character, look_id: str | None) -> Look:
+    """One of a character's looks (404 if it has gone), or the chosen one for None."""
+    if look_id is None:
+        return char.look
+    look = next((k for k in char.looks if k["id"] == look_id), None)
+    if look is None:
+        raise HTTPException(404, "Look not found")
+    return look
+
+
+def save_looks(char: Character, looks: list[Look]) -> Character:
+    """Store a character's looks, deleting the files of pictures none of them has any more."""
+    saved = get_db().set_looks(char.id, looks)
+    if saved is None:
+        raise HTTPException(404, "Character not found")
+    kept = {f for k in looks for f in k["images"]}
+    for f in {f for k in char.looks for f in k["images"]} - kept:
+        char_file(char.id, f).unlink(missing_ok=True)
+    return saved
+
+
+def set_images(char: Character, look: Look, images: list[str]) -> Character:
+    """Give one look these pictures."""
+    return save_looks(char, [Look(k, images=images) if k["id"] == look["id"] else k for k in char.looks])
+
+
+def reordered(look: Look, images: list[str]) -> list[str]:
+    """A look's pictures as asked for: reordered, or some left out (400 for one it doesn't have)."""
+    keep = [f for f in dict.fromkeys(images) if f in look["images"]]
+    if set(keep) != set(images):
+        raise HTTPException(400, "Unknown image")
+    return keep
+
+
 def _updated(db: MetadataDB, character_id: int, **fields: JsonValue) -> Character:
     """Update a character that must exist, raising 404 if it has gone."""
     char = db.update_character(character_id, **fields)
@@ -102,10 +137,11 @@ def copy_to_conversation(char: Character, conversation_id: str, db: MetadataDB |
     copy = db.create_character(char.name, char.description, conversation_id)
     d = char_dir(copy.id)
     d.mkdir(parents=True, exist_ok=True)
-    files = [f for f in char.images if (char_dir(char.id) / f).is_file()]
-    for f in files:
+    looks = [Look(k, images=[f for f in k["images"] if (char_dir(char.id) / f).is_file()]) for k in char.looks]
+    for f in {f for k in looks for f in k["images"]}:
         shutil.copyfile(char_dir(char.id) / f, d / f)
-    return _updated(db, copy.id, images=files)
+    db.set_looks(copy.id, looks)
+    return _updated(db, copy.id, look_id=char.look["id"])
 
 
 def cast_list(chars: list[Character]) -> str:
@@ -130,13 +166,23 @@ def delete(character_id: int, db: MetadataDB) -> None:
             db.update_conversation(conv.id, character_ids=[i for i in conv.character_ids if i != character_id])
 
 
+class LookInfo(BaseModel):
+    """One way a character looks, with its own pictures."""
+
+    id: str
+    name: str
+    images: list[str]  # file names, main one first
+
+
 class CharacterInfo(BaseModel):
     """A reusable character with reference images."""
 
     id: int
     name: str
     description: str
-    images: list[str]  # file names, main one first
+    images: list[str]  # the chosen look's: file names, main one first
+    looks: list[LookInfo]  # at least one
+    look_id: str  # the chosen one
     conversation_id: str | None  # set for an ad hoc character that belongs to that chat
     adhoc: bool
     created_at: str | None
@@ -179,7 +225,8 @@ class CharacterUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=4000)
-    images: list[str] | None = None  # reorder (first = main) or drop images
+    images: list[str] | None = None  # the chosen look's: reorder (first = main) or drop images
+    look_id: str | None = None  # choose this look
 
 
 class CopyFromChat(BaseModel):
@@ -187,9 +234,11 @@ class CopyFromChat(BaseModel):
 
     conversation_id: str
     file: str
+    look: str | None = None  # the look it goes to; None: the chosen one
 
 
-def _require_char(character_id: int) -> Character:
+def require_character(character_id: int) -> Character:
+    """The user's character with this id, or 404."""
     char = get_db().get_character(character_id)
     if not char:
         raise HTTPException(404, "Character not found")
@@ -233,25 +282,22 @@ def api_create_character(data: CharacterIn) -> CharacterInfo:
 @router.get("/{character_id}")
 def api_get_character(character_id: int) -> CharacterInfo:
     """Return one character by ID."""
-    return CharacterInfo.of(_require_char(character_id))
+    return CharacterInfo.of(require_character(character_id))
 
 
 @router.patch("/{character_id}")
 def api_update_character(character_id: int, data: CharacterUpdate) -> CharacterInfo:
     """Update a character's name, description or reference images."""
-    char = _require_char(character_id)
+    char = require_character(character_id)
     fields: dict[str, JsonValue] = {}
     if data.name is not None:
         fields["name"] = data.name.strip()
     if data.description is not None:
         fields["description"] = data.description.strip()
     if data.images is not None:
-        keep = [f for f in dict.fromkeys(data.images) if f in char.images]
-        if set(keep) != set(data.images):
-            raise HTTPException(400, "Unknown image")
-        for f in set(char.images) - set(keep):
-            char_file(character_id, f).unlink(missing_ok=True)
-        fields["images"] = keep
+        set_images(char, char.look, reordered(char.look, data.images))
+    if data.look_id is not None:
+        fields["look_id"] = find_look(char, data.look_id)["id"]
     return CharacterInfo.of(_updated(get_db(), character_id, **fields))
 
 
@@ -261,7 +307,7 @@ def api_delete_character(character_id: int) -> DeletedCharacter:
 
     Existing chats and generations continue working without sending the character.
     """
-    _require_char(character_id)
+    require_character(character_id)
     delete(character_id, get_db())
     return DeletedCharacter(deleted=character_id)
 
@@ -269,16 +315,19 @@ def api_delete_character(character_id: int) -> DeletedCharacter:
 @router.post("/{character_id}/promote")
 def api_promote_character(character_id: int) -> CharacterInfo:
     """Turn an ad-hoc chat character into a saved one, attachable anywhere."""
-    _require_char(character_id)
+    require_character(character_id)
     return CharacterInfo.of(_updated(get_db(), character_id, conversation_id=None))
 
 
-def _add_image(char: Character, content: bytes, ext: str, source: Path | None = None) -> CharacterInfo:
-    """Add a picture to a character, unless it already has this very picture; `source` is linked, not copied."""
-    if any((path := char_dir(char.id) / f).is_file() and path.read_bytes() == content for f in char.images):
+def add_image(
+    char: Character, content: bytes, ext: str, *, source: Path | None = None, look_id: str | None = None
+) -> CharacterInfo:
+    """Add a picture to a look (None: the chosen one), unless it already has it; `source` is linked, not copied."""
+    look = find_look(char, look_id)
+    if any((path := char_dir(char.id) / f).is_file() and path.read_bytes() == content for f in look["images"]):
         return CharacterInfo.of(char)
-    if len(char.images) >= MAX_IMAGES:
-        raise HTTPException(400, f"A character can have up to {MAX_IMAGES} images")
+    if len(look["images"]) >= MAX_IMAGES:
+        raise HTTPException(400, f"A look can have up to {MAX_IMAGES} images")
     name = f"img_{uuid.uuid4().hex[:12]}{ext}"
     d = char_dir(char.id)
     d.mkdir(parents=True, exist_ok=True)
@@ -286,29 +335,31 @@ def _add_image(char: Character, content: bytes, ext: str, source: Path | None = 
         link_or_copy(source, d / name)
     else:
         (d / name).write_bytes(content)
-    return CharacterInfo.of(_updated(get_db(), char.id, images=[*char.images, name]))
+    return CharacterInfo.of(set_images(char, look, [*look["images"], name]))
 
 
-def add_image_from_file(char: Character, source: Path) -> CharacterInfo:
+def add_image_from_file(char: Character, source: Path, look_id: str | None = None) -> CharacterInfo:
     """Add an image file to the character, linked to the original rather than copied (used by the media library too)."""
     if not source.is_file() or not image_media_type(source):
         raise HTTPException(404, "Image not found")
-    return _add_image(char, source.read_bytes(), source.suffix.lower(), source)
+    return add_image(char, source.read_bytes(), source.suffix.lower(), source=source, look_id=look_id)
 
 
 @router.post("/{character_id}/images")
-async def api_upload_character_image(character_id: int, file: Annotated[UploadFile, File(...)]) -> CharacterInfo:
-    """Upload a reference image to a character."""
-    char = _require_char(character_id)
+async def api_upload_character_image(
+    character_id: int, file: Annotated[UploadFile, File(...)], look: str | None = None
+) -> CharacterInfo:
+    """Upload a reference image to one of a character's looks (the chosen one unless `look` names another)."""
+    char = require_character(character_id)
     content, ext = await read_image_upload(file)
-    return _add_image(char, content, ext)
+    return add_image(char, content, ext, look_id=look)
 
 
 @router.post("/{character_id}/images/from-chat")
 def api_character_image_from_chat(character_id: int, data: CopyFromChat) -> CharacterInfo:
     """Copy an image from a chat (uploaded or generated) into the character."""
-    char = _require_char(character_id)
-    return add_image_from_file(char, chat_file(data.conversation_id, data.file))
+    char = require_character(character_id)
+    return add_image_from_file(char, chat_file(data.conversation_id, data.file), data.look)
 
 
 @router.get("/{character_id}/images/{filename}")

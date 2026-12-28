@@ -23,7 +23,7 @@ PREFIX = "cref_"  # the copied files' names: cref_<character id>_<original name>
 def _own_image(character_id: int, file: str) -> Path | None:
     """The image file, if the character is this user's, lists the image, and it is still on disk."""
     character = get_db().get_character(character_id)
-    if character is None or file not in character.images:
+    if character is None or not any(file in look["images"] for look in character.looks):
         return None
     path = characters.char_file(character_id, file)
     return path if path.is_file() else None

@@ -68,17 +68,42 @@ describe('CharacterPicker', () => {
   })
 })
 
+// A characters server as the editor sees it: keeps the looks it is sent
+function looksServer(...looks: { id: string; name: string; images: string[] }[]) {
+  const saved = character({ id: 7, name: 'Linh', looks, look_id: looks[0]?.id ?? '', conversation_id: 'c1' })
+  let made = 0
+  const find = (id: string | null | undefined) => saved.looks.find(k => k.id === id)
+  const requests = fakeServer(({ method, url, body }) => {
+    const sent = (body ?? {}) as { name?: string; images?: string[]; look?: string; look_id?: string }
+    const [, id] = /\/looks\/(\w+)$/.exec(url) ?? []
+    if (url.endsWith('/looks/make')) {
+      saved.looks.push({ id: 'made', name: sent.name ?? '', images: ['made.png'] })
+      saved.look_id = 'made'
+      return { character: structuredClone(saved), cost: 0.04, credits: null }
+    }
+    if (url === '/api/chat/estimate') return { estimate: null, usd: 0.04 }
+    if (url.endsWith('/looks')) saved.looks.push({ id: `n${String(++made)}`, name: sent.name ?? '', images: [] })
+    else if (url.endsWith('/images/from-chat')) find(sent.look)?.images.push(`img_${String(++made)}.png`)
+    else if (id !== undefined && method === 'DELETE') saved.looks = saved.looks.filter(k => k.id !== id)
+    else if (id !== undefined) Object.assign(find(id) ?? {}, sent)
+    else if (sent.look_id !== undefined) saved.look_id = sent.look_id
+    saved.images = find(saved.look_id)?.images ?? []
+    return structuredClone(saved)
+  })
+  return { saved, requests }
+}
+
+const type = (selector: string, text: string) => {
+  const input = one(HTMLElement, selector) as HTMLInputElement
+  input.value = text
+  input.dispatchEvent(new Event('input'))
+}
+const buttonCalled = (label: string) => all('.dialog button').find(b => b.textContent.trim() === label)
+
 describe('CharacterEditor', () => {
   let requests: Call[]
   beforeEach(() => {
-    requests = fakeServer(({ url }) => ({
-      id: 7,
-      name: 'Linh',
-      description: 'red scarf',
-      images: url.endsWith('/from-chat') ? ['img_x.png'] : [],
-      adhoc: true,
-      conversation_id: 'c1',
-    }))
+    requests = looksServer({ id: 'l1', name: 'Look 1', images: [] }).requests
   })
 
   it('creates an ad-hoc character and copies the seed image from the chat', async () => {
@@ -114,9 +139,88 @@ describe('CharacterEditor', () => {
     expect(posts[1]).toEqual({
       method: 'POST',
       url: '/api/characters/7/images/from-chat',
-      body: { conversation_id: 'c1', file: 'g.png' },
+      body: { conversation_id: 'c1', file: 'g.png', look: 'l1' },
     })
-    expect(w.emitted('saved')?.[0]).toEqual([expect.objectContaining({ images: ['img_x.png'] })])
+    expect(w.emitted('saved')?.[0]).toEqual([expect.objectContaining({ images: ['img_1.png'] })])
+    w.unmount()
+  })
+})
+
+describe('CharacterEditor looks', () => {
+  const everyday = { id: 'a1', name: 'Everyday', images: ['a.png', 'b.png'] }
+  const winter = { id: 'b2', name: 'Winter coat', images: ['w.png'] }
+  const names = () => all('.looks .name').map(n => n.textContent.trim())
+  const ticked = () => all('.looks .tile.on .name').map(n => n.textContent.trim())
+
+  async function open(...looks: (typeof everyday)[]) {
+    const server = looksServer(...structuredClone(looks))
+    const imageInfo = ref(imageModel({ id: 'venice/refs', name: 'Refs', input_modalities: ['text', 'image'] }))
+    const w = mount(CharacterEditor, {
+      props: { open: false, character: structuredClone(server.saved) },
+      global: { provide: { [composerSettingsKey as symbol]: { selected: { text: '' }, imageInfo } } },
+      attachTo: document.body,
+    })
+    await w.setProps({ open: true })
+    await flushPromises()
+    return { w, imageInfo, ...server }
+  }
+
+  it('shows the ticked look, and saves which one is ticked, its name and its pictures', async () => {
+    const { w, saved } = await open(everyday, winter)
+    expect(names()).toEqual(['Everyday', 'Winter coat'])
+    expect(ticked()).toEqual(['Everyday'])
+    expect(all('.pictures .img')).toHaveLength(2)
+    await click(one('[aria-label="Winter coat"]'))
+    expect(all('.pictures .img')).toHaveLength(1)
+    type('#char-look', 'Snow')
+    await click(buttonCalled('Save'))
+    expect(saved.look_id).toBe('b2')
+    expect(saved.looks).toEqual([everyday, { ...winter, name: 'Snow' }])
+    w.unmount()
+  })
+
+  it('deletes a look on save, but not one made since the editor opened', async () => {
+    const { w, saved } = await open(everyday, { ...winter, images: [] })
+    saved.looks.push({ id: 'late', name: 'Late', images: ['l.png'] })
+    await click(one('[aria-label="Delete Winter coat"]'))
+    expect(names()).toEqual(['Everyday'])
+    await click(buttonCalled('Save'))
+    expect(saved.looks.map(k => k.id)).toEqual(['a1', 'late'])
+    w.unmount()
+  })
+
+  it('makes a look from words at the price shown, and ticks it', async () => {
+    const { w, requests } = await open(everyday)
+    await click(one('.looks .add'))
+    await vi.waitFor(() => {
+      expect(one('.maker').textContent).toContain('$0.04')
+    })
+    type('#look-new-name', 'Navy coat')
+    type('#look-change', 'a long navy coat')
+    await flushPromises()
+    await click(buttonCalled('Make look'))
+    expect(requests.find(r => r.url === '/api/characters/7/looks/make')?.body).toEqual({
+      model: 'venice/refs',
+      name: 'Navy coat',
+      change: 'a long navy coat',
+      clothing: null,
+    })
+    expect(names()).toEqual(['Everyday', 'Navy coat'])
+    expect(ticked()).toEqual(['Navy coat'])
+    w.unmount()
+  })
+
+  it('says why a look cannot be made, and still takes own pictures', async () => {
+    const { w, imageInfo } = await open(everyday)
+    imageInfo.value = imageModel({ id: 'm/words', name: 'Words', input_modalities: ['text'] })
+    await click(one('.looks .add'))
+    expect(one('.maker').textContent).toContain('takes reference pictures')
+    type('#look-change', 'a long navy coat')
+    await flushPromises()
+    expect(buttonCalled('Make look')?.hasAttribute('disabled')).toBe(true)
+    await click(buttonCalled('Use my own pictures'))
+    expect(ticked()).toEqual(['Look 2'])
+    expect(all('.pictures .img')).toHaveLength(0)
     w.unmount()
   })
 })

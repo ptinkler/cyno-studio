@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from web import characters, vpn
+from web import character_looks, characters, vpn
 from web.auth import keyctx, user_keys
 from web.auth.dev_login import router as dev_login_router
 from web.auth.dev_login import seed_dev_user
@@ -389,6 +389,7 @@ app.include_router(chat_router)
 app.include_router(chatgpt_import_router)
 app.include_router(chat_export_router)
 app.include_router(characters.router)
+app.include_router(character_looks.router)
 app.include_router(media_download_router)
 app.include_router(media_router)
 app.include_router(vpn.router)

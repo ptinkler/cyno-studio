@@ -159,6 +159,8 @@ const {
   newCharacter,
   onCharacterSaved,
   onCharacterDeleted,
+  mentionableImages,
+  attachLook,
   spend,
   balances,
 } = studio
@@ -420,6 +422,9 @@ onMounted(() => {
           :audio-input="takesAudio"
           :clip-input="takesClip"
           :ref-mode="activeVideo?.ref_mode ?? null"
+          :mentionable-images="mentionableImages"
+          :characters="characters"
+          @mention-look="attachLook"
           @send="onGenerate"
           @files="addFiles"
           @remove="removeAttachment"

@@ -81,7 +81,11 @@ onMounted(load)
             <div class="info">
               <h3>{{ c.name }}</h3>
               <p class="desc">{{ c.description || 'No description' }}</p>
-              <span class="meta">{{ c.images.length }} image{{ c.images.length !== 1 ? 's' : '' }}</span>
+              <span class="meta">{{
+                c.looks.length > 1
+                  ? `${c.looks.length} looks`
+                  : `${c.images.length} image${c.images.length !== 1 ? 's' : ''}`
+              }}</span>
             </div>
           </button>
         </div>

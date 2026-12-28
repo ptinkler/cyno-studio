@@ -115,6 +115,7 @@ export const attachment = (given: Partial<Attachment> = {}): Attachment => ({
   video: false,
   audio: false,
   uploading: false,
+  looks: [],
   ...given,
 })
 
@@ -169,6 +170,8 @@ export const generation = (given: Partial<Generation> = {}): Generation => ({
 export const character = (given: Partial<ListedCharacter> & { id: number; name: string }): ListedCharacter => ({
   description: '',
   images: [],
+  looks: [{ id: 'l1', name: 'Look 1', images: given.images ?? [] }],
+  look_id: 'l1',
   adhoc: false,
   conversation_id: null,
   conversation_title: null,

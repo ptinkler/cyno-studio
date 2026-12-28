@@ -37,7 +37,8 @@ interface TurnHooks {
     imageLimit: () => number
     clearAttachments: () => void
     turnSettings: () => TurnSettingsBody
-    /** Back to automatic: a prompt's reference picks last for that prompt only. */
+    /** The draft in the words that are sent (characters by name), for the attachments going with it. */
+    written: (text: string, sent: readonly Attachment[]) => string
   }
   thread: {
     openThread: (id: string) => Promise<boolean>
@@ -56,7 +57,7 @@ const isSent = (a: Attachment): a is Attachment & { file: string } => a.file !==
 // `thread` and `used` are the pieces a turn calls back into.
 export function useStudioTurns({ state, composer, thread, polling, refreshAfterBilling, showToast }: TurnHooks) {
   const { threads, active, activeThread, messages, streamingId, draft, lane, sending, sendingIds, canSend } = state
-  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings } = composer
+  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, written } = composer
   const { openThread, ensureThread, messageIndex } = thread
   const aborts = new Map<string, AbortController>() // thread id -> AbortController of its live turn
 
@@ -216,8 +217,8 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
   }
 
   async function sendNow(): Promise<void> {
-    const content = draft.value.trim()
     const sent = attachments.value.filter(isSent).filter(a => !unusedAttachments.value.has(a.key))
+    const content = written(draft.value.trim(), sent)
     const images = sent.filter(a => !a.video && !a.audio).length
     if (images > imageLimit()) {
       showToast(

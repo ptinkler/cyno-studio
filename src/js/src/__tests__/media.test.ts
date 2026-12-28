@@ -7,7 +7,7 @@ import type { LibraryEntry } from '../composables/mediaApi'
 import { all, one } from './dom'
 import { fakeServer } from './fakeServer'
 import { stubIntersectionObserver } from './intersection'
-import { libraryEntry } from './models'
+import { character, libraryEntry } from './models'
 
 const ITEMS = [
   libraryEntry({ id: 'lib:a.png', name: 'a.png', url: '/a', created_at: '2026-10-07' }),
@@ -37,7 +37,8 @@ function stubLibrary(rows = ITEMS, again?: string) {
   const library = [...rows]
   const asked: URLSearchParams[] = []
   fakeServer(({ url }) => {
-    if (url.includes('/api/characters')) return { characters: [{ id: 3, name: 'Linh', images: ['a.png', 'b.png'] }] }
+    if (url.includes('/api/characters'))
+      return { characters: [character({ id: 3, name: 'Linh', images: ['a.png', 'b.png'] })] }
     if (url.endsWith('/api/media/upload')) {
       const stored = library.find(i => i.id === again)
       if (stored) return stored

@@ -6,6 +6,7 @@ import type { ImagePick, InstructionEditEvent, Space, Spend, ThreadKind, UiMessa
 import { fetchChatModels } from './chatModelsApi'
 import { fetchChatStatus } from './chatSettingsApi'
 import { useChatBalances } from './useChatBalances'
+import { useCharacterMentions } from './useCharacterMentions'
 import { useChatCharacters } from './useChatCharacters'
 import { useChatInstructions } from './useChatInstructions'
 import { useMessagePolling } from './useMessagePolling'
@@ -78,6 +79,7 @@ export function useStudio({
     uploading,
     unusedAttachments,
     imageLimit,
+    room,
   } = att
 
   const { paused, NO_PAUSED, pausedInstructionIds, setPaused } = useStudioPauses({ active, showToast })
@@ -111,6 +113,14 @@ export function useStudio({
     onCharacterSaved,
     onCharacterDeleted,
   } = chars
+  const { mentionableImages, attachLook, written } = useCharacterMentions({
+    settings,
+    characters,
+    attachments,
+    room,
+    addFromLibrary,
+    showToast,
+  })
   const editingInstruction = ref<InstructionEditEvent | null>(null)
 
   const noPrompt = computed(() => {
@@ -165,7 +175,7 @@ export function useStudio({
 
   const { runTurn, send, retry, editMessage, resendMessage, stop } = useStudioTurns({
     state: { ...state, streamingId, draft, lane, sendingIds, canSend },
-    composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings },
+    composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, written },
     thread: { openThread, ensureThread, messageIndex },
     polling,
     refreshAfterBilling,
@@ -313,6 +323,8 @@ export function useStudio({
     newCharacter,
     onCharacterSaved,
     onCharacterDeleted,
+    mentionableImages,
+    attachLook,
     providers,
     balances,
     spend,
