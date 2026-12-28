@@ -71,7 +71,7 @@ async function manage(): Promise<void> {
       <span class="pval" :class="{ none: !active }">{{
         active?.name ?? (presets.length ? 'None' : 'None saved')
       }}</span>
-      <span class="chev">▾</span>
+      <svg class="ic chev" aria-hidden="true"><use href="#s-down" /></svg>
     </button>
     <button v-tip="'Save current setup as a preset'" class="add" aria-label="Save as preset" @click="startSave">
       +
@@ -153,6 +153,10 @@ async function manage(): Promise<void> {
   font-weight: 400;
 }
 .chev {
+  flex: none;
+  align-self: center;
+  width: 0.9rem;
+  height: 0.9rem;
   color: var(--smuted);
 }
 .add {

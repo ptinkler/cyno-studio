@@ -229,31 +229,57 @@
   flex-direction: column;
   gap: 0.5333rem;
 }
-.studio .orow {
-  display: flex;
-  gap: 0.5333rem;
-}
-.studio .orow > * {
-  flex: 1;
-  min-width: 0;
-}
-/* One control shape for the whole inspector: a bordered card with a tiny
-   caption over its value, matching ModelPicker's trigger, so presets, media
-   options and the pickers all read as the same kind of thing. */
-.studio .ifield {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0.3333rem 0.6667rem;
+/* A section's options: one card, a row each, what it's called on the left and its value on the right */
+.studio .olist {
   border: 1px solid var(--sborder);
   border-radius: var(--r);
   background: var(--spanel2);
-  transition: border-color 0.12s;
 }
-.studio .ifield:hover,
-.studio .ifield:focus-within {
-  border-color: var(--saccent);
+.studio .olist > .ofield + .ofield {
+  border-top: 1px solid color-mix(in srgb, var(--sfg) 7%, transparent);
+}
+.studio .ofield {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 2.4rem;
+  padding: 0 0.6667rem;
+  color: var(--smuted);
+  font-size: 0.8667rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.studio .ofield > :first-child {
+  flex: none;
+}
+.studio .ofield > .pickmenu {
+  flex: 1;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+.studio .ofield > input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sfg);
+  font-size: inherit;
+  text-align: right;
+  appearance: textfield;
+}
+.studio .ofield > input::-webkit-inner-spin-button {
+  display: none;
+}
+.studio .ofield > input::placeholder {
+  color: var(--smuted);
+}
+.studio .ofield:has(> :is(input, .pickmenu):focus-visible) {
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 1px var(--saccent);
 }
 .studio .fcap {
   font-size: 0.8rem;
@@ -261,37 +287,6 @@
   color: var(--smuted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-}
-.studio .ifield > select,
-.studio .ifield > input {
-  width: 100%;
-  min-width: 0;
-  appearance: none;
-  border: 0;
-  padding: 0 0.9333rem 0 0;
-  background: none;
-  color: var(--sfg);
-  font: inherit;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  outline: none;
-}
-.studio .ifield > select {
-  cursor: pointer;
-}
-.studio .ifield > input::placeholder {
-  color: var(--sfaint);
-}
-/* The same ▾ the model picker uses, drawn by the card rather than the browser */
-.studio .ifield:has(> select)::after {
-  content: '▾';
-  position: absolute;
-  right: 0.6rem;
-  bottom: 0.2667rem;
-  color: var(--smuted);
-  font-size: 0.8rem;
-  line-height: 1;
-  pointer-events: none;
 }
 
 /* Shared slider: the inspector has only this one (context + video length) */
@@ -331,16 +326,4 @@
   border: 0;
   border-radius: 50%;
   background: var(--sfg);
-}
-.studio .audio {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--smuted);
-  font-size: 0.8rem;
-  font-weight: 400;
-  text-transform: none;
-  letter-spacing: normal;
-  white-space: nowrap;
 }

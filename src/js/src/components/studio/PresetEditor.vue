@@ -3,9 +3,12 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { composerSettingsKey, chatModelsKey, injectRequired } from '../../injection'
 import type { Snapshot, StoredPreset } from '../../composables/composerPresets'
 import BaseDialog from '../BaseDialog.vue'
+import PickMenu from '../PickMenu.vue'
 import ModelPicker from '../chat/ModelPicker.vue'
 import { confirmDialog } from '../../composables/useDialog'
 import { MODES } from '../../composables/useComposerSettings'
+import { dropUnsupported, withoutAuto } from '../../composables/composerOptions'
+import { withDefault } from '../../utils/pickOptions'
 
 const props = withDefaults(
   defineProps<{
@@ -52,11 +55,33 @@ watch(
 // What the picked image / video model offers
 const imageInfo = computed(() => models.image.find(m => m.id === d.models.image))
 const videoInfo = computed(() => models.video.find(m => m.id === d.models.video))
-const imageRatios = computed(() => imageInfo.value?.aspect_ratios ?? [])
+const imageRatios = computed(() => withoutAuto(imageInfo.value?.aspect_ratios))
 const imageResolutions = computed(() => imageInfo.value?.resolutions ?? [])
-const videoRatios = computed(() => videoInfo.value?.aspect_ratios ?? [])
+const videoRatios = computed(() => withoutAuto(videoInfo.value?.aspect_ratios))
 const videoResolutions = computed(() => videoInfo.value?.resolutions ?? [])
 const videoLengths = computed(() => videoInfo.value?.durations ?? [])
+
+// Picks the model doesn't offer (it was changed, or an old preset holds them) go back to the default
+watch([imageInfo, () => ({ ...d.imageOpts })], ([info]) => {
+  if (info) dropUnsupported(d.imageOpts, imageRatios.value, imageResolutions.value)
+})
+watch([videoInfo, () => ({ ...d.videoOpts })], ([info]) => {
+  if (info) dropUnsupported(d.videoOpts, videoRatios.value, videoResolutions.value, videoLengths.value)
+})
+
+const MODE_OPTIONS = MODES.map(m => ({ value: m.id, label: m.label }))
+const AUDIO_OPTIONS = [
+  { value: true, label: 'Audio: on' },
+  { value: false, label: 'Audio: off' },
+]
+// A stored length can be text
+const videoLength = computed({
+  get: () => (d.videoOpts.duration === '' ? '' : Number(d.videoOpts.duration)),
+  set: (value: number | '') => {
+    d.videoOpts.duration = value
+  },
+})
+const seconds = (n: number): string => `${String(n)}s`
 
 function save(): void {
   const trimmed = name.value.trim()
@@ -103,10 +128,8 @@ async function load(): Promise<void> {
       @keydown.enter="save"
     />
 
-    <label for="preset-mode">Mode</label>
-    <select id="preset-mode" v-model="d.mode">
-      <option v-for="m in MODES" :key="m.id" :value="m.id">{{ m.label }}</option>
-    </select>
+    <label>Mode</label>
+    <PickMenu v-model="d.mode" label="Mode" :options="MODE_OPTIONS" />
 
     <label>Models</label>
     <div class="pickers">
@@ -118,36 +141,48 @@ async function load(): Promise<void> {
 
     <label>Image options</label>
     <div class="row">
-      <select v-model="d.imageOpts.aspect_ratio" :disabled="!imageRatios.length">
-        <option value="">Ratio: auto</option>
-        <option v-for="r in imageRatios" :key="r" :value="r">{{ r }}</option>
-      </select>
-      <select v-model="d.imageOpts.resolution" :disabled="!imageResolutions.length">
-        <option value="">Res: default</option>
-        <option v-for="r in imageResolutions" :key="r" :value="r">{{ r }}</option>
-      </select>
+      <PickMenu
+        v-model="d.imageOpts.aspect_ratio"
+        label="Image ratio"
+        :options="withDefault('Ratio: auto', imageRatios)"
+        :disabled="!imageRatios.length"
+      />
+      <PickMenu
+        v-model="d.imageOpts.resolution"
+        label="Image resolution"
+        :options="withDefault('Res: default', imageResolutions)"
+        :disabled="!imageResolutions.length"
+      />
     </div>
 
     <label>Video options</label>
     <div class="row">
-      <select v-model="d.videoOpts.aspect_ratio" :disabled="!videoRatios.length">
-        <option value="">Ratio: auto</option>
-        <option v-for="r in videoRatios" :key="r" :value="r">{{ r }}</option>
-      </select>
-      <select v-model="d.videoOpts.resolution" :disabled="!videoResolutions.length">
-        <option value="">Res: default</option>
-        <option v-for="r in videoResolutions" :key="r" :value="r">{{ r }}</option>
-      </select>
+      <PickMenu
+        v-model="d.videoOpts.aspect_ratio"
+        label="Video ratio"
+        :options="withDefault('Ratio: auto', videoRatios)"
+        :disabled="!videoRatios.length"
+      />
+      <PickMenu
+        v-model="d.videoOpts.resolution"
+        label="Video resolution"
+        :options="withDefault('Res: default', videoResolutions)"
+        :disabled="!videoResolutions.length"
+      />
     </div>
     <div class="row">
-      <select v-model="d.videoOpts.duration" :disabled="!videoLengths.length">
-        <option value="">Length: auto</option>
-        <option v-for="n in videoLengths" :key="n" :value="n">{{ n }}s</option>
-      </select>
-      <select v-model="d.videoOpts.generate_audio" :disabled="!videoInfo?.generate_audio">
-        <option :value="true">Audio: on</option>
-        <option :value="false">Audio: off</option>
-      </select>
+      <PickMenu
+        v-model="videoLength"
+        label="Video length"
+        :options="withDefault('Length: auto', videoLengths, seconds)"
+        :disabled="!videoLengths.length"
+      />
+      <PickMenu
+        v-model="d.videoOpts.generate_audio"
+        label="Video audio"
+        :options="AUDIO_OPTIONS"
+        :disabled="!videoInfo?.generate_audio"
+      />
     </div>
 
     <button v-if="!isNew" type="button" class="btn btn-secondary replace" @click="fill(snapshot())">
@@ -174,8 +209,7 @@ async function load(): Promise<void> {
 label {
   margin-top: 0.2667rem;
 }
-input,
-select {
+input {
   width: 100%;
 }
 .pickers {
@@ -187,7 +221,7 @@ select {
   display: flex;
   gap: 0.5333rem;
 }
-.row select {
+.row > * {
   flex: 1;
   min-width: 0;
 }

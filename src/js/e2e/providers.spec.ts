@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
-import { newThread, pickModel, replies, send, setMode } from './studio'
+import { newThread, pickModel, pickOption, replies, send, setMode } from './studio'
 
 // Pollo and OpenRouter through their mocks: a picture comes back, a failed job says why, a chat streams.
 
@@ -26,8 +26,8 @@ test('a Pollo picture gets the picked quality and mode', async ({ page, mock }) 
   await pickModel(page, 'Image', 'Pollo: GPT Image 2.6')
   await setMode(page, 'Image')
   await expect(page.getByLabel('Seed')).toBeHidden() // GPT Image takes no seed
-  await page.getByLabel('Quality').selectOption('high')
-  await page.getByRole('combobox', { name: /^Mode/ }).selectOption('sunburst')
+  await pickOption(page, 'Quality', 'high')
+  await pickOption(page, 'Mode', 'sunburst')
   await send(page, 'a purple fox')
   await expect(replies(page).last().locator('img').first()).toBeVisible()
   const [sent] = await mock.requests('/gpt-image-2-6/image')
