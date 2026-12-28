@@ -20,6 +20,15 @@ def _grid(count: int) -> tuple[int, int]:
     return columns, -(-count // columns)
 
 
+def places(count: int) -> list[str]:
+    """Where each picture sits in a grid of `count`, in words ("top left")."""
+    columns, rows = _grid(count)
+    across = ["left", "right"] if columns == _PAIR else ["left", "middle", "right"]
+    if rows == 1:
+        return across[:count]
+    return [f"{down} {side}" for down in ("top", "bottom") for side in across][:count]
+
+
 def _draw(paths: list[Path], out: Path) -> None:
     with Image.open(paths[0]) as main:
         width, height = ImageOps.exif_transpose(main).size

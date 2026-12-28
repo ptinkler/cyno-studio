@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import Literal, TypedDict
 
 from web.chat.calls import ChatCall
+from web.chat.cast import adopt_grid, choose, grid_owners
 from web.chat.catalogue import ModelInfo, auto_ratio, model_info
 from web.chat.constants import (
     CHAT_ROUND_SECONDS,
@@ -309,16 +310,18 @@ class ToolsTurn(GenerationTurn):
             return [], None
         if not isinstance(raw, list) or not all(isinstance(r, str) for r in raw):
             return [], "references must be a list of picture ids"
-        ids = list(dict.fromkeys(r for r in raw if isinstance(r, str)))
-        known = self.pictures()
-        if missing := [i for i in ids if i not in known]:
+        image = name == "generate_image"
+        grids = image or _takes_grids(model_info("video", self.s.video_model))
+        ids = choose([r for r in raw if isinstance(r, str)], self.characters, grids=grids)
+        known, owners = self.pictures(), grid_owners(self.characters)
+        if missing := [i for i in ids if i not in known and i not in owners]:
             return [], f"No picture with id {', '.join(missing)} in this chat"
-        most = self._image_max_refs() if name == "generate_image" else self._video_max_refs()
+        most = self._image_max_refs() if image else self._video_max_refs()
         if most == 0 and ids:
             return [], "The selected model takes no pictures"
         if most is not None and len(ids) > most:
             return [], f"The selected model takes at most {most} pictures; {len(ids)} were named"
-        return [known[i] for i in ids], None
+        return [adopt_grid(self.conv_id, owners[i]) if i in owners else known[i] for i in ids], None
 
     def _image_max_refs(self) -> int | None:
         return self._max_refs() if self._accepts_refs() else 0
@@ -359,6 +362,11 @@ class ToolsTurn(GenerationTurn):
 
 def _at_most(what: str, most: int | None) -> str:
     return f"{what} At most {most}." if most else what
+
+
+def _takes_grids(info: ModelInfo | None) -> bool:
+    """Whether the video model only looks at its pictures: one that opens on or animates a picture can't take a grid."""
+    return info is not None and bool(info.get("reference_images")) and not info.get("frame_images")
 
 
 def _video_pictures(info: ModelInfo | None) -> str:
