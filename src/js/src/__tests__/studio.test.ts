@@ -153,7 +153,7 @@ const SURFACE = [
   'removeThread',
   'moveThread',
   'addSpace',
-  'attachCharacter',
+  'attachLook',
   'mentionableImages',
   'renameSpace',
   'removeSpace',

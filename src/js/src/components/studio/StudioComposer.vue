@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { vTip } from '../../directives/tip'
 import { ref, computed } from 'vue'
-import { characterAvatar } from '../../composables/charactersApi'
+import { characterImageUrl } from '../../composables/charactersApi'
 import type { Character } from '../../composables/charactersApi'
 import type { PriceEstimate } from '../../composables/useStudioPrompt'
 import type { Attachment } from '../../composables/useChatAttachments'
 import type { Mode } from '../../composables/composerPrefs'
 import { fmtCost } from '../../utils/format'
-import { characterItem } from '../../utils/characterMentions'
+import { lookItems } from '../../utils/characterMentions'
 import { buildRefItems } from '../../utils/refItems'
 import type { RefItem, RefMode } from '../../utils/refItems'
 import { useMentionEditor } from '../../composables/useMentionEditor'
@@ -38,7 +38,7 @@ const props = withDefaults(
     refMode?: RefMode | null | undefined
     /** Image mode: how many attached pictures the prompt can mention (0: the model takes none). */
     mentionableImages?: number | undefined
-    /** Characters a prompt can mention as [@c<id>]. */
+    /** Characters whose looks a prompt can mention. */
     characters?: readonly Character[] | undefined
   }>(),
   {
@@ -69,8 +69,8 @@ const emit = defineEmits<{
   clear: []
   library: []
   enhance: []
-  /** A character was put in the prompt: their pictures should go with it. */
-  'mention-character': [id: number]
+  /** A character's look was put in the prompt (by its draft name): its picture should go with it. */
+  'mention-look': [name: string]
 }>()
 
 const drag = ref(false)
@@ -92,7 +92,7 @@ const mentionMode = computed<RefMode | null>(() => {
   return { types: ['image'], max: props.mentionableImages }
 })
 const refItems = computed(() => (mentionMode.value ? buildRefItems(props.attachments, mentionMode.value) : []))
-const characterItems = computed(() => props.characters.map(c => characterItem(c, characterAvatar(c))))
+const characterItems = computed(() => props.characters.flatMap(c => lookItems(c, characterImageUrl)))
 // Offered by @. A character already in the draft stays a pill in every mode (it is sent as their name)
 const offered = computed(() =>
   props.mode === 'image' && mentionMode.value
@@ -131,7 +131,7 @@ const {
   mentionable,
   offered,
   onMention: item => {
-    if (item.type === 'character') emit('mention-character', Number(item.name.slice(1)))
+    if (item.type === 'character') emit('mention-look', item.name)
   },
   onUpdate: text => {
     emit('update:draft', text)

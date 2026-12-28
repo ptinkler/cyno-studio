@@ -113,7 +113,7 @@ export function useStudio({
     onCharacterSaved,
     onCharacterDeleted,
   } = chars
-  const { mentionableImages, attachCharacter, written } = useCharacterMentions({
+  const { mentionableImages, attachLook, written } = useCharacterMentions({
     settings,
     characters,
     attachments,
@@ -324,7 +324,7 @@ export function useStudio({
     onCharacterSaved,
     onCharacterDeleted,
     mentionableImages,
-    attachCharacter,
+    attachLook,
     providers,
     balances,
     spend,

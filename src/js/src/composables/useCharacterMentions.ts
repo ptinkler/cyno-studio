@@ -1,12 +1,12 @@
 import { computed } from 'vue'
 import type { Ref } from 'vue'
-import { characterImageUrl } from './charactersApi'
+import { lookSheetUrl } from './charactersApi'
 import type { Character } from './charactersApi'
 import type { Attachment, LibrarySource } from './useChatAttachments'
 import { MAX_ATTACHMENTS } from './useChatAttachments'
 import type { ComposerSettings } from './useComposerSettings'
 import type { ShowToast } from './useToast'
-import { writeMentions } from '../utils/characterMentions'
+import { mentioned, writeMentions } from '../utils/characterMentions'
 import { attType } from '../utils/refItems'
 
 interface CharacterMentionHooks {
@@ -18,7 +18,7 @@ interface CharacterMentionHooks {
   showToast: ShowToast
 }
 
-// Image mode's @: a character picked there brings their pictures along, and the sent prompt says which are whose
+// Image mode's @: a character picked there brings their picture along, and the sent prompt says which it is
 export function useCharacterMentions({
   settings,
   characters,
@@ -36,22 +36,18 @@ export function useCharacterMentions({
 
   const pictures = (): Attachment[] => attachments.value.filter(a => attType(a) === 'image')
 
-  /** Attach a character's pictures, main one first, as many as fit; those already attached are left as they are. */
-  function attachCharacter(id: number): void {
-    const character = characters.value.find(c => c.id === id)
-    if (!character || pictures().some(a => a.characters.includes(id))) return
-    const free = Math.min(room(), mentionableImages.value - pictures().length)
-    if (free < 1) {
-      showToast(`No room for ${character.name}'s pictures: only the name is sent. Remove some to fit them.`, 'error')
+  /** Attach a look as one picture, the grid of its pictures; one already attached is left as it is. */
+  function attachLook(name: string): void {
+    const found = mentioned(characters.value, name)
+    if (!found || pictures().some(a => a.looks.includes(name))) return
+    const { character, look } = found
+    if (Math.min(room(), mentionableImages.value - pictures().length) < 1) {
+      showToast(`No room for ${character.name}'s picture: only the name is sent. Remove a picture to fit it.`, 'error')
       return
     }
-    addFromLibrary(
-      character.images.slice(0, free).map(file => ({
-        id: `char:${String(id)}/${file}`,
-        kind: 'image',
-        thumb_url: characterImageUrl(id, file),
-      })),
-    )
+    addFromLibrary([
+      { id: `look:${String(character.id)}/${look.id}`, kind: 'image', thumb_url: lookSheetUrl(character.id, look) },
+    ])
   }
 
   /** The draft in the words that are sent, for the attachments that go with it. */
@@ -64,5 +60,5 @@ export function useCharacterMentions({
         : null,
     )
 
-  return { mentionableImages, attachCharacter, written }
+  return { mentionableImages, attachLook, written }
 }

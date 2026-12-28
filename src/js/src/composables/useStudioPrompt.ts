@@ -46,7 +46,7 @@ const MEDIA_MODES: readonly Mode[] = ['image', 'video', 'audio']
 const isMediaMode = (mode: Mode): mode is MediaKind => MEDIA_MODES.includes(mode)
 
 /** The chip without asking anyone: nothing for no model, the note for OpenRouter; undefined when the provider quotes. */
-function unasked(model: string): PriceEstimate | null | undefined {
+export function unasked(model: string): PriceEstimate | null | undefined {
   if (!model) return null
   return providerOf(model) === 'openrouter' ? NO_QUOTE : undefined
 }

@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from web import characters
+from web import character_looks, characters
 from web.auth.users import require_user
 from web.core.metadata import ChatLibraryItem, get_db
 from web.media.blank import blocked_generations
@@ -353,6 +353,7 @@ class ImportMedia(BaseModel):
     target: Literal["chat", "character"]
     conversation_id: str | None = None  # target "chat"
     character_id: int | None = None  # target "character"
+    look: str | None = None  # and the look it goes to; None: the chosen one
 
 
 class ImportedFile(BaseModel):
@@ -362,7 +363,9 @@ class ImportedFile(BaseModel):
 
 
 def _import_source(media_id: str) -> tuple[str, Path, dict[str, str]]:
-    """What an import copies: a library or chat item, or one of a character's pictures ("char:<id>/<file>")."""
+    """What an import copies: a library or chat item, a character's picture ("char:<id>/<file>") or a look's grid."""
+    if media_id.startswith(character_looks.LOOK_PREFIX):
+        return "character", character_looks.sheet_for(media_id), {}
     path = characters.ref_path(media_id)
     if path is None:
         return resolve(media_id)
@@ -401,4 +404,4 @@ def api_import_media(data: ImportMedia) -> ImportedFile | characters.CharacterIn
     char = db.get_character(data.character_id or 0)
     if not char:
         raise HTTPException(404, "Character not found")
-    return characters.add_image_from_file(char, path)
+    return characters.add_image_from_file(char, path, data.look)

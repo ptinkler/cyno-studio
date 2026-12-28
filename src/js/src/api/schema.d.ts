@@ -375,7 +375,7 @@ export interface paths {
         put?: never;
         /**
          * Api Upload Character Image
-         * @description Upload a reference image to a character.
+         * @description Upload a reference image to one of a character's looks (the chosen one unless `look` names another).
          */
         post: operations["api_upload_character_image_api_characters__character_id__images_post"];
         delete?: never;
@@ -416,6 +416,92 @@ export interface paths {
          * @description Serve a character reference image.
          */
         get: operations["api_character_image_api_characters__character_id__images__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/looks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Add Look
+         * @description Add an empty look, last in the list.
+         */
+        post: operations["api_add_look_api_characters__character_id__looks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/looks/make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Make Look
+         * @description Make a new look with an image model, from the character's chosen look and a description of what changes.
+         *
+         *     The look is saved and chosen here, so a picture that was paid for is kept even if the page has gone.
+         */
+        post: operations["api_make_look_api_characters__character_id__looks_make_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/looks/{look_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Api Delete Look
+         * @description Delete a look and its pictures; a character keeps at least one.
+         */
+        delete: operations["api_delete_look_api_characters__character_id__looks__look_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Api Update Look
+         * @description Rename a look, or reorder or drop its pictures.
+         */
+        patch: operations["api_update_look_api_characters__character_id__looks__look_id__patch"];
+        trace?: never;
+    };
+    "/api/characters/{character_id}/looks/{look_id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Look Sheet
+         * @description Serve a look's pictures as the one grid an image model gets.
+         */
+        get: operations["api_look_sheet_api_characters__character_id__looks__look_id__sheet_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2492,6 +2578,10 @@ export interface components {
             id: number;
             /** Images */
             images: string[];
+            /** Look Id */
+            look_id: string;
+            /** Looks */
+            looks: components["schemas"]["LookInfo"][];
             /** Name */
             name: string;
             /** Updated At */
@@ -2514,6 +2604,8 @@ export interface components {
             description?: string | null;
             /** Images */
             images?: string[] | null;
+            /** Look Id */
+            look_id?: string | null;
             /** Name */
             name?: string | null;
         };
@@ -2866,6 +2958,8 @@ export interface components {
             conversation_id: string;
             /** File */
             file: string;
+            /** Look */
+            look?: string | null;
         };
         /**
          * CreditEstimate
@@ -3399,6 +3493,8 @@ export interface components {
             character_id?: number | null;
             /** Conversation Id */
             conversation_id?: string | null;
+            /** Look */
+            look?: string | null;
             /** Media Id */
             media_id: string;
             /**
@@ -3692,6 +3788,10 @@ export interface components {
             id: number;
             /** Images */
             images: string[];
+            /** Look Id */
+            look_id: string;
+            /** Looks */
+            looks: components["schemas"]["LookInfo"][];
             /** Name */
             name: string;
             /** Updated At */
@@ -3720,6 +3820,61 @@ export interface components {
             name: string | null;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * LookIn
+         * @description A look added by hand; its pictures follow.
+         */
+        LookIn: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * LookInfo
+         * @description One way a character looks, with its own pictures.
+         */
+        LookInfo: {
+            /** Id */
+            id: string;
+            /** Images */
+            images: string[];
+            /** Name */
+            name: string;
+        };
+        /**
+         * LookUpdate
+         * @description Optional look fields to update.
+         */
+        LookUpdate: {
+            /** Images */
+            images?: string[] | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * MadeLook
+         * @description The character with its new look, and what making it cost (whichever the provider reports).
+         */
+        MadeLook: {
+            character: components["schemas"]["CharacterInfo"];
+            /** Cost */
+            cost: number | null;
+            /** Credits */
+            credits: number | null;
+        };
+        /**
+         * MakeLook
+         * @description A look for an image model to make from the character's chosen one.
+         */
+        MakeLook: {
+            /** Change */
+            change: string;
+            /** Clothing */
+            clothing?: string | null;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
         };
         /**
          * MediaCard
@@ -5570,7 +5725,9 @@ export interface operations {
     };
     api_upload_character_image_api_characters__character_id__images_post: {
         parameters: {
-            query?: never;
+            query?: {
+                look?: string | null;
+            };
             header?: never;
             path: {
                 character_id: number;
@@ -5649,6 +5806,186 @@ export interface operations {
             path: {
                 character_id: number;
                 filename: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_add_look_api_characters__character_id__looks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: number;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_make_look_api_characters__character_id__looks_make_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: number;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeLook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeLook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_delete_look_api_characters__character_id__looks__look_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: number;
+                look_id: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_update_look_api_characters__character_id__looks__look_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: number;
+                look_id: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_look_sheet_api_characters__character_id__looks__look_id__sheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: number;
+                look_id: string;
             };
             cookie?: {
                 user_session?: string | null;

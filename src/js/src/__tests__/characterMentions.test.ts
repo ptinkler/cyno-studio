@@ -1,53 +1,45 @@
 /**
- * @ characters in Image mode: picking one puts a pill in the prompt and asks for their pictures; the sent prompt
- * names them with their pictures' numbers.
+ * @ characters in Image mode: picking one puts a pill in the prompt and asks for their picture; the sent prompt
+ * names them with that picture's number.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import StudioComposer from '../components/studio/StudioComposer.vue'
-import type { Character } from '../composables/charactersApi'
 import type { ImageModel } from '../composables/chatModelsApi'
 import type { Mode } from '../composables/composerPrefs'
 import type { Attachment } from '../composables/useChatAttachments'
 import { useCharacterMentions } from '../composables/useCharacterMentions'
 import { writeMentions } from '../utils/characterMentions'
-import { attachment, imageModel } from './models'
+import { attachment, character, imageModel } from './models'
 
-const character = (id: number, name: string, images: string[]): Character => ({
-  id,
-  name,
-  description: '',
-  images,
-  conversation_id: null,
-  adhoc: false,
-  created_at: null,
-  updated_at: null,
+const look = (id: string, images: string[], name = 'Look 1') => ({ id, name, images })
+const mira = character({
+  id: 1,
+  name: 'Mira',
+  looks: [look('a1', ['a.png', 'b.png', 'c.png'], 'Everyday'), look('b2', ['w.png'], 'Winter coat')],
+  look_id: 'b2',
 })
-const mira = character(1, 'Mira', ['a.png', 'b.png', 'c.png'])
-const tom = character(2, 'Old Tom', ['t.png'])
-const blank = character(3, 'Nobody', [])
+const tom = character({ id: 2, name: 'Old Tom', looks: [look('t1', ['t.png'])], look_id: 't1' })
+const blank = character({ id: 3, name: 'Nobody', looks: [look('n1', [])], look_id: 'n1' })
 const cast = [mira, tom, blank]
-const of = (...characters: number[]) => ({ characters })
+const of = (...looks: string[]) => ({ looks })
 
 describe('writeMentions', () => {
-  it('names a character with their pictures, once', () => {
-    const pictures = [of(1), of(1), of(1), of(2)]
-    expect(writeMentions('[@c1] hands a sword to [@c2]; [@c1] smiles', cast, pictures)).toBe(
-      'Mira (images 1 to 3) hands a sword to Old Tom (image 4); Mira smiles',
+  it('names a character with the number of their picture, once per look', () => {
+    const pictures = [of(), of('c1_a1'), of('c2_t1'), of('c1_b2')]
+    expect(writeMentions('[@c1_a1] by [@c2_t1]; [@c1_a1] smiles, then [@c1_b2]', cast, pictures)).toBe(
+      'Mira (image 2) by Old Tom (image 3); Mira smiles, then Mira (image 4)',
     )
   })
 
-  it('counts every picture sent, and lists numbers that are not in a row', () => {
-    const pictures = [of(1), of(), of(1), of(1, 2)]
-    expect(writeMentions('[@c1] and [@c2] like [@image2]', cast, pictures)).toBe(
-      'Mira (images 1, 3 and 4) and Old Tom (image 4) like image 2',
-    )
+  it('writes attached pictures as numbers too', () => {
+    expect(writeMentions('[@c1_a1] like [@image1]', cast, [of(), of('c1_a1')])).toBe('Mira (image 2) like image 1')
   })
 
   it('writes just the name without pictures, and leaves other tags for the video models', () => {
-    expect(writeMentions('[@c1] by [@image1], [@c99]', cast, null)).toBe('Mira by [@image1], [@c99]')
+    expect(writeMentions('[@c1_a1] by [@image1], [@c99_x]', cast, null)).toBe('Mira by [@image1], [@c99_x]')
   })
 })
 
@@ -70,23 +62,23 @@ describe('useCharacterMentions', () => {
     return { ...mentions, added, showToast }
   }
 
-  it('attaches the pictures that fit, main one first', () => {
-    const one = setup({ max_refs: 1 })
-    one.attachCharacter(1)
-    expect(one.added()).toEqual(['char:1/a.png'])
-    const many = setup({ max_refs: 10 }, [], 'image', 2)
-    many.attachCharacter(1)
-    expect(many.added()).toEqual(['char:1/a.png', 'char:1/b.png'])
+  it('attaches a look as one picture, the grid, even for a model that takes one', () => {
+    const { attachLook, added } = setup({ max_refs: 1 })
+    attachLook('c1_a1')
+    expect(added()).toEqual(['look:1/a1'])
   })
 
-  it('does not attach a character twice, and says when there is no room', () => {
-    const again = setup({ max_refs: 10 }, [attachment({ characters: [1] })])
-    again.attachCharacter(1)
+  it('does not attach a look twice, and says when there is no room', () => {
+    const again = setup({ max_refs: 10 }, [attachment({ looks: ['c1_a1'] })])
+    again.attachLook('c1_a1')
     expect(again.added()).toEqual([])
-    const full = setup({ max_refs: 1 }, [attachment()])
-    full.attachCharacter(1)
-    expect(full.added()).toEqual([])
-    expect(full.showToast).toHaveBeenCalledWith(expect.stringContaining('Mira'), 'error')
+    again.attachLook('c1_b2')
+    expect(again.added()).toEqual(['look:1/b2'])
+    for (const full of [setup({ max_refs: 1 }, [attachment()]), setup({}, [], 'image', 0)]) {
+      full.attachLook('c1_a1')
+      expect(full.added()).toEqual([])
+      expect(full.showToast).toHaveBeenCalledWith(expect.stringContaining('Mira'), 'error')
+    }
   })
 
   it('offers nothing for a model without picture input, a tool, or another mode', () => {
@@ -96,9 +88,10 @@ describe('useCharacterMentions', () => {
   })
 
   it('numbers only the pictures the model gets', () => {
-    const sent = [attachment({ characters: [1] }), attachment({ characters: [1] })]
-    expect(setup({ max_refs: 1 }).written('[@c1]', sent)).toBe('Mira (image 1)')
-    expect(setup({}, [], 'video').written('[@c1]', sent)).toBe('Mira')
+    const sent = [attachment(), attachment({ looks: ['c1_a1'] })]
+    expect(setup({}).written('[@c1_a1]', sent)).toBe('Mira (image 2)')
+    expect(setup({ max_refs: 1 }).written('[@c1_a1]', sent)).toBe('Mira')
+    expect(setup({}, [], 'video').written('[@c1_a1]', sent)).toBe('Mira')
   })
 })
 
@@ -132,10 +125,10 @@ describe('StudioComposer @ in Image mode', () => {
   }
   const labels = (w: ReturnType<typeof make>) => w.findAll('.atmenu button').map(b => b.text())
 
-  it('offers characters with pictures, then the attached pictures', async () => {
+  it('offers every look with pictures, the chosen one first, then the attached pictures', async () => {
     const w = make({ attachments: [attachment()] })
     await w.find('.clip.at').trigger('click')
-    expect(labels(w)).toEqual(['Mira', 'Old Tom', 'Image 1'])
+    expect(labels(w)).toEqual(['Mira / Winter coat', 'Mira / Everyday', 'Old Tom', 'Image 1'])
   })
 
   it('narrows as the name is typed; Enter picks and replaces what was typed', async () => {
@@ -144,8 +137,8 @@ describe('StudioComposer @ in Image mode', () => {
     expect(labels(w)).toEqual(['Old Tom'])
     await w.find('.ed').trigger('keydown', { key: 'Enter' })
     expect(w.emitted('send')).toBeUndefined()
-    expect(w.emitted('mention-character')).toEqual([[2]])
-    expect(String(w.emitted('update:draft')?.at(-1)?.[0]).trim()).toBe('see [@c2]')
+    expect(w.emitted('mention-look')).toEqual([['c2_t1']])
+    expect(String(w.emitted('update:draft')?.at(-1)?.[0]).trim()).toBe('see [@c2_t1]')
   })
 
   it('leaves an @ that matches nothing as text, and Enter sends', async () => {
@@ -158,7 +151,7 @@ describe('StudioComposer @ in Image mode', () => {
   })
 
   it('keeps the text and caret in place while pictures attach', async () => {
-    const w = make({ draft: 'hi [@c1]' })
+    const w = make({ draft: 'hi [@c2_t1]' })
     const before = w.find('.ed .pill').element
     await w.setProps({ attachments: [attachment()] })
     expect(w.find('.ed .pill').element).toBe(before)
@@ -167,6 +160,6 @@ describe('StudioComposer @ in Image mode', () => {
   it('has no @ for a model that takes no pictures, and still shows the name in another mode', () => {
     expect(make({ mentionableImages: 0 }).find('.clip.at').exists()).toBe(false)
     wrapper?.unmount()
-    expect(make({ mode: 'auto', mentionableImages: 0, draft: '[@c1]' }).find('.ed .pill').text()).toBe('Mira')
+    expect(make({ mode: 'auto', mentionableImages: 0, draft: '[@c2_t1]' }).find('.ed .pill').text()).toBe('Old Tom')
   })
 })

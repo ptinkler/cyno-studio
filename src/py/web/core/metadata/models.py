@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Self, cast, overload
+from typing import Self, TypedDict, cast, overload
 
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
@@ -281,22 +281,45 @@ class ChatConversation(TenantOwned, Created, Base):
     instruction_group_ids: JsonIds[ChatConversation, int] = JsonIds(_JSON_IDS)
 
 
+class Look(TypedDict):
+    """One way a character looks: a name and its pictures' file names."""
+
+    id: str
+    name: str
+    images: list[str]
+
+
+_JSON_LOOKS = TypeAdapter(list[Look])
+
+
 class Character(TenantOwned, Created, Edited, Base):
     """Represent a reusable character with reference images.
 
-    Image files live under ``<data>/characters/<id>/`` and characters can be
-    attached to chats and generations. A non-null ``conversation_id`` marks an
-    ad hoc character that belongs to that chat until promoted.
+    They have one or more looks, one of them chosen. Image files live under
+    ``<data>/characters/<id>/`` and characters can be attached to chats and generations. A non-null
+    ``conversation_id`` marks an ad hoc character that belongs to that chat until promoted.
     """
 
     __tablename__ = "characters"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text, default="")
-    images_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    looks_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    look_id: Mapped[str | None] = mapped_column(String(20), nullable=True)  # the look used unless another is picked
     conversation_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
 
-    images: JsonIds[Character, str] = JsonIds(_JSON_STRINGS, unique=False)  # in the order shown
+    looks: JsonIds[Character, Look] = JsonIds(_JSON_LOOKS, unique=False)  # at least one, in the order shown
+
+    @property
+    def look(self) -> Look:
+        """The chosen look (the first when the choice is gone)."""
+        looks = self.looks
+        return next((k for k in looks if k["id"] == self.look_id), looks[0])
+
+    @property
+    def images(self) -> list[str]:
+        """The chosen look's pictures, in the order shown."""
+        return self.look["images"]
 
     def to_dict(self) -> dict[str, JsonValue]:
         """Serialize the character and its image metadata."""
@@ -305,6 +328,8 @@ class Character(TenantOwned, Created, Edited, Base):
             "name": self.name,
             "description": self.description,
             "images": self.images,
+            "looks": [{"id": k["id"], "name": k["name"], "images": [*k["images"]]} for k in self.looks],
+            "look_id": self.look["id"],
             "conversation_id": self.conversation_id,
             "adhoc": self.conversation_id is not None,
             "created_at": iso(self.created_at),

@@ -169,7 +169,7 @@ class TestImport:
         char_folder = characters_mod.char_dir(char.id)
         char_folder.mkdir(parents=True)
         (char_folder / image).write_bytes(png_bytes())
-        db.update_character(char.id, images=[image])
+        db.set_looks(char.id, [{"id": "a", "name": "Look 1", "images": [image]}])
         conv = _new_chat(client, "With a character", text_model="t/model")
         (conversation_dir(conv["id"]) / "img_own.png").write_bytes(png_bytes())
         user = db.add_chat_message(conv["id"], "user", "draw her")

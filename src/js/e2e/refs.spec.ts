@@ -47,7 +47,10 @@ test('the composer offers no chat pictures to pick and no Chat mode', async ({ p
   await expect(page.locator('.compose .modes button', { hasText: /^Chat$/ })).toHaveCount(0)
 })
 
-test('@ in Image mode brings a character’s pictures and names them in the prompt', async ({ page, mock }) => {
+test('@ in Image mode brings a character’s pictures as one grid and names them in the prompt', async ({
+  page,
+  mock,
+}) => {
   await page.goto('/')
   await page.evaluate(async () => {
     const made = await fetch('/api/characters', {
@@ -77,13 +80,13 @@ test('@ in Image mode brings a character’s pictures and names them in the prom
   await expect(page.locator('.atmenu button')).toHaveText(['Mira'])
   await page.keyboard.press('Enter')
   await page.keyboard.type('at dawn')
-  await expect(page.locator('.compose .att')).toHaveCount(2)
+  await expect(page.locator('.compose .att')).toHaveCount(1)
   await expect(page.locator('.compose .att.uploading')).toHaveCount(0)
   await expect(box.locator('.pill')).toHaveText('Mira')
   await page.keyboard.type(', smiling')
   await page.locator('.compose .sendbtn').click()
   await expect(replies(page).last().locator('.media-item.image img')).toBeVisible()
-  await expect(page.locator('.msg-user').last()).toContainText('portrait of Mira (images 1 and 2)')
+  await expect(page.locator('.msg-user').last()).toContainText('portrait of Mira (image 1)')
   const sent = JSON.stringify(await mock.requests('/image/multi-edit'))
   expect(sent).toContain('at dawn, smiling')
 })
