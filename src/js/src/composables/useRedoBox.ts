@@ -1,3 +1,4 @@
+import { withoutAuto } from './composerOptions'
 import { ref } from 'vue'
 import type { MediaCard } from './chatConversationsApi'
 import type { ImageModel, VideoModel } from './chatModelsApi'
@@ -55,7 +56,7 @@ export function useRedoBox(chatModels: Catalogues, regenerate: (request: Regener
     const p = item.params ?? {}
     const text = (v: unknown): string => (typeof v === 'string' ? v : '')
     return {
-      aspect_ratio: text(p['aspect_ratio']),
+      aspect_ratio: withoutAuto([text(p['aspect_ratio'])])[0] ?? '',
       resolution: text(p['resolution']),
       duration: typeof p['duration'] === 'number' ? p['duration'] : '',
     }
@@ -71,7 +72,7 @@ export function useRedoBox(chatModels: Catalogues, regenerate: (request: Regener
     const info = cardModel(item)
     if (!info) return { ratios: [], resolutions: [], durations: [] }
     return {
-      ratios: (info.aspect_ratios ?? []).filter(r => r !== 'auto'),
+      ratios: withoutAuto(info.aspect_ratios),
       resolutions: info.resolutions ?? [],
       durations: 'durations' in info ? (info.durations ?? []) : [],
     }

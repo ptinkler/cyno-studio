@@ -14,16 +14,8 @@ const text = computed({
 </script>
 
 <template>
-  <div class="orow">
-    <label class="ifield">
-      <span class="fcap">Seed</span>
-      <input v-model="text" type="number" min="0" step="1" inputmode="numeric" placeholder="Random" />
-    </label>
-  </div>
+  <label class="ofield">
+    <span>Seed</span>
+    <input v-model="text" type="number" min="0" step="1" inputmode="numeric" placeholder="Random" />
+  </label>
 </template>
-
-<style scoped>
-.orow {
-  margin-top: 0.5333rem;
-}
-</style>

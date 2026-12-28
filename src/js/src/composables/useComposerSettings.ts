@@ -99,12 +99,13 @@ export function useComposerSettings(models: Catalogues) {
   const showAudioOpts = computed(() => !!selected.audio && mode.value === 'audio')
   const currentMode = computed(() => MODES.find(m => m.id === mode.value) ?? MODES[0])
 
-  watch(imageInfo, info => {
+  // Checked as the picks change too: a chat, a preset or a reused request can bring back one this model doesn't offer
+  watch([imageInfo, () => ({ ...imageOpts })], ([info]) => {
     if (!info) return
     dropUnsupported(imageOpts, imageRatioOptions.value, imageResOptions.value)
     dropUnsupportedImagePicks(imageOpts, info)
   })
-  watch(videoInfo, (info, prev) => {
+  watch([videoInfo, () => ({ ...videoOpts })], ([info], [prev]) => {
     if (!info) return
     dropUnsupported(videoOpts, videoRatioOptions.value, videoResOptions.value, durationOptions.value)
     dropUnsupportedMode(videoOpts, info, !!prev && prev.id !== info.id)

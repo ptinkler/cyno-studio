@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
+import PickMenu from '../PickMenu.vue'
+import { withDefault } from '../../utils/pickOptions'
 import { fetchVideoStyles } from '../../composables/chatToolsApi'
 
 // A video model's mode: a fixed list (an upscale kind, fast/pro), or a style from Pollo's style list (video to video)
@@ -13,6 +15,10 @@ const wantStyles = computed(() => showVideoOpts.value && !!videoInfo.value?.styl
 // Pollo's style list, loaded once the first time a style-picking model is shown
 const styles = ref<Style[]>([])
 const stylesError = ref('')
+const styleOptions = computed(() => [
+  { value: '', label: 'Pick one…' },
+  ...styles.value.map(s => ({ value: s.code, label: s.label ?? s.code })),
+])
 watch(
   wantStyles,
   async want => {
@@ -29,33 +35,20 @@ watch(
 </script>
 
 <template>
-  <div v-if="wantStyles" class="orow">
-    <label class="ifield">
-      <span class="fcap">Style</span>
-      <select v-model="videoOpts.mode">
-        <option value="">Pick one…</option>
-        <option v-for="s in styles" :key="s.code" :value="s.code">{{ s.label || s.code }}</option>
-      </select>
-    </label>
-  </div>
-  <div v-else-if="modes.length" class="orow">
-    <label class="ifield">
-      <span class="fcap">Mode</span>
-      <select v-model="videoOpts.mode">
-        <option value="">Model default</option>
-        <option v-for="m in modes" :key="m" :value="m">{{ m }}</option>
-      </select>
-    </label>
-  </div>
+  <label v-if="wantStyles" class="ofield">
+    <span>Style</span>
+    <PickMenu v-model="videoOpts.mode" bare label="Style" :options="styleOptions" />
+  </label>
+  <label v-else-if="modes.length" class="ofield">
+    <span>Mode</span>
+    <PickMenu v-model="videoOpts.mode" bare label="Mode" :options="withDefault('Model default', modes)" />
+  </label>
   <div v-if="stylesError" class="merr">{{ stylesError }}</div>
 </template>
 
 <style scoped>
-.orow,
 .merr {
-  margin-top: 0.5333rem;
-}
-.merr {
+  padding: 0.4rem 0.6667rem;
   color: var(--sdanger);
   font-size: 0.8rem;
 }

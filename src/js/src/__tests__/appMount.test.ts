@@ -53,7 +53,8 @@ let problems: string[] = []
 const report = (...parts: unknown[]): void => {
   problems.push(parts.map(String).join(' '))
 }
-beforeEach(() => {
+const LOAD_MS = 60_000
+beforeEach(async () => {
   problems = []
   vi.spyOn(console, 'error').mockImplementation(report)
   vi.spyOn(console, 'warn').mockImplementation(report)
@@ -70,7 +71,9 @@ beforeEach(() => {
     ),
   )
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn() }))
-})
+  // Loading the whole app is slow on a busy machine: done here (after the stubs, which it reads), not on the test's clock
+  await Promise.all([import('../App.vue'), import('../router'), import('../views/StudioView.vue')])
+}, LOAD_MS)
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -88,6 +91,12 @@ describe('the whole app', () => {
     app.use(router)
     app.mount(el)
 
+    const composerShows = () =>
+      vi.waitFor(() => {
+        expect(document.querySelector('.compose')).not.toBeNull()
+      })
+    await composerShows() // past the start-up screen, so the panes below really open
+
     const panes = ['/', '/settings', '/tools', '/media', '/favourites', '/usage', '/characters']
     for (const path of [
       ...panes,
@@ -103,7 +112,7 @@ describe('the whole app', () => {
       await flushPromises()
       await nextTick()
     }
-    expect(document.querySelector('.compose')).not.toBeNull()
+    await composerShows()
     expect(problems).toEqual([])
     app.unmount()
   })

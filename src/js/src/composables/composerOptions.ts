@@ -14,10 +14,13 @@ const DEFAULT_RATIOS: readonly string[] = ['1:1', '16:9', '9:16', '4:3', '3:4', 
 // the ratio is left unset), so showing them again is a confusing duplicate.
 const AUTO_RATIOS: readonly string[] = ['auto', 'adaptive']
 
+/** A model's ratios without its "auto" ones: the unset choice stands for those. */
+export const withoutAuto = (ratios: readonly string[] | null | undefined): string[] =>
+  (ratios ?? []).filter(r => !AUTO_RATIOS.includes(r))
+
 /** The aspect ratios to offer for a model: its own, else a standard set, without the "auto" ones. */
 export function ratiosOf(info: { aspect_ratios?: readonly string[] | null } | undefined): string[] {
-  const ratios = info?.aspect_ratios?.length ? info.aspect_ratios : DEFAULT_RATIOS
-  return ratios.filter(r => !AUTO_RATIOS.includes(r))
+  return withoutAuto(info?.aspect_ratios?.length ? info.aspect_ratios : DEFAULT_RATIOS)
 }
 
 interface PickedOptions {

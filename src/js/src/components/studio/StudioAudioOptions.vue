@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import InspectorSection from './InspectorSection.vue'
 import SliderRow from './SliderRow.vue'
+import PickMenu from '../PickMenu.vue'
 import { vTip } from '../../directives/tip'
 import { ref, computed, watch } from 'vue'
 import { composerSettingsKey, injectRequired } from '../../injection'
@@ -36,19 +37,23 @@ function resetTuning(): void {
   Object.assign(audioOpts, { speed: null, volume: null, pitch: null })
 }
 const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, voice.gender].filter(Boolean).join(' · ')
+const voiceOptions = computed(() => [
+  { value: '', label: 'Pick one…' },
+  ...voices.value.map(v => ({ value: v.voiceId ?? '', label: voiceLabel(v) })),
+])
+const VOCALS = [
+  { value: '', label: 'Any' },
+  { value: 'f', label: 'Female' },
+  { value: 'm', label: 'Male' },
+]
 </script>
 
 <template>
   <InspectorSection v-if="showAudioOpts" title="Audio options">
-    <div v-if="has('voice')" class="orow">
-      <label class="ifield">
-        <span class="fcap">Voice</span>
-        <select v-model="audioOpts.voice">
-          <option value="">Pick one…</option>
-          <option v-for="v in voices" :key="v.voiceId ?? v.voiceName ?? ''" :value="v.voiceId ?? ''">
-            {{ voiceLabel(v) }}
-          </option>
-        </select>
+    <div v-if="has('voice')" class="olist">
+      <label class="ofield">
+        <span>Voice</span>
+        <PickMenu v-model="audioOpts.voice" bare label="Voice" :options="voiceOptions" />
       </label>
     </div>
     <div v-if="voicesError" class="aerr">{{ voicesError }}</div>
@@ -63,50 +68,48 @@ const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, v
       <SliderRow v-model="audioOpts.pitch" label="Pitch" :min="-12" :max="12" :step="1" :rest="0" :format="semitones" />
     </div>
 
-    <template v-if="has('instrumental')">
-      <div class="orow">
-        <label class="audio"><input v-model="audioOpts.instrumental" type="checkbox" /> Instrumental</label>
-        <label v-if="!audioOpts.instrumental" class="ifield">
-          <span class="fcap">Vocals</span>
-          <select v-model="audioOpts.vocal_gender">
-            <option value="">Any</option>
-            <option value="f">Female</option>
-            <option value="m">Male</option>
-          </select>
-        </label>
+    <div v-if="has('instrumental')" class="olist">
+      <div class="ofield">
+        <span>Instrumental</span>
+        <div class="seg" role="group" aria-label="Instrumental">
+          <button :class="{ on: audioOpts.instrumental }" @click="audioOpts.instrumental = true">On</button>
+          <button :class="{ on: !audioOpts.instrumental }" @click="audioOpts.instrumental = false">Off</button>
+        </div>
       </div>
-      <div v-if="has('lyrics')" class="orow">
+      <label v-if="!audioOpts.instrumental" class="ofield">
+        <span>Vocals</span>
+        <PickMenu v-model="audioOpts.vocal_gender" bare label="Vocals" :options="VOCALS" />
+      </label>
+      <template v-if="has('lyrics')">
         <label
           v-tip="
             has('style_required')
               ? 'Needed by this model; add a title for lyrics mode'
               : 'Style and title together: lyrics mode'
           "
-          class="ifield"
+          class="ofield"
         >
-          <span class="fcap">Style</span>
+          <span>Style</span>
           <input
             v-model="audioOpts.style"
             :placeholder="has('style_required') ? 'Required, e.g. synthwave' : 'e.g. synthwave'"
             :required="has('style_required')"
           />
         </label>
-        <label class="ifield">
-          <span class="fcap">Title</span>
+        <label class="ofield">
+          <span>Title</span>
           <input v-model="audioOpts.title" placeholder="Untitled" maxlength="80" />
         </label>
-      </div>
-      <div class="orow">
-        <label class="ifield">
-          <span class="fcap">Avoid</span>
-          <input v-model="audioOpts.negative_prompt" placeholder="Styles to exclude" />
-        </label>
-        <label v-if="has('duration')" class="ifield">
-          <span class="fcap">Length</span>
-          <input v-model.number="audioOpts.duration" type="number" min="1" placeholder="Seconds" />
-        </label>
-      </div>
-    </template>
+      </template>
+      <label class="ofield">
+        <span>Avoid</span>
+        <input v-model="audioOpts.negative_prompt" placeholder="Styles to exclude" />
+      </label>
+      <label v-if="has('duration')" class="ofield">
+        <span>Length</span>
+        <input v-model.number="audioOpts.duration" type="number" min="1" placeholder="Seconds" />
+      </label>
+    </div>
   </InspectorSection>
 </template>
 
@@ -123,9 +126,8 @@ const voiceLabel = (voice: Voice): string => [voice.voiceName, voice.language, v
   justify-content: space-between;
   padding: 0.3333rem 0.6667rem 0;
 }
-.orow + .orow,
-.orow + .tune,
-.tune + .orow,
+.olist + .tune,
+.tune + .olist,
 .aerr {
   margin-top: 0.5333rem;
 }

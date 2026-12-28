@@ -64,3 +64,9 @@ export async function dropImages(page: Page, drops: readonly (readonly string[])
     for (const dataTransfer of transfers) target.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
   }, drops)
 }
+
+/** Pick from one of the options' dropdowns (PickMenu). */
+export async function pickOption(page: Page, label: string, option: string): Promise<void> {
+  await page.getByRole('combobox', { name: label, exact: true }).click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
