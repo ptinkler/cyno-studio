@@ -49,6 +49,13 @@ class TestGetTaskStatus:
             results = get_task_status("task123", "api-key-123")
         assert results[0][3] == 21
 
+    def test_part_of_a_credit_is_kept(self) -> None:
+        """A picture can cost less than one credit."""
+        generation = {"status": "succeed", "failMsg": None, "url": "https://cdn.pollo.ai/a.png"}
+        mock_resp = FakeResponse(200, {"data": {"credit": 0.33, "costUsd": 0.02, "generations": [generation]}})
+        with patch("web.core.get_task.httpx2.request", return_value=mock_resp):
+            assert get_task_status("task123", "api-key-123")[0][3] == 0.33
+
     def test_success_with_top_level_credit_only(self) -> None:
         """When per-generation credit is missing, top-level credit is used."""
         mock_resp = FakeResponse(

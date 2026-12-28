@@ -195,7 +195,7 @@ class ChatConversation(TenantOwned, Created, Base):
     # What the messages copied into a branch had cost, so the chat's total
     # can say how much was spent before it branched
     inherited_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
-    inherited_credits: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    inherited_credits: Mapped[float | None] = mapped_column(Float, nullable=True)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     # Which view a thread opens on: "chat" or "gallery". Both views (the
     # conversation and the generations gallery) exist on every thread; this

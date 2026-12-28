@@ -17,7 +17,7 @@ from web.types import JsonValue, PolloBalance
 log = logging.getLogger(__name__)
 
 # Each result tuple: (status, failMsg, url, credits)
-TaskResult = tuple[str, str | None, str | None, int | None]
+TaskResult = tuple[str, str | None, str | None, float | None]
 
 
 CLOUDFLARE_MESSAGE = "Cloudflare blocked the request — check your VPN or switch regions."
@@ -91,12 +91,12 @@ def _error_message(response: httpx2.Response) -> str:
     return f"HTTP {response.status_code}"
 
 
-def _credit(value: JsonValue) -> int | None:
-    """A credit count from the API (a string or an int), None if missing or unreadable."""
+def _credit(value: JsonValue) -> float | None:
+    """The credits charged, often part of one (a string or a number), None if missing or unreadable."""
     if not isinstance(value, (int, float, str)):
         return None
     try:
-        return int(value)
+        return float(value)
     except ValueError:
         return None
 

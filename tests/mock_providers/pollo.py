@@ -17,6 +17,7 @@ from tests.mock_providers.state import state
 router = APIRouter(prefix="/pollo/api/platform")
 
 _EXT = {"image": "png", "video": "mp4"}
+_CREDIT = {"image": 0.33, "video": 5}  # a picture can cost part of a credit
 
 
 def _ok(data: dict[str, object]) -> JSONResponse:
@@ -67,7 +68,7 @@ async def status(task_id: str, request: Request) -> JSONResponse:
     if kind == "video" and checks <= state.settings.video_polls:
         return _ok({"generations": [{"status": "processing"}]})
     url = f"{str(request.base_url).rstrip('/')}{router.prefix}/files/{task_id}.{_EXT[kind]}"
-    return _ok({"generations": [{"status": "succeed", "url": url, "credit": 5}]})
+    return _ok({"credit": _CREDIT[kind], "generations": [{"status": "succeed", "url": url}]})
 
 
 @router.get("/files/{name}")

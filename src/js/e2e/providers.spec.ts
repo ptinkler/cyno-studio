@@ -19,6 +19,9 @@ test('a Pollo picture comes back, sent to that model', async ({ page, mock }) =>
   await expect(replies(page).last().locator('img').first()).toBeVisible()
   const [sent] = await mock.requests('/seedream-5-5/image')
   expect(sent?.body).toMatchObject({ input: { prompt: 'a purple fox' } })
+  // It cost a third of a credit: on the reply, and in the chat's total
+  await expect(replies(page).last().getByRole('button', { name: 'Cost breakdown' })).toHaveText('$0.02')
+  await expect(page.locator('.bseg.spent')).toContainText('$0.02')
 })
 
 test('a Pollo picture gets the picked quality and mode', async ({ page, mock }) => {
