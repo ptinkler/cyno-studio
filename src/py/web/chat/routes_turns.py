@@ -4,7 +4,6 @@ Turn, retry, and edit responses stream events from a worker; the engine lives
 in `turn.py` and generation helpers live in `generation.py`.
 """
 
-import json
 import logging
 import queue
 import threading
@@ -14,6 +13,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from web.chat import questions, wordings
 from web.chat.audio import audio_params
 from web.chat.catalogue import fit_video_params, model_info
 from web.chat.deps import router, start_lock
@@ -32,6 +32,7 @@ from web.chat.helpers import (
     shown_message,
 )
 from web.chat.models import (
+    AnswerQuestion,
     DescribeCharacter,
     EditMessage,
     EnhancePrompt,
@@ -59,7 +60,6 @@ from web.core.metadata import MediaItem, get_db
 from web.core.metadata.models import ChatConversation, ChatMessage
 from web.core.resets import on_reset
 from web.core.threads import start_as_caller
-from web.jsonutil import as_number
 from web.media.kinds import kind_of
 from web.media.paths import chat_file
 from web.providers import openrouter, pollo, venice
@@ -257,7 +257,7 @@ def _rerun_in_place(
         raise HTTPException(409, "Wait for the reply to finish first")
     previous = msg.content or ""
     parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
-    items = msg.text_versions[0] or ([_first_words(msg, answered)] if previous.strip() else [])
+    items = msg.text_versions[0] or ([wordings.first(msg, answered)] if previous.strip() else [])
     after = _reword_finisher(
         msg, items, (data.text_model, parent.prompt_version or 0 if parent else 0), pictures=msg.media
     )
@@ -265,7 +265,18 @@ def _rerun_in_place(
     if parent:
         db.update_chat_message(parent.id, mode=data.mode)
     remember_settings(conv, data)
-    db.update_chat_message(msg.id, content="", status="streaming", error=None, mode=data.mode)
+    msg = (
+        db.update_chat_message(
+            msg.id,
+            content="",
+            status="streaming",
+            error=None,
+            mode=data.mode,
+            questions_json=None,
+            calls_json=wordings.calls_json(msg.calls),
+        )
+        or msg
+    )
     start = StartEvent(
         type="start",
         user_message=shown_message(prompt) if prompt else None,
@@ -309,7 +320,7 @@ def _with_wording(msg: ChatMessage, content: str) -> ChatMessage:
     earlier: list[dict[str, JsonValue]] = msg.text_versions[0] or [{"content": msg.content or ""}]
     items: list[dict[str, JsonValue]] = [*earlier, {"content": content}]
     updated = get_db().update_chat_message(
-        msg.id, content=content, text_versions_json=_text_versions_json(items, len(items) - 1)
+        msg.id, content=content, text_versions_json=wordings.versions_json(items, len(items) - 1)
     )
     return updated or msg
 
@@ -400,25 +411,6 @@ class RewordMessage(TurnSettings):
     instruction: str = ""
 
 
-def _text_versions_json(items: list[dict[str, JsonValue]], shown: int) -> str:
-    return json.dumps({"items": items, "shown": shown})
-
-
-def _words_usd(calls: list[dict[str, JsonValue]]) -> float | None:
-    """What the chat model calls behind some words cost together (None: none were noted)."""
-    return round(sum(as_number(c.get("usd")) or 0 for c in calls), 6) if calls else None
-
-
-def _first_words(msg: ChatMessage, answered: int) -> dict[str, JsonValue]:
-    """The words a reply has before it is first written again, as its first version."""
-    return {
-        "content": msg.content or "",
-        "model": msg.model,
-        "prompt_version": answered,
-        "usd": _words_usd(msg.calls),
-    }
-
-
 def _require_rewordable(msg: ChatMessage | None, conv_id: str, instruction: str) -> ChatMessage:
     """The assistant message to reword, or the HTTP error saying why it can't be."""
     if not msg or msg.conversation_id != conv_id or msg.role != "assistant":
@@ -437,12 +429,13 @@ def _reword_finisher(
     items: list[dict[str, JsonValue]],
     made: tuple[str | None, int],
     pictures: list[MediaItem] | None = None,
+    kept: str = "",
 ) -> Callable[[], ChatMessage | None]:
     """A callback that files the new words as the latest version (or restores the old ones).
 
     `msg` is the reply before the turn. `made` is the chat model that writes them and the wording of the prompt
     they answer. `pictures`: the media to set aside if the turn makes none of its own; the new words are then
-    marked to show without them.
+    marked to show without them. `kept`: the start of the reply that stays.
     """
     text_model, prompt_version = made
     message_id, previous, calls_before = msg.id, msg.content or "", len(msg.calls)
@@ -453,18 +446,28 @@ def _reword_finisher(
         done = db.get_chat_message(message_id)
         if not done:
             return None
-        if not (done.content or "").strip():
-            return db.update_chat_message(message_id, content=previous)
+        if (done.content or "").strip() == kept.strip():
+            if not previous.strip():
+                return done
+            # The old words stay, so it is the calls of this failed redo that aren't behind them
+            return db.update_chat_message(
+                message_id,
+                content=previous,
+                questions_json=msg.questions_json,
+                calls_json=wordings.calls_json(done.calls[calls_before:], msg.calls),
+            )
         newest: dict[str, JsonValue] = {
             "content": done.content,
             "model": text_model,
             "prompt_version": prompt_version,
-            "usd": _words_usd(done.calls[calls_before:]),
+            "usd": wordings.words_usd(done.calls[calls_before:]),
+            "questions": list[JsonValue](done.questions),
         }
         if pictures and done.media == pictures:
             newest["no_media"] = True  # this redo made no picture: the old ones are not its pictures
         versions: list[dict[str, JsonValue]] = [*items, newest]
-        return db.update_chat_message(message_id, text_versions_json=_text_versions_json(versions, len(versions) - 1))
+        filed = wordings.versions_json(versions, len(versions) - 1)
+        return db.update_chat_message(message_id, text_versions_json=filed)
 
     return after
 
@@ -484,7 +487,9 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
     db = get_db()
     instruction = data.instruction.strip()
     msg = _require_rewordable(db.get_chat_message(data.message_id), conv_id, instruction)
-    previous = msg.content or ""
+    # What the user answered stays, and only what was written after it is written again
+    kept, asked = questions.answered(msg.content, msg.questions)
+    previous = msg.content[len(kept) :].strip() or msg.content
     # Only the words are generated again, whatever mode the composer is in.
     settings = data.model_copy(update={"mode": "text"})
     # The words being replaced were paid for too (and stay as a version you
@@ -494,12 +499,13 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
     parent = db.get_chat_message(msg.parent_id) if msg.parent_id else None
     items: list[dict[str, JsonValue]] = msg.text_versions[0]
     if not items:  # first rewrite: the words it has become version 1
-        items = [_first_words(msg, (parent.prompt_version or 0) if parent else 0)]
+        items = [wordings.first(msg, (parent.prompt_version or 0) if parent else 0)]
     after = _reword_finisher(
         msg,
         items,
         (settings.text_model, parent.prompt_version or 0 if parent else 0),
         pictures=msg.media if msg.media_set_aside else None,  # new words don't bring them back
+        kept=kept,
     )
 
     with start_lock:
@@ -507,15 +513,60 @@ def api_reword(conv_id: str, data: RewordMessage) -> StreamingResponse:
         if (db.get_chat_message(message_id) or msg).status == "streaming":
             raise HTTPException(409, "Wait for the reply to finish first")
         remember_settings(conv, data)
-        db.update_chat_message(message_id, content="", status="streaming", error=None)
+        calls_json = wordings.calls_json(msg.calls)
+        msg = (
+            db.update_chat_message(
+                message_id,
+                content=kept,
+                status="streaming",
+                error=None,
+                questions_json=wordings.questions_json(asked),
+                calls_json=calls_json,
+            )
+            or msg
+        )
         start = StartEvent(
             type="start",
             user_message=None,
-            assistant_message=shown_message(msg).model_copy(update={"content": "", "status": "streaming"}),
+            assistant_message=shown_message(msg),
             replaces=msg.id,
         )
-        reword = Reword(spent, (previous, instruction) if instruction else None, after)
+        reword = Reword(spent, (previous, instruction) if instruction else None, after, kept)
         return _stream_turn(conv_id, settings, message_id, start, reword)
+
+
+@router.post("/conversations/{conv_id}/answer", responses=TURN_STREAM)
+def api_answer(conv_id: str, data: AnswerQuestion) -> StreamingResponse:
+    """Answer the question a reply stopped at: the same reply carries on from there."""
+    require_text_provider("auto")
+    require_conv(conv_id)
+    db = get_db()
+    _require_rewordable(db.get_chat_message(data.message_id), conv_id, "")
+    with start_lock:
+        require_idle(conv_id, None)
+        msg = db.get_chat_message(data.message_id)
+        asked = questions.pending(msg.content, msg.questions) if msg else None
+        if not msg or not asked:
+            raise HTTPException(409, "This question has been answered")
+        if db.get_chat_leaf_id(conv_id) != msg.id:
+            raise HTTPException(409, "The chat has gone on since this question")
+        told = [{**q, "answer": data.answer.strip()} if q == asked else q for q in msg.questions]
+        going = db.update_chat_message(
+            msg.id, status="streaming", error=None, questions_json=wordings.questions_json(told)
+        )
+
+        def after() -> ChatMessage | None:
+            done = db.get_chat_message(msg.id)
+            if not done:
+                return None
+            return db.update_chat_message(msg.id, text_versions_json=wordings.carried_on(done, msg))
+
+        start = StartEvent(
+            type="start", user_message=None, assistant_message=shown_message(going or msg), replaces=msg.id
+        )
+        # The chat model asked, so it gets the answer, whatever mode the composer is in
+        settings = data.model_copy(update={"mode": "auto"})
+        return _stream_turn(conv_id, settings, msg.id, start, Reword(msg.cost or 0.0, None, after, msg.content))
 
 
 class ShowTextVersion(BaseModel):
@@ -540,11 +591,12 @@ def api_show_text_version(message_id: int, data: ShowTextVersion) -> ShownMessag
     items, _ = msg.text_versions
     if not 0 <= data.index < len(items):
         raise HTTPException(400, "No such version")
-    content = items[data.index]["content"]
+    show = wordings.showing(items, data.index)
     updated = db.update_chat_message(
         message_id,
-        content=content if isinstance(content, str) else "",
-        text_versions_json=_text_versions_json(items, data.index),
+        content=show["content"],
+        questions_json=show["questions_json"],
+        text_versions_json=show["text_versions_json"],
     )
     if not updated:
         raise HTTPException(404, "Message not found")
@@ -563,7 +615,7 @@ def api_show_set_aside_media(message_id: int) -> ShownMessage:
     items, shown = msg.text_versions
     if msg.media_set_aside:
         items[shown] = {k: v for k, v in items[shown].items() if k != "no_media"}
-        msg = db.update_chat_message(message_id, text_versions_json=_text_versions_json(items, shown))
+        msg = db.update_chat_message(message_id, text_versions_json=wordings.versions_json(items, shown))
     if not msg:
         raise HTTPException(404, "Message not found")
     return shown_message(msg)

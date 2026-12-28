@@ -6,6 +6,7 @@ import { vSafeHtml } from '../../directives/safeHtml'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import { useCopy } from '../../composables/useClipboard'
 import { replyCost } from '../../utils/format'
+import { replyParts } from '../../utils/replyParts'
 import { earlierWording } from '../../utils/mediaVersions'
 import { fetchMessageRequest } from '../../composables/chatConversationsApi'
 import { useModelName } from '../../composables/useModelName'
@@ -56,7 +57,7 @@ const emit = defineEmits<{
   stop: []
   edit: [text: string]
   resend: []
-  /** An option of the reply's question. */
+  /** To the question the reply stopped at. */
   answer: [text: string]
   regenerate: [request: RegenerateRequest]
   branch: [id: number]
@@ -81,16 +82,22 @@ const streaming = computed(() => props.message.status === 'streaming')
 // below, so hide those lines — display only; the stored reply is untouched.
 const MEDIA_NOTE_LINE =
   /^[ \t]*\[(?:generated (?:image|video)|(?:image|video) (?:rendering|failed))\b[^\n]*\][ \t]*$/gim
-const displayText = computed(() =>
-  props.message.content
+const cleaned = (words: string): string =>
+  words
     .replace(MEDIA_NOTE_LINE, '')
     .replace(/\n{3,}/g, '\n\n')
-    .trim(),
+    .trim()
+const displayText = computed(() => cleaned(props.message.content))
+// The words, cut where the reply asked something: the answer shows there, and the rest carries on below it
+const parts = computed(() =>
+  replyParts(props.message.content, props.message.questions).map(({ words, question }) => {
+    const text = cleaned(words)
+    // cleaned by v-safe-html where it is shown
+    return { markup: text ? marked.parse(text, { async: false }) : '', question }
+  }),
 )
-const markup = computed(() => {
-  if (!displayText.value) return ''
-  return marked.parse(displayText.value, { async: false }) // cleaned by v-safe-html where it is shown
-})
+const lastWords = computed(() => parts.value.at(-1)?.markup ?? '')
+const waiting = computed(() => (lastWords.value ? undefined : parts.value.at(-2)?.question)) // asked, nothing after it
 // Image/Video mode failures already show on the media card — don't repeat them
 const errorShownOnMedia = computed(() =>
   props.message.media.some(m => m.status === 'error' && m.error === props.message.error),
@@ -339,23 +346,24 @@ const { copiedKey, copy } = useCopy()
       </div>
 
       <template v-if="!isUser">
-        <div v-if="markup" v-safe-html="markup" class="markdown"></div>
-        <div v-else-if="streaming && !message.media?.length" class="thinking">
+        <template v-for="(part, i) in parts" :key="i">
+          <div v-if="part.markup" v-safe-html="part.markup" class="markdown"></div>
+          <ReplyQuestion
+            v-if="part.question"
+            :question="part.question"
+            :conv-id="convId"
+            :can-answer="canAnswer && part.question === waiting"
+            @answer="text => emit('answer', text)"
+          />
+        </template>
+        <div v-if="streaming && !lastWords && !showsMedia" class="thinking">
           <span></span><span></span><span></span>
         </div>
-        <span v-if="streaming && markup" class="cursor"></span>
+        <span v-if="streaming && lastWords" class="cursor"></span>
 
         <div v-if="message.status === 'error' && message.error && !errorShownOnMedia" class="msg-error">
           <svg class="ic sm"><use href="#s-warn" /></svg> {{ message.error }}
         </div>
-
-        <ReplyQuestion
-          v-if="message.question?.options.length && !streaming"
-          :options="message.question.options"
-          :conv-id="convId"
-          :can-answer="canAnswer"
-          @answer="text => emit('answer', text)"
-        />
 
         <!-- Controls for the words sit under the words, not under the pictures -->
         <div v-if="showTextBar" class="act-row text-bar" :class="{ fades: showsMedia }">

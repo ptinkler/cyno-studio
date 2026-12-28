@@ -71,6 +71,7 @@ const rows = computed<CostRow[]>(() => costRows(props.total, props.media, props.
   left: 0;
   bottom: calc(100% + 0.4rem);
   z-index: var(--z-popover);
+  width: max-content;
   min-width: 14rem;
   max-width: 21.3333rem;
   padding: 0.5333rem 0.8rem 0.6667rem;

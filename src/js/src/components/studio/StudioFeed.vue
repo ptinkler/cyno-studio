@@ -16,7 +16,7 @@ defineEmits<{
   retry: [message: UiMessage]
   edit: [message: UiMessage, text: string]
   resend: [message: UiMessage]
-  answer: [text: string]
+  answer: [message: UiMessage, text: string]
   branch: [id: number]
   'use-image': [pick: ImagePick]
   reword: [message: UiMessage, instruction: string]
@@ -111,7 +111,7 @@ watch(
           @retry="$emit('retry', m)"
           @edit="content => $emit('edit', m, content)"
           @resend="$emit('resend', m)"
-          @answer="text => $emit('answer', text)"
+          @answer="text => $emit('answer', m, text)"
           @branch="$emit('branch', $event)"
           @use-image="$emit('use-image', $event)"
           @reword="instruction => $emit('reword', m, instruction)"

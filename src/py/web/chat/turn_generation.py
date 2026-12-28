@@ -4,7 +4,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from web.chat import polling
+from web.chat import polling, questions
 from web.chat.audio import audio_params, submit_audio_generation
 from web.chat.catalogue import fit_video_params, model_info
 from web.chat.errors import (
@@ -88,7 +88,7 @@ class GenerationTurn(HistoryTurn):
         """
         direct = self.s.mode == "image"
         params.update(context=True, direct=direct)
-        ask = ImageAsk(self.content, None if direct else prompt, ref_files)
+        ask = ImageAsk(questions.as_text(self.content, self.questions), None if direct else prompt, ref_files)
         return image_context(self.conv_id, self.history, ask, self.instructions, image_model=self.s.image_model)
 
     def _store_images(self, item: MediaItem, params: dict[str, JsonValue], prompt: str, result: ImageResult) -> None:

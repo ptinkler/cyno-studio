@@ -4,7 +4,7 @@ import type { TurnEvent, TurnEventOf } from './chatStreamApi'
 import type { StudioState, UiMessage } from './studioTypes'
 import type { TurnSettingsBody } from './useComposerSettings'
 import { deleteChatBelow, fetchBelowInfo } from './chatConversationsApi'
-import { sendChatMessage, retryChatMessage, editChatMessage } from './chatStreamApi'
+import { answerQuestion, sendChatMessage, retryChatMessage, editChatMessage } from './chatStreamApi'
 import { cancelChatMessage } from './chatToolsApi'
 import { confirmDialog } from './useDialog'
 import { belowDialogOptions } from './studioDelete'
@@ -306,15 +306,11 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
 
   const resendMessage = (msg: UiMessage): Promise<void> => editMessage(msg, msg.content)
 
-  // An option of a reply's question, sent as the user's message. The chat model asked it, so it goes back to the chat
-  // model whatever the composer is set to; the draft and its attachments stay.
-  async function answer(text: string): Promise<void> {
-    const id = active.value
-    if (sending.value || submitting || !id) return
-    const settings = { ...turnSettings(), mode: 'auto' as const }
-    const tempUser: UiMessage = reactive({ ...localPrompt(id, text, [], settings.mode), lane: null })
-    messages.value.push(tempUser)
-    await runTurn(sendChatMessage, id, { ...settings, content: text, attachments: [], lane: null }, tempUser)
+  // The answer to the question a reply stopped at: the same reply carries on (the draft stays as it is)
+  async function answer(msg: UiMessage, text: string): Promise<void> {
+    if (sending.value || !active.value || typeof msg.id !== 'number') return
+    const body = { ...turnSettings(), message_id: msg.id, answer: text }
+    await runTurn(answerQuestion, active.value, body, null)
   }
 
   async function stop(): Promise<void> {

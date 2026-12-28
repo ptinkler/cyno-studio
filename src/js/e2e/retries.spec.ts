@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { newThread, pickModel, replies, send } from './studio'
+import { newThread, pickModel, replies, send, setMode } from './studio'
 
 // "Allow retries": the chat model looks at its picture and tries once more; both stay in view until one is kept.
 
@@ -27,4 +27,20 @@ test('both tries are shown side by side until one is kept', async ({ page }) => 
   await tries.getByRole('button', { name: 'Keep this' }).first().click()
   await expect(tries).toHaveCount(0)
   await expect(replies(page).last().locator('.ver-nav')).toContainText('1/2')
+})
+
+test('while a reply is redone, what it cost before is not put down as its new text', async ({ page }) => {
+  await newThread(page)
+  await pickModel(page, 'Chat', 'Venice: Mock Artist')
+  await pickModel(page, 'Image', 'Venice: Mock Image (slow)')
+  await setMode(page, 'Auto')
+  await send(page, 'a robot')
+  const reply = replies(page).last()
+  await expect(reply.locator('.media-grid img')).toHaveCount(1)
+  await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
+
+  await reply.getByRole('button', { name: 'Redo the whole response' }).click()
+  await expect(reply.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await reply.getByRole('button', { name: 'Cost breakdown' }).hover()
+  await expect(reply.locator('.pop-label')).toHaveText(['Text, other versions', 'mock-image-slow, other versions'])
 })

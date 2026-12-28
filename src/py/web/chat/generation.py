@@ -13,16 +13,16 @@ from http import HTTPStatus
 from pathlib import Path
 
 from web import characters, providers
-from web.chat import context_fit
+from web.chat import context_fit, questions
 from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import CHAT_PREVIEW_SIZE, IMAGE_EXTS, TITLE_SECONDS
 from web.chat.errors import EmptyPromptError
 from web.chat.helpers import branch_to, conversation_dir, effective_ids
-from web.chat.tools import ASK_RESULT, ASK_USER, AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
+from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
 from web.core import request_log
 from web.core.metadata import MediaFields, MediaItem, get_db
 from web.core.metadata.models import ChatMessage
-from web.jsonutil import as_list, as_object, as_objects, as_str
+from web.jsonutil import as_list, as_object, as_objects
 from web.media import scrub, thumbs
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter, pollo, stream_chat
 from web.types import JsonValue, VideoJob
@@ -36,7 +36,7 @@ IMAGE_MODEL_CONTEXT = 32_000  # tokens of chat a conversational image model gets
 # model generated ride along with the next user message, after this label
 CARRIED_LABEL: dict[str, JsonValue] = {
     "type": "text",
-    "text": "[The images from the previous reply, attached so you can see them]",
+    "text": "[Pictures your previous reply made, added here by the app]",
 }
 
 
@@ -276,15 +276,21 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     Media made straight from the user's message (Image / Video / Audio mode) is a note, never a call the model
     didn't make. Media set aside by a redo that made none leaves only the words.
     """
-    if as_tool_calls and (asked := msg.question) and not msg.shown_media:
-        return _replayed_question(msg, asked)
+    if as_tool_calls:
+        asked = questions.as_calls(msg.id, msg.content, msg.questions)
+        return asked + _made_messages(msg, questions.after(msg.content, msg.questions), as_tool_calls=True)
+    return _made_messages(msg, questions.as_text(msg.content, msg.questions), as_tool_calls=False)
+
+
+def _made_messages(msg: ChatMessage, words: str, *, as_tool_calls: bool) -> list[dict[str, JsonValue]]:
+    """What a reply made, with `words` as what it said."""
     if msg.media_set_aside:
-        return [{"role": "assistant", "content": msg.content}] if msg.content else []
+        return [{"role": "assistant", "content": words}] if words else []
     called = [i for i in msg.media if i.get("call")]
     if as_tool_calls and called:
-        return _replayed_versions(msg, called)
+        return _replayed_versions(msg, words, called)
     if as_tool_calls and msg.transcript:
-        return _replayed(msg)
+        return _replayed(msg, words)
     generated = [i for i in msg.media if i.get("source") == "generated" and i.get("prompt")]
     if as_tool_calls and generated and msg.mode not in DIRECT_MODES:
         # Record what actually happened: the model's tool calls and the
@@ -292,7 +298,7 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
         return [
             {
                 "role": "assistant",
-                "content": msg.content or None,
+                "content": words or None,
                 "tool_calls": [_history_tool_call(i) for i in generated],
             },
             *(
@@ -301,25 +307,11 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
             ),
         ]
     notes = (_direct_note(item) if msg.mode in DIRECT_MODES else _media_note(item) for item in msg.media)
-    text = "\n\n".join(filter(None, [msg.content or "", "\n".join(notes)]))
+    text = "\n\n".join(filter(None, [words or "", "\n".join(notes)]))
     return [{"role": "assistant", "content": text}] if text else []
 
 
-def _replayed_question(msg: ChatMessage, asked: dict[str, JsonValue]) -> list[dict[str, JsonValue]]:
-    """A reply that asked the user something, as the call it made: the options are what the answer picks from."""
-    question = as_str(asked.get("question")) or ""
-    options = [{k: o[k] for k in ("label", "picture") if o.get(k)} for o in as_objects(asked.get("options"))]
-    call_id = f"m{msg.id}_ask"
-    arguments = json.dumps({"question": question, "options": options})
-    call = {"id": call_id, "type": "function", "function": {"name": ASK_USER, "arguments": arguments}}
-    before = msg.content.rstrip().removesuffix(question).rstrip()
-    return [
-        {"role": "assistant", "content": before or None, "tool_calls": [call]},
-        {"role": "tool", "tool_call_id": call_id, "content": ASK_RESULT},
-    ]
-
-
-def _replayed_versions(msg: ChatMessage, called: list[MediaItem]) -> list[dict[str, JsonValue]]:
+def _replayed_versions(msg: ChatMessage, words: str, called: list[MediaItem]) -> list[dict[str, JsonValue]]:
     """The reply as the calls behind the versions showing now, each with what it got back, and its words.
 
     Whichever version of each card is showing is the one the model hears about, as it was asked for.
@@ -337,10 +329,10 @@ def _replayed_versions(msg: ChatMessage, called: list[MediaItem]) -> list[dict[s
             }
         )
         results.append({"role": "tool", "tool_call_id": call_id, "content": item.get("call_result") or "{}"})
-    return [{"role": "assistant", "content": msg.content or None, "tool_calls": calls}, *results]
+    return [{"role": "assistant", "content": words or None, "tool_calls": calls}, *results]
 
 
-def _replayed(msg: ChatMessage) -> list[dict[str, JsonValue]]:
+def _replayed(msg: ChatMessage, words: str) -> list[dict[str, JsonValue]]:
     """The reply's tool rounds as they were sent, its words (the wording shown now) with the first.
 
     Call ids get the message's id in front, so two replies' calls never share one.
@@ -349,13 +341,13 @@ def _replayed(msg: ChatMessage) -> list[dict[str, JsonValue]]:
     for n, round_ in enumerate(msg.transcript):
         calls = [{**c, "id": f"m{msg.id}_{c.get('id')}"} for c in as_objects(round_.get("tool_calls"))]
         results = as_list(round_.get("results"))
-        out.append({"role": "assistant", "content": (msg.content or None) if n == 0 else None, "tool_calls": calls})
+        out.append({"role": "assistant", "content": (words or None) if n == 0 else None, "tool_calls": calls})
         out += [
             {"role": "tool", "tool_call_id": c["id"], "content": r if isinstance(r, str) else json.dumps(r)}
             for c, r in zip(calls, results, strict=False)
         ]
-    if not out and msg.content:
-        out.append({"role": "assistant", "content": msg.content})
+    if not out and words:
+        out.append({"role": "assistant", "content": words})
     return out
 
 

@@ -32,8 +32,9 @@ TOOLS_ASK: dict[str, JsonValue] = {
     "function": {
         "name": ASK_USER,
         "description": (
-            "Ask the user a question. It is shown in the chat with the options as buttons, and your reply ends there: "
-            "nothing is made. They pick an option or type their own answer, which comes as their next message."
+            "Ask the user a question. It is shown in the chat with the options as buttons; they pick one or type "
+            "their own answer, which comes back as this call's result, and your reply carries on from there. Useful "
+            "when the answer would change what you make and the chat doesn't already settle it."
         ),
         "parameters": {
             "type": "object",
@@ -45,7 +46,7 @@ TOOLS_ASK: dict[str, JsonValue] = {
                     "items": {
                         "type": "object",
                         "properties": {
-                            "label": {"type": "string", "description": "The button's words, sent as the answer."},
+                            "label": {"type": "string", "description": "The button's words, returned as the answer."},
                             "picture": {
                                 "type": "string",
                                 "description": (
@@ -62,7 +63,7 @@ TOOLS_ASK: dict[str, JsonValue] = {
         },
     },
 }
-ASK_RESULT = "Shown to the user; their next message is the answer."
+ASK_SKIPPED = "The user did not answer; they went on with their next message."
 
 TOOLS_IMAGE: dict[str, JsonValue] = {
     "type": "function",

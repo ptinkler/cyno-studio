@@ -180,6 +180,11 @@ for (const choice of THEMES) {
       await expect(replies(page).last().getByRole('button', { name: 'Start afresh' })).toBeEnabled()
       await expect(page.locator('.toast-message')).toHaveCount(0, { timeout: 15_000 })
       await shoot(page, `question-${choice}`)
+      await replies(page).last().getByRole('button', { name: 'Picture 1' }).click()
+      await expect(replies(page).last()).toContainText('Here it is.')
+      await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
+      await expect(page.locator('.toast-message')).toHaveCount(0, { timeout: 15_000 })
+      await shoot(page, `question-answered-${choice}`)
     })
 
     test('two tries at a picture', async ({ page }) => {

@@ -631,6 +631,26 @@ export interface paths {
         patch: operations["api_update_conversation_api_chat_conversations__conv_id__patch"];
         trace?: never;
     };
+    "/api/chat/conversations/{conv_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Answer
+         * @description Answer the question a reply stopped at: the same reply carries on from there.
+         */
+        post: operations["api_answer_api_chat_conversations__conv_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/conversations/{conv_id}/attachments": {
         parameters: {
             query?: never;
@@ -2411,6 +2431,40 @@ export interface components {
             allow_retries: boolean;
         };
         /**
+         * AnswerQuestion
+         * @description Turn settings and the answer to the question a reply stopped at.
+         */
+        AnswerQuestion: {
+            /** Answer */
+            answer: string;
+            /** Audio Model */
+            audio_model?: string | null;
+            /** @default {} */
+            audio_options?: components["schemas"]["AudioOptions"];
+            /** Image Model */
+            image_model?: string | null;
+            /** @default {} */
+            image_options?: components["schemas"]["ImageTurnOptions"];
+            /** Message Id */
+            message_id: number;
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode?: "auto" | "text" | "image" | "video" | "audio";
+            /** Text Model */
+            text_model?: string | null;
+            /** Video Model */
+            video_model?: string | null;
+            /**
+             * @default {
+             *       "duration_auto": false
+             *     }
+             */
+            video_options?: components["schemas"]["VideoTurnOptions"];
+        };
+        /**
          * AttachedFile
          * @description The name an uploaded attachment was stored under in the chat.
          */
@@ -2869,7 +2923,11 @@ export interface components {
             prompt_history?: string[];
             /** Prompt Version */
             prompt_version?: number | null;
-            question?: components["schemas"]["Question"] | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions?: components["schemas"]["Question"][];
             /**
              * Role
              * @enum {string}
@@ -4209,6 +4267,8 @@ export interface components {
          * @description What a reply asks the user.
          */
         Question: {
+            /** Answer */
+            answer?: string | null;
             /** Options */
             options: components["schemas"]["QuestionOption"][];
             /** Question */
@@ -4523,7 +4583,11 @@ export interface components {
             prompt_history?: string[];
             /** Prompt Version */
             prompt_version?: number | null;
-            question?: components["schemas"]["Question"] | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions?: components["schemas"]["Question"][];
             /**
              * Role
              * @enum {string}
@@ -6335,6 +6399,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_answer_api_chat_conversations__conv_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conv_id: string;
+            };
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerQuestion"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events: one `TurnEvent` as JSON per `data:` line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["StartEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["MediaEvent"] | components["schemas"]["TitleEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
                 };
             };
             /** @description Validation Error */

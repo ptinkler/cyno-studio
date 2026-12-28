@@ -73,13 +73,12 @@ function pictureRows(item: PricedPicture): CostRow[] {
 export interface Words {
   /** How many wordings the reply has had (0 or 1: written once). */
   versions?: number | undefined
-  /** Dollars the wording showing cost (null: not noted, for one written again before costs were kept apart). */
+  /** Dollars the wording showing, or being written, cost (null: never redone, or before costs were kept apart). */
   shown?: number | null | undefined
 }
 
 function textRows(text: number, { versions = 0, shown }: Words): CostRow[] {
-  if (versions < 2) return costRow('Text', text)
-  if (shown == null) return costRow(`Text, all ${String(versions)} versions`, text)
+  if (shown == null) return costRow(versions < 2 ? 'Text' : `Text, all ${String(versions)} versions`, text)
   const earlier = text - shown
   return [...costRow('Text', shown), ...(earlier > COST_EPSILON ? costRow('Text, other versions', earlier) : [])]
 }

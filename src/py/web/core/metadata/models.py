@@ -15,6 +15,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from web.core.metadata.media_item import MediaItem, as_json
+from web.jsonutil import as_number
 from web.types import JsonValue
 
 _JSON_IDS = TypeAdapter(list[int])
@@ -497,8 +498,7 @@ class ChatMessage(TenantOwned, Created, Base):
     # The tool calls the reply made and the results they got, round by round, as sent (no text: that is
     # `content`, the wording shown); replayed in later turns' history
     transcript_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The questions the reply asked, one per wording that asks:
-    # [{"question", "options": [{"label", "picture", "file"}]}]
+    # The questions the words showing ask, and their answers (see web.chat.questions)
     questions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The message it was imported from (see ChatConversation.import_id)
     import_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -545,12 +545,6 @@ class ChatMessage(TenantOwned, Created, Base):
             return []
 
     @property
-    def question(self) -> dict[str, JsonValue] | None:
-        """The question the words showing end with, if they ask one."""
-        words = (self.content or "").rstrip()
-        return next((q for q in reversed(self.questions) if words.endswith(str(q["question"]))), None)
-
-    @property
     def text_versions(self) -> tuple[list[dict[str, JsonValue]], int]:
         """The reply's wordings (oldest first) and which one is shown; ([], 0) if never rewritten."""
         if not self.text_versions_json:
@@ -587,10 +581,16 @@ class ChatMessage(TenantOwned, Created, Base):
 
     @property
     def text_cost(self) -> float | None:
-        """What the words showing cost in dollars (None: never written again, or from before it was noted)."""
+        """What the words showing, or being written, cost in dollars (None: never redone, or not noted).
+
+        A redo marks the calls before it `earlier`: they tell while it runs, and for a reply that has no words.
+        """
         items, shown = self.text_versions
-        usd = items[shown].get("usd") if items else None
-        return float(usd) if isinstance(usd, int | float) and not isinstance(usd, bool) else None
+        if len(items) > 1 and self.status != "streaming":
+            return as_number(items[shown].get("usd"))
+        if not any(c.get("earlier") for c in self.calls):
+            return None
+        return round(sum(as_number(c.get("usd")) or 0 for c in self.calls if not c.get("earlier")), 6)
 
     @property
     def media_set_aside(self) -> bool:
@@ -627,7 +627,7 @@ class ChatMessage(TenantOwned, Created, Base):
             "text_shown": shown,
             "text_cost": self.text_cost,
             "media_set_aside": self.media_set_aside,
-            "question": self.question,
+            "questions": list[JsonValue](self.questions),
             "prompt_version": self.prompt_version,
             # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
             "prompt_history": [str(i["content"]) for i in items] if self.role == "user" else [],
