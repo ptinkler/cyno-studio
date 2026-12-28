@@ -5,6 +5,7 @@ import { marked } from 'marked'
 import { vSafeHtml } from '../../directives/safeHtml'
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import { useCopy } from '../../composables/useClipboard'
+import { replyCost } from '../../utils/format'
 import { earlierWording } from '../../utils/mediaVersions'
 import { fetchMessageRequest } from '../../composables/chatConversationsApi'
 import { useModelName } from '../../composables/useModelName'
@@ -136,6 +137,7 @@ const REDO_TEXT_TITLE = 'Redo text'
 const TEXT_BOX_HINT = 'How should it change? (optional) e.g. shorter, funnier, in French'
 const showWordings = computed(() => textVersions.value > 1 && !streaming.value)
 // The models that made the reply, named once each in its footer: the chat model, then each picture's or video's
+const cost = computed(() => replyCost(props.message.cost, props.message.media))
 const modelsLine = computed(() => {
   const names = showTextModel.value && modelShort.value ? [modelShort.value] : []
   for (const m of props.message.media) if (m.model) names.push(modelName(m.model))
@@ -415,8 +417,8 @@ const { copiedKey, copy } = useCopy()
           />
           <span v-if="!showsMedia && (modelsLine || message.cost)" class="meta-info">
             <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
-            <template v-if="modelsLine && message.cost"> · </template>
-            <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
+            <template v-if="modelsLine && cost"> · </template>
+            <CostChip v-if="cost" :total="cost" :media="message.media" />
           </span>
         </div>
         <PromptBox
@@ -475,8 +477,8 @@ const { copiedKey, copy } = useCopy()
           />
           <span v-if="modelsLine || message.cost" class="meta-info">
             <span v-if="modelsLine" class="model">{{ modelsLine }}</span>
-            <template v-if="modelsLine && message.cost"> · </template>
-            <CostChip v-if="message.cost" :total="message.cost" :media="message.media" />
+            <template v-if="modelsLine && cost"> · </template>
+            <CostChip v-if="cost" :total="cost" :media="message.media" />
           </span>
         </div>
         <PromptBox

@@ -567,7 +567,7 @@ BLACK_IMAGE_ERROR = (
 
 
 # Saved file names, cost (USD), credits, and the parameters actually sent
-type ImageResult = tuple[list[str], float | None, int | None, dict[str, JsonValue]]
+type ImageResult = tuple[list[str], float | None, float | None, dict[str, JsonValue]]
 
 
 def run_image_generation(

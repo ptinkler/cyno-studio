@@ -66,7 +66,7 @@ from web.core import config
 from web.core.clock import local_now
 from web.core.metadata import MediaFields, MediaItem, MetadataDB, get_db
 from web.core.threads import start_thread
-from web.jsonutil import as_list, as_object, as_str
+from web.jsonutil import as_list, as_number, as_object, as_str
 from web.media.index import forget_file_urls, remove_unused_file
 from web.media.paths import chat_dir, chat_file
 from web.safepath import inside
@@ -78,7 +78,7 @@ class _SpendGroup(TypedDict):
     model: str
     kind: str
     usd: float
-    credits: int
+    credits: float
     count: int
 
 
@@ -214,7 +214,7 @@ def api_spend_breakdown(days: int = 0) -> SpendBreakdown:
                 "model": r["model"] or "unknown",
                 "kind": r["kind"],
                 "usd": 0.0,
-                "credits": 0,
+                "credits": 0.0,
                 "count": 0,
             },
         )
@@ -223,7 +223,7 @@ def api_spend_breakdown(days: int = 0) -> SpendBreakdown:
         g["count"] += 1
     rows = sorted(groups.values(), key=lambda g: -g["usd"])
     for g in rows:
-        g["usd"] = round(g["usd"], 4)
+        g["usd"], g["credits"] = round(g["usd"], 4), round(g["credits"], 2)
     return SpendBreakdown(
         days=days,
         total_usd=round(sum(g["usd"] for g in rows), 4),
@@ -312,12 +312,7 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
         forked_from_id=conv_id,
         forked_from_message_id=at.id,
         inherited_cost=round(sum(m.cost or 0 for m in path), 6) or None,
-        inherited_credits=sum(
-            credit_cost
-            for msg in path
-            for item in msg.media
-            if isinstance((credit_cost := item.get("credits")), int) and not isinstance(credit_cost, bool)
-        )
+        inherited_credits=round(sum(as_number(item.get("credits")) or 0 for msg in path for item in msg.media), 2)
         or None,
     )
     # This chat's own characters, attached or used by the copied media, get

@@ -32,11 +32,15 @@ export const fmtDuration = (seconds: number): string =>
 /** Less than this left over (in dollars) is rounding, not a cost. */
 const COST_EPSILON = 0.00005
 
-interface PricedPicture {
-  model?: string | null | undefined
+interface Charge {
   cost?: number | null | undefined
   credits?: number | null | undefined
-  versions?: readonly { cost?: number | null | undefined }[] | null | undefined
+  status?: string | null | undefined
+}
+
+interface PricedPicture extends Charge {
+  model?: string | null | undefined
+  versions?: readonly Charge[] | null | undefined
 }
 
 export interface CostRow {
@@ -44,29 +48,34 @@ export interface CostRow {
   value: string
 }
 
-const costRow = (label: string, cost: number | null | undefined): CostRow[] =>
-  cost ? [{ label, value: fmtCost(cost) }] : []
+const costRow = (label: string, cost: number): CostRow[] => (cost ? [{ label, value: fmtCost(cost) }] : [])
 
-/** One picture's rows for the breakdown, and what of the total they account for. */
-function pictureRows(item: PricedPicture): { rows: CostRow[]; paid: number } {
+/** What one generation cost in dollars: Pollo's credits converted, or the provider's own figure. */
+const charge = ({ cost, credits }: Charge): number => (credits ? creditsToUsd(credits) : (cost ?? 0))
+
+const sum = (amounts: readonly number[]): number => amounts.reduce((total, n) => total + n, 0)
+
+/** A picture and its other versions, those that were paid for (a failed one isn't billed). */
+const charges = (item: PricedPicture): Charge[] => [item, ...(item.versions ?? [])].filter(c => c.status !== 'error')
+
+/** A reply's whole cost in dollars: `cost` (the text, and media billed in dollars) plus what Pollo billed in credits. */
+export const replyCost = (cost: number | null | undefined, media: readonly PricedPicture[]): number =>
+  (cost ?? 0) + creditsToUsd(sum(media.flatMap(charges).map(c => c.credits ?? 0)))
+
+function pictureRows(item: PricedPicture): CostRow[] {
   const name = shortModel(item.model) || 'Picture'
-  const earlier = (item.versions ?? []).reduce((sum, v) => sum + (v.cost ?? 0), 0)
-  const credits = item.credits
-    ? [{ label: name, value: `${String(item.credits)} credit${item.credits === 1 ? '' : 's'}` }]
-    : []
-  return {
-    rows: [...costRow(name, item.cost), ...credits, ...costRow(`${name}, earlier versions`, earlier)],
-    paid: (item.cost ?? 0) + earlier,
-  }
+  return [
+    ...costRow(name, sum(charges({ ...item, versions: [] }).map(charge))),
+    ...costRow(`${name}, earlier versions`, sum(charges({ ...item, status: 'error' }).map(charge))),
+  ]
 }
 
 /**
  * What a reply's one total is made of: the text, then every picture or clip (and the earlier versions of it
  * that were paid for). Whatever the pictures don't account for is the text, including the wordings it was
- * rewritten from. Credits (Pollo) are listed but aren't part of the dollar total.
+ * rewritten from.
  */
 export function costRows(total: number, media: readonly PricedPicture[]): CostRow[] {
-  const pictures = media.map(pictureRows)
-  const text = total - pictures.reduce((sum, p) => sum + p.paid, 0)
-  return [...(text > COST_EPSILON ? costRow('Text', text) : []), ...pictures.flatMap(p => p.rows)]
+  const text = total - sum(media.flatMap(charges).map(charge))
+  return [...(text > COST_EPSILON ? costRow('Text', text) : []), ...media.flatMap(pictureRows)]
 }

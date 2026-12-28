@@ -11,7 +11,8 @@ const props = defineProps<{
     model?: string | null
     cost?: number | null
     credits?: number | null
-    versions?: readonly { cost?: number | null }[] | null
+    status?: string | null
+    versions?: readonly { cost?: number | null; credits?: number | null; status?: string | null }[] | null
   }[]
 }>()
 

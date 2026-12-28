@@ -13,7 +13,7 @@ _NO_TEXT = {
 }
 
 
-def transcript_state(transcription: Mapping[str, JsonValue], charged: int | None) -> dict[str, JsonValue]:
+def transcript_state(transcription: Mapping[str, JsonValue], charged: float | None) -> dict[str, JsonValue]:
     """The task state for a transcription: in progress, completed with the transcript, or failed."""
     status = as_str(transcription.get("status"))
     if status in _NO_TEXT:

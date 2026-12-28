@@ -78,7 +78,7 @@ def _submit_ref_video_job(key: str, req: VideoRequest) -> dict[str, JsonValue]:
     return tasks.job(generator)
 
 
-def generate_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], int | None, dict[str, JsonValue]]:
+def generate_image(req: ImageRequest) -> tuple[list[tuple[bytes, str]], float | None, dict[str, JsonValue]]:
     """Generate images on Pollo and wait for the results.
 
     Returns image bytes and media types, credits, and the settings actually
