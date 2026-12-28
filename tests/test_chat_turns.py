@@ -604,7 +604,7 @@ class TestContext:
         assert last["role"] == "user"
         kinds = [jp.dig(p, "type") for p in jp.seq(last, "content")]
         assert kinds == ["text", "text", "image_url", "text"]
-        assert "images from the previous reply" in jp.text(last, "content", 0, "text")
+        assert "added here by the app" in jp.text(last, "content", 0, "text")
         assert jp.text(last, "content", 1, "text") == "[picture id: g1.png]"
         assert jp.text(last, "content", 2, "image_url", "url").startswith("data:image/jpeg;base64,")  # the preview
         assert jp.text(last, "content", 3, "text") == "what is she wearing?"

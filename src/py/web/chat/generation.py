@@ -36,7 +36,7 @@ IMAGE_MODEL_CONTEXT = 32_000  # tokens of chat a conversational image model gets
 # model generated ride along with the next user message, after this label
 CARRIED_LABEL: dict[str, JsonValue] = {
     "type": "text",
-    "text": "[The images from the previous reply, attached so you can see them]",
+    "text": "[Pictures your previous reply made, added here by the app]",
 }
 
 
