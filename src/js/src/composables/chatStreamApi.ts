@@ -85,3 +85,11 @@ export const rewordChatMessage = (
   onEvent: OnEvent,
   signal?: AbortSignal,
 ) => streamTurn(`/api/chat/conversations/${enc(convId)}/reword`, body, onEvent, signal)
+
+// Answer the question a reply stopped at; it carries on from there
+export const answerQuestion = (
+  convId: string,
+  body: Schemas['AnswerQuestion'],
+  onEvent: OnEvent,
+  signal?: AbortSignal,
+) => streamTurn(`/api/chat/conversations/${enc(convId)}/answer`, body, onEvent, signal)

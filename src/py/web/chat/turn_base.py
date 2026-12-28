@@ -40,7 +40,8 @@ class Reword:
 
     `spent` is what the reply already cost (its pictures, and the words being replaced), so the total stays
     right. `rewrite` is (the reply's current words, how to change them): the chat model sees its reply and
-    the instruction, and writes it again; None = write them afresh from the conversation alone. `after` is for
+    the instruction, and writes it again; None = write them afresh from the conversation alone. `kept` is the start of
+    the reply that stays (up to its last answered question): the new words go after it. `after` is for
     the stream that runs the turn, not the turn: it runs once the turn has saved, and a message it returns goes
     out as a final "done".
     """
@@ -48,6 +49,7 @@ class Reword:
     spent: float = 0.0
     rewrite: tuple[str, str] | None = None
     after: Callable[[], ChatMessage | None] | None = None
+    kept: str = ""
 
 
 class TurnBase:
@@ -81,7 +83,9 @@ class TurnBase:
         self.characters: list[Character] = []
         if self.s.mode not in ("image", "video", "audio"):
             self.characters = characters.load(effective_ids(conv, "character"), self.db)
-        self.content: str = ""
+        self.kept: str = reword.kept if reword else ""
+        self.content: str = self.kept
+        self.questions: list[dict[str, JsonValue]] = []  # those the reply has asked, with their answers
         # What this reply has already cost (its pictures, when only the words
         # are being generated again), so the total stays right.
         self.cost: float = reword.spent if reword else 0.0
@@ -91,6 +95,7 @@ class TurnBase:
         self.transcript: list[dict[str, JsonValue]] = []
         if reword and (old := self.db.get_chat_message(message_id)):
             self.calls = old.calls
+            self.questions = old.questions
             self.transcript = old.transcript  # new words, the same pictures and calls
         self.media: list[MediaItem] = []
         self.rewrite = reword.rewrite if reword else None

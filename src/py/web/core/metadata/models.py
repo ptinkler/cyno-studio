@@ -498,8 +498,7 @@ class ChatMessage(TenantOwned, Created, Base):
     # The tool calls the reply made and the results they got, round by round, as sent (no text: that is
     # `content`, the wording shown); replayed in later turns' history
     transcript_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The questions the reply asked, one per wording that asks:
-    # [{"question", "options": [{"label", "picture", "file"}]}]
+    # The questions the words showing ask, and their answers (see web.chat.questions)
     questions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The message it was imported from (see ChatConversation.import_id)
     import_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -544,12 +543,6 @@ class ChatMessage(TenantOwned, Created, Base):
             return _JSON_OBJECTS.validate_json(self.questions_json)
         except ValidationError:
             return []
-
-    @property
-    def question(self) -> dict[str, JsonValue] | None:
-        """The question the words showing end with, if they ask one."""
-        words = (self.content or "").rstrip()
-        return next((q for q in reversed(self.questions) if words.endswith(str(q["question"]))), None)
 
     @property
     def text_versions(self) -> tuple[list[dict[str, JsonValue]], int]:
@@ -634,7 +627,7 @@ class ChatMessage(TenantOwned, Created, Base):
             "text_shown": shown,
             "text_cost": self.text_cost,
             "media_set_aside": self.media_set_aside,
-            "question": self.question,
+            "questions": list[JsonValue](self.questions),
             "prompt_version": self.prompt_version,
             # A prompt's earlier wordings, for its history (a reply's are fetched one at a time when switched to)
             "prompt_history": [str(i["content"]) for i in items] if self.role == "user" else [],

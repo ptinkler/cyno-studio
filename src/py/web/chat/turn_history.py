@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime
 
+from web.chat import questions
 from web.chat.cast import cast_parts, picture_refs
 from web.chat.catalogue import RefMode, model_info
 from web.chat.generation import Window, conversation
@@ -103,6 +104,7 @@ class HistoryTurn(TurnBase):
         )
         # The characters change only when the chat's cast does, so they go at the start, where they stay cached
         _with_cast(messages, cast)
+        messages += self._so_far(as_tool_calls=as_tool_calls)
         if self.rewrite:
             previous, instruction = self.rewrite
             rewrite_turn: list[dict[str, JsonValue]] = [
@@ -118,6 +120,15 @@ class HistoryTurn(TurnBase):
             ]
             messages += rewrite_turn
         return messages
+
+    def _so_far(self, *, as_tool_calls: bool) -> list[dict[str, JsonValue]]:
+        """The start of this reply when it goes on from there: what it asked and the answers."""
+        if not self.kept:
+            return []
+        if as_tool_calls:
+            return questions.as_calls(self.message_id, self.kept, self.questions)
+        said: dict[str, JsonValue] = {"role": "assistant", "content": questions.as_text(self.kept, self.questions)}
+        return [said] if self.rewrite else [said, {"role": "user", "content": "[your reply goes on from here]"}]
 
     def build_ref_items(self, ref_mode: RefMode) -> list[dict[str, str]]:
         """Build the named reference list for a reference-to-video model.

@@ -155,6 +155,7 @@ class Question(BaseModel):
 
     question: str
     options: list[QuestionOption]
+    answer: str | None = None  # null: not answered
 
 
 class Message(BaseModel):
@@ -177,7 +178,7 @@ class Message(BaseModel):
     text_shown: int  # which of them is shown
     text_cost: float | None  # dollars the wording shown cost (null: written once, or not known)
     media_set_aside: bool = False  # the words shown came from a redo that made no picture
-    question: Question | None = None  # what the words shown end by asking
+    questions: list[Question] = []  # asked in the words shown, in order; each one's text is in `content`
     # A prompt: its wording now (0 until first edited). A reply: the wording its words showing came from.
     prompt_version: int | None = None
     prompt_history: list[str] = []  # a prompt's wordings, oldest first (empty until it's first edited)

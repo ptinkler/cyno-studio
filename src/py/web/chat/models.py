@@ -196,6 +196,13 @@ class RetryMessage(TurnSettings):
     message_id: int  # the assistant message to regenerate
 
 
+class AnswerQuestion(TurnSettings):
+    """Turn settings and the answer to the question a reply stopped at."""
+
+    message_id: int  # the assistant message that asks
+    answer: str = Field(min_length=1)
+
+
 class EditMessage(TurnSettings):
     """Turn settings and replacement content for a user message."""
 

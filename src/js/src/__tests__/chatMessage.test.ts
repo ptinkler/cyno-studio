@@ -1055,35 +1055,53 @@ describe('ChatMessage pictures during a redo', () => {
 })
 
 describe("ChatMessage's question", () => {
-  const message = uiMessage({
-    content: 'Which one?',
-    question: {
-      question: 'Which one?',
-      options: [
-        { label: 'The side view', file: 'img_a.png' },
-        { label: 'Neither', file: null },
-      ],
-    },
-  })
-  const buttons = (w: { findAll: (selector: string) => DOMWrapper<Element>[] }): DOMWrapper<Element>[] =>
-    w.findAll('[aria-label="Answers"] button')
+  const options = [
+    { label: 'The side view', file: 'img_a.png' },
+    { label: 'Neither', file: null },
+  ]
+  const asking = uiMessage({ content: 'Sure.\n\nWhich one?', questions: [{ question: 'Which one?', options }] })
+  interface Found {
+    findAll: (selector: string) => DOMWrapper<Element>[]
+  }
+  const buttons = (w: Found): DOMWrapper<Element>[] => w.findAll('.options button')
 
-  it('offers its options, and sends the one clicked', async () => {
-    const w = mount(ChatMessage, { props: { convId: 'c1', message, canAnswer: true } })
+  it('takes one of its options or an answer of your own', async () => {
+    const w = mount(ChatMessage, { props: { convId: 'c1', message: asking, canAnswer: true } })
     expect(buttons(w).map(b => b.text())).toEqual(['The side view', 'Neither'])
     await buttons(w)[1]?.trigger('click')
-    expect(w.emitted('answer')).toEqual([['Neither']])
+    await w.find('.own input').setValue(' both ')
+    await w.find('.own').trigger('submit')
+    expect(w.emitted('answer')).toEqual([['Neither'], ['both']])
   })
 
   it('leaves the words of an option whose picture is gone', async () => {
-    const w = mount(ChatMessage, { props: { convId: 'c1', message, canAnswer: true } })
-    await w.find('[aria-label="Answers"] img').trigger('error')
-    expect(w.findAll('[aria-label="Answers"] img')).toHaveLength(0)
+    const w = mount(ChatMessage, { props: { convId: 'c1', message: asking, canAnswer: true } })
+    await w.find('.options img').trigger('error')
+    expect(w.findAll('.options img')).toHaveLength(0)
     expect(buttons(w)).toHaveLength(2)
   })
 
   it('can no longer be answered once something follows it', () => {
-    const w = mount(ChatMessage, { props: { convId: 'c1', message } })
+    const w = mount(ChatMessage, { props: { convId: 'c1', message: asking } })
     expect(buttons(w).every(b => b.attributes('disabled') !== undefined)).toBe(true)
+    expect(w.find('.own').exists()).toBe(false)
+  })
+
+  it('shows the answer where it was given, and what came after below it', () => {
+    const message = uiMessage({
+      content: 'Sure.\n\nWhich one?\n\nDone.\n\nMore?',
+      questions: [
+        { question: 'Which one?', options, answer: 'The side view' },
+        { question: 'More?', options: [], answer: 'no thanks' },
+      ],
+    })
+    const w = mount(ChatMessage, { props: { convId: 'c1', message, canAnswer: true } })
+    expect(w.findAll('.markdown, .answered').map(e => e.text().replace(/\s+/g, ' '))).toEqual([
+      'Sure. Which one?',
+      'You picked: The side view',
+      'Done. More?',
+      'You answered: no thanks',
+    ])
+    expect(buttons(w)).toHaveLength(0)
   })
 })

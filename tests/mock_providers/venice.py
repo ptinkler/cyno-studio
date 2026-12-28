@@ -3,7 +3,7 @@
 The model picks the behaviour:
 
 text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-fixer (the same, and once more
-       when shown its picture), mock-asker (asks which picture is meant, then echoes the answer), mock-chat-drop (cuts
+       when shown its picture), mock-asker (asks which picture is meant, then draws the answer), mock-chat-drop (cuts
        the stream)
 image  mock-image (+ its edit twin), mock-image-slow, mock-image-drop (connection cut, like the VPN's 60 s idle cut),
        mock-image-filtered (content filter), mock-image-rejected (HTTP 400 with Venice's message)
@@ -201,11 +201,6 @@ def _call_chunks(
     ]
 
 
-def _asked_question(messages: list[JsonValue]) -> bool:
-    """Whether the chat already has an ask_user call."""
-    return '"name": "ask_user"' in json.dumps(messages)
-
-
 def _which_picture(messages: list[JsonValue]) -> dict[str, JsonValue]:
     """A question offering the chat's first two pictures and an answer in words alone."""
     ids = list(dict.fromkeys(m[1] for m in re.finditer(r"\[picture id: (\w+)\]", json.dumps(messages))))[:2]
@@ -223,9 +218,11 @@ def reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) 
     if draws and tools:
         return _call_chunks("generate_image", {"prompt": _last_text(messages)}, usage)
     if model == "mock-asker":
-        if not _asked_question(messages):
+        last = as_object(messages[-1])
+        if last.get("role") != "tool":
             return _call_chunks("ask_user", _which_picture(messages), usage)
-        asked_tool = False
+        if '"answer"' in _text(last.get("content")):
+            return _call_chunks("generate_image", {"prompt": _text(last.get("content"))}, usage)
     text = "Here it is." if asked_tool else f"You said: {_last_text(messages)}"
     words = [f"{w} " for w in text.split(" ")]
     return [

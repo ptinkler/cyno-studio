@@ -1,29 +1,27 @@
-"""The chat model's question to the user: put in the reply's words, its options kept beside them as buttons."""
+"""The chat model's question to the user: the reply stops at it, and carries on once it is answered."""
 
-import json
 from collections.abc import Mapping
 
+from web.chat import wordings
 from web.chat.turn_generation import GenerationTurn
 from web.jsonutil import as_list, as_object, as_str
 from web.types import JsonValue
 
 
 class AskTurn(GenerationTurn):
-    """A turn whose chat model may ask instead of making something; the user's next message is the answer."""
+    """A turn whose chat model may ask the user something before it goes on."""
 
-    asked: bool = False  # the reply ends with a question: nothing more runs in it
+    asked: bool = False  # the reply stops at a question until it is answered
 
     def _ask(self, args: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
         question = (as_str(args.get("question")) or "").strip()
         if not question:
             return {"ok": False, "error": "question is required"}
-        if not self.content.rstrip().endswith(question):  # some models write it out as well
+        if not self.content[len(self.kept) :].rstrip().endswith(question):  # some models write it out as well
             self._say(question)
         options = [o for raw in as_list(args.get("options")) if (o := self._option(raw))]
-        msg = self.db.get_chat_message(self.message_id)
-        earlier = msg.questions if msg else []  # a redone reply keeps those its other wordings ask
-        asked: dict[str, JsonValue] = {"question": question, "options": options}
-        self.db.update_chat_message(self.message_id, questions_json=json.dumps([*earlier, asked]))
+        self.questions.append({"question": question, "options": options, "answer": None})
+        self.db.update_chat_message(self.message_id, questions_json=wordings.questions_json(self.questions))
         self.asked = True
         return {"ok": True}
 
