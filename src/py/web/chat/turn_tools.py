@@ -20,6 +20,7 @@ from web.chat.generation import (
 )
 from web.chat.tools import (
     AUDIO_TOOL_RESULT,
+    EDITING_HOW,
     IMAGE_TOOL_RESULT,
     TOOLS_AUDIO,
     TOOLS_IMAGE,
@@ -42,13 +43,15 @@ class _ToolFunction(TypedDict):
     arguments: str
 
 
-class _ToolCall(TypedDict):
+class ToolCall(TypedDict):
+    """One call the chat model made, put together from its streamed pieces."""
+
     id: str
     type: str
     function: _ToolFunction
 
 
-def _as_json(tool_calls: list[_ToolCall]) -> list[JsonValue]:
+def as_json(tool_calls: list[ToolCall]) -> list[JsonValue]:
     """The tool calls as they go back to the model in the assistant message."""
     return [
         {
@@ -84,15 +87,25 @@ class ToolsTurn(GenerationTurn):
             text, tool_calls = self._stream_round(model, messages, tools, may_call=may_call)
             if self.cancel.is_set() or not may_call or not tool_calls:  # a call made when it may not isn't run
                 return
-            messages.append({"role": "assistant", "content": text or None, "tool_calls": _as_json(tool_calls)})
+            messages.append({"role": "assistant", "content": text or None, "tool_calls": as_json(tool_calls)})
             results = self._run_tool_calls(tool_calls, messages)
             if results is None:
                 return
             after = self._after_tools(text, tool_calls, results)
-            if after == "write":
-                self._write_after_media(model, messages, tools)
             if after != "again":
+                self._finish_media(model, messages, tools, after)
                 return
+
+    def _finish_media(
+        self,
+        model: str,
+        messages: list[dict[str, JsonValue]],
+        tools: list[dict[str, JsonValue]] | None,
+        after: Literal["done", "write"],
+    ) -> None:
+        """End the reply once its media is made: with its words, if it has none yet."""
+        if after == "write":
+            self._write_after_media(model, messages, tools)
 
     def _write_after_media(
         self, model: str, messages: list[dict[str, JsonValue]], tools: list[dict[str, JsonValue]] | None
@@ -107,7 +120,7 @@ class ToolsTurn(GenerationTurn):
             self._stream_round(model, messages, tools, may_call=False)
 
     def _run_tool_calls(
-        self, tool_calls: list[_ToolCall], messages: list[dict[str, JsonValue]]
+        self, tool_calls: list[ToolCall], messages: list[dict[str, JsonValue]]
     ) -> list[dict[str, JsonValue]] | None:
         """Run each tool call, adding its result to `messages`; None if the turn was cancelled."""
         results: list[dict[str, JsonValue]] = []
@@ -121,7 +134,7 @@ class ToolsTurn(GenerationTurn):
 
     @staticmethod
     def _after_tools(
-        text: str, tool_calls: list[_ToolCall], results: list[dict[str, JsonValue]]
+        text: str, tool_calls: list[ToolCall], results: list[dict[str, JsonValue]]
     ) -> Literal["done", "write", "again"]:
         """What follows a round's calls: nothing, the reply's words, or another round with tools."""
         # A moderation block ends the turn: the user chooses Retry or
@@ -146,7 +159,8 @@ class ToolsTurn(GenerationTurn):
             image = model_info("image", self.s.image_model) or {}
             tool = with_choices(TOOLS_IMAGE, image.get("aspect_ratios") or [])
             if self._accepts_refs():
-                tool = with_references(tool, _at_most("Pictures to give the image model, in order.", self._max_refs()))
+                what = _at_most("Pictures to give the image model, in order.", self._max_refs())
+                tool = with_references(tool, f"{what} {EDITING_HOW}")
             tools.append(tool)
         if self.s.video_model:
             video = model_info("video", self.s.video_model)
@@ -169,7 +183,7 @@ class ToolsTurn(GenerationTurn):
         return 0.0
 
     @staticmethod
-    def _merge_tool_call_deltas(calls: dict[int, _ToolCall], deltas: list[ToolCallDelta]) -> None:
+    def _merge_tool_call_deltas(calls: dict[int, ToolCall], deltas: list[ToolCallDelta]) -> None:
         """Fold streamed tool-call fragments into the calls built so far (by slot index)."""
         for tc in deltas:
             slot = calls.setdefault(
@@ -184,6 +198,23 @@ class ToolsTurn(GenerationTurn):
             slot["function"]["name"] += fn_name if isinstance(fn_name, str) else ""
             slot["function"]["arguments"] += arguments if isinstance(arguments, str) else ""
 
+    def _new_paragraph(self) -> None:
+        if self.content and not self.content.endswith("\n\n"):
+            self._append("\n\n")
+
+    def _say(self, text: str) -> None:
+        """Add words to the reply, as a paragraph of their own."""
+        if text.strip():
+            self._new_paragraph()
+            self._append(text.strip())
+
+    def _take_words(self, content: object, *, quiet: bool) -> str:
+        """The words in a streamed piece, sent on to the UI unless `quiet`."""
+        words = content if isinstance(content, str) else ""
+        if words and not quiet:
+            self._append(words)
+        return words
+
     def _stream_round(
         self,
         model: str,
@@ -191,13 +222,14 @@ class ToolsTurn(GenerationTurn):
         tools: list[dict[str, JsonValue]] | None,
         *,
         may_call: bool,
-    ) -> tuple[str, list[_ToolCall]]:
-        """One chat completion, streamed to the UI."""
+        quiet: bool = False,
+    ) -> tuple[str, list[ToolCall]]:
+        """One chat completion, streamed to the UI (`quiet`: only returned)."""
         text = ""
-        calls: dict[int, _ToolCall] = {}
+        calls: dict[int, ToolCall] = {}
         finish = None
-        if self.content and not self.content.endswith("\n\n"):
-            self._append("\n\n")
+        if not quiet:
+            self._new_paragraph()
         options = StreamOptions(
             tools,
             tool_choice=None if may_call or not tools else "none",
@@ -215,10 +247,7 @@ class ToolsTurn(GenerationTurn):
                 for choice in chunk.get("choices") or []:
                     finish = choice.get("finish_reason") or finish
                     delta = choice.get("delta") or {}
-                    content = delta.get("content")
-                    if isinstance(content, str) and content:
-                        text += content
-                        self._append(content)
+                    text += self._take_words(delta.get("content"), quiet=quiet)
                     self._merge_tool_call_deltas(calls, delta.get("tool_calls") or [])
         finally:  # a round that stops early still happened, and its provider may still have billed it
             call.tools = [c["function"]["name"] for c in calls.values() if c["function"]["name"]]
@@ -241,7 +270,7 @@ class ToolsTurn(GenerationTurn):
         )
         return text, tool_calls
 
-    def _run_tool(self, call: _ToolCall) -> dict[str, JsonValue]:
+    def _run_tool(self, call: ToolCall) -> dict[str, JsonValue]:
         name = call["function"]["name"]
         args, error = self._parse_tool_arguments(call["function"]["arguments"])
         if args is None:

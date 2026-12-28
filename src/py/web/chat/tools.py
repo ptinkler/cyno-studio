@@ -102,6 +102,12 @@ def with_choices(
     return {**tool, "function": {**fn, "parameters": {**params, "properties": properties}}}
 
 
+EDITING_HOW = (
+    "To change a picture, put it first. Say in the prompt what each picture is for and what to take from it "
+    '("image 1 is the scene, image 2 is the character"), and describe the whole finished picture, '
+    "including what stays the same."
+)
+
 REFERENCES_HOW = (
     'Ids of pictures from this chat or its characters, from their "[picture id: …]" tags, e.g. ["a3f9c2e1", "c12"]. '
     "Leave out to send none."

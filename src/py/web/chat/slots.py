@@ -63,6 +63,21 @@ def into_slot(card: MediaItem, fresh: MediaFields) -> MediaItem:
     }
 
 
+def showing(item: MediaFields, index: int) -> MediaFields | None:
+    """The fields that make version `index` the live one, counted as `all_versions` counts; None: no such one."""
+    versions, _ = all_versions(item)
+    if not 0 <= index < len(versions):
+        return None
+    chosen = versions.pop(index)
+    return {
+        **as_live(chosen),
+        "moderated": bool(chosen.get("moderated")),
+        "versions": versions,
+        "version_shown": index,
+        "tries_from": None,  # the user picked, so the tries are no longer side by side
+    }
+
+
 def slot_of(media: list[MediaItem], kind: str | None) -> int | None:
     """Where the response's card of this kind is (None: it has none yet)."""
     return next((i for i, m in enumerate(media) if m.get("kind") == kind and m.get("source") == "generated"), None)

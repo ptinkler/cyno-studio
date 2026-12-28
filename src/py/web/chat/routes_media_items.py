@@ -199,6 +199,7 @@ def _replace_item(
         "params": rerun.params,
         "versions": versions,
         "version_shown": len(versions),
+        "tries_from": None,
     }
     stored: MediaFields = {**rerunning, "moderated": False, "hidden": None, "call": None, "call_result": None}
     msg = get_db().update_chat_media_item(message_id, media_id, **stored)
@@ -231,16 +232,9 @@ def api_show_media_version(message_id: int, media_id: str, data: ShowMediaVersio
             raise HTTPException(404, "Media not found")
         if item.get("status") == "pending":
             raise HTTPException(409, "Wait for the generation to finish first")
-        versions, _ = slots.all_versions(item)
-        if not 0 <= data.index < len(versions):
+        live = slots.showing(item, data.index)
+        if live is None:
             raise HTTPException(400, "No such version")
-        chosen = versions.pop(data.index)
-        live: MediaFields = {
-            **slots.as_live(chosen),
-            "moderated": bool(chosen.get("moderated")),
-            "versions": versions,
-            "version_shown": data.index,
-        }
         updated = db.update_chat_media_item(message_id, media_id, **live)
         if not updated:
             raise HTTPException(404, "Message not found")

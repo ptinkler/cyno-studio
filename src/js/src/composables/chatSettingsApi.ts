@@ -44,6 +44,8 @@ export const fetchSettings = () => api.get('/api/chat/settings')
 // The text model that names new chats ('' / null = the chat's own model)
 export const setTitleModel = (titleModel: string | null) =>
   api.put('/api/chat/settings/title-model', { title_model: titleModel })
+// Whether the chat model may look at a picture it made and try once more
+export const setAllowRetries = (allow: boolean) => api.put('/api/chat/settings/allow-retries', { allow_retries: allow })
 // Starred models per picker kind
 export const setModelFavourites = (modelFavourites: Schemas['ModelFavouritesIn']['model_favourites']) =>
   api.put('/api/chat/settings/model-favourites', { model_favourites: modelFavourites })

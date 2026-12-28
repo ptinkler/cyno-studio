@@ -23,6 +23,31 @@ export function versionEntries(item: MediaCard): VersionEntry[] {
   return [...others.slice(0, at), ...live, ...others.slice(at)].map((v, index) => ({ ...v, index }))
 }
 
+export interface Try {
+  /** Its place among the versions (what picking it sends). */
+  index: number
+  /** The card as it is with this version showing. */
+  card: MediaCard
+  /** The one the chat uses for now. */
+  live: boolean
+}
+
+/** One reply's tries at a picture, to see side by side until one is picked (empty: there is nothing to pick). */
+export function triesOf(item: MediaCard): Try[] {
+  const from = item.tries_from
+  if (from == null || item.status === 'error') return []
+  const at = shownIndex(item)
+  const others = [...(item.versions ?? [])]
+  const all = [
+    ...others.slice(0, at).map(v => ({ ...item, ...v })),
+    item,
+    ...others.slice(at).map(v => ({ ...item, ...v })),
+  ]
+  const tries = all.map((card, index) => ({ index, card, live: index === at })).slice(from)
+  const seen = tries.filter(t => t.live || !!t.card.file)
+  return seen.length > 1 ? seen : []
+}
+
 /** The versions the arrows step through: the hidden ones only when asked, and always the one showing. */
 export function steps(item: MediaCard, showHidden: boolean): number[] {
   const here = shownIndex(item)

@@ -26,11 +26,12 @@ class ChatStatus(BaseModel):
 
 
 class ChatSettings(BaseModel):
-    """The user's chat settings: the title model, starred models and presets."""
+    """The user's chat settings: the title model, starred models, presets and whether pictures are retried."""
 
     title_model: str | None
     model_favourites: dict[str, list[str]]
     presets: list[dict[str, JsonValue]] | None  # None = never saved
+    allow_retries: bool  # the chat model looks at a picture it made and may try once more
 
 
 class Space(BaseModel):
@@ -139,6 +140,7 @@ class MediaCard(BaseModel):
     prompt_version: int | None = None  # which wording of the prompt it was made from
     versions: list[MediaVersion] | None = None  # the card's other versions
     version_shown: int | None = None  # where the live one sits among them (missing = last)
+    tries_from: int | None = None  # the versions from here on are one reply's tries, side by side until one is picked
 
 
 class Message(BaseModel):

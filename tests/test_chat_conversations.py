@@ -318,6 +318,7 @@ class TestCustomInstructions:
             "title_model": None,
             "model_favourites": {},
             "presets": None,
+            "allow_retries": False,
         }
         assert client.put("/api/chat/settings", json={}).status_code == 405
 

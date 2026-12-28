@@ -61,10 +61,14 @@ class ImageCall:
 
 
 class FakeImages:
-    """Stands in for ``openrouter.generate_image``: records each request and returns ``count`` PNGs."""
+    """Stands in for ``openrouter.generate_image``: records each request and returns ``count`` PNGs.
 
-    def __init__(self, count: int = 1, cost: float | None = 0.04) -> None:
-        """Set how many pictures each call returns and what they cost."""
+    Calls from the ``fail_from``th on (0 = the first) fail.
+    """
+
+    def __init__(self, count: int = 1, cost: float | None = 0.04, fail_from: int | None = None) -> None:
+        """Set how many pictures each call returns, what they cost and when they start failing."""
+        self.fail_from = fail_from
         self.count = count
         self.cost = cost
         self.calls: list[ImageCall] = []
@@ -73,6 +77,8 @@ class FakeImages:
         """Record the request and return the pictures."""
         input_images = [file_to_data_url(p) for p in req.ref_paths] or None
         self.calls.append(ImageCall(req.model, req.prompt, req.aspect_ratio, req.resolution, input_images))
+        if self.fail_from is not None and len(self.calls) > self.fail_from:
+            raise NopeError
         return [(png_bytes(), "image/png")] * self.count, self.cost
 
 

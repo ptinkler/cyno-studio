@@ -732,6 +732,15 @@ describe('ChatMessage earlier versions of a picture', () => {
     ).toBe(false)
   })
 
+  it('shows both tries side by side, and keeps the one picked', async () => {
+    const tried: MediaCard = { ...versioned, tries_from: 0 }
+    const w = mount(ChatMessage, { props: { ...reply([tried]).props, canSwitch: true } })
+    expect(w.findAll('.tries img')).toHaveLength(2)
+    expect(w.find('.ver-nav').exists()).toBe(false)
+    await w.findAll('.tries button')[0]?.trigger('click')
+    expect(w.emitted('media-version')).toEqual([[{ mediaId: tried.id, index: 0 }]])
+  })
+
   it('counts the live picture as the last version', () => {
     const w = mount(ChatMessage, reply([versioned]))
     expect(w.find('.ver-nav span').text()).toBe('2/2')

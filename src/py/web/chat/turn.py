@@ -2,7 +2,7 @@
 
 Streams the chat model, runs its generate_image/generate_video/create_* tools via the generation module,
 persists everything, and starts video pollers for async jobs. The work is layered over several modules
-(`turn_base` -> `turn_history` -> `turn_generation` -> `turn_edit_tools` -> `turn_tools`); this one adds
+(`turn_base` -> `turn_history` -> `turn_generation` -> `turn_tools` -> `turn_review`); this one adds
 the entry point, the explicit image/video/audio modes and the title.
 """
 
@@ -27,7 +27,7 @@ from web.chat.errors import (
 from web.chat.helpers import shown_message
 from web.chat.schemas import DoneEvent, ErrorEvent, TitleEvent
 from web.chat.turn_generation import ImageSpec, VideoSpec
-from web.chat.turn_tools import ToolsTurn
+from web.chat.turn_review import ReviewTurn
 from web.core.env import text_env
 from web.core.metadata.models import ChatMessage
 from web.core.threads import start_as_caller
@@ -48,7 +48,7 @@ class _TitleJob(TypedDict):
     thread: threading.Thread | None
 
 
-class Turn(ToolsTurn):
+class Turn(ReviewTurn):
     """Runs one assistant turn and persists it. `emit` receives UI events."""
 
     def run(self) -> None:

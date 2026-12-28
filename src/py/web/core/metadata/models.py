@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Self, TypedDict, cast, overload
 
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from web.core.metadata.media_item import MediaItem, as_json
@@ -407,7 +407,7 @@ class ChatSpace(TenantOwned, Created, Edited, Base):
 
 
 class ChatSettings(TenantOwned, Edited, Base):
-    """Represent the current user's chat settings (one row): the title model, starred models and presets."""
+    """Represent the current user's chat settings (one row): the title model, starred models, presets, retries."""
 
     __tablename__ = "chat_settings"
     id: Mapped[int] = mapped_column(primary_key=True)  # always 1
@@ -417,6 +417,8 @@ class ChatSettings(TenantOwned, Edited, Base):
     model_favourites_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The composer's presets (named model + option snapshots); the frontend owns their shape
     presets_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The chat model looks at each picture it makes and may try once more
+    allow_retries: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     @property
     def model_favourites(self) -> dict[str, list[str]]:
@@ -445,13 +447,14 @@ class ChatSettings(TenantOwned, Edited, Base):
         self.presets_json = json.dumps(value)
 
     def to_dict(self) -> dict[str, JsonValue]:
-        """Serialize the title model, model favourites and presets."""
+        """Serialize the settings."""
         favourites: dict[str, JsonValue] = {kind: list[JsonValue](ids) for kind, ids in self.model_favourites.items()}
         presets = self.presets
         return {
             "title_model": self.title_model,
             "model_favourites": favourites,
             "presets": None if presets is None else list[JsonValue](presets),
+            "allow_retries": bool(self.allow_retries),
         }
 
 

@@ -1643,6 +1643,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/settings/allow-retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Api Set Allow Retries
+         * @description Let the chat model look at each picture it makes and try once more (off by default).
+         */
+        put: operations["api_set_allow_retries_api_chat_settings_allow_retries_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/settings/model-favourites": {
         parameters: {
             query?: never;
@@ -2383,6 +2403,14 @@ export interface components {
             known?: number[];
         };
         /**
+         * AllowRetriesIn
+         * @description Whether the chat model may look at a picture it made and try once more.
+         */
+        AllowRetriesIn: {
+            /** Allow Retries */
+            allow_retries: boolean;
+        };
+        /**
          * AttachedFile
          * @description The name an uploaded attachment was stored under in the chat.
          */
@@ -2631,9 +2659,11 @@ export interface components {
         };
         /**
          * ChatSettings
-         * @description The user's chat settings: the title model, starred models and presets.
+         * @description The user's chat settings: the title model, starred models, presets and whether pictures are retried.
          */
         ChatSettings: {
+            /** Allow Retries */
+            allow_retries: boolean;
             /** Model Favourites */
             model_favourites: {
                 [key: string]: string[];
@@ -3704,6 +3734,8 @@ export interface components {
             status: "pending" | "done" | "error";
             /** Text */
             text?: string | null;
+            /** Tries From */
+            tries_from?: number | null;
             /** Version Shown */
             version_shown?: number | null;
             /** Versions */
@@ -3925,6 +3957,8 @@ export interface components {
             status: "pending" | "done" | "error";
             /** Text */
             text?: string | null;
+            /** Tries From */
+            tries_from?: number | null;
             /** Version Shown */
             version_shown?: number | null;
             /** Versions */
@@ -8065,6 +8099,41 @@ export interface operations {
             };
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_set_allow_retries_api_chat_settings_allow_retries_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                user_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowRetriesIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

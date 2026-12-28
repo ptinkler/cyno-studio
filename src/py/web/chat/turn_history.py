@@ -15,6 +15,8 @@ from web.types import JsonValue
 
 log = logging.getLogger(__name__)
 
+REVIEW_PICTURES = 2  # both tries of a picture, when the chat model may look at what it made
+
 
 def _with_cast(messages: list[dict[str, JsonValue]], parts: list[dict[str, JsonValue]]) -> None:
     """Put the characters' parts in front of the first user message (a message of their own when there is none)."""
@@ -35,6 +37,13 @@ class HistoryTurn(TurnBase):
 
     def _last_user(self) -> ChatMessage | None:
         return next((m for m in reversed(self.history) if m.role == "user"), None)
+
+    def _reviews(self) -> bool:
+        """Whether the chat model looks at a picture it made: the setting is on, and it can take the pictures."""
+        info = model_info("text", self.s.text_model)
+        limit = (info or {}).get("max_images")
+        sees = info is None or "image" in (info.get("input_modalities") or [])
+        return self.allow_retries and sees and (limit is None or limit > REVIEW_PICTURES)
 
     def pictures(self) -> dict[str, str]:
         """Every picture the chat model can name, by its id: the chat's (the version showing) and the characters'."""
@@ -78,6 +87,8 @@ class HistoryTurn(TurnBase):
         info = model_info("text", self.s.text_model) or {}
         # A model that takes few pictures gets the characters' first, then the chat's newest
         limit = info.get("max_images")
+        if limit and as_tool_calls and self._reviews():
+            limit -= REVIEW_PICTURES
         cast = cast_parts(self.characters, vision=vision, max_images=limit)
         left = None if limit is None else limit - sum(p["type"] == "image_url" for p in cast)
         messages += conversation(

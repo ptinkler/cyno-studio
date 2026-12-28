@@ -8,10 +8,11 @@ import { chatMediaPreviewUrl, chatMediaUrl } from '../../composables/chatFilesAp
 import type { GenerationItem, ImagePick, RegenerateRequest, UiMessage } from '../../composables/studioTypes'
 import { useRedoBox } from '../../composables/useRedoBox'
 import { bigView } from '../../utils/chatMedia'
-import { afterHiding, earlierWording, shownIndex } from '../../utils/mediaVersions'
+import { afterHiding, earlierWording, shownIndex, triesOf } from '../../utils/mediaVersions'
 import { cardParams, cardSpecs } from '../../utils/cardSpecs'
 import MediaInfo from './MediaInfo.vue'
 import MediaVersionNav from './MediaVersionNav.vue'
+import MediaTries from './MediaTries.vue'
 import MediaPending from './MediaPending.vue'
 import MediaFailed from './MediaFailed.vue'
 import TranscriptView from './TranscriptView.vue'
@@ -51,6 +52,7 @@ const chatModels = inject(chatModelsKey, { text: [], image: [], video: [], audio
 // The settings this item was made with (see utils/cardSpecs)
 const params = computed(() => cardParams(props.item.params))
 const specs = computed(() => cardSpecs(props.item.kind, params.value))
+const tries = computed(() => triesOf(props.item))
 
 const loop = ref(true) // a chat's clips loop, as short generations are meant to be watched
 const mediaUrl = (item: MediaCard): string => chatMediaUrl(props.convId, item.file ?? '')
@@ -90,8 +92,19 @@ const requestItem = ref<MediaCard | null>(null)
 </script>
 
 <template>
-  <div class="media-item" :class="[item.kind, { failed: item.status === 'error' }]">
-    <div v-if="item.status === 'done' && item.file" v-ratio class="frame">
+  <div class="media-item" :class="[item.kind, { failed: item.status === 'error', wide: tries.length }]">
+    <MediaTries
+      v-if="tries.length"
+      :tries="tries"
+      :conv-id="convId"
+      :can-pick="canSwitch"
+      :specs="specs"
+      :created-at="message.created_at"
+      @open="card => emit('open-media', big(card))"
+      @pick="index => emit('media-version', { mediaId: item.id, index })"
+    />
+
+    <div v-else-if="item.status === 'done' && item.file" v-ratio class="frame">
       <img
         v-if="item.kind === 'image'"
         :src="mediaPreview(item)"
@@ -235,6 +248,10 @@ const requestItem = ref<MediaCard | null>(null)
   position: relative;
   width: fit-content;
   max-width: 100%;
+}
+/* Two tries side by side need the row, not one picture's width */
+.media-item.wide {
+  width: 100%;
 }
 .frame {
   --player-max-h: var(--media-max-h, 30.6667rem);
