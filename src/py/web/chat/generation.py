@@ -18,11 +18,11 @@ from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import CHAT_PREVIEW_SIZE, IMAGE_EXTS, TITLE_SECONDS
 from web.chat.errors import EmptyPromptError
 from web.chat.helpers import branch_to, conversation_dir, effective_ids
-from web.chat.tools import AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
+from web.chat.tools import ASK_RESULT, ASK_USER, AUDIO_TOOL_RESULT, IMAGE_TOOL_RESULT, TITLE_PROMPT, VIDEO_TOOL_RESULT
 from web.core import request_log
 from web.core.metadata import MediaFields, MediaItem, get_db
 from web.core.metadata.models import ChatMessage
-from web.jsonutil import as_list, as_object, as_objects
+from web.jsonutil import as_list, as_object, as_objects, as_str
 from web.media import scrub, thumbs
 from web.providers import ImageRequest, StreamOptions, VideoRequest, openrouter, pollo, stream_chat
 from web.types import JsonValue, VideoJob
@@ -276,6 +276,8 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     Media made straight from the user's message (Image / Video / Audio mode) is a note, never a call the model
     didn't make. Media set aside by a redo that made none leaves only the words.
     """
+    if as_tool_calls and (asked := msg.question) and not msg.shown_media:
+        return _replayed_question(msg, asked)
     if msg.media_set_aside:
         return [{"role": "assistant", "content": msg.content}] if msg.content else []
     called = [i for i in msg.media if i.get("call")]
@@ -301,6 +303,20 @@ def _assistant_messages(msg: ChatMessage, *, as_tool_calls: bool) -> list[dict[s
     notes = (_direct_note(item) if msg.mode in DIRECT_MODES else _media_note(item) for item in msg.media)
     text = "\n\n".join(filter(None, [msg.content or "", "\n".join(notes)]))
     return [{"role": "assistant", "content": text}] if text else []
+
+
+def _replayed_question(msg: ChatMessage, asked: dict[str, JsonValue]) -> list[dict[str, JsonValue]]:
+    """A reply that asked the user something, as the call it made: the options are what the answer picks from."""
+    question = as_str(asked.get("question")) or ""
+    options = [{k: o[k] for k in ("label", "picture") if o.get(k)} for o in as_objects(asked.get("options"))]
+    call_id = f"m{msg.id}_ask"
+    arguments = json.dumps({"question": question, "options": options})
+    call = {"id": call_id, "type": "function", "function": {"name": ASK_USER, "arguments": arguments}}
+    before = msg.content.rstrip().removesuffix(question).rstrip()
+    return [
+        {"role": "assistant", "content": before or None, "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": call_id, "content": ASK_RESULT},
+    ]
 
 
 def _replayed_versions(msg: ChatMessage, called: list[MediaItem]) -> list[dict[str, JsonValue]]:

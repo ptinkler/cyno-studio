@@ -136,6 +136,7 @@ const SURFACE = [
   'retry',
   'editMessage',
   'resendMessage',
+  'answer',
   'switchBranch',
   'forkFrom',
   'regenerateMedia',

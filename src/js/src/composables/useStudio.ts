@@ -173,7 +173,7 @@ export function useStudio({
   })
   const { loadLists, openThread, newThread, setThreadKind, deleteExchange, switchBranch, forkFrom } = threadApi
 
-  const { runTurn, send, retry, editMessage, resendMessage, stop } = useStudioTurns({
+  const { runTurn, send, retry, editMessage, resendMessage, answer, stop } = useStudioTurns({
     state: { ...state, streamingId, draft, lane, sendingIds, canSend },
     composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, written },
     thread: { openThread, ensureThread, messageIndex },
@@ -337,6 +337,7 @@ export function useStudio({
     retry,
     editMessage,
     resendMessage,
+    answer,
     switchBranch,
     forkFrom,
     regenerateMedia,

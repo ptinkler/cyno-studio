@@ -1,5 +1,6 @@
 """The state every layer of a chat turn shares: the conversation, settings, message row and cost."""
 
+import json
 import logging
 import threading
 from collections.abc import Callable
@@ -102,9 +103,27 @@ class TurnBase:
         # The media this turn made, in order (each tool call notes what it made, to keep the call with it)
         self.made: list[MediaItem] = []
 
+    def _save_spend(self) -> None:
+        """Store the calls and cost so far, so a server restart mid-reply doesn't lose them."""
+        self.db.update_chat_message(
+            self.message_id,
+            cost=round(self.cost, 6) if self.cost else None,
+            calls_json=json.dumps(self.calls) if self.calls else None,
+        )
+
     def _append(self, text: str) -> None:
         self.content += text
         self.emit(DeltaEvent(type="delta", text=text))
+
+    def _new_paragraph(self) -> None:
+        if self.content and not self.content.endswith("\n\n"):
+            self._append("\n\n")
+
+    def _say(self, text: str) -> None:
+        """Add words to the reply, as a paragraph of their own."""
+        if text.strip():
+            self._new_paragraph()
+            self._append(text.strip())
 
     def _add_media(self, item: MediaItem) -> None:
         """Put a new generation in the response: the newest version of its kind's card, or that kind's first card.

@@ -167,6 +167,21 @@ for (const choice of THEMES) {
       await shoot(page, `character-looks-${choice}`)
     })
 
+    test('a question with pictures to pick from', async ({ page }) => {
+      await newThread(page)
+      await pickModel(page, 'Chat', 'Venice: Mock Asker')
+      await pickModel(page, 'Image', 'Venice: Mock Image')
+      await setMode(page, 'Image')
+      await send(page, 'a robot')
+      await expect(replies(page).last().locator('.media-grid img')).toHaveCount(1)
+      await expect(page.locator('.compose .sendbtn')).toHaveAttribute('aria-label', 'Send')
+      await setMode(page, 'Auto')
+      await send(page, 'move the arms')
+      await expect(replies(page).last().getByRole('button', { name: 'Start afresh' })).toBeEnabled()
+      await expect(page.locator('.toast-message')).toHaveCount(0, { timeout: 15_000 })
+      await shoot(page, `question-${choice}`)
+    })
+
     test('two tries at a picture', async ({ page }) => {
       const on = await page.request.put('/api/chat/settings/allow-retries', { data: { allow_retries: true } })
       expect(on.ok()).toBe(true)

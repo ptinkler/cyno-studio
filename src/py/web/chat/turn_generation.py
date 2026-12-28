@@ -128,6 +128,7 @@ class GenerationTurn(HistoryTurn):
         cost = result[1]
         if cost:
             self.cost += float(cost)
+            self._save_spend()
         self._store_images(item, params, prompt, result)
 
     def _generate_video(self, spec: VideoSpec) -> None:

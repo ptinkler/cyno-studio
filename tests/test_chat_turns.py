@@ -82,6 +82,7 @@ class TestTurns:
         assert [jp.text(t, "function", "name") for t in jp.rows(jp.must(stream.calls[0].tools))] == [
             "generate_image",
             "generate_video",
+            "ask_user",
         ]
         assert len(stream.calls) == 1  # reply written + image made → complete
         assert images.calls[0].model == "i/model"

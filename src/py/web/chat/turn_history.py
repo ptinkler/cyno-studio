@@ -47,11 +47,14 @@ class HistoryTurn(TurnBase):
 
     def pictures(self) -> dict[str, str]:
         """Every picture the chat model can name, by its id: the chat's (the version showing) and the characters'."""
+        return {**self._chat_pictures(), **picture_refs(self.characters)}
+
+    def _chat_pictures(self) -> dict[str, str]:
         found: dict[str, str] = {}
         for item in [*(i for m in self.history for i in m.shown_media), *self.media]:
             if item.get("kind") == "image" and (file := item.get("file")):
                 found[item["id"]] = file
-        return {**found, **picture_refs(self.characters)}
+        return found
 
     def _latest_video(self) -> str | None:
         """The most recent finished video (this turn first, then history)."""

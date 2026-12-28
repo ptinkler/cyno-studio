@@ -104,6 +104,7 @@ def _conversation_out(
                 "error": m.error,
                 "cost": m.cost,
                 "text_versions_json": m.text_versions_json,
+                "questions_json": m.questions_json,
                 "created_at": iso(m.created_at),
             }
             for m in db.get_chat_messages(conv.id)
@@ -300,6 +301,7 @@ def _messages(data: Mapping[str, JsonValue]) -> list["NativeMessage"]:
                 "error": "Still being written when exported" if status == "streaming" else _str(m.get("error")),
                 "cost": _num(m.get("cost")),
                 "text_versions_json": _str(m.get("text_versions_json")),
+                "questions_json": _str(m.get("questions_json")),
                 "created_at": _when(m.get("created_at")) or local_now(),
             }
         )

@@ -306,6 +306,17 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
 
   const resendMessage = (msg: UiMessage): Promise<void> => editMessage(msg, msg.content)
 
+  // An option of a reply's question, sent as the user's message. The chat model asked it, so it goes back to the chat
+  // model whatever the composer is set to; the draft and its attachments stay.
+  async function answer(text: string): Promise<void> {
+    const id = active.value
+    if (sending.value || submitting || !id) return
+    const settings = { ...turnSettings(), mode: 'auto' as const }
+    const tempUser: UiMessage = reactive({ ...localPrompt(id, text, [], settings.mode), lane: null })
+    messages.value.push(tempUser)
+    await runTurn(sendChatMessage, id, { ...settings, content: text, attachments: [], lane: null }, tempUser)
+  }
+
   async function stop(): Promise<void> {
     const id = streamingId.value
     if (typeof id !== 'number') return
@@ -316,5 +327,5 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     }
   }
 
-  return { runTurn, send, retry, editMessage, resendMessage, stop }
+  return { runTurn, send, retry, editMessage, resendMessage, answer, stop }
 }

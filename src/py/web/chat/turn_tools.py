@@ -19,9 +19,11 @@ from web.chat.generation import (
     is_moderation_error,
 )
 from web.chat.tools import (
+    ASK_USER,
     AUDIO_TOOL_RESULT,
-    EDITING_HOW,
+    IMAGE_MODEL_SEES,
     IMAGE_TOOL_RESULT,
+    TOOLS_ASK,
     TOOLS_AUDIO,
     TOOLS_IMAGE,
     TOOLS_VIDEO,
@@ -29,7 +31,8 @@ from web.chat.tools import (
     with_choices,
     with_references,
 )
-from web.chat.turn_generation import GenerationTurn, ImageSpec, VideoSpec
+from web.chat.turn_ask import AskTurn
+from web.chat.turn_generation import ImageSpec, VideoSpec
 from web.core import request_log
 from web.jsonutil import loads
 from web.providers import StreamOptions, openrouter, stream_chat
@@ -66,7 +69,7 @@ def as_json(tool_calls: list[ToolCall]) -> list[JsonValue]:
 MEDIA_TOOLS = ("generate_image", "generate_video", "generate_audio")
 
 
-class ToolsTurn(GenerationTurn):
+class ToolsTurn(AskTurn):
     """The chat model's tool loop: streaming a round, running its generate_* and character / instruction calls."""
 
     def _chat(self, *, tools_enabled: bool) -> None:
@@ -122,13 +125,16 @@ class ToolsTurn(GenerationTurn):
     def _run_tool_calls(
         self, tool_calls: list[ToolCall], messages: list[dict[str, JsonValue]]
     ) -> list[dict[str, JsonValue]] | None:
-        """Run each tool call, adding its result to `messages`; None if the turn was cancelled."""
+        """Run each tool call, adding its result to `messages`; None if the turn ends here (cancelled, or a question).
+
+        A question goes first: what was called beside it waits for the answer.
+        """
         results: list[dict[str, JsonValue]] = []
-        for call in tool_calls:
+        for call in sorted(tool_calls, key=lambda c: c["function"]["name"] != ASK_USER):
             result = self._run_tool(call)
             results.append(result)
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
-            if self.cancel.is_set():
+            if self.cancel.is_set() or self.asked:
                 return None
         return results
 
@@ -160,7 +166,7 @@ class ToolsTurn(GenerationTurn):
             tool = with_choices(TOOLS_IMAGE, image.get("aspect_ratios") or [])
             if self._accepts_refs():
                 what = _at_most("Pictures to give the image model, in order.", self._max_refs())
-                tool = with_references(tool, f"{what} {EDITING_HOW}")
+                tool = with_references(tool, what, "" if image.get("conversational") else IMAGE_MODEL_SEES)
             tools.append(tool)
         if self.s.video_model:
             video = model_info("video", self.s.video_model)
@@ -171,6 +177,7 @@ class ToolsTurn(GenerationTurn):
             tools.append(with_references(tool, what) if what else tool)
         if self.s.audio_model:
             tools.append(TOOLS_AUDIO)
+        tools.append(TOOLS_ASK)
         return tools
 
     def _add_chunk_cost(self, chunk: ChatChunk) -> float:
@@ -197,16 +204,6 @@ class ToolsTurn(GenerationTurn):
             fn_name, arguments = fn.get("name"), fn.get("arguments")
             slot["function"]["name"] += fn_name if isinstance(fn_name, str) else ""
             slot["function"]["arguments"] += arguments if isinstance(arguments, str) else ""
-
-    def _new_paragraph(self) -> None:
-        if self.content and not self.content.endswith("\n\n"):
-            self._append("\n\n")
-
-    def _say(self, text: str) -> None:
-        """Add words to the reply, as a paragraph of their own."""
-        if text.strip():
-            self._new_paragraph()
-            self._append(text.strip())
 
     def _take_words(self, content: object, *, quiet: bool) -> str:
         """The words in a streamed piece, sent on to the UI unless `quiet`."""
@@ -253,6 +250,7 @@ class ToolsTurn(GenerationTurn):
             call.tools = [c["function"]["name"] for c in calls.values() if c["function"]["name"]]
             call.exchange = request_log.take_last()
             self.calls.append(call.as_json())
+            self._save_spend()
         tool_calls = [c for _, c in sorted(calls.items()) if c["function"]["name"]]
         for i, c in enumerate(tool_calls):
             c["id"] = c["id"] or f"call_{i}"
@@ -275,6 +273,8 @@ class ToolsTurn(GenerationTurn):
         args, error = self._parse_tool_arguments(call["function"]["arguments"])
         if args is None:
             return {"ok": False, "error": error or "Arguments were not valid JSON"}
+        if name == ASK_USER:
+            return self._ask(args)
         if name not in MEDIA_TOOLS:
             return {"ok": False, "error": f"Unknown tool {name}"}
         # Models sometimes repeat a call word for word (twice in one response,

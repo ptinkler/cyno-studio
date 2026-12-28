@@ -62,6 +62,7 @@ class NativeMessage(TypedDict):
     error: str | None
     cost: float | None
     text_versions_json: str | None
+    questions_json: str | None
     created_at: datetime
 
 
@@ -141,6 +142,7 @@ def _native_fields(row: NativeMessage) -> dict[str, JsonValue]:
         "error": row["error"],
         "cost": row["cost"],
         "text_versions_json": row["text_versions_json"],
+        "questions_json": row["questions_json"],
     }
 
 

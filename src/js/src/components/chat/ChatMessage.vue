@@ -17,6 +17,7 @@ import PromptBox from './PromptBox.vue'
 import PromptHistoryDialog from './PromptHistoryDialog.vue'
 import RequestDialog from './RequestDialog.vue'
 import ReplyControls from './ReplyControls.vue'
+import ReplyQuestion from './ReplyQuestion.vue'
 import VersionStepper from './VersionStepper.vue'
 
 const props = withDefaults(
@@ -33,6 +34,8 @@ const props = withDefaults(
     canReword?: boolean | undefined
     /** A prompt with no response yet: it can be sent again as it is. */
     canResend?: boolean | undefined
+    /** The reply's question is waiting for its answer. */
+    canAnswer?: boolean | undefined
     /** A response's prompt (for the "earlier prompt" marks). */
     prompt?: UiMessage | null | undefined
   }>(),
@@ -43,6 +46,7 @@ const props = withDefaults(
     canBranch: false,
     canReword: false,
     canResend: false,
+    canAnswer: false,
     prompt: null,
   },
 )
@@ -52,6 +56,8 @@ const emit = defineEmits<{
   stop: []
   edit: [text: string]
   resend: []
+  /** An option of the reply's question. */
+  answer: [text: string]
   regenerate: [request: RegenerateRequest]
   branch: [id: number]
   'use-image': [pick: ImagePick]
@@ -342,6 +348,14 @@ const { copiedKey, copy } = useCopy()
         <div v-if="message.status === 'error' && message.error && !errorShownOnMedia" class="msg-error">
           <svg class="ic sm"><use href="#s-warn" /></svg> {{ message.error }}
         </div>
+
+        <ReplyQuestion
+          v-if="message.question?.options.length && !streaming"
+          :options="message.question.options"
+          :conv-id="convId"
+          :can-answer="canAnswer"
+          @answer="text => emit('answer', text)"
+        />
 
         <!-- Controls for the words sit under the words, not under the pictures -->
         <div v-if="showTextBar" class="act-row text-bar" :class="{ fades: showsMedia }">

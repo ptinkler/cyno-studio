@@ -16,6 +16,7 @@ defineEmits<{
   retry: [message: UiMessage]
   edit: [message: UiMessage, text: string]
   resend: [message: UiMessage]
+  answer: [text: string]
   branch: [id: number]
   'use-image': [pick: ImagePick]
   reword: [message: UiMessage, instruction: string]
@@ -36,6 +37,9 @@ const answered = computed(() => new Set(props.messages.map(m => m.parent_id)))
 const byId = computed(() => new Map(props.messages.map(m => [m.id, m])))
 const promptOf = (m: UiMessage): UiMessage | null =>
   m.role === 'assistant' && m.parent_id != null ? (byId.value.get(m.parent_id) ?? null) : null
+
+// A question can be answered while nothing follows it
+const lastId = computed(() => props.messages.findLast(m => !m.lane)?.id)
 
 const AT_BOTTOM_PX = 24 // this close to the end counts as following the latest
 const FAR_PX = 600 // how far from an end before its jump button shows
@@ -102,10 +106,12 @@ watch(
           :can-branch="typeof m.id === 'number' && !sending && m.status !== 'streaming'"
           :can-reword="m.role === 'assistant' && typeof m.id === 'number' && !sending && m.status !== 'streaming'"
           :can-resend="m.role === 'user' && typeof m.id === 'number' && !answered.has(m.id)"
+          :can-answer="!sending && m.id === lastId"
           :prompt="promptOf(m)"
           @retry="$emit('retry', m)"
           @edit="content => $emit('edit', m, content)"
           @resend="$emit('resend', m)"
+          @answer="text => $emit('answer', text)"
           @branch="$emit('branch', $event)"
           @use-image="$emit('use-image', $event)"
           @reword="instruction => $emit('reword', m, instruction)"

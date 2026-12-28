@@ -114,6 +114,7 @@ const {
   retry,
   editMessage,
   resendMessage,
+  answer,
   switchBranch,
   forkFrom,
   regenerateMedia,
@@ -378,6 +379,7 @@ onMounted(() => {
           @retry="retry"
           @edit="editMessage"
           @resend="resendMessage"
+          @answer="answer"
           @branch="switchBranch"
           @use-image="useImage"
           @reword="reword"

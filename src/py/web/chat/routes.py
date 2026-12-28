@@ -360,6 +360,7 @@ def api_fork_conversation(conv_id: str, data: ForkConversation) -> Conversation:
                 "transcript_json": msg.transcript_json,
                 # Every wording too: a reply's other text versions, a prompt's earlier wordings
                 "text_versions_json": msg.text_versions_json,
+                "questions_json": msg.questions_json,
             }
             for msg in path
         ],

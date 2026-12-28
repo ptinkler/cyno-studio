@@ -26,6 +26,44 @@ IMAGE_TOOL_RESULT = "Image generated; it is shown to the user."
 VIDEO_TOOL_RESULT = "Video job started; it is shown to the user once rendering finishes."
 AUDIO_TOOL_RESULT = "Audio job started; it is shown to the user once it is ready."
 
+ASK_USER = "ask_user"
+TOOLS_ASK: dict[str, JsonValue] = {
+    "type": "function",
+    "function": {
+        "name": ASK_USER,
+        "description": (
+            "Ask the user a question. It is shown in the chat with the options as buttons, and your reply ends there: "
+            "nothing is made. They pick an option or type their own answer, which comes as their next message."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string", "description": "The question, shown after anything you write."},
+                "options": {
+                    "type": "array",
+                    "description": "2 to 4 answers to pick from.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string", "description": "The button's words, sent as the answer."},
+                            "picture": {
+                                "type": "string",
+                                "description": (
+                                    'Id of a picture in this chat to show on the button, from its "[picture id: …]" '
+                                    "tag. Leave out for words only."
+                                ),
+                            },
+                        },
+                        "required": ["label"],
+                    },
+                },
+            },
+            "required": ["question", "options"],
+        },
+    },
+}
+ASK_RESULT = "Shown to the user; their next message is the answer."
+
 TOOLS_IMAGE: dict[str, JsonValue] = {
     "type": "function",
     "function": {
@@ -102,10 +140,10 @@ def with_choices(
     return {**tool, "function": {**fn, "parameters": {**params, "properties": properties}}}
 
 
-EDITING_HOW = (
-    "To change a picture, put it first. Say in the prompt what each picture is for and what to take from it "
-    '("image 1 is the scene, image 2 is the character"), and describe the whole finished picture, '
-    "including what stays the same."
+# Facts the chat model can't know, not a way of working: models differ, so how to edit is left to them
+IMAGE_MODEL_SEES = (
+    "The image model sees only the prompt and the pictures in `references`: not this chat, nor the pictures' ids. "
+    "Any earlier picture can be the starting point, not only the latest."
 )
 
 REFERENCES_HOW = (
@@ -114,12 +152,16 @@ REFERENCES_HOW = (
 )
 
 
-def with_references(tool: Mapping[str, JsonValue], what: str) -> dict[str, JsonValue]:
-    """A generate_* tool that takes pictures by id: `what` says what the model does with them."""
+def with_references(tool: Mapping[str, JsonValue], what: str, more: str = "") -> dict[str, JsonValue]:
+    """A generate_* tool that takes pictures by id.
+
+    `what` says what the model does with them, `more` is added to the tool's own description.
+    """
     fn = as_object(tool["function"])
     params = as_object(fn["parameters"])
     properties = {
         **as_object(params["properties"]),
         "references": {"type": "array", "items": {"type": "string"}, "description": f"{what} {REFERENCES_HOW}"},
     }
-    return {**tool, "function": {**fn, "parameters": {**params, "properties": properties}}}
+    description = f"{fn['description']} {more}".rstrip()
+    return {**tool, "function": {**fn, "description": description, "parameters": {**params, "properties": properties}}}
