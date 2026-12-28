@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import logging
 import re
 import time
 from collections.abc import Mapping
@@ -39,7 +40,10 @@ DEFAULT_TIMEOUT = httpx2.Timeout(30)
 http = httpx2.Client(transport=httpx2.HTTPTransport(socket_options=keepalive_socket_options()))
 
 
-_balance: dict[str, float | None] = {}  # tenant -> the x-venice-balance-usd header's last value
+log = logging.getLogger(__name__)
+
+_balance: dict[str, float | None] = {}  # tenant -> the last USD figure (a reply's header, or the balances call)
+_credits: dict[str, tuple[float | None, float | None]] = {}  # tenant -> the last plan credits and DIEM read
 
 
 def get_api_key() -> str:
@@ -150,31 +154,28 @@ def _send(call: Call, *, check: bool = True) -> httpx2.Response:
 
 
 def get_balances() -> VeniceBalances:
-    """Return the account's USD balance and bundled credits.
+    """Return the account's USD balance, bundled credits and DIEM.
 
-    All come from one rate-limits call. Venice spends DIEM first, then
-    BUNDLED_CREDITS (denominated in USD), then USD. The admin-only /billing/balance endpoint is not
-    used; the USD figure
-    lives in the body — not a response header, despite older API versions. If the
-    endpoint can't be read, fall back to the balance a prior response's header
-    reported for THIS user (via note_balance) — never another account's.
+    All come from the rate-limits call; /billing/balance needs an admin key. Venice spends DIEM first, then
+    BUNDLED_CREDITS (counted in dollars), then USD. If the call fails, each keeps the last figure read for THIS
+    user (never another account's): USD also from reply headers, the credits only from an earlier call.
     """
     key = tenant()
     try:
         data = as_object(body_of(request(Call("GET", "/api_keys/rate_limits"))))
-    except VeniceError:
-        return {"usd": _balance.get(key), "credits": None, "diem": None}
-    balances = as_object(as_object(data.get("data") or data).get("balances"))
-    usd = float_or_none(balances.get("USD"))
-    if usd is not None:
-        _balance[key] = usd
-    return {
-        "usd": _balance.get(key),
-        "credits": float_or_none(balances.get("BUNDLED_CREDITS")),
-        "diem": float_or_none(balances.get("DIEM")),
-    }
+    except VeniceError as e:
+        log.warning("could not read the Venice balances: %s", e)
+    else:
+        balances = as_object(as_object(data.get("data") or data).get("balances"))
+        usd = float_or_none(balances.get("USD"))
+        if usd is not None:
+            _balance[key] = usd
+        _credits[key] = float_or_none(balances.get("BUNDLED_CREDITS")), float_or_none(balances.get("DIEM"))
+    plan, diem = _credits.get(key, (None, None))
+    return {"usd": _balance.get(key), "credits": plan, "diem": diem}
 
 
 def clear() -> None:
     """Forget the remembered balances."""
     _balance.clear()
+    _credits.clear()

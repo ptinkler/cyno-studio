@@ -848,6 +848,18 @@ def test_balance_includes_the_plans_bundled_credits(client: TestClient, venice: 
     assert obj(client.get("/api/chat/venice-balance")) == {"usd": 0.76, "credits": 4.7635423, "diem": 1.5}
 
 
+def test_a_failed_balance_read_keeps_the_plans_credits(client: TestClient, venice: FakeVenice) -> None:
+    """Test that one failed read doesn't drop the plan credits from the balance."""
+    venice.routes["/api_keys/rate_limits"] = httpx2.Response(
+        200, json={"data": {"balances": {"USD": 1.24, "DIEM": 0, "BUNDLED_CREDITS": 17.76}}}
+    )
+    client.get("/api/chat/venice-balance")
+    venice.routes["/api_keys/rate_limits"] = httpx2.Response(
+        500, json={"error": "busy"}, headers={"x-venice-balance-usd": "1.2"}
+    )
+    assert obj(client.get("/api/chat/venice-balance")) == {"usd": 1.2, "credits": 17.76, "diem": 0.0}
+
+
 def test_balance_falls_back_to_the_response_header_when_rate_limits_unreadable(
     client: TestClient, venice: FakeVenice
 ) -> None:

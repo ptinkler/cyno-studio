@@ -10,12 +10,13 @@ export function veniceTotal({ venice, veniceCredits }: VeniceParts): number | nu
   return (venice ?? 0) + (veniceCredits ?? 0)
 }
 
-/** What makes up the total, e.g. "$4.76 plan credits + $0.76 USD · 1.5 DIEM". */
+/** What makes up the total (and that the plan's part is missing, when it couldn't be read), e.g. "$4.76 plan credits + $0.76 USD · 1.5 DIEM". */
 export function veniceBreakdown({ venice, veniceCredits, veniceDiem }: VeniceParts): string {
   const parts = [
     veniceCredits ? `${usd(veniceCredits)} plan credits` : '',
     venice !== null ? `${usd(venice)} USD` : '',
   ].filter(Boolean)
+  const unread = veniceCredits === null ? ', plan credits not read' : ''
   const diem = veniceDiem ? ` · ${String(Math.round(veniceDiem * 100) / 100)} DIEM` : ''
-  return parts.length ? parts.join(' + ') + diem : 'unknown'
+  return parts.length ? parts.join(' + ') + diem + unread : 'unknown'
 }
