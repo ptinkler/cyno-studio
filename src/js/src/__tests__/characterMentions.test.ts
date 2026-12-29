@@ -1,5 +1,5 @@
 /**
- * @ characters in Image mode: picking one puts a pill in the prompt and asks for their picture; the sent prompt
+ * @ characters in Image and Video mode: picking one puts a pill in the prompt and asks for their picture; the sent prompt
  * names them with that picture's number.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest'
@@ -7,12 +7,12 @@ import { computed, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import StudioComposer from '../components/studio/StudioComposer.vue'
-import type { ImageModel } from '../composables/chatModelsApi'
+import type { ImageModel, VideoModel } from '../composables/chatModelsApi'
 import type { Mode } from '../composables/composerPrefs'
 import type { Attachment } from '../composables/useChatAttachments'
 import { useCharacterMentions } from '../composables/useCharacterMentions'
 import { writeMentions } from '../utils/characterMentions'
-import { attachment, character, imageModel } from './models'
+import { attachment, character, imageModel, videoModel } from './models'
 
 const look = (id: string, images: string[], name = 'Look 1') => ({ id, name, images })
 const mira = character({
@@ -44,13 +44,20 @@ describe('writeMentions', () => {
 })
 
 describe('useCharacterMentions', () => {
-  function setup(model: Partial<Omit<ImageModel, 'id'>>, attached: Attachment[] = [], mode: Mode = 'image', room = 8) {
+  function setup(
+    model: Partial<Omit<ImageModel, 'id'>>,
+    attached: Attachment[] = [],
+    mode: Mode = 'image',
+    room = 8,
+    refMode: VideoModel['ref_mode'] = null,
+  ) {
     const addFromLibrary = vi.fn()
     const showToast = vi.fn()
     const mentions = useCharacterMentions({
       settings: {
         mode: ref(mode),
         imageInfo: computed(() => imageModel({ id: 'm', input_modalities: ['text', 'image'], ...model })),
+        videoInfo: computed(() => videoModel({ id: 'v', ref_mode: refMode })),
       },
       characters: ref(cast),
       attachments: ref(attached),
@@ -92,6 +99,33 @@ describe('useCharacterMentions', () => {
     expect(setup({}).written('[@c1_a1]', sent)).toBe('Mira (image 2)')
     expect(setup({ max_refs: 1 }).written('[@c1_a1]', sent)).toBe('Mira')
     expect(setup({}, [], 'video').written('[@c1_a1]', sent)).toBe('Mira')
+  })
+
+  it('points a video model that takes references at the picture by its tag', () => {
+    const sent = [attachment({ video: true }), attachment(), attachment({ looks: ['c1_a1'] })]
+    const video = setup({}, [], 'video', 8, { types: ['image', 'video'], max: 7, limits: { image: 4 } })
+    expect(video.mentionableImages.value).toBe(4)
+    expect(video.written('[@c1_a1] waves at [@image1]; [@c1_a1] sits', sent)).toBe(
+      'Mira [@image2] waves at [@image1]; Mira sits',
+    )
+    video.attachLook('c1_a1')
+    expect(video.added()).toEqual(['look:1/a1'])
+    expect(setup({}, [], 'video', 8, { types: ['video'], max: 2 }).mentionableImages.value).toBe(0)
+  })
+})
+
+describe('StudioComposer @ in Video mode', () => {
+  it('offers characters to a model that takes picture references, and only those', () => {
+    const refMode = { types: ['image', 'video'], max: 7 }
+    const labels = (props: Record<string, unknown>) => {
+      const w = mount(StudioComposer, { props: { mode: 'video', characters: cast, ...props } })
+      const shown = w.find('.clip.at').exists()
+      w.unmount()
+      return shown
+    }
+    expect(labels({ refMode, mentionableImages: 7 })).toBe(true)
+    expect(labels({ refMode: { types: ['video'], max: 2 }, mentionableImages: 0 })).toBe(false)
+    expect(labels({ refMode: null })).toBe(false)
   })
 })
 

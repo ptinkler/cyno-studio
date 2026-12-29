@@ -2,15 +2,23 @@ import { computed } from 'vue'
 import type { Ref } from 'vue'
 import { lookSheetUrl } from './charactersApi'
 import type { Character } from './charactersApi'
+import type { VideoModel } from './chatModelsApi'
 import type { Attachment, LibrarySource } from './useChatAttachments'
 import { MAX_ATTACHMENTS } from './useChatAttachments'
 import type { ComposerSettings } from './useComposerSettings'
+import { refModeImageLimit } from './useStudioAttachments'
 import type { ShowToast } from './useToast'
 import { mentioned, writeMentions } from '../utils/characterMentions'
 import { attType } from '../utils/refItems'
 
+// How many pictures a video model takes as references its prompt can mention
+function referencePictures(model: VideoModel | undefined): number {
+  const refMode = model?.ref_mode
+  return refMode && (refMode.types ?? ['image']).includes('image') ? refModeImageLimit(refMode) : 0
+}
+
 interface CharacterMentionHooks {
-  settings: Pick<ComposerSettings, 'mode' | 'imageInfo'>
+  settings: Pick<ComposerSettings, 'mode' | 'imageInfo' | 'videoInfo'>
   characters: Ref<Character[]>
   attachments: Ref<Attachment[]>
   room: () => number
@@ -18,7 +26,7 @@ interface CharacterMentionHooks {
   showToast: ShowToast
 }
 
-// Image mode's @: a character picked there brings their picture along, and the sent prompt says which it is
+// @ in Image and Video mode: a character picked there brings their picture along, and the sent prompt says which it is
 export function useCharacterMentions({
   settings,
   characters,
@@ -27,8 +35,9 @@ export function useCharacterMentions({
   addFromLibrary,
   showToast,
 }: CharacterMentionHooks) {
-  /** How many pictures a prompt can point at: the image model's limit, 0 outside Image mode. */
+  /** How many pictures a prompt can point at: the limit of the image model, or of a video model that takes references. */
   const mentionableImages = computed(() => {
+    if (settings.mode.value === 'video') return referencePictures(settings.videoInfo.value)
     const info = settings.mode.value === 'image' ? settings.imageInfo.value : undefined
     if (!info || info.tool || !info.input_modalities.includes('image')) return 0
     return info.max_refs ?? MAX_ATTACHMENTS
@@ -55,9 +64,10 @@ export function useCharacterMentions({
     writeMentions(
       text,
       characters.value,
-      settings.mode.value === 'image'
+      settings.mode.value === 'image' || mentionableImages.value
         ? sent.filter(a => attType(a) === 'image').slice(0, mentionableImages.value)
         : null,
+      settings.mode.value === 'video',
     )
 
   return { mentionableImages, attachLook, written }
