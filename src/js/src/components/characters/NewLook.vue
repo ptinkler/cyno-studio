@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { vTip } from '../../directives/tip'
+import type { EditorImage } from '../../composables/characterEditor'
 import { composerSettingsKey, noToast, showToastKey } from '../../injection'
 import type { LibraryEntry } from '../../composables/mediaApi'
 import { estimateChatCost } from '../../composables/chatToolsApi'
@@ -13,8 +14,9 @@ import { shrinkPicture } from '../../utils/shrinkPicture'
 import BaseDialog from '../BaseDialog.vue'
 import DropZone from '../DropZone.vue'
 import MediaPicker from '../media/MediaPicker.vue'
+import LookPictures from './LookPictures.vue'
 
-// A new look: described, and made by the picked image model from the chosen look; or filled with one's own pictures.
+// A new look: one's own pictures, all at once; or described, and made by the picked image model from the chosen look.
 const props = defineProps<{
   open: boolean
   /** What it is called unless the user says otherwise. */
@@ -26,7 +28,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   close: []
-  own: [name: string]
+  own: [name: string, images: EditorImage[]]
   make: [look: { model: string; name: string; change: string; clothing: string | null }]
 }>()
 
@@ -34,6 +36,8 @@ const CLOTHING_SIZE = 1536 // the longer side it is sent at
 const showToast = inject(showToastKey, noToast)
 const composer = inject(composerSettingsKey, null)
 const modelName = useModelName()
+const own = ref(true) // adding pictures, not having one made
+const images = ref<EditorImage[]>([])
 const name = ref('')
 const change = ref('')
 const clothing = ref<string | null>(null)
@@ -57,6 +61,8 @@ watch(
   () => props.open,
   open => {
     if (!open) return
+    own.value = true
+    images.value = []
     name.value = props.suggested
     change.value = ''
     clothing.value = null
@@ -66,7 +72,7 @@ watch(
 
 let asked = 0
 watch(
-  () => (props.open && !blocked.value ? ([model.value?.id ?? '', references.value] as const) : null),
+  () => (props.open && !own.value && !blocked.value ? ([model.value?.id ?? '', references.value] as const) : null),
   async now => {
     const mine = ++asked
     price.value = null
@@ -106,41 +112,48 @@ function make(): void {
 
 <template>
   <BaseDialog :open="open" title="New look" width="32rem" @close="emit('close')">
+    <div class="seg" role="group" aria-label="How to make it">
+      <button type="button" :class="{ on: own }" :aria-pressed="own" @click="own = true">Add pictures</button>
+      <button type="button" :class="{ on: !own }" :aria-pressed="!own" @click="own = false">Make with a model</button>
+    </div>
     <label for="look-new-name">Name</label>
     <input id="look-new-name" v-model="name" maxlength="100" />
-    <label for="look-change">What changes</label>
-    <textarea
-      id="look-change"
-      v-model="change"
-      maxlength="2000"
-      placeholder="Outfit, hairstyle or overall style, e.g. a long navy coat and boots, hair tied up"
-    ></textarea>
-    <label>Clothing picture <span class="opt">optional</span></label>
-    <div v-if="clothing" class="clothing">
-      <img :src="clothing" alt="Clothing" />
-      <button class="btn btn-secondary btn-sm" type="button" @click="clothing = null">Remove</button>
-    </div>
-    <DropZone
-      v-else
-      accept="image/png,image/jpeg,image/webp"
-      :multiple="false"
-      :disabled="pickerOpen"
-      compact
-      library
-      @files="files => setClothing(files[0])"
-      @library="pickerOpen = true"
-    >
-      Drag & drop a picture of the clothes here
-    </DropZone>
-    <p class="maker" :class="{ warn: blocked }">
-      <template v-if="blocked">{{ blocked }}</template>
-      <template v-else>
-        Made from the ticked look by {{ modelName(model?.id) }}
-        <span v-if="price" v-tip="price.tip" class="price">{{
-          price.usd == null ? 'No quote' : `≈ ${fmtCost(price.usd)}`
-        }}</span>
-      </template>
-    </p>
+    <LookPictures v-if="own" v-model="images" />
+    <template v-else>
+      <label for="look-change">What changes</label>
+      <textarea
+        id="look-change"
+        v-model="change"
+        maxlength="2000"
+        placeholder="Outfit, hairstyle or overall style, e.g. a long navy coat and boots, hair tied up"
+      ></textarea>
+      <label>Clothing picture <span class="opt">optional</span></label>
+      <div v-if="clothing" class="clothing">
+        <img :src="clothing" alt="Clothing" />
+        <button class="btn btn-secondary btn-sm" type="button" @click="clothing = null">Remove</button>
+      </div>
+      <DropZone
+        v-else
+        accept="image/png,image/jpeg,image/webp"
+        :multiple="false"
+        :disabled="pickerOpen"
+        compact
+        library
+        @files="files => setClothing(files[0])"
+        @library="pickerOpen = true"
+      >
+        Drag & drop a picture of the clothes here
+      </DropZone>
+      <p class="maker" :class="{ warn: blocked }">
+        <template v-if="blocked">{{ blocked }}</template>
+        <template v-else>
+          Made from the ticked look by {{ modelName(model?.id) }}
+          <span v-if="price" v-tip="price.tip" class="price">{{
+            price.usd == null ? 'No quote' : `≈ ${fmtCost(price.usd)}`
+          }}</span>
+        </template>
+      </p>
+    </template>
 
     <MediaPicker
       :open="pickerOpen"
@@ -151,11 +164,16 @@ function make(): void {
       @close="pickerOpen = false"
     />
     <template #actions>
-      <button class="btn btn-secondary" :disabled="making" @click="emit('own', name.trim() || suggested)">
-        Use my own pictures
-      </button>
       <span class="spacer"></span>
-      <button class="btn btn-primary" :disabled="making || !!blocked || !change.trim()" @click="make">
+      <button
+        v-if="own"
+        class="btn btn-primary"
+        :disabled="making || !images.length"
+        @click="emit('own', name.trim() || suggested, images)"
+      >
+        Add look
+      </button>
+      <button v-else class="btn btn-primary" :disabled="making || !!blocked || !change.trim()" @click="make">
         {{ making ? 'Making…' : 'Make look' }}
       </button>
     </template>
@@ -163,6 +181,9 @@ function make(): void {
 </template>
 
 <style scoped>
+.seg {
+  width: max-content;
+}
 input,
 textarea {
   width: 100%;

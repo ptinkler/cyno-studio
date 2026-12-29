@@ -154,6 +154,10 @@ for (const choice of THEMES) {
       await page.locator('.dropzone input[type=file]').setInputFiles(files)
       await page.getByRole('button', { name: 'New look' }).click()
       const dialog = page.getByRole('dialog', { name: 'New look' })
+      await dialog.locator('input[type=file]').setInputFiles(files)
+      await expect(dialog.locator('.pictures .img')).toHaveCount(3)
+      await shoot(page, `character-new-look-own-${choice}`)
+      await dialog.getByRole('button', { name: 'Make with a model' }).click()
       await expect(dialog).toContainText('Mock Image')
       await shoot(page, `character-new-look-${choice}`)
       // Made for real, by the mock image model: saved with the character and ticked

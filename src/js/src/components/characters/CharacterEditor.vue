@@ -144,8 +144,8 @@ async function removeLook(key: string): Promise<void> {
   if (chosen.value === key) chosen.value = looks.value[0]?.key ?? ''
 }
 
-function addOwnLook(lookName: string): void {
-  const added: EditorLook = { key: newKey(), id: null, name: lookName, images: [] }
+function addOwnLook(lookName: string, pictures: EditorImage[]): void {
+  const added: EditorLook = { key: newKey(), id: null, name: lookName, images: pictures }
   looks.value.push(added)
   chosen.value = added.key
   newLookOpen.value = false
