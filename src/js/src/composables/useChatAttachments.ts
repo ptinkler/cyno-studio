@@ -18,6 +18,7 @@ export const MAX_ATTACHMENTS = 8
 export interface Attachment {
   key: string
   file: string | null // set once it is on the server
+  chat: string | null // the chat its file is in: the composer keeps it when another chat is opened
   preview: string
   video: boolean
   audio: boolean
@@ -76,10 +77,11 @@ export function useChatAttachments({
       ? `This model takes ${String(limit())} image${limit() === 1 ? '' : 's'} — pick a reference-image (“Ref”) model for more`
       : `Up to ${String(MAX_ATTACHMENTS)} attachments per message`
 
-  function add(preview: string, file: string | null = null, video = false, audio = false): Attachment {
+  function add(preview: string, chat: string, file: string | null = null, video = false, audio = false): Attachment {
     const attachment = reactive<Attachment>({
       key: Math.random().toString(36).slice(2),
       file,
+      chat,
       preview,
       video,
       audio,
@@ -90,11 +92,26 @@ export function useChatAttachments({
     return attachment
   }
 
+  const discard = (chat: string | null, file: string | null): void => {
+    if (chat && file) discardChatAttachment(chat, file).catch(() => undefined)
+  }
+
+  /** Copy in the files that were attached while another chat was open: a message can only name its own chat's. */
+  async function bringTo(id: string, wanted: readonly Attachment[]): Promise<void> {
+    for (const attachment of wanted) {
+      const { chat, file } = attachment
+      if (!file || !chat || chat === id) continue
+      attachment.file = (await importMediaToChat(`chat:${chat}:${file}`, id)).file
+      attachment.chat = id
+      discard(chat, file)
+    }
+  }
+
   function remove(attachment: Attachment): void {
     if (attachment.preview.startsWith('blob:')) URL.revokeObjectURL(attachment.preview)
     attachments.value = attachments.value.filter(a => a !== attachment)
     // Removed before sending: don't leave the upload behind (no-op if still in use)
-    if (attachment.file && convId.value) discardChatAttachment(convId.value, attachment.file).catch(() => undefined)
+    discard(attachment.chat, attachment.file)
   }
 
   function clear(): void {
@@ -153,7 +170,7 @@ export function useChatAttachments({
     const id = await chatId()
     if (id === null) return
     for (const source of fitting(sources, single)) {
-      const attachment = add(preview(source), null, video, audio)
+      const attachment = add(preview(source), id, null, video, audio)
       attachment.looks = looks(source)
       settle(attachment, send(source, id))
     }
@@ -229,7 +246,7 @@ export function useChatAttachments({
     }
     if (attachments.value.some(a => a.file === file)) return true
     if (convId.value === null) return false // not in a chat yet: there is no such file to point at
-    add(audio ? '' : chatMediaUrl(convId.value, file), file, video, audio)
+    add(audio ? '' : chatMediaUrl(convId.value, file), convId.value, file, video, audio)
     return true
   }
 
@@ -251,7 +268,7 @@ export function useChatAttachments({
   function addOwnChatImage(file: string): boolean {
     if (attachments.value.some(a => a.file === file)) return true
     if (convId.value === null || !hasRoom()) return false
-    add(chatMediaUrl(convId.value, file), file)
+    add(chatMediaUrl(convId.value, file), convId.value, file)
     return true
   }
 
@@ -262,5 +279,17 @@ export function useChatAttachments({
     return isOtherChat(fromConv) ? copyChatImage(file, fromConv) : addOwnChatImage(file)
   }
 
-  return { attachments, files, uploading, room, addFiles, addFromLibrary, addChatImage, addChatMedia, remove, clear }
+  return {
+    attachments,
+    files,
+    uploading,
+    room,
+    addFiles,
+    addFromLibrary,
+    addChatImage,
+    addChatMedia,
+    bringTo,
+    remove,
+    clear,
+  }
 }

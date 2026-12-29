@@ -76,6 +76,7 @@ export function useStudio({
     addChatMedia,
     remove: removeAttachment,
     clear: clearAttachments,
+    bringTo,
     uploading,
     unusedAttachments,
     imageLimit,
@@ -175,7 +176,7 @@ export function useStudio({
 
   const { runTurn, send, retry, editMessage, resendMessage, answer, stop } = useStudioTurns({
     state: { ...state, streamingId, draft, lane, sendingIds, canSend },
-    composer: { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, written },
+    composer: { attachments, unusedAttachments, imageLimit, clearAttachments, bringTo, turnSettings, written },
     thread: { openThread, ensureThread, messageIndex },
     polling,
     refreshAfterBilling,

@@ -112,6 +112,7 @@ export const uiMessage = (given: Partial<UiMessage> = {}): UiMessage => ({
 export const attachment = (given: Partial<Attachment> = {}): Attachment => ({
   key: 'a1',
   file: 'a1.png',
+  chat: null,
   preview: '',
   video: false,
   audio: false,
