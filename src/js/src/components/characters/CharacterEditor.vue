@@ -144,11 +144,11 @@ async function removeLook(key: string): Promise<void> {
   if (chosen.value === key) chosen.value = looks.value[0]?.key ?? ''
 }
 
-function addOwnLook(lookName: string): void {
-  const added: EditorLook = { key: newKey(), id: null, name: lookName, images: [] }
+// Filled with pictures like the first one
+function addLook(): void {
+  const added: EditorLook = { key: newKey(), id: null, name: suggestedLook.value, images: [] }
   looks.value.push(added)
   chosen.value = added.key
-  newLookOpen.value = false
 }
 
 /** Save the form; null (after telling the user) when it can't be. */
@@ -276,13 +276,10 @@ async function remove(): Promise<void> {
       </div>
       <div class="col">
         <label>Looks</label>
-        <LookList
-          :looks="looks"
-          :chosen="chosen"
-          @choose="chosen = $event"
-          @add="newLookOpen = true"
-          @remove="removeLook"
-        />
+        <LookList :looks="looks" :chosen="chosen" @choose="chosen = $event" @add="addLook" @remove="removeLook" />
+        <button v-if="images.length" type="button" class="btn btn-secondary btn-sm make" @click="newLookOpen = true">
+          Make a look with a model…
+        </button>
       </div>
     </div>
 
@@ -292,7 +289,6 @@ async function remove(): Promise<void> {
       :has-pictures="images.length > 0"
       :making="making"
       @close="newLookOpen = false"
-      @own="addOwnLook"
       @make="make"
     />
 
@@ -356,6 +352,9 @@ textarea {
   flex-direction: column;
   gap: 0.6667rem;
   min-width: 0;
+}
+.make {
+  align-self: flex-start;
 }
 @media (max-width: 900px) {
   .cols {

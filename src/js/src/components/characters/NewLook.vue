@@ -14,7 +14,7 @@ import BaseDialog from '../BaseDialog.vue'
 import DropZone from '../DropZone.vue'
 import MediaPicker from '../media/MediaPicker.vue'
 
-// A new look: described, and made by the picked image model from the chosen look; or filled with one's own pictures.
+// A new look made by the picked image model: from the chosen look and a description of what changes.
 const props = defineProps<{
   open: boolean
   /** What it is called unless the user says otherwise. */
@@ -26,7 +26,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   close: []
-  own: [name: string]
   make: [look: { model: string; name: string; change: string; clothing: string | null }]
 }>()
 
@@ -105,7 +104,7 @@ function make(): void {
 </script>
 
 <template>
-  <BaseDialog :open="open" title="New look" width="32rem" @close="emit('close')">
+  <BaseDialog :open="open" title="Make a look with a model" width="32rem" @close="emit('close')">
     <label for="look-new-name">Name</label>
     <input id="look-new-name" v-model="name" maxlength="100" />
     <label for="look-change">What changes</label>
@@ -151,9 +150,6 @@ function make(): void {
       @close="pickerOpen = false"
     />
     <template #actions>
-      <button class="btn btn-secondary" :disabled="making" @click="emit('own', name.trim() || suggested)">
-        Use my own pictures
-      </button>
       <span class="spacer"></span>
       <button class="btn btn-primary" :disabled="making || !!blocked || !change.trim()" @click="make">
         {{ making ? 'Making…' : 'Make look' }}

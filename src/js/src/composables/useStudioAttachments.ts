@@ -8,7 +8,7 @@ import type { ShowToast } from './useToast'
 
 type RefKind = 'video' | 'audio'
 
-const refModeImageLimit = (refMode: NonNullable<VideoModel['ref_mode']>): number =>
+export const refModeImageLimit = (refMode: NonNullable<VideoModel['ref_mode']>): number =>
   refMode.limits?.image ?? refMode.max ?? MAX_ATTACHMENTS
 
 // How many images a video model takes (its catalogue entry `v`, undefined while that is loading)
@@ -21,9 +21,15 @@ export function videoImageLimit(v: VideoModel | undefined): number {
 }
 
 // Pictures go as references, not a first frame, beside a clip or sound, with an [@name] in the prompt, or to a model
-// with only a references branch (the backend's rule, chat/turn.py). A character's [@c12] is sent as a plain name.
-const sentAsRefs = (v: VideoModel, files: readonly { video: boolean; audio: boolean }[], prompt: string): boolean =>
-  files.some(f => f.video || f.audio) || (!!v.ref_mode && (/\[@(?!c\d)/.test(prompt) || !!v.ref_mode.images_as_refs))
+// with only a references branch (the backend's rule, chat/turn.py). A character's [@c12_a1] is one when their picture is
+// attached, else a plain name.
+const sentAsRefs = (
+  v: VideoModel,
+  files: readonly { video: boolean; audio: boolean; looks: readonly string[] }[],
+  prompt: string,
+): boolean =>
+  files.some(f => f.video || f.audio || (!!v.ref_mode && f.looks.some(look => prompt.includes(`[@${look}]`)))) ||
+  (!!v.ref_mode && (/\[@(?!c\d)/.test(prompt) || !!v.ref_mode.images_as_refs))
 
 interface StudioAttachmentHooks {
   active: Ref<string | null>

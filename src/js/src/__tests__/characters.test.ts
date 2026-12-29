@@ -191,7 +191,7 @@ describe('CharacterEditor looks', () => {
 
   it('makes a look from words at the price shown, and ticks it', async () => {
     const { w, requests } = await open(everyday)
-    await click(one('.looks .add'))
+    await click(buttonCalled('Make a look with a model…'))
     await vi.waitFor(() => {
       expect(one('.maker').textContent).toContain('$0.04')
     })
@@ -210,17 +210,30 @@ describe('CharacterEditor looks', () => {
     w.unmount()
   })
 
-  it('says why a look cannot be made, and still takes own pictures', async () => {
+  it('says why a look cannot be made', async () => {
     const { w, imageInfo } = await open(everyday)
     imageInfo.value = imageModel({ id: 'm/words', name: 'Words', input_modalities: ['text'] })
-    await click(one('.looks .add'))
+    await click(buttonCalled('Make a look with a model…'))
     expect(one('.maker').textContent).toContain('takes reference pictures')
     type('#look-change', 'a long navy coat')
     await flushPromises()
     expect(buttonCalled('Make look')?.hasAttribute('disabled')).toBe(true)
-    await click(buttonCalled('Use my own pictures'))
+    w.unmount()
+  })
+
+  it('adds a look with several pictures at once, ticked', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:p', revokeObjectURL: () => undefined }))
+    const { w } = await open(everyday)
+    await click(one('.looks .add'))
+    expect(all('.dialog')).toHaveLength(1) // nothing opens: it is filled like the first
+    const input = one(HTMLInputElement, 'input[type=file]')
+    const files = ['a', 'b', 'c'].map(n => new File(['x'], `${n}.png`, { type: 'image/png' }))
+    Object.defineProperty(input, 'files', { value: files })
+    input.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(names()).toEqual(['Everyday', 'Look 2'])
     expect(ticked()).toEqual(['Look 2'])
-    expect(all('.pictures .img')).toHaveLength(0)
+    expect(all('.pictures .img')).toHaveLength(3)
     w.unmount()
   })
 })

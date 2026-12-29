@@ -364,6 +364,44 @@ class TestInChat:
         main = f"char:{linh['id']}/{linh['images'][0]}"
         assert (params["first_frame"] != main) is grid
 
+    @pytest.mark.parametrize(
+        ("prompt", "sent"),
+        [
+            ("Linh waves, then Linh sits", "Linh [@image1] waves, then Linh sits"),
+            ("A woman waves", "A woman waves\nLinh: [@image1]"),
+        ],
+    )
+    @pytest.mark.parametrize("images", [1, 2])
+    def test_a_video_model_with_references_gets_the_character_as_one(
+        self,
+        client: TestClient,
+        conv: ConversationOut,
+        chat: None,
+        monkeypatch: pytest.MonkeyPatch,
+        prompt: str,
+        sent: str,
+        images: int,
+    ) -> None:
+        """Not as its opening frame: a named reference, its mention put by the character's name."""
+        entry: ModelEntry = {
+            "id": SETTINGS["video_model"],
+            "frame_images": ["first_frame", "last_frame"],
+            "ref_mode": {"types": ["image"], "max": 4},
+        }
+        chat_catalogue.seed_models({"text": [], "image": [], "video": [entry]})
+        linh = _make(client, name="Linh", images=images)
+        self._attach(client, conv, linh)
+        monkeypatch.setattr(openrouter, "submit_video", stub(lambda: {"id": "job1"}))
+        call: dict[str, JsonValue] = {"prompt": prompt, "references": [f"c{linh['id']}"]}
+        replies = iter([tool_chunks("generate_video", call), text_chunks("Done.")])
+        monkeypatch.setattr(openrouter, "stream_chat", stub(lambda: next(replies)))
+        item = _item(sse_events(_post(client, conv, "go")))
+        assert dig(item, "prompt") == sent
+        assert dig(item, "params", "first_frame") is None
+        (ref,) = seq(item, "params", "ref_items")
+        assert (dig(ref, "name"), dig(ref, "type")) == ("image1", "image")
+        assert text(ref, "file").startswith("up_")
+
     def test_no_references_sends_no_pictures(
         self, client: TestClient, conv: ConversationOut, chat: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:

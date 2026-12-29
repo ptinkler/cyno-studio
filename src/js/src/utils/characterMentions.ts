@@ -47,12 +47,14 @@ export function lookItems(character: Character, pictureUrl: (characterId: number
 
 /**
  * The prompt as it is sent: a character by name, with the number of their picture the first time ("Mira (image 2)").
- * `pictures` are the ones the image model gets, in order; null outside Image mode, where only names are written.
+ * `pictures` are the ones the model gets, in order; null when it can't be pointed at them, and only names are written.
+ * With `tags` a picture keeps its tag, which the video models read: "Mira [@image2]".
  */
 export function writeMentions(
   text: string,
   characters: readonly Character[],
   pictures: readonly SentPicture[] | null,
+  tags = false,
 ): string {
   const introduced = new Set<string>()
   const named = text.replace(/\[@(c\d+_\w+)\]/g, (tag, name: string) => {
@@ -61,7 +63,8 @@ export function writeMentions(
     const at = (pictures ?? []).findIndex(p => p.looks.includes(name))
     if (at === -1 || introduced.has(name)) return found.character.name
     introduced.add(name)
-    return `${found.character.name} (image ${String(at + 1)})`
+    const n = String(at + 1)
+    return `${found.character.name} ${tags ? `[@image${n}]` : `(image ${n})`}`
   })
-  return pictures ? named.replace(/\[@image(\d+)\]/g, 'image $1') : named
+  return pictures && !tags ? named.replace(/\[@image(\d+)\]/g, 'image $1') : named
 }

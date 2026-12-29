@@ -5,9 +5,10 @@ import logging
 from collections.abc import Mapping
 from typing import Literal, TypedDict
 
+from web.chat import video_refs
 from web.chat.calls import ChatCall
 from web.chat.cast import adopt_grid, choose, grid_owners
-from web.chat.catalogue import ModelInfo, auto_ratio, model_info
+from web.chat.catalogue import auto_ratio, model_info
 from web.chat.constants import (
     CHAT_ROUND_SECONDS,
     MAX_TOOL_ROUNDS,
@@ -34,11 +35,14 @@ from web.chat.tools import (
 from web.chat.turn_ask import AskTurn
 from web.chat.turn_generation import ImageSpec, VideoSpec
 from web.core import request_log
-from web.jsonutil import loads
+from web.jsonutil import as_objects, loads
 from web.providers import StreamOptions, openrouter, stream_chat
 from web.types import ChatChunk, JsonValue, ToolCallDelta
 
 log = logging.getLogger(__name__)
+
+
+type _Named = tuple[str, str | None]  # a picture a call names: its file, and the character it is of
 
 
 class _ToolFunction(TypedDict):
@@ -165,7 +169,7 @@ class ToolsTurn(AskTurn):
             image = model_info("image", self.s.image_model) or {}
             tool = with_choices(TOOLS_IMAGE, image.get("aspect_ratios") or [])
             if self._accepts_refs():
-                what = _at_most("Pictures to give the image model, in order.", self._max_refs())
+                what = video_refs.at_most("Pictures to give the image model, in order.", self._max_refs())
                 tool = with_references(tool, what, "" if image.get("conversational") else IMAGE_MODEL_SEES)
             tools.append(tool)
         if self.s.video_model:
@@ -173,7 +177,7 @@ class ToolsTurn(AskTurn):
             tool = with_choices(
                 TOOLS_VIDEO, (video or {}).get("aspect_ratios") or [], (video or {}).get("durations") or []
             )
-            what = _video_pictures(video)
+            what = video_refs.pictures_help(video)
             tools.append(with_references(tool, what) if what else tool)
         if self.s.audio_model:
             tools.append(TOOLS_AUDIO)
@@ -299,14 +303,14 @@ class ToolsTurn(AskTurn):
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             return {"ok": False, "error": "prompt is required"}
-        refs, error = self._named_pictures(args, name)
+        named, error = self._named_pictures(args, name)
         if error:
             return {"ok": False, "error": error}
         try:
             result = (
-                self._image_tool(prompt, args, refs)
+                self._image_tool(prompt, args, [file for file, _ in named])
                 if name == "generate_image"
-                else self._video_tool(prompt, args, refs)
+                else self._video_tool(prompt, args, named)
             )
         except openrouter.OpenRouterError as e:
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
@@ -332,37 +336,34 @@ class ToolsTurn(AskTurn):
             return {"ok": False, "error": str(e), "moderated": is_moderation_error(e)}
         return {"ok": True, "result": AUDIO_TOOL_RESULT}
 
-    def _named_pictures(self, args: Mapping[str, JsonValue], name: str) -> tuple[list[str], str | None]:
-        """The pictures a call names in `references`, or why they can't be used (said to the model as it is)."""
+    def _named_pictures(self, args: Mapping[str, JsonValue], name: str) -> tuple[list[_Named], str | None]:
+        """The pictures a call names in `references` and whose each is, or why not (said to the model as it is)."""
         raw = args.get("references")
         if raw is None:
             return [], None
         if not isinstance(raw, list) or not all(isinstance(r, str) for r in raw):
             return [], "references must be a list of picture ids"
         image = name == "generate_image"
-        grids = image or _takes_grids(model_info("video", self.s.video_model))
+        video = model_info("video", self.s.video_model)
+        grids = image or video_refs.takes_grids(video)
         ids = choose([r for r in raw if isinstance(r, str)], self.characters, grids=grids)
         known, owners = self.pictures(), grid_owners(self.characters)
         if missing := [i for i in ids if i not in known and i not in owners]:
             return [], f"No picture with id {', '.join(missing)} in this chat"
-        most = self._image_max_refs() if image else self._video_max_refs()
+        cast = any(self._shows(i) for i in ids)
+        most = self._image_max_refs() if image else video_refs.max_pictures(video, with_character=cast)
         if most == 0 and ids:
             return [], "The selected model takes no pictures"
         if most is not None and len(ids) > most:
             return [], f"The selected model takes at most {most} pictures; {len(ids)} were named"
-        return [adopt_grid(self.conv_id, owners[i]) if i in owners else known[i] for i in ids], None
+        return [(adopt_grid(self.conv_id, owners[i]) if i in owners else known[i], self._shows(i)) for i in ids], None
+
+    def _shows(self, picture_id: str) -> str | None:
+        """The name of the character a picture id is of (None: it is a picture of the chat)."""
+        return next((c.name for c in self.characters if picture_id.partition("-")[0] == f"c{c.id}"), None)
 
     def _image_max_refs(self) -> int | None:
         return self._max_refs() if self._accepts_refs() else 0
-
-    def _video_max_refs(self) -> int | None:
-        info = model_info("video", self.s.video_model)
-        if info is None:
-            return None  # not in the model list (yet): the provider says if it can't
-        if info.get("reference_images") or info.get("family") == "motion":
-            return info.get("max_refs")
-        frames = info.get("frame_images") or []
-        return 2 if "last_frame" in frames else 1 if "first_frame" in frames else 0
 
     def _image_tool(self, prompt: str, args: Mapping[str, JsonValue], refs: list[str]) -> dict[str, JsonValue]:
         # The chat model picks the shape (from the ratios the image model takes); left out, it's the image
@@ -375,38 +376,23 @@ class ToolsTurn(AskTurn):
         self._generate_image(ImageSpec(prompt, ratio, refs))
         return {"ok": True, "result": IMAGE_TOOL_RESULT, "picture_id": str(self.made[-1].get("id"))}
 
-    def _video_tool(self, prompt: str, args: Mapping[str, JsonValue], refs: list[str]) -> dict[str, JsonValue]:
+    def _video_tool(self, prompt: str, args: Mapping[str, JsonValue], named: list[_Named]) -> dict[str, JsonValue]:
         # The chat model picks the shape and length (from what the video model takes; fit_video_params snaps
         # anything else); an animated picture's own shape beats its ratio. The composer's are for Video mode.
-        takes_last = "last_frame" in ((model_info("video", self.s.video_model) or {}).get("frame_images") or [])
+        info = model_info("video", self.s.video_model) or {}
+        refs = [file for file, _ in named]
+        items: list[JsonValue] = []
+        if video_refs.reference_limit(info) and any(who for _, who in named):
+            prompt, items = video_refs.named(self.conv_id, prompt, refs, [who for _, who in named])
+            refs = []
+        takes_last = "last_frame" in (info.get("frame_images") or [])
         source = refs[0] if refs else None
         last = refs[1] if takes_last and len(refs) > 1 else None
         ratio_arg = args.get("aspect_ratio")
         ratio = ratio_arg if isinstance(ratio_arg, str) and not source else None
         duration_arg = args.get("duration")
         duration = duration_arg if isinstance(duration_arg, int) and not isinstance(duration_arg, bool) else None
-        self._generate_video(VideoSpec(prompt, duration, ratio, source, last_frame=last, attached=refs))
+        self._generate_video(
+            VideoSpec(prompt, duration, ratio, source, last_frame=last, attached=refs, ref_items=as_objects(items))
+        )
         return {"ok": True, "result": VIDEO_TOOL_RESULT}
-
-
-def _at_most(what: str, most: int | None) -> str:
-    return f"{what} At most {most}." if most else what
-
-
-def _takes_grids(info: ModelInfo | None) -> bool:
-    """Whether the video model only looks at its pictures: one that opens on or animates a picture can't take a grid."""
-    return info is not None and bool(info.get("reference_images")) and not info.get("frame_images")
-
-
-def _video_pictures(info: ModelInfo | None) -> str:
-    """What the video model does with pictures ('' when it takes none)."""
-    if info is None:
-        return "The first picture is the video's opening frame."
-    if info.get("reference_images") or info.get("family") == "motion":
-        return _at_most("Pictures the video model uses as references, in order.", info.get("max_refs"))
-    frames = info.get("frame_images") or []
-    if "last_frame" in frames:
-        return "The first picture is the video's opening frame, a second its closing frame."
-    if "first_frame" in frames:
-        return "The picture the video opens on (one)."
-    return ""

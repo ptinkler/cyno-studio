@@ -4,7 +4,8 @@ The model picks the behaviour:
 
 text   mock-chat (echoes), mock-artist (asks for an image through generate_image), mock-fixer (the same, and asks
        whether to try again when shown its picture), mock-asker (asks which picture is
-       meant, then draws the answer), mock-chat-drop (cuts the stream)
+       meant, then draws the answer), mock-director (a video of the character Mira), mock-chat-drop (cuts the
+       stream)
 image  mock-image (+ its edit twin), mock-image-slow, mock-image-drop (connection cut, like the VPN's 60 s idle cut),
        mock-image-filtered (content filter), mock-image-rejected (HTTP 400 with Venice's message)
 video  mock-text-to-video / mock-image-to-video (one entry), mock-reference-to-video, mock-broken-text-to-video
@@ -73,6 +74,14 @@ MODELS: dict[str, list[dict[str, JsonValue]]] = {
             "id": "mock-asker",
             "model_spec": {
                 "name": "Mock Asker",
+                "pricing": {"input": {"usd": 0.1}, "output": {"usd": 0.2}},
+                "capabilities": {"supportsVision": True, "supportsFunctionCalling": True},
+            },
+        },
+        {
+            "id": "mock-director",
+            "model_spec": {
+                "name": "Mock Director",
                 "pricing": {"input": {"usd": 0.1}, "output": {"usd": 0.2}},
                 "capabilities": {"supportsVision": True, "supportsFunctionCalling": True},
             },
@@ -220,6 +229,9 @@ def reply_chunks(model: str, messages: list[JsonValue], tools: list[JsonValue]) 
     draws = (model in ("mock-artist", "mock-fixer") and not asked_tool) or (model == "mock-fixer" and again)
     if draws and tools:
         return _call_chunks("generate_image", {"prompt": _last_text(messages)}, usage)
+    if model == "mock-director" and not asked_tool:
+        cast: list[JsonValue] = [*dict.fromkeys(re.findall(r"\[picture id: (c\d+)\]", json.dumps(messages)))]
+        return _call_chunks("generate_video", {"prompt": "Mira waves", "references": cast}, usage)
     if model == "mock-asker":
         last = as_object(messages[-1])
         if last.get("role") != "tool":

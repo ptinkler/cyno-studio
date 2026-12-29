@@ -95,7 +95,7 @@ const refItems = computed(() => (mentionMode.value ? buildRefItems(props.attachm
 const characterItems = computed(() => props.characters.flatMap(c => lookItems(c, characterImageUrl)))
 // Offered by @. A character already in the draft stays a pill in every mode (it is sent as their name)
 const offered = computed(() =>
-  props.mode === 'image' && mentionMode.value
+  mediaMode.value && props.mentionableImages && mentionMode.value
     ? [...characterItems.value.filter(c => c.preview), ...refItems.value]
     : refItems.value,
 )
@@ -103,7 +103,7 @@ const mentionable = computed(() => [...refItems.value, ...characterItems.value])
 const placeholder = computed(() => {
   if (props.mode === 'audio' && props.clipInput) return 'Nothing to type: send to transcribe the clip'
   if (!offered.value.length) return 'Describe what you want to create…'
-  return props.mode === 'video'
+  return props.mode === 'video' && !offered.value.some(o => o.type === 'character')
     ? 'Describe what to change… Type @ to add a reference'
     : 'Describe what you want to create… Type @ to add a character or picture'
 })
