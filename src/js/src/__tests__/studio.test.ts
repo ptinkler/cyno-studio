@@ -60,6 +60,7 @@ import type { ThreadKind } from '../composables/studioTypes'
 import { useComposerSettings } from '../composables/useComposerSettings'
 import { defined } from './dom'
 import {
+  attachment,
   conversation,
   generationItem,
   openConversation,
@@ -313,16 +314,45 @@ describe('useStudio', () => {
     expect(studio.streamingId.value).toBe(null)
   })
 
-  it('on a failed send, tells the user and drops the unsent prompt', async () => {
-    sendChatMessage.mockRejectedValue(new Error('boom'))
+  it('on a failed send, tells the user and puts the prompt and its pictures back in the box', async () => {
     const { studio, showToast } = setup()
-    studio.draft.value = 'hello'
+    sendChatMessage.mockImplementation(() => {
+      studio.draft.value = 'typed since'
+      return Promise.reject(new Error('boom'))
+    })
+    const picture = attachment({ chat: 'c1' })
+    studio.attachments.value = [picture]
+    studio.draft.value = 'a long prompt'
     await studio.send()
     await vi.waitFor(() => {
       expect(showToast).toHaveBeenCalledWith('boom', 'error')
     })
     await nextTick()
     expect(studio.messages.value).toEqual([])
+    expect(studio.draft.value).toBe('a long prompt\n\ntyped since')
+    expect(studio.attachments.value).toEqual([picture])
+  })
+
+  it('keeps the draft when the chat cannot be made', async () => {
+    vi.mocked(conversationsApi.createConversation).mockRejectedValueOnce(new Error('offline'))
+    const { studio, showToast } = setup()
+    studio.draft.value = 'a long prompt'
+    await studio.send()
+    expect(showToast).toHaveBeenCalledWith('offline', 'error')
+    expect(studio.draft.value).toBe('a long prompt')
+  })
+
+  it('puts a new wording in the box when an edit fails', async () => {
+    fetchConversation.mockResolvedValue({
+      conversation: openConversation({ id: 'c9' }),
+      messages: [serverMessage({ id: 1, role: 'user', content: 'old' })],
+    })
+    vi.mocked(streamApi.editChatMessage).mockRejectedValue(new Error('boom'))
+    const { studio } = setup()
+    await studio.openThread('c9')
+    const [prompt] = studio.messages.value
+    await studio.editMessage(defined(prompt), 'a long new wording')
+    expect(studio.draft.value).toBe('a long new wording')
   })
 
   it('retries a reply by resending from its message', async () => {

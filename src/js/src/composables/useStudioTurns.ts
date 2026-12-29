@@ -36,6 +36,8 @@ interface TurnHooks {
     unusedAttachments: ComputedRef<Set<string>>
     imageLimit: () => number
     clearAttachments: () => void
+    /** Copy files attached in another chat into this one. */
+    bringTo: (id: string, wanted: readonly Attachment[]) => Promise<void>
     turnSettings: () => TurnSettingsBody
     /** The draft in the words that are sent (characters by name), for the attachments going with it. */
     written: (text: string, sent: readonly Attachment[]) => string
@@ -57,7 +59,7 @@ const isSent = (a: Attachment): a is Attachment & { file: string } => a.file !==
 // `thread` and `used` are the pieces a turn calls back into.
 export function useStudioTurns({ state, composer, thread, polling, refreshAfterBilling, showToast }: TurnHooks) {
   const { threads, active, activeThread, messages, streamingId, draft, lane, sending, sendingIds, canSend } = state
-  const { attachments, unusedAttachments, imageLimit, clearAttachments, turnSettings, written } = composer
+  const { attachments, unusedAttachments, imageLimit, clearAttachments, bringTo, turnSettings, written } = composer
   const { openThread, ensureThread, messageIndex } = thread
   const aborts = new Map<string, AbortController>() // thread id -> AbortController of its live turn
 
@@ -138,18 +140,21 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
   }
 
   // A turn that failed before it started: say so, and put the thread back as it was
-  function onTurnFailed(e: unknown, id: string, body: object, tempUser: UiMessage | null): void {
+  function onTurnFailed(e: unknown, id: string, body: object, tempUser: UiMessage | null, giveBack?: () => void): void {
+    giveBack?.()
     showToast(messageOf(e), 'error')
     if (active.value !== id) return
     if ('message_id' in body) void openThread(id)
     else if (tempUser) messages.value = messages.value.filter(m => m !== tempUser)
   }
 
+  /** `giveBack` puts what the user wrote back in the composer when the turn never started. */
   async function runTurn<B extends object>(
     start: TurnStarter<B>,
     id: string,
     body: B,
     tempUser: UiMessage | null,
+    giveBack?: () => void,
   ): Promise<void> {
     const gallery = 'lane' in body && body.lane === 'gallery' // runs in the background: no busy thread, no streamed text
     const controller = new AbortController()
@@ -161,7 +166,7 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     try {
       await start(id, body, eventHandler(id, gallery, tempUser, progress), controller.signal)
     } catch (e) {
-      if (!isAbort(e) && !progress.started) onTurnFailed(e, id, body, tempUser)
+      if (!isAbort(e) && !progress.started) onTurnFailed(e, id, body, tempUser, giveBack)
     } finally {
       if (!gallery) settleTurn(id)
       polling.ensure()
@@ -217,9 +222,20 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     })
   }
 
+  // What was written goes back in the box, above anything written since
+  function returnDraft(text: string): void {
+    draft.value = [text, draft.value].filter(t => t.trim()).join('\n\n')
+  }
+
+  function returnAttachments(sent: readonly Attachment[]): void {
+    const back = sent.filter(a => !attachments.value.some(other => other.file === a.file))
+    attachments.value = [...back, ...attachments.value]
+  }
+
   async function sendNow(): Promise<void> {
-    const sent = attachments.value.filter(isSent).filter(a => !unusedAttachments.value.has(a.key))
-    const content = written(draft.value.trim(), sent)
+    const going = (): (Attachment & { file: string })[] =>
+      attachments.value.filter(isSent).filter(a => !unusedAttachments.value.has(a.key))
+    let sent = going()
     const images = sent.filter(a => !a.video && !a.audio).length
     if (images > imageLimit()) {
       showToast(
@@ -229,6 +245,10 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
       return
     }
     const id = await ensureThread()
+    await bringTo(id, sent)
+    sent = going()
+    const text = draft.value
+    const content = written(text.trim(), sent)
     const settings = turnSettings()
     const tempUser = localPrompt(id, content, sent, settings.mode)
     messages.value.push(tempUser)
@@ -237,7 +257,10 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     // Not awaited: runTurn marks a chat thread as sending before its first await, which blocks a second send;
     // a gallery send never blocks, so it can go again at once.
     const body = { ...settings, content, attachments: sent.map(a => a.file), lane: lane.value }
-    void runTurn(sendChatMessage, id, body, tempUser)
+    void runTurn(sendChatMessage, id, body, tempUser, () => {
+      returnDraft(text)
+      returnAttachments(sent)
+    })
   }
 
   // Set from the moment Send is pressed until the turn is under way. `sending`
@@ -250,6 +273,8 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     submitting = true
     try {
       await sendNow()
+    } catch (e) {
+      showToast(messageOf(e), 'error') // nothing was sent: the draft is still in the box
     } finally {
       submitting = false
     }
@@ -297,11 +322,20 @@ export function useStudioTurns({ state, composer, thread, polling, refreshAfterB
     const i = messageIndex(msg.id)
     if (sending.value || i === -1 || !active.value || typeof msg.id !== 'number') return
     if (!(await clearBelow(responseTo(msg)))) return
-    // Changed in place: the prompt keeps its place; its response is redone as new versions
-    const shown = messages.value[messageIndex(msg.id)]
-    if (shown) shown.content = content
+    const giveBack = showEdit(msg, content)
     const body = { ...turnSettings(), message_id: msg.id, content }
-    await runTurn(editChatMessage, active.value, body, null)
+    await runTurn(editChatMessage, active.value, body, null, giveBack)
+  }
+
+  // Changed in place: the prompt keeps its place; its response is redone as new versions. Returns what puts a new
+  // wording in the message box if it couldn't be saved.
+  function showEdit(msg: UiMessage, content: string): () => void {
+    const shown = messages.value[messageIndex(msg.id)]
+    const before = shown?.content
+    if (shown) shown.content = content
+    return () => {
+      if (content !== before) returnDraft(content)
+    }
   }
 
   const resendMessage = (msg: UiMessage): Promise<void> => editMessage(msg, msg.content)

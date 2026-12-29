@@ -212,7 +212,7 @@ def api_send_message(conv_id: str, data: SendMessage) -> StreamingResponse:
     media: list[MediaItem] = []
     for name in data.attachments[:8]:
         if not chat_file(conv_id, name).is_file():
-            raise HTTPException(400, f"Attachment not found: {name}")
+            raise HTTPException(400, "Attachment not found: remove it and add it again")
         # audio here is a lip-sync track, driven onto a portrait
         media.append(saved_media(kind_of(name) or "image", "upload", name))
 
