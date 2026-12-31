@@ -1,6 +1,7 @@
 # Dependabot PRs merge themselves once CI passes, majors included.
 # Needs "Allow auto-merge" in the repo settings and CI as a required status check on main:
 # without a required check, GitHub merges at once instead of waiting for CI.
+# main also needs one approval, given here (needs "Allow GitHub Actions to create and approve pull requests").
 name: Dependabot auto-merge
 
 on: pull_request
@@ -11,11 +12,16 @@ permissions:
 
 jobs:
   automerge:
-    if: github.actor == 'dependabot[bot]'
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Enable auto-merge
+      - name: Approve and enable auto-merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # HEAD: approve this commit only, not one pushed since
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/reviews" \
+            -f event=APPROVE -f commit_id="$HEAD" --silent
+          gh pr merge --auto --squash --match-head-commit "$HEAD" "$PR_URL"
