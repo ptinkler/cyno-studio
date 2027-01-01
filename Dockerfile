@@ -8,6 +8,8 @@ RUN npm ci
 COPY src/js/ ./
 RUN npm run build
 
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
+
 # ── Stage 2: Python API runtime ─────────────────────────────────────
 FROM mirror.gcr.io/library/python:3.15-slim
 
@@ -28,9 +30,9 @@ COPY pyproject.toml uv.lock ./
 # uv installs exactly what uv.lock says (system site-packages); pip is dropped afterwards because
 # its vendored msgpack/setuptools get flagged by scanners
 ENV UV_PROJECT_ENVIRONMENT=/usr/local UV_NO_CACHE=1
-RUN pip install --no-cache-dir uv && \
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     uv sync --frozen --no-dev && \
-    pip uninstall -y pip uv
+    pip uninstall -y pip
 
 # Copy application code in the repo's own layout (the code finds the repo root
 # three levels above web/api.py): the whole src/py tree so every subpackage —
