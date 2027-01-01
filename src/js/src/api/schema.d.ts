@@ -2567,34 +2567,52 @@ export interface components {
         };
         /** Body_api_upload_attachment_api_chat_conversations__conv_id__attachments_post */
         Body_api_upload_attachment_api_chat_conversations__conv_id__attachments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_api_upload_audio_attachment_api_chat_conversations__conv_id__attachments_audio_post */
         Body_api_upload_audio_attachment_api_chat_conversations__conv_id__attachments_audio_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_api_upload_character_image_api_characters__character_id__images_post */
         Body_api_upload_character_image_api_characters__character_id__images_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post */
         Body_api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post: {
-            /** Chunk */
+            /**
+             * Chunk
+             * Format: binary
+             */
             chunk: string;
             /** Offset */
             offset: number;
         };
         /** Body_api_upload_media_api_media_upload_post */
         Body_api_upload_media_api_media_upload_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_api_upload_video_attachment_api_chat_conversations__conv_id__attachments_video_post */
         Body_api_upload_video_attachment_api_chat_conversations__conv_id__attachments_video_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**

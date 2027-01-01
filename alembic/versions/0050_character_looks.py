@@ -24,7 +24,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
-LOOK_COLUMNS = [sa.Column("looks_json", sa.Text(), nullable=True), sa.Column("look_id", sa.String(20), nullable=True)]
+LOOK_COLUMNS = {"looks_json": sa.Text(), "look_id": sa.String(20)}
 
 
 def _columns() -> set[str]:
@@ -36,9 +36,9 @@ def upgrade() -> None:
     conn = op.get_bind()
     existing = _columns()  # a table made from today's models already has the new shape
     with op.batch_alter_table("characters") as batch_op:
-        for column in LOOK_COLUMNS:
-            if column.name not in existing:
-                batch_op.add_column(column.copy())
+        for name, column_type in LOOK_COLUMNS.items():
+            if name not in existing:
+                batch_op.add_column(sa.Column(name, column_type, nullable=True))
     if "images_json" not in existing:
         return
     rows = cast("list[tuple[int, str | None]]", conn.execute(sa.text("SELECT id, images_json FROM characters")).all())
