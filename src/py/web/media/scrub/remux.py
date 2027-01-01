@@ -95,8 +95,8 @@ def remux(src: Path, dst: Path) -> None:
             out = cast("_Output", container)
             keep = _media_streams(inp)
             streams = {s.index: _add_stream(out, s) for s in keep}
-            for packet in inp.demux(keep):
-                if packet.dts is None:  # the demuxer's end-of-stream marker
+            for packet in inp.demux(tuple(keep)):
+                if packet.dts is None or packet.stream is None:  # the demuxer's end-of-stream marker
                     continue
                 packet.stream = streams[packet.stream.index]
                 out.mux(packet)
