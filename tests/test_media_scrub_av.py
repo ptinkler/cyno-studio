@@ -3,7 +3,6 @@
 import asyncio
 import io
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
 
 import av
 import numpy as np
@@ -15,10 +14,6 @@ from tests.migrations import run_migration
 from web.core import config
 from web.media import scrub
 from web.uploads.files import read_video_upload
-
-if TYPE_CHECKING:
-    from av.packet import Packet
-    from av.stream import Stream
 
 IDENTIFYING = {
     "location": "+51.5074-000.1278/",
@@ -32,31 +27,12 @@ RATE = 16000
 SAMPLES = 1152
 
 
-class _Encoder(Protocol):
-    """The parts of a PyAV output stream these fixtures use (PyAV leaves them partly untyped)."""
-
-    width: int
-    height: int
-    pix_fmt: str
-
-    def set_display_rotation(self, angle: float) -> None: ...
-    def encode(self, frame: av.VideoFrame | av.AudioFrame | None) -> "list[Packet[Stream]]": ...
-
-
-class _Writer(Protocol):
-    metadata: dict[str, str]
-
-    def add_stream(self, codec_name: str, rate: int) -> _Encoder: ...
-    def mux(self, packets: "list[Packet[Stream]]") -> None: ...
-
-
 def _video(path: Path) -> Path:
     """An MP4 shaped like a phone clip: picture turned a quarter, sound, location and device tags."""
-    with av.open(str(path), "w", options={"movflags": "use_metadata_tags"}) as container:
-        out = cast("_Writer", container)
+    with av.open(str(path), "w", options={"movflags": "use_metadata_tags"}) as out:
         out.metadata.update(IDENTIFYING)
         video = out.add_stream("mpeg4", rate=10)
-        video.width, video.height, video.pix_fmt = 32, 16, "yuv420p"
+        video.cctx.width, video.cctx.height, video.cctx.pix_fmt = 32, 16, "yuv420p"
         video.set_display_rotation(ROTATION)
         audio = out.add_stream("aac", rate=RATE)
         for i in range(FRAMES):
@@ -72,8 +48,7 @@ def _video(path: Path) -> Path:
 
 
 def _mp3(path: Path) -> Path:
-    with av.open(str(path), "w", format="mp3") as container:
-        out = cast("_Writer", container)
+    with av.open(str(path), "w", format="mp3") as out:
         out.metadata.update({"artist": "Owner's name", "comment": "+51.5074 recorded at home"})
         audio = out.add_stream("libmp3lame", rate=44100)
         for i in range(10):

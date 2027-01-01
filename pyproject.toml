@@ -170,3 +170,4 @@ reportExplicitAny = "error"
 reportAny = "error"
 reportUnknownVariableType = "error"
 reportUnknownMemberType = "error"
+reportMissingModuleSource = false  # PyAV ships types and a binary, no source; a wrong import is still an error
