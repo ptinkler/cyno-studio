@@ -1,27 +1,26 @@
-# Dependabot policy:
-#  - Application dependencies (uv, npm): security updates only. `open-pull-requests-limit: 0` turns off routine
-#    version updates for that ecosystem; security update PRs are separate and not affected.
-#  - Docker images and GitHub Actions: weekly version updates, because GitHub's advisory database does not cover
-#    container images, so version updates are the only protection for them.
-#  - Every version update waits 14 days after a release (`cooldown`), so a freshly published (possibly compromised)
-#    version is not proposed straight away. Security updates ignore the cooldown.
+# Every new version waits 14 days (`cooldown`), so a hacked release is caught before it gets here.
+# Security updates ignore the cooldown: GitHub opens those at once.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
     cooldown:
       default-days: 14
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /src/js
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
     cooldown:
       default-days: 14
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directory: /
