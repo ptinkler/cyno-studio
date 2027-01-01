@@ -7,18 +7,12 @@ its pixels are shown at is carried over by hand: the container can hold one the 
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
 
 import av
 import av.error
-from av.container import InputContainer
-from av.stream import Disposition, Stream
-from av.video.stream import VideoStream
+from av.container import InputContainer, OutputContainer
 
 from web.media.scrub.errors import BadMediaError
-
-if TYPE_CHECKING:
-    from av.packet import Packet
 
 # stored suffix -> the muxer that writes it
 FORMATS = {
@@ -33,27 +27,24 @@ FORMATS = {
 }
 _OPTIONS = {"fflags": "+bitexact"}  # no encoder version tags
 _MOV_OPTIONS = {**_OPTIONS, "movflags": "+faststart"}  # the index first, so it plays while it loads
-_MEDIA = ("video", "audio")
+type _Media = av.VideoStream | av.AudioStream
 
 # What a cleaned file still reports: the container's brand and the muxer's own generic labels
 _CLEAN_CONTAINER = {"major_brand": None, "minor_version": None, "compatible_brands": None, "encoder": {"Lavf"}}
 _CLEAN_STREAM = {"language": None, "handler_name": {"VideoHandler", "SoundHandler"}, "DURATION": None}
 
 
-class _Output(Protocol):
-    """The parts of PyAV's output container used here (its own hints leave the stream template untyped)."""
-
-    def add_stream_from_template(self, template: Stream) -> Stream: ...
-    def mux(self, packets: "Packet[Stream]") -> None: ...
-
-
 def _allowed(tags: Mapping[str, str], allowed: Mapping[str, set[str] | None]) -> bool:
     return all(k in allowed and (allowed[k] is None or v in (allowed[k] or ())) for k, v in tags.items())
 
 
-def _media_streams(container: InputContainer) -> list[Stream]:
+def _media_streams(container: InputContainer) -> list[_Media]:
     """The sound and picture streams, without cover art."""
-    return [s for s in container.streams if s.type in _MEDIA and not s.disposition & Disposition.attached_pic]
+    return [
+        s
+        for s in container.streams
+        if isinstance(s, av.VideoStream | av.AudioStream) and not s.disposition & type(s.disposition).attached_pic
+    ]
 
 
 def is_clean(path: Path) -> bool:
@@ -74,11 +65,11 @@ def is_clean(path: Path) -> bool:
         raise BadMediaError(path.suffix) from e
 
 
-def _add_stream(out: _Output, stream: Stream) -> Stream:
+def _add_stream(out: OutputContainer, stream: _Media) -> _Media:
     """A copy of `stream`'s setup in `out`, shown at the same shape (else a video is stretched)."""
     added = out.add_stream_from_template(stream)
-    if isinstance(stream, VideoStream) and isinstance(added, VideoStream) and stream.sample_aspect_ratio:
-        added.sample_aspect_ratio = stream.sample_aspect_ratio
+    if isinstance(stream, av.VideoStream) and isinstance(added, av.VideoStream) and stream.sample_aspect_ratio:
+        added.cctx.sample_aspect_ratio = stream.sample_aspect_ratio
     return added
 
 
@@ -91,8 +82,7 @@ def remux(src: Path, dst: Path) -> None:
     fmt = FORMATS[src.suffix.lower()]
     options = _MOV_OPTIONS if fmt in {"mp4", "mov", "ipod"} else _OPTIONS
     try:
-        with av.open(str(src)) as inp, av.open(str(dst), "w", format=fmt, options=options) as container:
-            out = cast("_Output", container)
+        with av.open(str(src)) as inp, av.open(str(dst), "w", format=fmt, options=options) as out:
             keep = _media_streams(inp)
             streams = {s.index: _add_stream(out, s) for s in keep}
             for packet in inp.demux(tuple(keep)):
