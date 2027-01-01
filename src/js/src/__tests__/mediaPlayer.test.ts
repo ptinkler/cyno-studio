@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import MediaPlayer from '../components/MediaPlayer.vue'
@@ -118,6 +118,13 @@ describe('MediaPlayer', () => {
 
 describe('FrameActions', () => {
   const frame = new File(['x'], 'frame-1_00s.png', { type: 'image/png' })
+
+  beforeEach(() => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:frame')
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('sends the frame to Edit, Animate, Chat or a new character', async () => {
     const w = mount(FrameActions, { props: { frame } })
