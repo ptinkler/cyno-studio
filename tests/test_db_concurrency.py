@@ -1,4 +1,4 @@
-"""Concurrent database access: no update may be lost, and readers and backups never wait on a writer."""
+"""Concurrent database access: no update may be lost, and readers never wait on a writer."""
 
 import threading
 import time
@@ -107,37 +107,6 @@ def test_a_read_does_not_wait_for_a_writer(database: MetadataDB) -> None:
     finally:
         release.set()
         writer.join(timeout=10)
-
-
-def test_a_backup_does_not_wait_for_a_writer(database: MetadataDB, tmp_path: Path) -> None:
-    """Test that a backup completes while another thread holds the write lock, and is a readable copy."""
-    database.save_instruction(name="kept", content="x")
-    holding = threading.Event()
-    release = threading.Event()
-
-    def hold_the_write_lock() -> None:
-        with database.write_session() as session:
-            session.execute(sa.update(ChatInstruction).values(content="y"))
-            holding.set()
-            release.wait(timeout=10)
-
-    writer = threading.Thread(target=hold_the_write_lock)
-    writer.start()
-    try:
-        assert holding.wait(timeout=5)
-        target = tmp_path / "copy.db"
-        started = time.monotonic()
-        database.backup_to(target)
-        assert time.monotonic() - started < READ_DEADLINE
-    finally:
-        release.set()
-        writer.join(timeout=10)
-    copy = MetadataDB(db_path=target)
-    try:
-        assert [i.name for i in copy.list_instructions()] == ["kept"]
-    finally:
-        copy.engine.dispose()
-        copy.read_engine.dispose()
 
 
 def _write_through_a_read_session(database: MetadataDB) -> None:

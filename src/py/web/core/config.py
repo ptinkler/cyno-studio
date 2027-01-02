@@ -41,11 +41,6 @@ def cache_dir() -> Path:
     return _folder_setting("CYNO_CACHE_DIR", ROOT_DIR / "cache")
 
 
-def backup_dir() -> Path:
-    """Scheduled database backups: CYNO_BACKUP_DIR, else <data dir>/backups."""
-    return _folder_setting("CYNO_BACKUP_DIR", ROOT_DIR / "backups")
-
-
 # Support external data directory via the CYNO_DATA_DIR env var
 ROOT_DIR = data_dir()
 # The database folder (CYNO_DB_DIR, else <data dir>/data) is separate so it can live on local disk while the

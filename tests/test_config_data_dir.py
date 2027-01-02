@@ -32,14 +32,6 @@ def test_cache_dir_can_be_moved(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
     assert config.cache_dir() == tmp_path / "elsewhere"
 
 
-def test_backup_dir_defaults_and_can_be_moved(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Test that the backup folder is <data dir>/backups unless CYNO_BACKUP_DIR says otherwise."""
-    monkeypatch.setattr(config, "ROOT_DIR", tmp_path)
-    assert config.backup_dir() == tmp_path / "backups"
-    monkeypatch.setenv("CYNO_BACKUP_DIR", str(tmp_path / "off-host"))
-    assert config.backup_dir() == tmp_path / "off-host"
-
-
 def test_media_caches_follow_the_cache_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test that thumbnails and the duration cache live under CYNO_CACHE_DIR, not under the data dir."""
     monkeypatch.setenv("CYNO_CACHE_DIR", str(tmp_path / "fast"))

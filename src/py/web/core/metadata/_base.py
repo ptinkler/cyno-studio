@@ -127,17 +127,6 @@ class DBBase:
         Base.metadata.create_all(self.engine)
         self.is_fresh = fresh
 
-    def backup_to(self, target: Path) -> None:
-        """Write a consistent copy of the database to `target` (which must not exist).
-
-        VACUUM INTO reads one snapshot, so it neither blocks writers nor is disturbed by them.
-        """
-        raw = self.engine.raw_connection()
-        try:
-            cast("sqlite3.Connection", raw.driver_connection).execute("VACUUM INTO ?", (str(target),))
-        finally:
-            raw.close()
-
     @contextmanager
     def write_session(self) -> Generator[Session]:
         """Yield a Session whose transaction takes the database's write lock when it begins.

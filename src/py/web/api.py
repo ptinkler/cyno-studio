@@ -39,7 +39,6 @@ from web.auth.user_keys import router as keys_router
 from web.auth.users import REQUEST_USER, admin_emails, require_user, resolve_current_user
 from web.chat import router as chat_router
 from web.chat import startup_resume_chat
-from web.core.backup import start_backups
 from web.core.body_limit import BodyLimitMiddleware
 from web.core.env import bool_env
 from web.core.metadata import User, get_db, reset_tenant, set_tenant
@@ -87,14 +86,11 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # Dev: seed the one-click dev account when enabled (no-op otherwise).
     seed_dev_user()
     startup_resume_chat()
-    stop_backups = start_backups()
     stop_cleanup = start_cleanup()
     stop_storage_cleanup = start_storage_cleanup()
     yield
     stop_storage_cleanup.set()
     stop_cleanup.set()
-    if stop_backups:
-        stop_backups.set()
 
 
 # The interactive API docs (/docs, /redoc, /openapi.json) expose the whole API
