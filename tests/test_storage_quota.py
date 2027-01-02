@@ -17,7 +17,7 @@ from tests.jsonpath import obj, rows, text
 from web.core import metadata
 from web.core.metadata import MetadataDB, User
 from web.storage import cleanup, usage
-from web.transfer.chatgpt import routes as imports
+from web.transfer import import_routes as imports
 
 pytest_plugins = ["tests.api_fixtures"]
 
@@ -111,7 +111,7 @@ def test_an_export_too_big_for_the_room_left_is_refused_before_upload(
 ) -> None:
     """The chunked import upload says up front how big it will be, so a full account is told before it sends."""
     db.set_user_disk_quota(ME, 1)
-    r = client.post("/api/chat/import/chatgpt/uploads", json={"name": "chats.zip", "size": 2 * MB})
+    r = client.post("/api/chat/import/uploads", json={"name": "chats.zip", "size": 2 * MB})
     assert r.status_code == 507
 
 

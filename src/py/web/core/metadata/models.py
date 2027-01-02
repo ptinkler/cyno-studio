@@ -41,10 +41,7 @@ class Base(DeclarativeBase):
 
 
 class TenantOwned:
-    """A row one user owns: reads are scoped to the current tenant and new rows stamped with it (tenant.py).
-
-    Backfilled to the admin in migration 0020.
-    """
+    """A row one user owns: reads are scoped to the current tenant and new rows stamped with it (tenant.py)."""
 
     user_id: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
 
@@ -90,7 +87,6 @@ class SigninRequest(Base):
     email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     approved: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    first_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
@@ -118,9 +114,8 @@ class User(Created, Base):
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Per-user provider keys, JSON {"pollo": "...", "venice": "...", "openrouter": "..."}
     api_keys_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Where source media (image/audio/video) is hosted for providers that only
-    # take a URL (Pollo). JSON {"primary","backup","expiry_minutes","selfhost_base"};
-    # null = fall back to the instance default. See web/uploads/settings.py.
+    # Where source media goes for providers that only take a URL (Pollo): JSON {"target"}, null = the default.
+    # See web/uploads/settings.py.
     upload_prefs_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # How much disk the user's files may take, in MB; null = no limit (the admin sets it)
@@ -208,7 +203,7 @@ class ChatConversation(TenantOwned, Created, Base):
     # temporarily not sent to the model, until resumed. JSON
     # object keyed by instruction or instruction_group, each a list of ids.
     paused_instructions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Imported from another app (web/transfer/chatgpt/): where from, its id
+    # Imported from an export (web/transfer/importer.py): where from, its id
     # there and when it was last changed there, so a later import of the
     # same export only adds what's new
     import_source: Mapped[str | None] = mapped_column(String(20), nullable=True)

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from web.transfer.limits import MAX_IMPORT_BYTES, EntryTooLargeError, copy_entry, is_media_file, read_entry
+from web.transfer.limits import MAX_IMPORT_BYTES, EntryTooLargeError, copy_entry, is_media_file
 
 pytest_plugins = ["tests.chat_fixtures"]
 
@@ -22,16 +22,6 @@ def _zip(files: dict[str, bytes]) -> zipfile.ZipFile:
 
 class TestEntryLimits:
     """Entries are counted as they are read, not by what the header claims."""
-
-    def test_reads_within_the_limit(self) -> None:
-        """A small entry reads back whole."""
-        assert read_entry(_zip({"a.txt": b"hello"}), "a.txt", limit=5) == b"hello"
-
-    def test_refuses_an_entry_that_unpacks_larger(self) -> None:
-        """A bomb: tiny compressed, huge unpacked."""
-        zf = _zip({"bomb.bin": b"\0" * 10_000})
-        with pytest.raises(EntryTooLargeError):
-            read_entry(zf, "bomb.bin", limit=1000)
 
     def test_copy_leaves_nothing_behind_when_refused(self, tmp_path: Path) -> None:
         """The partly written file is removed."""
@@ -51,7 +41,7 @@ class TestEntryLimits:
 
 def test_declared_upload_size_is_capped(client: TestClient) -> None:
     """Nobody can announce an upload big enough to fill the disk."""
-    ok = client.post("/api/chat/import/chatgpt/uploads", json={"name": "x.zip", "size": MAX_IMPORT_BYTES})
-    big = client.post("/api/chat/import/chatgpt/uploads", json={"name": "x.zip", "size": MAX_IMPORT_BYTES + 1})
+    ok = client.post("/api/chat/import/uploads", json={"name": "x.zip", "size": MAX_IMPORT_BYTES})
+    big = client.post("/api/chat/import/uploads", json={"name": "x.zip", "size": MAX_IMPORT_BYTES + 1})
     assert ok.status_code == 200
     assert big.status_code == 422

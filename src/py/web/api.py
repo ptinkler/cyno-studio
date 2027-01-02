@@ -53,8 +53,8 @@ from web.storage.cleanup import start_storage_cleanup
 from web.storage.quota_routes import admin_router as storage_users_router
 from web.storage.quota_routes import router as my_storage_router
 from web.storage.routes import router as storage_router
-from web.transfer.chatgpt import router as chatgpt_import_router
 from web.transfer.export import router as chat_export_router
+from web.transfer.import_routes import router as chat_import_router
 from web.types import JsonValue
 from web.uploads.cleanup import start_cleanup
 from web.uploads.settings import router as upload_settings_router
@@ -82,7 +82,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     log.info("OAuth providers: %s", ", ".join(providers) if providers else "none configured")
     # Alembic owns the schema; bring it up to date before anything reads it.
     db = get_db()
-    ensure_schema(db.engine, db.db_path, fresh=db.is_fresh)
+    ensure_schema(db.engine, db.db_path)
     # Dev: seed the one-click dev account when enabled (no-op otherwise).
     seed_dev_user()
     startup_resume_chat()
@@ -382,7 +382,7 @@ app.include_router(upload_settings_router)
 app.include_router(public_media_router)
 app.include_router(dev_login_router)
 app.include_router(chat_router)
-app.include_router(chatgpt_import_router)
+app.include_router(chat_import_router)
 app.include_router(chat_export_router)
 app.include_router(characters.router)
 app.include_router(character_looks.router)

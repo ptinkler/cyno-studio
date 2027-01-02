@@ -412,22 +412,6 @@ class Discarded(BaseModel):
     deleted: bool
 
 
-class LibraryCard(MediaCard):
-    """A generated card in the chat library, with where it lives."""
-
-    conversation_id: str
-    conversation_title: str | None
-    message_id: int | None  # null when an older edit or retry detached it from its message
-    attached: bool  # still in its chat, on some branch
-    created_at: str | None
-
-
-class LibraryList(BaseModel):
-    """Every generated image and video across chats, newest first."""
-
-    items: list[LibraryCard]
-
-
 class ConversationDeleteInfo(BaseModel):
     """What deleting a chat also removes."""
 

@@ -1,8 +1,3 @@
-REGISTRY  := ghcr.io/ptinkler
-IMAGE_APP := $(REGISTRY)/cyno-studio
-IMAGE_NGX := $(REGISTRY)/cyno-studio-nginx
-TAG       := latest
-
 # `make <target> DOCKER=1` runs that target inside the dev container (Dockerfile.dev) instead of on the host.
 # Without DOCKER nothing below changes: the host's own uv, .venv and Node are used.
 ifdef DOCKER
@@ -11,21 +6,7 @@ $(MAKECMDGOALS):
 	@DEV_SERVICE=$(if $(filter dev dev-api dev-frontend,$@),serve,dev) scripts/dev-run.sh make $@
 else
 
-.PHONY: install lock build push tag dev dev-api dev-frontend lint format test gen-api hooks vpn-restart vpn-status vpn-logs db-migrate db-upgrade db-downgrade db-history
-
-build:
-	docker build -t $(IMAGE_APP):$(TAG) .
-	docker build -f nginx/Dockerfile -t $(IMAGE_NGX):$(TAG) .
-
-push: build
-	docker push $(IMAGE_APP):$(TAG)
-	docker push $(IMAGE_NGX):$(TAG)
-
-tag:
-	$(eval LATEST := $(shell git tag --sort=-version:refname | head -1 || echo "v0.0.0"))
-	$(eval PATCH  := $(shell echo $(LATEST) | awk -F. '{print $$3+1}'))
-	$(eval NEXT   := $(shell echo $(LATEST) | awk -F. -v p=$(PATCH) '{print $$1"."$$2"."p}'))
-	git tag $(NEXT) && git push origin $(NEXT)
+.PHONY: install lock dev dev-api dev-frontend lint format test gen-api hooks vpn-restart vpn-status vpn-logs db-migrate
 
 # Everything `make dev` and the checks need, at the locked versions
 install:
@@ -118,17 +99,8 @@ vpn-status:
 vpn-logs:
 	docker compose --profile vpn logs gluetun --tail 30
 
-# ── Database migrations (Alembic) ──────────────────
-db-migrate:  ## Generate a new migration: make db-migrate msg="add foo column"
-	alembic revision --autogenerate -m "$(msg)"
-
-db-upgrade:  ## Apply all pending migrations
-	alembic upgrade head
-
-db-downgrade:  ## Revert the last migration
-	alembic downgrade -1
-
-db-history:  ## Show migration history
-	alembic history --verbose
+# A new migration, from what changed in the models: make db-migrate msg="add foo column"
+db-migrate:
+	PYTHONPATH=src/py .venv/bin/alembic revision --autogenerate -m "$(msg)"
 
 endif

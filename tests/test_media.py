@@ -868,28 +868,6 @@ class TestBlocked:
         monkeypatch.setattr(blank_mod, "is_blank_image", no_decoding)
         assert integer(client.get("/api/media/blocked"), "black") == 1
 
-    def test_imported_images_are_not_checked(
-        self, client: TestClient, db: MetadataDB, conv: ChatConversation, blocked: Path
-    ) -> None:
-        """Test that imported images are not checked."""
-        (blocked / "img_imported.png").write_bytes(_png("black"))
-        db.add_chat_message(
-            conv.id,
-            "assistant",
-            "",
-            media=[
-                {
-                    "id": "i",
-                    "kind": "image",
-                    "source": "generated",
-                    "status": "done",
-                    "file": "img_imported.png",
-                    "import_file": "file_x",
-                }
-            ],
-        )
-        assert integer(client.get("/api/media/blocked"), "black") == 1  # only the app's own
-
     def test_clear_removes_them_and_keeps_the_rest(
         self, client: TestClient, db: MetadataDB, conv: ChatConversation, blocked: Path
     ) -> None:

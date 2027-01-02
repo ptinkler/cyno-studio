@@ -1,10 +1,5 @@
 """What counts as an image, a video or an audio clip.
 
-One place for it. These sets were previously spelled out in six modules —
-media.py, chatgpt_import.py, chat/constants.py, chat/routes.py,
-chat/polling.py and chat/routes_turns.py — which is how a `.webm` could be
-treated as a video in one and fall through to "image" in another.
-
 `*_EXTS` map a media type to the extension a file of it is saved with;
 `kind_of()` answers the reverse question for a filename.
 """

@@ -3,13 +3,13 @@ import { vTip } from '../../directives/tip'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { components } from '../../api/schema'
 import {
-  cancelChatGptUpload,
+  cancelImportUpload,
   chatExportUrl,
-  fetchChatGptImport,
+  fetchImport,
   fetchExportableChats,
-  sendChatGptUploadChunk,
-  startChatGptImport,
-  startChatGptUpload,
+  sendImportChunk,
+  startImport,
+  startImportUpload,
 } from '../../composables/chatTransferApi'
 import { messageOf } from '../../utils/errors'
 import BaseDialog from '../BaseDialog.vue'
@@ -17,8 +17,7 @@ import DropZone from '../DropZone.vue'
 
 type Schemas = components['schemas']
 
-// Import chats from a ChatGPT export, or from this app's own chat export
-// (made below, here or on another server): upload the zip (in chunks, then
+// Import chats from an export (made below, here or on another server): upload the zip (in chunks, then
 // it's imported straight away) or pick one already in the server's imports
 // folder, and follow the import (it runs on the server; closing this doesn't
 // stop it). Emits `imported` when one finishes, so the list can reload.
@@ -130,7 +129,7 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function applyStatus(data: Awaited<ReturnType<typeof fetchChatGptImport>>): void {
+function applyStatus(data: Awaited<ReturnType<typeof fetchImport>>): void {
   files.value = data.files
   const was = job.value?.state
   job.value = data.job
@@ -140,7 +139,7 @@ function applyStatus(data: Awaited<ReturnType<typeof fetchChatGptImport>>): void
 
 async function refresh(): Promise<void> {
   try {
-    applyStatus(await fetchChatGptImport())
+    applyStatus(await fetchImport())
     error.value = ''
   } catch (e) {
     error.value = messageOf(e)
@@ -179,7 +178,7 @@ onBeforeUnmount(() => {
 async function sendChunk(id: string, offset: number, blob: Blob): Promise<Schemas['UploadProgress']> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await sendChatGptUploadChunk(id, offset, blob)
+      return await sendImportChunk(id, offset, blob)
     } catch (e) {
       if (attempt >= CHUNK_TRIES || wasCancelled()) throw e
       await new Promise(resolve => setTimeout(resolve, CHUNK_RETRY_MS))
@@ -188,7 +187,7 @@ async function sendChunk(id: string, offset: number, blob: Blob): Promise<Schema
 }
 
 function discardUpload(id: string): void {
-  cancelChatGptUpload(id).catch(() => undefined)
+  cancelImportUpload(id).catch(() => undefined)
 }
 
 /** Send the file in chunks; the stored name once it is all there. */
@@ -207,7 +206,7 @@ async function uploadFile(file: File): Promise<void> {
   uploadState.cancelled = false
   let id: string | null = null
   try {
-    const started = await startChatGptUpload(file.name, file.size)
+    const started = await startImportUpload(file.name, file.size)
     id = started.id
     upload.value = { id, name: file.name, size: file.size, sent: 0 }
     const stored = await sendFile(file, started)
@@ -241,7 +240,7 @@ async function start(name: string | null = selected.value): Promise<void> {
   if (!name) return
   selected.value = name
   try {
-    job.value = await startChatGptImport(name)
+    job.value = await startImport(name)
     error.value = ''
   } catch (e) {
     error.value = messageOf(e)
@@ -300,10 +299,10 @@ async function start(name: string | null = selected.value): Promise<void> {
     </template>
 
     <template v-else>
-      <p class="hint">Chats exported from Cyno Studio (here or on another server), or a ChatGPT export zip.</p>
+      <p class="hint">Chats exported from Cyno Studio, here or on another server.</p>
       <DropZone accept=".zip,application/zip" :multiple="false" :disabled="busy" icon="#s-box" @files="onFiles">
         Drag & drop an export <strong>.zip</strong> here
-        <template #hint>Importing again only adds what's new. ChatGPT chats go in a ChatGPT space.</template>
+        <template #hint>Importing again only adds what's new.</template>
       </DropZone>
 
       <div v-if="upload" class="progress">
@@ -323,7 +322,7 @@ async function start(name: string | null = selected.value): Promise<void> {
       <div v-else-if="job && finished" class="result">
         <strong>{{ job.file }}</strong>: {{ job.new }} new, {{ job.updated }} updated, {{ job.unchanged }} unchanged
         <template v-if="job.deleted">, {{ job.deleted }} deleted here (skipped)</template>. {{ job.images }} images
-        copied<template v-if="job.missing_images">, {{ job.missing_images }} not in the export</template>.
+        copied.
         <ul v-if="job.failed?.length" class="failed">
           <li v-for="(f, i) in job.failed" :key="i">{{ f.title || 'Untitled' }}: {{ f.error }}</li>
         </ul>
@@ -406,11 +405,6 @@ async function start(name: string | null = selected.value): Promise<void> {
 
 a.btn {
   text-decoration: none;
-}
-
-.hint,
-.hint code {
-  word-break: break-all;
 }
 
 .file-list {

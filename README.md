@@ -11,7 +11,7 @@ Originally built for rapid on-the-fly D&D resource creation — generating atmos
 - Credit usage tracking and balance display
 - Source and reference image uploads (stored locally). Pollo only takes links, so a file sent to it goes on Pollo's own upload, or wherever the user's upload address in Settings → Media uploads says: a host that takes a form upload (`https://…`, options after `#`), an S3-compatible bucket (`s3://KEY:SECRET@endpoint/bucket`, short-lived signed links) or this instance (`self`, which must be reachable from the internet). A link is checked by asking for its first byte before Pollo gets it; if the upload fails, the job stops with the reason.
 - Characters: a name, description and one or more looks (each a few reference images; an image model can make a new one from a description), attachable to chats and generations so a character looks the same everywhere (made ad hoc in a chat, or saved and managed on the Characters page)
-- VPN country rotation via Gluetun control API
+- VPN status, restart and country switch in Settings (admin, via Gluetun's control API)
 - Background job polling with automatic recovery on restart
 - Multi-user: email+password admin login plus OAuth (Google/Microsoft/X), per-user encrypted provider keys, per-user data isolation
 - Cookie-based authentication (HttpOnly session cookie)
@@ -183,7 +183,6 @@ Multi-user: each user signs in, gets their own data (chats, projects, media, cha
   docker compose exec app python -m web.provision_admin --email you@gmail.com --set-password
   ```
 
-- **Upgrading a single-user install** — set `ADMIN_EMAILS` **before the first start**: migration `0020` backfills all existing data to that admin (or to a throwaway `admin@local` if unset).
 - **OAuth setup** — set `PUBLIC_BASE_URL` and register each provider's redirect URI as `<PUBLIC_BASE_URL>/api/auth/callback/<provider>`.
 - **Disk limits** — none by default. In Settings → Storage use the admin sees each user's files (their chats, characters, library and import zips; not caches) and can set a limit in GB. A user over their limit gets uploads and new generations refused until they delete something; everyone sees their own use under Account. Import zips nobody has touched for a week are deleted daily.
 
@@ -203,12 +202,6 @@ GLUETUN_API_KEY=...
 ```
 
 Gluetun receives only these variables (listed under `gluetun:` in `docker-compose.yml`), not the rest of `.env`, so the app's secrets never reach that image. Any other Gluetun setting you need goes in that `environment:` list.
-
-## Models
-
-| Model     | Type    | Notes          |
-| --------- | ------- | -------------- |
-| Pollo 2.0 | img2vid | 5s or 10s only |
 
 ## Development
 
@@ -285,7 +278,7 @@ Code standards, enforced in CI:
 
 All data (videos, source images, chat media, character images, SQLite DB) is stored in `CYNO_HOST_DATA_DIR` on the host. Back this up.
 
-Media is never kept or sent with its metadata. Pictures lose EXIF (location, camera, times), XMP, IPTC, comments and embedded thumbnails, stripped losslessly; a photo stored sideways is redrawn upright, since its orientation tag goes too. Video and audio are remuxed without re-encoding: their tags (location, device, times, titles), cover art and timed-metadata tracks go, and a phone video's rotation stays. Media is cleaned on the way in (uploads, imports, generated results) and again before it leaves for a provider or an upload host. Media stored before cleaning existed was cleaned by a database migration (0044).
+Media is never kept or sent with its metadata. Pictures lose EXIF (location, camera, times), XMP, IPTC, comments and embedded thumbnails, stripped losslessly; a photo stored sideways is redrawn upright, since its orientation tag goes too. Video and audio are remuxed without re-encoding: their tags (location, device, times, titles), cover art and timed-metadata tracks go, and a phone video's rotation stays. Media is cleaned on the way in (uploads, imports, generated results) and again before it leaves for a provider or an upload host.
 
 The database runs in SQLite's WAL mode: readers never wait for the writer, and writers take SQLite's single write lock at the start of each transaction, so concurrent updates are never lost. WAL relies on shared memory between the processes using the file, so **the database folder must be on a local disk, never on NFS or SMB**; the app logs a warning at startup if it finds it on a network filesystem. Media can live on a share: point `CYNO_DB_DIR` (and `CYNO_CACHE_DIR`) at local disk and leave the rest. While the app runs the database has `-wal` and `-shm` files beside it, so stop the app before copying it.
 

@@ -30,15 +30,6 @@ class TaskReply(NamedTuple):
     transcription: dict[str, JsonValue] | None = None
 
 
-def get_task_status(task_id: str, api_key: str) -> list[TaskResult]:
-    """Return one status result per task generation.
-
-    Return a single ``("error", ...)`` or ``("cloudflare_blocked", ...)`` result
-    when the status cannot be read.
-    """
-    return get_task_reply(task_id, api_key).results
-
-
 def get_task_reply(task_id: str, api_key: str) -> TaskReply:
     """The task's results; a transcription task has its `transcription` instead of generations."""
     url = f"{POLLO_TASK_BASE}/{task_id}/status"

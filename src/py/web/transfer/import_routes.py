@@ -24,9 +24,7 @@ from web.core.resets import on_reset
 from web.core.threads import start_as_caller
 from web.safepath import inside
 from web.storage import quota
-from web.transfer import export as chat_export
-from web.transfer.chatgpt.common import NOT_AN_EXPORT
-from web.transfer.chatgpt.importer import run_import
+from web.transfer.importer import NotAChatExportError, is_export, run_import
 from web.transfer.limits import MAX_IMPORT_BYTES
 from web.transfer.schemas import ImportFile, ImportJob, ImportStatus, UploadCancelled, UploadProgress, UploadStarted
 from web.types import JsonValue
@@ -88,7 +86,7 @@ class StartImport(BaseModel):
     file: str  # a zip in the imports folder
 
 
-@router.get("/chatgpt")
+@router.get("")
 def api_import_status() -> ImportStatus:
     """The exports in the imports folder (newest first) and this user's last import's progress."""
     folder = _import_dir()
@@ -107,7 +105,7 @@ def api_import_status() -> ImportStatus:
     )
 
 
-@router.post("/chatgpt")
+@router.post("")
 def api_start_import(data: StartImport) -> ImportJob:
     """Start importing an export in the background; progress is in GET."""
     path = inside(_import_dir(), safe_filename(data.file))
@@ -123,7 +121,7 @@ def api_start_import(data: StartImport) -> ImportJob:
             "started_at": local_now().isoformat(),
         }
         _jobs[key] = job
-    start_as_caller(lambda: _run_job(path, job), name="chatgpt-import")
+    start_as_caller(lambda: _run_job(path, job), name="chat-import")
     return ImportJob.model_validate(job)
 
 
@@ -132,7 +130,7 @@ def _run_job(path: Path, job: dict[str, JsonValue]) -> None:
         run_import(path, job)
         job["state"] = "done"
     except Exception as e:  # report unexpected worker failures to the UI
-        log.exception("ChatGPT import job failed")
+        log.exception("chat import job failed")
         job.update(state="error", error=str(e))
 
 
@@ -162,12 +160,12 @@ def _clear_stale_uploads(folder: Path) -> None:
                 p.unlink()
 
 
-@router.post("/chatgpt/uploads")
+@router.post("/uploads")
 def api_start_upload(data: StartUpload) -> UploadStarted:
     """Start a chunked upload and return its ID and chunk size."""
     name = Path(data.name.replace("\\", "/")).name
     if not name.lower().endswith(".zip") or name.startswith("."):
-        raise HTTPException(400, "Choose a .zip: a chat export from here, or the one ChatGPT's export email links to")
+        raise HTTPException(400, "Choose a chat export (.zip)")
     quota.ensure_room(data.size)
     folder = _import_dir()
     folder.mkdir(parents=True, exist_ok=True)
@@ -179,7 +177,7 @@ def api_start_upload(data: StartUpload) -> UploadStarted:
     return UploadStarted(id=upload_id, received=0, chunk_size=UPLOAD_CHUNK)
 
 
-@router.post("/chatgpt/uploads/{upload_id}")
+@router.post("/uploads/{upload_id}")
 async def api_upload_chunk(
     upload_id: str,
     offset: Annotated[int, Form(..., ge=0)],
@@ -216,10 +214,10 @@ def _write_chunk(part: Path, meta: Path, info: _UploadMeta, offset: int, raw: by
         meta.unlink()
         raise HTTPException(400, "That isn't a zip file")
     with zipfile.ZipFile(part) as zf:
-        if "conversations.json" not in zf.namelist() and not chat_export.is_native_export(zf):
+        if not is_export(zf):
             part.unlink()
             meta.unlink()
-            raise HTTPException(400, NOT_AN_EXPORT)
+            raise HTTPException(400, str(NotAChatExportError()))
     target = part.parent / info["name"]
     n = 1
     while target.exists():
@@ -230,7 +228,7 @@ def _write_chunk(part: Path, meta: Path, info: _UploadMeta, offset: int, raw: by
     return UploadProgress(received=received, file=target.name)
 
 
-@router.delete("/chatgpt/uploads/{upload_id}")
+@router.delete("/uploads/{upload_id}")
 def api_cancel_upload(upload_id: str) -> UploadCancelled:
     """Cancel an unfinished upload and remove its temporary files."""
     for p in _upload_paths(upload_id):

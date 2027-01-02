@@ -32,11 +32,3 @@ class UpstreamTimeoutError(OpenRouterError):
 def server_disconnected() -> httpx2.RemoteProtocolError:
     """The server closed the connection without answering (a real ``httpx2.RemoteProtocolError``)."""
     return httpx2.RemoteProtocolError("Server disconnected without sending a response.")
-
-
-class NoRouteError(httpx2.ConnectError):
-    """No network route to the host."""
-
-    def __init__(self) -> None:
-        """Build the fixed message."""
-        super().__init__("no route")

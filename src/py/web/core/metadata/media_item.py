@@ -40,7 +40,6 @@ class MediaFields(TypedDict, total=False):
     tries_from: int | None  # the versions from here on are one reply's tries, until the user picks one
     call: dict[str, JsonValue] | None  # the chat model's tool call that asked for it
     call_result: str | None  # what that call got back
-    import_file: str | None  # the ChatGPT export file it came from
     import_media_id: str | None  # its id on the server it was exported from
 
 

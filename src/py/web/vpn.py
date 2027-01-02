@@ -65,11 +65,12 @@ class PublicIp(BaseModel):
 
 
 class VpnStatus(BaseModel):
-    """The tunnel, its exit address and the countries its servers are in."""
+    """The tunnel, its exit address, the countries its servers are in and the ones it can be switched to."""
 
     vpn: VpnTunnel
     public_ip: PublicIp
     server_countries: list[str]
+    choices: list[str]
 
 
 class VpnAction(BaseModel):
@@ -77,12 +78,6 @@ class VpnAction(BaseModel):
 
     ok: bool
     message: str
-
-
-class VpnCountries(BaseModel):
-    """The server countries that may be chosen."""
-
-    countries: list[str]
 
 
 class VpnCountryRequest(BaseModel):
@@ -115,6 +110,13 @@ def _gluetun_json(
     return as_object(data) if r.is_success and isinstance(data, dict) else if_not_ok
 
 
+def _server_countries(settings: dict[str, JsonValue]) -> list[str]:
+    """The countries the tunnel's server is picked from, named as in our list (Gluetun lowercases its env setting)."""
+    chosen = as_list(as_object(as_object(settings.get("provider")).get("server_selection")).get("countries"))
+    names = {c.lower(): c for c in ALLOWED_VPN_COUNTRIES}
+    return [names.get(c.lower(), c) for c in chosen if isinstance(c, str)]
+
+
 def _egress_ip() -> str | None:
     """The app's own egress IP, used when the control server reports none.
 
@@ -140,14 +142,13 @@ def vpn_status(_admin: Annotated[User, Depends(require_admin)]) -> VpnStatus:
     country = as_str(raw.get("country"))
     settings = _gluetun_json("/v1/vpn/settings", {}, {})
     # The public IP lookup's country stands in when settings name none
-    countries = [c for c in as_list(settings.get("server_countries")) if isinstance(c, str)] or (
-        [country] if country else []
-    )
+    countries = _server_countries(settings) or ([country] if country else [])
     tunnel = _gluetun_json("/v1/vpn/status", {"status": "unknown"}, {"status": "unreachable"})
     return VpnStatus(
         vpn=VpnTunnel(status=as_str(tunnel.get("status")) or "unknown"),
         public_ip=PublicIp(ip=ip, country=country),
         server_countries=countries,
+        choices=ALLOWED_VPN_COUNTRIES,
     )
 
 
@@ -167,22 +168,15 @@ def vpn_restart(_admin: Annotated[User, Depends(require_admin)]) -> VpnAction:
 
 @router.put("/country")
 def vpn_change_country(data: VpnCountryRequest, _admin: Annotated[User, Depends(require_admin)]) -> VpnAction:
-    """Change VPN server country. Body: {"country": "United Kingdom"}."""
-    country = data.country.strip()
-    if not country:
-        raise HTTPException(400, detail="Missing 'country' field")
+    """Reconnect through another country, until the Gluetun container restarts."""
+    country = data.country
     if country not in ALLOWED_VPN_COUNTRIES:
         raise HTTPException(400, detail=f"Invalid country: '{country}'. Allowed: {', '.join(ALLOWED_VPN_COUNTRIES)}")
     try:
-        r = _gluetun_put("/v1/vpn/settings", {"server_countries": [country]})
+        # Any other shape is answered 200 "settings left unchanged"
+        r = _gluetun_put("/v1/vpn/settings", {"provider": {"server_selection": {"countries": [country]}}}, timeout=15)
     except httpx2.HTTPError as e:
         raise HTTPException(502, detail=f"Cannot reach Gluetun control server: {e}") from e
     if not r.is_success:
         return VpnAction(ok=False, message=f"Gluetun responded {r.status_code}: {r.text}")
     return VpnAction(ok=True, message=f"Switching to {country} — new IP in ~10s")
-
-
-@router.get("/countries")
-def vpn_countries(_admin: Annotated[User, Depends(require_admin)]) -> VpnCountries:
-    """The allowed VPN server countries."""
-    return VpnCountries(countries=ALLOWED_VPN_COUNTRIES)

@@ -89,7 +89,7 @@ def blocked_reason(conv_id: str, item: MediaItem) -> str | None:
     Reasons are ``"moderated"`` for content-filter refusals and ``"black"``
     for black images saved before the app detected them.
     """
-    if item.get("source") == "upload" or item.get("import_file"):  # imports weren't made by this app's providers
+    if item.get("source") == "upload":
         return None
     if item.get("status") == "error":
         return "moderated" if item.get("moderated") else None

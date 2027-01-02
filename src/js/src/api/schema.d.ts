@@ -1066,7 +1066,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/import/chatgpt": {
+    "/api/chat/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -1077,20 +1077,20 @@ export interface paths {
          * Api Import Status
          * @description The exports in the imports folder (newest first) and this user's last import's progress.
          */
-        get: operations["api_import_status_api_chat_import_chatgpt_get"];
+        get: operations["api_import_status_api_chat_import_get"];
         put?: never;
         /**
          * Api Start Import
          * @description Start importing an export in the background; progress is in GET.
          */
-        post: operations["api_start_import_api_chat_import_chatgpt_post"];
+        post: operations["api_start_import_api_chat_import_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/import/chatgpt/uploads": {
+    "/api/chat/import/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -1103,14 +1103,14 @@ export interface paths {
          * Api Start Upload
          * @description Start a chunked upload and return its ID and chunk size.
          */
-        post: operations["api_start_upload_api_chat_import_chatgpt_uploads_post"];
+        post: operations["api_start_upload_api_chat_import_uploads_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/import/chatgpt/uploads/{upload_id}": {
+    "/api/chat/import/uploads/{upload_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1126,12 +1126,12 @@ export interface paths {
          *     Returns how much has arrived, and once
          *     it's all there, the export's `file` name in the imports folder.
          */
-        post: operations["api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post"];
+        post: operations["api_upload_chunk_api_chat_import_uploads__upload_id__post"];
         /**
          * Api Cancel Upload
          * @description Cancel an unfinished upload and remove its temporary files.
          */
-        delete: operations["api_cancel_upload_api_chat_import_chatgpt_uploads__upload_id__delete"];
+        delete: operations["api_cancel_upload_api_chat_import_uploads__upload_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1243,30 +1243,6 @@ export interface paths {
          * @description Turn a chat-only instruction into a library one, attachable anywhere.
          */
         post: operations["api_promote_instruction_api_chat_instructions__instruction_id__promote_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/library": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Api Chat Library
-         * @description Every generated image/video across chats, newest first.
-         *
-         *     `attached`
-         *     items are still in their chat (on some branch); the rest were detached
-         *     by edits/retries made before chats had branches.
-         */
-        get: operations["api_chat_library_api_chat_library_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2301,26 +2277,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/vpn/countries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Vpn Countries
-         * @description The allowed VPN server countries.
-         */
-        get: operations["vpn_countries_api_vpn_countries_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/vpn/country": {
         parameters: {
             query?: never;
@@ -2331,7 +2287,7 @@ export interface paths {
         get?: never;
         /**
          * Vpn Change Country
-         * @description Change VPN server country. Body: {"country": "United Kingdom"}.
+         * @description Reconnect through another country, until the Gluetun container restarts.
          */
         put: operations["vpn_change_country_api_vpn_country_put"];
         post?: never;
@@ -2589,8 +2545,8 @@ export interface components {
              */
             file: string;
         };
-        /** Body_api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post */
-        Body_api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post: {
+        /** Body_api_upload_chunk_api_chat_import_uploads__upload_id__post */
+        Body_api_upload_chunk_api_chat_import_uploads__upload_id__post: {
             /**
              * Chunk
              * Format: binary
@@ -3554,9 +3510,7 @@ export interface components {
         };
         /**
          * ImportJob
-         * @description An import run: its state, then its counters as they move.
-         *
-         *     The counters appear once a run has started, and `space_id` once new chats have a space to go in.
+         * @description An import run: its state, then (once it has started) its counters as they move.
          */
         ImportJob: {
             /** Deleted */
@@ -3571,14 +3525,10 @@ export interface components {
             file?: string | null;
             /** Images */
             images?: number | null;
-            /** Missing Images */
-            missing_images?: number | null;
             /** New */
             new?: number | null;
             /** Processed */
             processed?: number | null;
-            /** Space Id */
-            space_id?: number | null;
             /** Started At */
             started_at?: string | null;
             /**
@@ -3758,69 +3708,6 @@ export interface components {
             video: number;
         };
         /**
-         * LibraryCard
-         * @description A generated card in the chat library, with where it lives.
-         */
-        LibraryCard: {
-            /** Attached */
-            attached: boolean;
-            /** Conversation Id */
-            conversation_id: string;
-            /** Conversation Title */
-            conversation_title: string | null;
-            /** Cost */
-            cost?: number | null;
-            /** Created At */
-            created_at: string | null;
-            /** Credits */
-            credits?: number | null;
-            /** Error */
-            error?: string | null;
-            /** Favourite */
-            favourite?: boolean | null;
-            /** File */
-            file?: string | null;
-            /** Hidden */
-            hidden?: boolean | null;
-            /** Id */
-            id: string;
-            /** Job Id */
-            job_id?: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "image" | "video" | "audio" | "transcript";
-            /** Message Id */
-            message_id: number | null;
-            /** Model */
-            model?: string | null;
-            /** Moderated */
-            moderated?: boolean | null;
-            params?: components["schemas"]["JsonObject"] | null;
-            /** Prompt */
-            prompt?: string | null;
-            /** Prompt Version */
-            prompt_version?: number | null;
-            request?: components["schemas"]["JsonObject"] | null;
-            response?: components["schemas"]["JsonObject"] | null;
-            /** Source */
-            source: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "done" | "error";
-            /** Text */
-            text?: string | null;
-            /** Tries From */
-            tries_from?: number | null;
-            /** Version Shown */
-            version_shown?: number | null;
-            /** Versions */
-            versions?: components["schemas"]["MediaVersion"][] | null;
-        };
-        /**
          * LibraryEntry
          * @description One row of the media library list: a file from the library, a chat, or an orphan, with where it is.
          */
@@ -3871,14 +3758,6 @@ export interface components {
             thumb_url: string;
             /** Url */
             url: string;
-        };
-        /**
-         * LibraryList
-         * @description Every generated image and video across chats, newest first.
-         */
-        LibraryList: {
-            /** Items */
-            items: components["schemas"]["LibraryCard"][];
         };
         /**
          * ListedCharacter
@@ -5174,14 +5053,6 @@ export interface components {
             ok: boolean;
         };
         /**
-         * VpnCountries
-         * @description The server countries that may be chosen.
-         */
-        VpnCountries: {
-            /** Countries */
-            countries: string[];
-        };
-        /**
          * VpnCountryRequest
          * @description Country requested for the VPN server.
          */
@@ -5191,9 +5062,11 @@ export interface components {
         };
         /**
          * VpnStatus
-         * @description The tunnel, its exit address and the countries its servers are in.
+         * @description The tunnel, its exit address, the countries its servers are in and the ones it can be switched to.
          */
         VpnStatus: {
+            /** Choices */
+            choices: string[];
             public_ip: components["schemas"]["PublicIp"];
             /** Server Countries */
             server_countries: string[];
@@ -7136,7 +7009,7 @@ export interface operations {
             };
         };
     };
-    api_import_status_api_chat_import_chatgpt_get: {
+    api_import_status_api_chat_import_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -7167,7 +7040,7 @@ export interface operations {
             };
         };
     };
-    api_start_import_api_chat_import_chatgpt_post: {
+    api_start_import_api_chat_import_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7202,7 +7075,7 @@ export interface operations {
             };
         };
     };
-    api_start_upload_api_chat_import_chatgpt_uploads_post: {
+    api_start_upload_api_chat_import_uploads_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7237,7 +7110,7 @@ export interface operations {
             };
         };
     };
-    api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post: {
+    api_upload_chunk_api_chat_import_uploads__upload_id__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7250,7 +7123,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_api_upload_chunk_api_chat_import_chatgpt_uploads__upload_id__post"];
+                "multipart/form-data": components["schemas"]["Body_api_upload_chunk_api_chat_import_uploads__upload_id__post"];
             };
         };
         responses: {
@@ -7274,7 +7147,7 @@ export interface operations {
             };
         };
     };
-    api_cancel_upload_api_chat_import_chatgpt_uploads__upload_id__delete: {
+    api_cancel_upload_api_chat_import_uploads__upload_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -7568,37 +7441,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Instruction"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_chat_library_api_chat_library_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                user_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryList"];
                 };
             };
             /** @description Validation Error */
@@ -9428,37 +9270,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorageUsage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    vpn_countries_api_vpn_countries_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                user_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VpnCountries"];
                 };
             };
             /** @description Validation Error */
