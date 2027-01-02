@@ -32,9 +32,8 @@ install:
 	uv sync --locked
 	cd src/js && npm ci
 
-# The dev server keeps no database backups (BACKUP_INTERVAL_HOURS=0); the deployed app keeps its default.
 dev-api:
-	BACKUP_INTERVAL_HOURS=0 .venv/bin/python -m uvicorn web.api:app --app-dir src/py --reload --reload-dir src/py --port 5000
+	.venv/bin/python -m uvicorn web.api:app --app-dir src/py --reload --reload-dir src/py --port 5000
 
 dev-frontend:
 	cd src/js && npm run dev -- $(VITE_ARGS)

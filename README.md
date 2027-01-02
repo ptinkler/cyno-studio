@@ -136,9 +136,7 @@ docker image prune -f
 
 ### Backup
 
-The app also copies its database by itself: every `BACKUP_INTERVAL_HOURS` (default 24, `0` = off) a consistent snapshot goes to `backups/` in the data directory (or `CYNO_BACKUP_DIR`), and all but the newest `BACKUP_KEEP` (default 7) are deleted. That guards against a bad migration or a deleted row, not a dead disk, so still copy the data directory elsewhere. To restore: stop the app, copy a snapshot over `data/metadata.db` (in `CYNO_DB_DIR` if set), start it.
-
-Everything lives in `CYNO_HOST_DATA_DIR` (SQLite DB, videos, images). Also keep a copy of `.env`: without the original `KEYS_SECRET` and `PASSWORD_PEPPER`, a restored database is unusable. Stop the stack for a consistent copy:
+The app makes no backups itself. Everything lives in `CYNO_HOST_DATA_DIR` (SQLite DB, videos, images), except a database moved with `CYNO_DB_DIR`: copy that folder too. Also keep a copy of `.env`: without the original `KEYS_SECRET` and `PASSWORD_PEPPER`, a restored database is unusable. Stop the stack for a consistent copy:
 
 ```bash
 docker compose stop
@@ -162,11 +160,9 @@ See `.env.example` for the full list.
 | `PUBLIC_BASE_URL`                             | Public https base URL for OAuth callbacks (behind a proxy/DDNS)               |
 | `*_OAUTH_CLIENT_ID` / `*_OAUTH_CLIENT_SECRET` | Google/Microsoft/X credentials; a provider turns on when both are set         |
 | `MICROSOFT_OAUTH_TENANT`                      | Your Microsoft tenant id or domain — required, or Microsoft sign-in is refused |
-| `BACKUP_INTERVAL_HOURS` / `BACKUP_KEEP`       | Database snapshot every N hours (default 24, `0` = off) and how many to keep (default 7) |
 | `CYNO_HOST_DATA_DIR`                          | Host path for persistent data (videos, DB)                                    |
 | `CYNO_DB_DIR`                                 | Folder for the SQLite database (default `<data dir>/data`): **must be a local disk**, not NFS/SMB (see below) |
 | `CYNO_CACHE_DIR`                              | Folder for thumbnails and other disposable caches (default `<data dir>/cache`) |
-| `CYNO_BACKUP_DIR`                             | Folder for the scheduled database backups (default `<data dir>/backups`): ideally another disk or machine |
 | `THUMB_WORKERS`                               | Thumbnails generated at once (default 2); raise it on a fast CPU              |
 | `APP_PORT`                                    | Host port to expose the app on (default `8080`)                               |
 | `COMPOSE_PROFILES`                            | `novpn` (default) or `vpn` — selects the stack                                |
@@ -291,11 +287,11 @@ All data (videos, source images, chat media, character images, SQLite DB) is sto
 
 Media is never kept or sent with its metadata. Pictures lose EXIF (location, camera, times), XMP, IPTC, comments and embedded thumbnails, stripped losslessly; a photo stored sideways is redrawn upright, since its orientation tag goes too. Video and audio are remuxed without re-encoding: their tags (location, device, times, titles), cover art and timed-metadata tracks go, and a phone video's rotation stays. Media is cleaned on the way in (uploads, imports, generated results) and again before it leaves for a provider or an upload host. Media stored before cleaning existed was cleaned by a database migration (0044).
 
-The database runs in SQLite's WAL mode: readers never wait for the writer, and writers take SQLite's single write lock at the start of each transaction, so concurrent updates are never lost. WAL relies on shared memory between the processes using the file, so **the database folder must be on a local disk, never on NFS or SMB**; the app logs a warning at startup if it finds it on a network filesystem. Media can live on a share: point `CYNO_DB_DIR` (and `CYNO_CACHE_DIR`) at local disk and leave the rest. While the app runs the database has `-wal` and `-shm` files beside it, so don't copy the file by hand: use the app's own backups, or stop the app first.
+The database runs in SQLite's WAL mode: readers never wait for the writer, and writers take SQLite's single write lock at the start of each transaction, so concurrent updates are never lost. WAL relies on shared memory between the processes using the file, so **the database folder must be on a local disk, never on NFS or SMB**; the app logs a warning at startup if it finds it on a network filesystem. Media can live on a share: point `CYNO_DB_DIR` (and `CYNO_CACHE_DIR`) at local disk and leave the rest. While the app runs the database has `-wal` and `-shm` files beside it, so stop the app before copying it.
 
 ## Reverse proxy + VPN deployment (`deploy/compose.yaml`)
 
-An alternative to the root `docker-compose.yml` for hosts that already run a reverse proxy on a shared Docker network: gluetun (VPN) + the app + nginx, no published host port, the media folder and the local-disk database/cache folders given separately. Every host-specific value is a variable (listed at the top of the file), supplied through a `.env` next to it or the environment, so the file itself holds no secrets or host paths. The app backs up its own database daily to `<data dir>/backups` (see `BACKUP_INTERVAL_HOURS` and `BACKUP_KEEP`).
+An alternative to the root `docker-compose.yml` for hosts that already run a reverse proxy on a shared Docker network: gluetun (VPN) + the app + nginx, no published host port, the media folder and the local-disk database/cache folders given separately. Every host-specific value is a variable (listed at the top of the file), supplied through a `.env` next to it or the environment, so the file itself holds no secrets or host paths.
 
 ## Security
 

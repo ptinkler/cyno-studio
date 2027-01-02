@@ -83,7 +83,6 @@ def test_the_app_runs_the_cleanup_while_it_is_up(monkeypatch: pytest.MonkeyPatch
     started: list[bool] = []
     monkeypatch.setenv("SESSION_SECRET", "s" * 40)
     monkeypatch.setattr(api_mod, "start_cleanup", lambda: (started.append(True), stop)[1])
-    monkeypatch.setattr(api_mod, "start_backups", lambda: None)
     monkeypatch.setattr(api_mod, "startup_resume_chat", lambda: None)
     with TestClient(api_mod.app):
         assert started == [True]

@@ -183,7 +183,7 @@ def request_headers() -> dict[str, str]:
         # accepts localhost with a title — so the app isn't linkable to anyone.
         # Visibility only applies when the app is first created.
         "HTTP-Referer": "http://localhost",
-        "X-OpenRouter-Title": "Pollo Chat",
+        "X-OpenRouter-Title": "Cyno Studio",
         "X-OpenRouter-App-Visibility": "hidden",
     }
 

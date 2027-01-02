@@ -4,7 +4,7 @@ For moving chats between servers (production → a test instance) or keeping a
 copy. The zip goes into the same Import dialog as a ChatGPT export; the
 importer tells them apart by what's inside:
 
-    pollo-chats.json          {"format": "pollo-chats", "version": 1,
+    cyno-chats.json          {"format": "cyno-chats", "version": 1,
                                "exported_at", "conversations": [...]}: each
                               chat's settings, every message on every branch
                               (with its media items, versions and costs) and
@@ -56,10 +56,10 @@ if TYPE_CHECKING:
 
 router = APIRouter(prefix="/api/chat/export", dependencies=[Depends(require_user)])
 
-SOURCE = "pollo"  # import_source of chats brought in from another server's export
-MANIFEST = "pollo-chats.json"
+SOURCE = "cyno"  # import_source of chats brought in from another server's export
+MANIFEST = "cyno-chats.json"
 _MANIFEST = TypeAdapter(dict[str, JsonValue])
-FORMAT = "pollo-chats"
+FORMAT = "cyno-chats"
 VERSION = 1
 
 

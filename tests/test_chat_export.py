@@ -79,8 +79,8 @@ def _export(client: TestClient, ids: Sequence[str], tmp_path: Path, name: str = 
 
 
 def _manifest(zf: zipfile.ZipFile) -> JsonValue:
-    """The decoded ``pollo-chats.json`` of an export."""
-    return cast("JsonValue", json.loads(zf.read("pollo-chats.json")))
+    """The decoded ``cyno-chats.json`` of an export."""
+    return cast("JsonValue", json.loads(zf.read("cyno-chats.json")))
 
 
 def _copies(client: TestClient, title: str) -> list[dict[str, JsonValue]]:
@@ -99,7 +99,7 @@ class TestExport:
         with zipfile.ZipFile(_export(client, [conv["id"]], tmp_path)) as zf:
             manifest = obj(_manifest(zf))
             assert f"chats/{conv['id']}/img_fox.png" in zf.namelist()
-        assert manifest["format"] == "pollo-chats"
+        assert manifest["format"] == "cyno-chats"
         [exported] = rows(manifest, "conversations")
         assert exported["title"] == "Foxes"
         assert [m["content"] for m in rows(exported, "messages")] == ["draw a fox", "First go.", "Second go."]

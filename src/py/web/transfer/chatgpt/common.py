@@ -24,5 +24,5 @@ class ImportStats(TypedDict):
 SOURCE = "chatgpt"
 SPACE_NAME = "ChatGPT"  # the space new imports go in
 DEFAULT_TITLE = "Imported chat"
-NOT_AN_EXPORT = "Not a chat export: it has neither a ChatGPT conversations.json nor a pollo-chats.json"
+NOT_AN_EXPORT = "Not a chat export: it has neither a ChatGPT conversations.json nor a cyno-chats.json"
 MISSING = "Not included in the ChatGPT export"
