@@ -1,4 +1,4 @@
-# Image models added from the spec alone, never run (see video/spec_only.py).
+# Image models added from Pollo's spec alone, never run.
 
 [models.klingv4image]
 PROVIDER = "kling-ai"

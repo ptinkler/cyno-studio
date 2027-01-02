@@ -123,9 +123,7 @@ class DBBase:
 
         # Alembic owns the schema (see schema.ensure_schema, run at startup).
         # create_all only has to make the tables of a brand-new file.
-        fresh = not sa.inspect(self.engine).has_table("chat_conversations")
         Base.metadata.create_all(self.engine)
-        self.is_fresh = fresh
 
     @contextmanager
     def write_session(self) -> Generator[Session]:

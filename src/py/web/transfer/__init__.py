@@ -1,1 +1,1 @@
-"""Moving chats in and out: this app's own export and the ChatGPT import."""
+"""Moving chats in and out, as this app's own export."""

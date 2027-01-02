@@ -12,7 +12,6 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 from starlette.datastructures import Headers
 
-from tests.migrations import run_migration
 from web.core import config
 from web.media import scrub
 from web.uploads.files import file_to_data_url, read_image_upload
@@ -145,30 +144,6 @@ def test_sent_pictures_are_cleaned(tmp_path: Path) -> None:
     url = file_to_data_url(path)
     _assert_clean(base64.b64decode(url.split(",", 1)[1]))
     _assert_clean(path.read_bytes())
-
-
-def test_migration_cleans_stored_pictures() -> None:
-    """Test that migration 0044 cleans pictures in the media folders, drops the old sweep marker, and nothing else."""
-    root = config.ROOT_DIR
-    stored = [
-        root / "chat" / "c1" / "up_a.jpg",
-        root / "library" / "u1" / "b.webp",
-        root / "characters" / "3" / "c.png",
-    ]
-    for path, fmt in zip(stored, ("jpeg", "webp", "png"), strict=True):
-        path.parent.mkdir(parents=True)
-        path.write_bytes(CASES[fmt]())
-    elsewhere = root / "src" / "fixture.jpg"  # outside the media folders: in development that is the repo
-    elsewhere.parent.mkdir()
-    elsewhere.write_bytes(CASES["jpeg"]())
-    marker = config.DB_PATH.parent / ".metadata-swept-v2"
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text("done\n")
-    run_migration("0044_strip_stored_media_metadata.py")
-    for path in stored:
-        _assert_clean(path.read_bytes())
-    assert IDENTIFYING in elsewhere.read_bytes()
-    assert not marker.exists()
 
 
 def test_cleaning_finishes_an_interrupted_write() -> None:

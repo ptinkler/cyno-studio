@@ -11,13 +11,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 import web.characters as characters_mod
-import web.transfer.chatgpt as imp_mod
 from tests.chat_fixtures import ConversationOut, png_bytes
 from tests.jsonpath import dig, number, obj, rows, seq, text
 from tests.stubs import stub
 from web.chat import conversation_dir
 from web.core.metadata import MetadataDB
-from web.transfer.chatgpt import importer as imp_importer
+from web.transfer import importer
 from web.types import JsonValue
 
 pytest_plugins = ["tests.chat_fixtures"]
@@ -25,8 +24,8 @@ pytest_plugins = ["tests.chat_fixtures"]
 
 @pytest.fixture
 def imp(chat: None, db: MetadataDB, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The importer (``imp_mod``), on the test database."""
-    monkeypatch.setattr(imp_importer, "get_db", stub(lambda: db))
+    """The importer (``importer``), on the test database."""
+    monkeypatch.setattr(importer, "get_db", stub(lambda: db))
 
 
 def _new_chat(client: TestClient, title: str, text_model: str | None = None) -> ConversationOut:
@@ -131,7 +130,7 @@ class TestImport:
         conv = _chat_with_branches(client, db)
         path = _export(client, [conv["id"]], tmp_path)
         client.delete(f"/api/chat/conversations/{conv['id']}")  # as if on a fresh server
-        stats = imp_mod.run_import(path)
+        stats = importer.run_import(path)
         assert stats["new"] == 1
         assert not stats["failed"]
         [copy] = _copies(client, "Foxes")
@@ -155,7 +154,7 @@ class TestImport:
             zf.writestr(f"chats/{conv['id']}/page.html", "<script>1</script>")
             zf.writestr(f"chats/{conv['id']}/pic.svg", "<svg onload='1'/>")
         client.delete(f"/api/chat/conversations/{conv['id']}")
-        imp_mod.run_import(path)
+        importer.run_import(path)
         [copy] = _copies(client, "Foxes")
         folder = conversation_dir(text(copy, "id"))
         assert (folder / "img_fox.png").is_file()
@@ -216,7 +215,7 @@ class TestImport:
         path = _export(client, [conv["id"]], tmp_path)
         client.delete(f"/api/chat/conversations/{conv['id']}")
         db.delete_character(char_id)  # as on a server that never had it
-        imp_mod.run_import(path)
+        importer.run_import(path)
         [chat] = _copies(client, "With a character")
         reply = rows(client.get(f"/api/chat/conversations/{text(chat, 'id')}"), "messages")[-1]
         assert f"cref_{char_id}_{image}" in seq(obj(dig(reply, "media", 0), "params"), "refs")
@@ -253,8 +252,8 @@ class TestImport:
         """The same export twice: one chat, the second time unchanged."""
         conv = _chat_with_branches(client, db)
         path = _export(client, [conv["id"]], tmp_path)
-        imp_mod.run_import(path)
-        stats = imp_mod.run_import(path)
+        importer.run_import(path)
+        stats = importer.run_import(path)
         assert stats["unchanged"] == 1
         assert len(_copies(client, "Foxes")) == 2  # the original and one copy
 
@@ -263,11 +262,11 @@ class TestImport:
     ) -> None:
         """Carried on where it was exported from: only the new turn comes in."""
         conv = _chat_with_branches(client, db)
-        imp_mod.run_import(_export(client, [conv["id"]], tmp_path, "one.zip"))
+        importer.run_import(_export(client, [conv["id"]], tmp_path, "one.zip"))
         leaf = db.get_chat_leaf_id(conv["id"])
         user = db.add_chat_message(conv["id"], "user", "and a hat", parent_id=leaf)
         db.add_chat_message(conv["id"], "assistant", "Hat on.", parent_id=user.id)
-        stats = imp_mod.run_import(_export(client, [conv["id"]], tmp_path, "two.zip"))
+        stats = importer.run_import(_export(client, [conv["id"]], tmp_path, "two.zip"))
         assert stats["updated"] == 1
         copy = next(c for c in _copies(client, "Foxes") if c["id"] != conv["id"])
         shown = rows(client.get(f"/api/chat/conversations/{text(copy, 'id')}"), "messages")
@@ -279,10 +278,10 @@ class TestImport:
         """Deleting the imported copy keeps a later import from bringing it back."""
         conv = _chat_with_branches(client, db)
         path = _export(client, [conv["id"]], tmp_path)
-        imp_mod.run_import(path)
+        importer.run_import(path)
         copy = next(c for c in _copies(client, "Foxes") if c["id"] != conv["id"])
         client.delete(f"/api/chat/conversations/{text(copy, 'id')}")
-        assert imp_mod.run_import(path)["deleted"] == 1
+        assert importer.run_import(path)["deleted"] == 1
 
     def test_a_generation_still_running_is_not_left_pending(
         self, imp: None, client: TestClient, db: MetadataDB, tmp_path: Path
@@ -299,18 +298,18 @@ class TestImport:
         )
         path = _export(client, [conv["id"]], tmp_path)
         client.delete(f"/api/chat/conversations/{conv['id']}")
-        imp_mod.run_import(path)
+        importer.run_import(path)
         [copy] = _copies(client, "Busy")
         reply = client.get(f"/api/chat/conversations/{text(copy, 'id')}")
         assert dig(reply, "messages", -1, "media", 0, "status") == "error"
 
     def test_upload_accepts_a_chat_export(self, imp: None, client: TestClient, db: MetadataDB, tmp_path: Path) -> None:
-        """The Import dialog's upload takes this zip as well as ChatGPT's."""
+        """The Import dialog's upload takes this zip."""
         conv = _chat_with_branches(client, db)
         raw = _export(client, [conv["id"]], tmp_path).read_bytes()
-        up = client.post("/api/chat/import/chatgpt/uploads", json={"name": "chats.zip", "size": len(raw)})
+        up = client.post("/api/chat/import/uploads", json={"name": "chats.zip", "size": len(raw)})
         r = client.post(
-            f"/api/chat/import/chatgpt/uploads/{text(up, 'id')}",
+            f"/api/chat/import/uploads/{text(up, 'id')}",
             data={"offset": "0"},
             files={"chunk": ("chunk", io.BytesIO(raw), "application/octet-stream")},
         )

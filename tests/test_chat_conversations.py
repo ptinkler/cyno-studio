@@ -1,15 +1,10 @@
 """Chat conversations: the catalogue, settings, spaces, instructions, titles, usage and the schema."""
 
-import importlib.util
 import io
 import time
 from pathlib import Path
-from typing import cast
 
 import pytest
-import sqlalchemy as sa
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -17,7 +12,7 @@ import web.chat as chat_pkg
 import web.media.thumbs as thumbs_mod
 from tests import jsonpath as jp
 from tests.chat_fixtures import SETTINGS, ConversationOut, png_bytes, sse_events, text_chunks
-from tests.chat_support import ROOT_DIR, ChatImageSpy, GalleryBackfill, NopeError, StreamSpy, new_group, new_snippet
+from tests.chat_support import ChatImageSpy, NopeError, StreamSpy, new_group, new_snippet
 from tests.jsonpath import dig, integer, number, obj, rows, seq, text
 from tests.stubs import stub
 from web.chat import catalogue as chat_catalogue
@@ -186,79 +181,6 @@ class TestConversations:
         provider_keys["openrouter"] = None
         r = client.post(f"/api/chat/conversations/{conv['id']}/messages", json={"content": "hi", **SETTINGS})
         assert r.status_code == 503
-
-
-@pytest.mark.no_tenant
-def test_gallery_lane_backfill_converts_only_pure_gallery_threads() -> None:
-    """Test that gallery lane backfill converts only pure gallery threads."""
-    spec = jp.must(importlib.util.spec_from_file_location("m0024", "alembic/versions/0024_backfill_gallery_lane.py"))
-    module = importlib.util.module_from_spec(spec)
-    jp.must(spec.loader).exec_module(module)
-    mod = cast("GalleryBackfill", module)
-    eng = sa.create_engine("sqlite://")
-    with eng.begin() as c:
-        c.execute(sa.text("CREATE TABLE chat_conversations (id TEXT, kind TEXT, current_leaf_id INTEGER)"))
-        c.execute(
-            sa.text(
-                "CREATE TABLE chat_messages (id INTEGER PRIMARY KEY, conversation_id TEXT, parent_id INTEGER,"
-                " role TEXT, mode TEXT, lane TEXT)"
-            )
-        )
-        c.execute(sa.text("INSERT INTO chat_conversations VALUES ('g','gallery',4),('m','gallery',7),('c','chat',9)"))
-        # One (id, conversation, parent, role, mode) row per line pair, kept compact: the formatter would split
-        # each tuple over five lines and bury the table's shape.
-        rows = [
-            (1, "g", None, "user", "image"), (2, "g", 1, "assistant", "image"),
-            (3, "g", 2, "user", "image"), (4, "g", 3, "assistant", "image"),
-            (5, "m", None, "user", "image"), (6, "m", 5, "assistant", "image"), (7, "m", 6, "user", "text"),
-            (8, "c", None, "user", "image"), (9, "c", 8, "assistant", "image"),
-        ]  # fmt: skip
-        for r in rows:
-            c.execute(
-                sa.text("INSERT INTO chat_messages VALUES (:i,:c,:p,:r,:m,NULL)"), dict(zip("icprm", r, strict=True))
-            )
-        assert mod.backfill(c) == 1
-        lanes = dict(
-            cast(
-                "list[tuple[str, str | None]]",
-                c.execute(sa.text("SELECT conversation_id, MAX(lane) FROM chat_messages GROUP BY 1")).all(),
-            )
-        )
-        assert lanes == {"g": "gallery", "m": None, "c": None}
-        assert c.execute(sa.text("SELECT parent_id FROM chat_messages WHERE id = 3")).scalar() is None
-        assert c.execute(sa.text("SELECT parent_id FROM chat_messages WHERE id = 4")).scalar() == 3
-        assert c.execute(sa.text("SELECT current_leaf_id FROM chat_conversations WHERE id='g'")).scalar() is None
-
-
-def test_alembic_migration_creates_chat_tables(tmp_path: Path) -> None:
-    """Migration 0003 adds the chat tables to a pre-chat DB.
-
-    It is a no-op when create_all() already made them (the app creates tables on startup).
-    """
-
-    def cfg_for(path: Path) -> Config:
-        cfg = Config(str(ROOT_DIR / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT_DIR / "alembic"))
-        cfg.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
-        return cfg
-
-    # Pre-chat DB: full schema minus the chat tables, stamped at 0002
-    old = tmp_path / "old.db"
-    MetadataDB(db_path=old).engine.dispose()
-    eng = sa.create_engine(f"sqlite:///{old}")
-    with eng.begin() as c:
-        c.execute(sa.text("DROP TABLE chat_library_items"))
-        c.execute(sa.text("DROP TABLE chat_messages"))
-        c.execute(sa.text("DROP TABLE chat_conversations"))
-    command.stamp(cfg_for(old), "0002")
-    command.upgrade(cfg_for(old), "head")
-    assert {"chat_conversations", "chat_messages", "chat_library_items"} <= set(sa.inspect(eng).get_table_names())
-
-    # DB where create_all already made them
-    fresh = tmp_path / "fresh.db"
-    MetadataDB(db_path=fresh).engine.dispose()
-    command.stamp(cfg_for(fresh), "0002")
-    command.upgrade(cfg_for(fresh), "head")
 
 
 class TestCustomInstructions:

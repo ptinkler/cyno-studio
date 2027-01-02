@@ -346,7 +346,7 @@ class TestEditAndLibrary:
                 json={"message_id": first["id"], "content": "hello", **SETTINGS},
             )
         )
-        assert jp.seq(client.get("/api/chat/library"), "items") == []
+        assert db.list_chat_library() == []
 
     def test_edit_rejected_while_streaming(self, client: TestClient, conv: ConversationOut, db: MetadataDB) -> None:
         """Test that edit rejected while streaming."""
@@ -706,10 +706,7 @@ class TestDeleteExchange:
         assert "now a cat" not in json.dumps(seen[-1])
         assert "Meow" not in json.dumps(seen[-1])
         # Its image is kept, in the library
-        lib = jp.rows(client.get("/api/chat/library"), "items")
-        cat = next(i for i in lib if i["id"] == "c1")
-        assert cat["attached"] is False
-        assert cat["file"] == "cat.png"
+        assert jp.must(library_item(db, "c1")).item.get("file") == "cat.png"
 
     def test_whole_turn_goes_and_only_the_shown_continuation_stays(
         self, client: TestClient, conv: ConversationOut, chat: None, db: MetadataDB
@@ -742,7 +739,7 @@ class TestDeleteExchange:
         assert ids == {u1.id, a1.id, u3.id, a3.id}
         assert jp.must(db.get_chat_message(u3.id)).parent_id == a1.id
         assert jp.dig(client.get(f"/api/chat/messages/{u3.id}"), "siblings") == [u3.id]  # no stray versions
-        lib = {jp.text(i, "id") for i in jp.rows(client.get("/api/chat/library"), "items") if not i["attached"]}
+        lib = {i.media_id for i in db.list_chat_library()}
         assert {"c1", "r1"} <= lib
 
     def test_shown_branch_decides_what_stays(self, client: TestClient, conv: ConversationOut, db: MetadataDB) -> None:
@@ -832,7 +829,7 @@ class TestDeleteExchange:
         assert u2.id not in ids
         assert other.id not in ids
         assert lane.id in ids
-        lib = {jp.text(i, "id") for i in jp.rows(client.get("/api/chat/library"), "items") if not i["attached"]}
+        lib = {i.media_id for i in db.list_chat_library()}
         assert "c1" in lib  # its picture kept, in the library
         assert jp.decode(client.get(f"/api/chat/messages/{a1.id}/below-info")) == {"messages": 0, "media": {}}
 

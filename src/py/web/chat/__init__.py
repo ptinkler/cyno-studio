@@ -33,7 +33,7 @@ from web.chat.models import ConversationCreate
 from web.chat.polling import startup_resume_chat
 from web.chat.routes import api_create_conversation
 
-# The package's public surface (used by web.api and web.transfer.chatgpt).
+# The package's public surface (used by web.api and web.transfer).
 __all__ = [
     "CHAT_PREVIEW_SIZE",
     "IMAGE_EXTS",

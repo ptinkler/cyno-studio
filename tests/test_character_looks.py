@@ -1,17 +1,10 @@
 """Tests for web.character_looks: a character's looks, the grid an image model gets, and making a new look."""
 
 import base64
-import importlib.util
 import io
-import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-from typing import cast
 
 import pytest
-import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -23,11 +16,10 @@ from web.chat import catalogue as chat_catalogue
 from web.chat.helpers import conversation_dir
 from web.core.metadata import MetadataDB
 from web.providers import ImageRequest, openrouter
-from web.types import JsonValue, ModelEntry
+from web.types import ModelEntry
 
 pytest_plugins = ["tests.chat_fixtures"]
 
-MIGRATION = Path(__file__).parent.parent / "alembic" / "versions" / "0050_character_looks.py"
 REFS: ModelEntry = {
     "id": "i/refs",
     "name": "Refs",
@@ -234,41 +226,6 @@ class TestMake:
         for bad in ("data:text/plain;base64,aGk=", "data:image/png;base64,???", "nonsense"):
             assert client.post(url, json={**body, "clothing": bad}).status_code == 400
         assert sent == []
-
-
-def _migrate(conn: sa.Connection, step: str) -> None:
-    """Run one direction of migration 0050 on this connection."""
-    spec = importlib.util.spec_from_file_location("migration_0050", MIGRATION)
-    assert spec
-    assert spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    with Operations.context(MigrationContext.configure(conn)):
-        getattr(module, step)()
-
-
-def _json(raw: object) -> list[JsonValue]:
-    return cast("list[JsonValue]", json.loads(str(raw)))
-
-
-def test_migration_makes_the_pictures_the_first_look(tmp_path: Path) -> None:
-    """Test that 0050 keeps each character's pictures, in order, and can go back."""
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
-    with engine.begin() as conn:
-        conn.execute(sa.text("CREATE TABLE characters (id INTEGER PRIMARY KEY, name VARCHAR(100), images_json TEXT)"))
-        conn.execute(sa.text("INSERT INTO characters VALUES (1, 'Mira', '[\"b.png\", \"a.png\"]'), (2, 'Tom', NULL)"))
-        _migrate(conn, "upgrade")
-        rows = cast(
-            "list[tuple[str, str]]",
-            conn.execute(sa.text("SELECT look_id, looks_json FROM characters ORDER BY id")).all(),
-        )
-        assert [dig(_json(row[1]), 0, "images") for row in rows] == [["b.png", "a.png"], []]
-        assert all(dig(_json(row[1]), 0, "id") == row[0] for row in rows)
-        _migrate(conn, "downgrade")
-        images = cast(
-            "list[str]", conn.execute(sa.text("SELECT images_json FROM characters ORDER BY id")).scalars().all()
-        )
-        assert [_json(row) for row in images] == [["b.png", "a.png"], []]
 
 
 def test_a_branch_copies_every_look(client: TestClient, conv: ConversationOut, db: MetadataDB) -> None:

@@ -98,7 +98,7 @@ onMounted(loadBlocked)
           ></span>
           <span class="lmain"
             ><span class="llabel">Import / Export</span
-            ><span class="lnote">Move chats between instances, or bring in a ChatGPT export</span></span
+            ><span class="lnote">Move chats between servers, or keep a copy</span></span
           >
           <svg class="ic"><use href="#s-chev" /></svg>
         </button>

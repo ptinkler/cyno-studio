@@ -8,7 +8,7 @@ from pathlib import Path
 from web.core import config
 from web.core.threads import start_thread
 from web.storage import usage
-from web.transfer.chatgpt import routes as imports
+from web.transfer import import_routes as imports
 
 log = logging.getLogger(__name__)
 

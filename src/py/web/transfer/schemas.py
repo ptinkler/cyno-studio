@@ -39,10 +39,7 @@ class ImportFailure(BaseModel):
 
 
 class ImportJob(BaseModel):
-    """An import run: its state, then its counters as they move.
-
-    The counters appear once a run has started, and `space_id` once new chats have a space to go in.
-    """
+    """An import run: its state, then (once it has started) its counters as they move."""
 
     state: Literal["idle", "running", "done", "error"]
     file: str | None = None
@@ -56,9 +53,7 @@ class ImportJob(BaseModel):
     deleted: int | None = None
     empty: int | None = None
     images: int | None = None
-    missing_images: int | None = None
     failed: list[ImportFailure] | None = None
-    space_id: int | None = None
 
 
 class ImportStatus(BaseModel):

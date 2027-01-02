@@ -12,7 +12,7 @@ from web.media import scrub
 from web.media.kinds import AUDIO_SUFFIXES, VIDEO_SUFFIXES
 from web.uploads.files import IMAGE_UPLOAD_TYPES
 
-MAX_IMPORT_BYTES = 10 * 1024**3  # a whole export zip (ChatGPT's are several GB with images)
+MAX_IMPORT_BYTES = 10 * 1024**3  # a whole export zip
 MAX_ENTRY_BYTES = 1024**3  # one file inside it
 CHUNK = 1 << 20
 
@@ -31,15 +31,6 @@ class EntryTooLargeError(ValueError):
 def is_media_file(name: str) -> bool:
     """Whether a file name is a picture, video or audio clip (nothing else is unpacked into a chat)."""
     return Path(name).suffix.lower() in IMPORTED_SUFFIXES
-
-
-def read_entry(zf: zipfile.ZipFile, name: str, limit: int = MAX_ENTRY_BYTES) -> bytes:
-    """An entry's bytes, refusing one that unpacks to more than `limit`."""
-    with zf.open(name) as src:
-        data = src.read(limit + 1)
-    if len(data) > limit:
-        raise EntryTooLargeError(name)
-    return data
 
 
 def _write_capped(src: IO[bytes], dst: IO[bytes], name: str, limit: int) -> None:

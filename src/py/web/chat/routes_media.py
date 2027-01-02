@@ -1,6 +1,4 @@
-"""Chat attachments, the served media files, the library of detached media and the request log."""
-
-from typing import TYPE_CHECKING
+"""Chat attachments, the served media files and the request log."""
 
 from fastapi import File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -17,21 +15,16 @@ from web.chat.helpers import (
 from web.chat.schemas import (
     AttachedFile,
     Discarded,
-    LibraryCard,
-    LibraryList,
     RequestLog,
 )
 from web.core import request_log
-from web.core.metadata import as_json, get_db, iso
+from web.core.metadata import get_db
 from web.media.index import UPLOAD_PREFIXES, remove_unused_file
 from web.media.kinds import VIDEO_SUFFIXES
 from web.media.paths import chat_file
 from web.media.places import media_dirs
 from web.media.thumbs import thumb_response
 from web.uploads.files import read_audio_upload, read_image_upload, read_video_upload, store_deduped
-
-if TYPE_CHECKING:
-    from web.types import JsonValue
 
 
 @router.post("/conversations/{conv_id}/attachments")
@@ -117,45 +110,3 @@ def api_request_log(limit: int = 100) -> RequestLog:
     See web/core/request_log.py.
     """
     return RequestLog(entries=request_log.recent_entries(max(1, min(limit, 1000))))
-
-
-@router.get("/library")
-def api_chat_library() -> LibraryList:
-    """Every generated image/video across chats, newest first.
-
-    `attached`
-    items are still in their chat (on some branch); the rest were detached
-    by edits/retries made before chats had branches.
-    """
-    db = get_db()
-    titles = db.conversation_titles()
-    items: list[dict[str, JsonValue]] = []
-    for msg in db.get_chat_messages_with_media():
-        items.extend(
-            {
-                **as_json(item),
-                "conversation_id": msg.conversation_id,
-                "message_id": msg.id,
-                "attached": True,
-                "created_at": iso(msg.created_at),
-            }
-            for item in msg.media
-            if item.get("source") != "upload"
-        )
-    for lib in db.list_chat_library():
-        if lib.item.get("source") == "upload":
-            continue
-        items.append(
-            {
-                **as_json(lib.item),
-                "conversation_id": lib.conversation_id,
-                "message_id": None,
-                "attached": False,
-                "created_at": iso(lib.created_at),
-            }
-        )
-    items.sort(key=lambda i: str(i["created_at"]), reverse=True)
-    for i in items:
-        cid = i["conversation_id"]
-        i["conversation_title"] = titles.get(cid) if isinstance(cid, str) else None
-    return LibraryList(items=[LibraryCard.model_validate(i) for i in items])

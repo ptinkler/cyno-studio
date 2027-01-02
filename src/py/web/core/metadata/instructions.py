@@ -104,8 +104,7 @@ class InstructionMixin(DBBase):
             return True
 
     # One ChatSettings row per user. The ORM tenant filter scopes the query to
-    # the current user, so each person has their own settings (the admin keeps
-    # the pre-login global row, backfilled to them in 0020).
+    # the current user, so each person has their own settings.
 
     def get_settings(self) -> ChatSettings:
         """The current user's settings row, created empty on first access."""
