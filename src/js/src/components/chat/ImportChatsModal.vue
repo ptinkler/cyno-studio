@@ -56,14 +56,37 @@ const tab = ref<'import' | 'export'>('import')
 const chats = ref<Schemas['ExportableChat'][] | null>(null) // null until loaded
 const picked = ref(new Set<string>())
 const exportQuery = ref('')
+type ExportKind = 'all' | 'chat' | 'gallery'
+const KINDS: readonly { id: ExportKind; label: string; one: string; many: string }[] = [
+  { id: 'all', label: 'All', one: 'thread', many: 'threads' },
+  { id: 'chat', label: 'Chats', one: 'chat', many: 'chats' },
+  { id: 'gallery', label: 'Galleries', one: 'gallery', many: 'galleries' },
+]
+const exportKind = ref<ExportKind>('all')
+const kindWord = (n: number): string => {
+  const kind = KINDS.find(k => k.id === exportKind.value)
+  return (n === 1 ? kind?.one : kind?.many) ?? ''
+}
+function setKind(kind: ExportKind): void {
+  if (kind === exportKind.value) return
+  exportKind.value = kind
+  picked.value = new Set() // a pick the list no longer shows must not be downloaded
+}
+const ofKind = computed(() =>
+  (chats.value ?? []).filter(
+    c => exportKind.value === 'all' || (c.kind === 'gallery') === (exportKind.value === 'gallery'),
+  ),
+)
 const shownChats = computed(() => {
   const q = exportQuery.value.trim().toLowerCase()
-  return (chats.value ?? []).filter(c => !q || c.title.toLowerCase().includes(q))
+  return ofKind.value.filter(c => !q || c.title.toLowerCase().includes(q))
 })
 const allShownPicked = computed(
   () => shownChats.value.length > 0 && shownChats.value.every(c => picked.value.has(c.id)),
 )
-const exportHref = computed(() => chatExportUrl([...picked.value]))
+// Everything: no ids, as hundreds of them make a link too long for a proxy
+const exportHref = computed(() => chatExportUrl(picked.value.size === chats.value?.length ? [] : [...picked.value]))
+const exportLabel = computed(() => `${String(picked.value.size)} ${kindWord(picked.value.size)}`)
 
 async function openExport(): Promise<void> {
   tab.value = 'export'
@@ -236,20 +259,31 @@ async function start(name: string | null = selected.value): Promise<void> {
 
     <template v-if="tab === 'export'">
       <p class="hint">
-        One zip with every picture and video, to import here or on another server. Characters and instructions stay
-        behind.
+        One zip with every message, prompt, picture and video, to import here or on another server. Characters and
+        instructions stay behind.
       </p>
+      <div class="seg tabs" role="group" aria-label="Show">
+        <button
+          v-for="k in KINDS"
+          :key="k.id"
+          :class="{ on: exportKind === k.id }"
+          :aria-pressed="exportKind === k.id"
+          @click="setKind(k.id)"
+        >
+          {{ k.label }}
+        </button>
+      </div>
       <div class="sbox">
         <svg class="ic"><use href="#s-search" /></svg>
-        <input v-model="exportQuery" type="search" placeholder="Filter chats…" />
+        <input v-model="exportQuery" type="search" :placeholder="`Filter ${kindWord(0)}…`" />
       </div>
-      <div v-if="!chats" class="empty small">Loading chats…</div>
-      <div v-else-if="!chats.length" class="empty small">No chats yet.</div>
+      <div v-if="!chats" class="empty small">Loading…</div>
+      <div v-else-if="!ofKind.length" class="empty small">No {{ kindWord(0) }} yet.</div>
       <ul v-else class="file-list">
         <li class="file-item pick all">
           <label
             ><input type="checkbox" :checked="allShownPicked" @change="toggleAllShown" />
-            {{ exportQuery ? 'All matching' : 'All chats' }} ({{ shownChats.length }})</label
+            {{ exportQuery ? 'All matching' : `All ${kindWord(0)}` }} ({{ shownChats.length }})</label
           >
         </li>
         <li v-for="c in shownChats" :key="c.id" class="file-item pick">
@@ -321,13 +355,13 @@ async function start(name: string | null = selected.value): Promise<void> {
       <button class="btn btn-secondary" @click="emit('close')">Close</button>
       <a
         v-if="picked.size"
-        v-tip="`Download ${picked.size} chat${picked.size === 1 ? '' : 's'} as a zip`"
+        v-tip="`Download ${exportLabel} as a zip`"
         class="btn btn-primary"
         :href="exportHref"
         download
-        >Download {{ picked.size }} chat{{ picked.size === 1 ? '' : 's' }}</a
+        >Download {{ exportLabel }}</a
       >
-      <button v-else class="btn btn-primary" disabled>Pick chats to export</button>
+      <button v-else class="btn btn-primary" disabled>Pick {{ kindWord(0) }} to export</button>
     </template>
     <template v-else-if="upload" #actions>
       <span class="spacer"></span>
