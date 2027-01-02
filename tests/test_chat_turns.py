@@ -929,7 +929,7 @@ def test_attribution_is_generic_and_hidden(chat: None, monkeypatch: pytest.Monke
     assert openrouter.request_headers() == {
         "Authorization": "Bearer sk-test",
         "HTTP-Referer": "http://localhost",
-        "X-OpenRouter-Title": "Pollo Chat",
+        "X-OpenRouter-Title": "Cyno Studio",
         "X-OpenRouter-App-Visibility": "hidden",
     }
 
