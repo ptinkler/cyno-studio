@@ -136,7 +136,7 @@ docker image prune -f
 
 ### Backup
 
-The app makes no backups itself. Everything lives in `CYNO_HOST_DATA_DIR` (SQLite DB, videos, images), except a database moved with `CYNO_DB_DIR`: copy that folder too. Also keep a copy of `.env`: without the original `KEYS_SECRET` and `PASSWORD_PEPPER`, a restored database is unusable. Stop the stack for a consistent copy:
+Everything lives in `CYNO_HOST_DATA_DIR` (SQLite DB, videos, images). A database moved elsewhere with `CYNO_DB_DIR` is copied to `database-copy/metadata.db` in there every night at 01:30 UTC, so a nightly snapshot of the data directory holds both; to restore that copy, stop the app, put it at `metadata.db` in `CYNO_DB_DIR`, delete any `-wal` and `-shm` files beside it, and start the app. Before a database migration it also writes `before-<version>.db` there, which stays until the next migration; if that copy can't be written, the app doesn't start. The app keeps no older copies. Also keep a copy of `.env`: without the original `KEYS_SECRET` and `PASSWORD_PEPPER`, a restored database is unusable. Stop the stack for a consistent copy:
 
 ```bash
 docker compose stop

@@ -10,7 +10,7 @@ from alembic.script import ScriptDirectory
 from tests.jsonpath import must
 from tests.stubs import stub
 from web.core.metadata import MetadataDB
-from web.core.metadata.schema import MigrationFailedError, ensure_schema
+from web.core.metadata.schema import MigrationFailedError, ensure_schema, pending_version
 
 pytestmark = pytest.mark.no_tenant
 
@@ -58,6 +58,18 @@ def test_a_database_from_the_last_releases_is_upgraded(tmp_path: Path, version: 
     assert _version(path) == _head()
     assert "first_seen" not in {c["name"] for c in sa.inspect(db.engine).get_columns("signin_requests")}
     assert must(db.get_conversation(conv.id)).title == "Fox"
+
+
+def test_only_an_older_database_has_a_migration_pending(tmp_path: Path) -> None:
+    """Test a new file, an old version and an up-to-date one."""
+    path = tmp_path / "x.db"
+    db = MetadataDB(db_path=path)
+    assert pending_version(db.engine, path) is None
+    old = _at(path, "0053")
+    assert pending_version(old.engine, path) == _head()
+    with old.engine.begin() as c:
+        c.execute(sa.text("UPDATE alembic_version SET version_num = :v"), {"v": _head()})
+    assert pending_version(old.engine, path) is None
 
 
 def test_an_older_database_stops_startup(tmp_path: Path) -> None:
