@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { newThread, pickModel, replies, send } from './studio'
 
 // The things a user keeps between chats: characters, instruction snippets, spaces and presets.
 
@@ -102,4 +104,31 @@ test('a preset made on the Presets page can be picked in a chat', async ({ page 
   await page.goto('/')
   await page.getByRole('button', { name: 'Presets' }).click()
   await expect(page.getByRole('option', { name: /Page preset/ })).toBeVisible()
+})
+
+test('Export can show only galleries, and its zip holds only those', async ({ page }, testInfo) => {
+  await newThread(page)
+  await pickModel(page, 'Chat', 'Venice: Mock Chat')
+  await send(page, 'a long story')
+  await expect(replies(page).last()).toContainText('You said: a long story')
+  await page.goto('/?new=gallery')
+  await pickModel(page, 'Image', 'Venice: Mock Image')
+  await send(page, 'a red barn')
+  await expect(page.locator('.media-grid .tile:not(.state) img')).toBeVisible()
+
+  await page.goto('/tools')
+  await page.getByRole('button', { name: /Import/ }).click()
+  const box = page.getByRole('dialog', { name: 'Import / export chats' })
+  await box.getByRole('button', { name: 'Export', exact: true }).click()
+  await expect(box.locator('.file-name')).toHaveCount(2)
+  await box.getByRole('button', { name: 'Galleries', exact: true }).click()
+  await expect(box.locator('.file-name')).toHaveCount(1)
+  await box.getByLabel('All galleries (1)').check()
+  const download = page.waitForEvent('download')
+  await box.getByRole('link', { name: 'Download 1 gallery' }).click()
+  const saved = testInfo.outputPath('galleries.zip')
+  await (await download).saveAs(saved)
+  const zip = await readFile(saved, 'latin1')
+  expect(zip).toMatch(/chats\/[0-9a-f]{32}\/img_[0-9a-f]+\.png/)
+  expect(new Set(zip.match(/chats\/[0-9a-f]{32}/g)).size).toBe(1)
 })
