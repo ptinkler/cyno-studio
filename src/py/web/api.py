@@ -40,9 +40,10 @@ from web.auth.users import REQUEST_USER, admin_emails, require_user, resolve_cur
 from web.chat import router as chat_router
 from web.chat import startup_resume_chat
 from web.core.body_limit import BodyLimitMiddleware
+from web.core.db_copy import copy_before_migration, start_db_copy
 from web.core.env import bool_env
 from web.core.metadata import User, get_db, reset_tenant, set_tenant
-from web.core.metadata.schema import ensure_schema
+from web.core.metadata.schema import ensure_schema, pending_version
 from web.core.openapi import event_stream_only
 from web.core.resets import on_reset
 from web.core.security_headers import SecurityHeadersMiddleware
@@ -82,13 +83,17 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     log.info("OAuth providers: %s", ", ".join(providers) if providers else "none configured")
     # Alembic owns the schema; bring it up to date before anything reads it.
     db = get_db()
+    if version := pending_version(db.engine, db.db_path):
+        copy_before_migration(version)
     ensure_schema(db.engine, db.db_path)
     # Dev: seed the one-click dev account when enabled (no-op otherwise).
     seed_dev_user()
     startup_resume_chat()
     stop_cleanup = start_cleanup()
     stop_storage_cleanup = start_storage_cleanup()
+    stop_db_copy = start_db_copy()
     yield
+    stop_db_copy.set()
     stop_storage_cleanup.set()
     stop_cleanup.set()
 

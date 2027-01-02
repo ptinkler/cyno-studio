@@ -10,6 +10,8 @@ from pathlib import Path
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +31,14 @@ class MigrationFailedError(RuntimeError):
 
     def __init__(self, db_path: Path) -> None:
         super().__init__(f"could not bring the database at {db_path} up to date (see the error above)")
+
+
+def pending_version(engine: sa.Engine, db_path: Path) -> str | None:
+    """The version `ensure_schema` will migrate to; None when there is nothing to migrate."""
+    with engine.connect() as conn:
+        current = MigrationContext.configure(conn).get_current_revision()
+    head = ScriptDirectory.from_config(_config(db_path)).get_current_head()
+    return head if current and current != head else None
 
 
 def ensure_schema(engine: sa.Engine, db_path: Path) -> None:
